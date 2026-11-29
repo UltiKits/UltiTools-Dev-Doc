@@ -334,8 +334,21 @@ html:has(.VersionNoticeBar) {
 }
 
 @media (min-width: 960px) {
+    /* The sidebar is the scroll container. Upstream places it at the top of
+       the viewport and clears the nav with padding (VPSidebar.vue), so its
+       scrollbar track ran the full height, beside the site title and the tab
+       row, wherever scrollbars take up layout space (Windows, Linux with
+       classic scrollbars). Start the box itself below the nav and the tab
+       row instead: the track now begins where the sidebar content begins.
+       The first item stays where it was: 64 + 48 + 16 = 128px from the top,
+       as before (64px sidebar padding + 64px nav padding). */
+    .VPSidebar {
+        top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height) + var(--ut-tabbar-height)) !important;
+        padding-top: 0 !important;
+    }
+
     #VPSidebarNav {
-        padding-top: calc(var(--ut-tabbar-height) + 16px);
+        padding-top: 16px;
     }
 }
 
