@@ -324,7 +324,7 @@ for (const rel of ['.vitepress/config/sidebar.en.mts', '.vitepress/config/sideba
 // Generate against the snapshot version in the staged tree, not the current
 // release tree. The include fragments travel with alpha's pages in the copy.
 try {
-  importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'));
+  importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'), { injectedSnapshot: true });
 } catch (error) {
   fail(`framework documentation bundle: ${error.message}`);
 }
