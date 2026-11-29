@@ -1,5 +1,8 @@
 {
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && vitepress dev",
     "build": "node scripts/generate-api-version.mjs && node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && vitepress build && node scripts/generate-llms-per-version.mjs && node scripts/generate-redirects.mjs",
@@ -17,6 +20,7 @@
     "@types/node": "26.6.6",
     "@vite-pwa/vitepress": "^2.0.3",
     "@viteplus/versions": "^2.3.0",
+    "micromark": "^4.0.3",
     "sass": "^1.108.2",
     "typescript": "7.0.2",
     "vitepress": "^2.0.0-alpha.21",

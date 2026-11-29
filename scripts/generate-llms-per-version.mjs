@@ -1,6 +1,7 @@
 import { copyFileSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { absoluteBodyLinks, pageKeys, unversionedPageLink } from './llms-body-links.mjs';
 
 const ORIGIN = 'https://dev.ultikits.com';
 const LOCALES = [
@@ -18,6 +19,21 @@ export function classifyPage(route, current, archived) {
   };
 }
 
+export function rewriteArchiveLinks(body, version, keys) {
+  let rewritten = '';
+  let cursor = 0;
+  for (const { url, start, end } of absoluteBodyLinks(body)) {
+    const target = unversionedPageLink(url);
+    if (!target || !keys.has(target.key)) continue;
+    // Follow the versioned site routes: the locale precedes the version.
+    const { locale, path, suffix } = target;
+    const versionedPath = /^(?:\/|\/index)?$/.test(path) ? '' : path.replace(/^\/index(\.(?:html|md))$/, '$1');
+    rewritten += `${body.slice(cursor, start)}${locale}/${version}${versionedPath}${suffix}`;
+    cursor = end;
+  }
+  return rewritten + body.slice(cursor);
+}
+
 export function renderBundle(heading, locale, entries) {
   const links = entries.map(({ title, route }) => {
     const label = title.replace(/[\\[\]]/g, '\\$&');
@@ -25,11 +41,13 @@ export function renderBundle(heading, locale, entries) {
   });
   return {
     index: [`# ${heading}`, `## ${locale.section}`, links.join('\n')].join('\n\n') + '\n',
-    full: entries.map(({ route, markdown }) => `<!-- Page: ${route} -->\n\n${markdown.trimEnd()}\n`).join('\n'),
+    full: entries.map(({ route, body }) => `<!-- Page: ${route} -->\n\n${body.trimEnd()}\n`).join('\n'),
   };
 }
 
-function generate(dist, current, archived) {
+export function generate(dist, current, archived, versionPages) {
+  const archiveKeys = new Map(archived.filter((version) => !version.endsWith('-SNAPSHOT'))
+    .map((version) => [version, pageKeys(versionPages[version])]));
   const groups = new Map();
   for (const file of globSync('**/*.md', { cwd: dist }).sort()) {
     const markdown = readFileSync(join(dist, file), 'utf8');
@@ -43,7 +61,8 @@ function generate(dist, current, archived) {
     const title = body.match(/^#[ \t]+(.+)$/m)?.[1].trim()
       || (body.trim() ? route.split('/').at(-1).slice(0, -3) : LOCALES.find(({ prefix }) => prefix === locale).home);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ title, route, markdown });
+    const keys = archiveKeys.get(version);
+    groups.get(key).push({ title, route, body: keys ? rewriteArchiveLinks(body, version, keys) : body });
   }
 
   const rootIndex = ['# UltiKits Developer Documentation', '## Versions'];
@@ -70,6 +89,6 @@ function generate(dist, current, archived) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { CURRENT_VERSION, KNOWN_VERSIONS } = await import('../.vitepress/config/version-pages.generated.mjs');
-  generate('.vitepress/dist', CURRENT_VERSION, KNOWN_VERSIONS);
+  const { CURRENT_VERSION, KNOWN_VERSIONS, VERSION_PAGES } = await import('../.vitepress/config/version-pages.generated.mjs');
+  generate('.vitepress/dist', CURRENT_VERSION, KNOWN_VERSIONS, VERSION_PAGES);
 }

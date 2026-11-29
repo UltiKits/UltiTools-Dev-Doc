@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compareVersions } from './version-compare.mjs';
+import { absoluteBodyLinks, pageKeys, unversionedPageLink } from './llms-body-links.mjs';
 import { CURRENT_VERSION, KNOWN_VERSIONS, VERSION_PAGES } from '../.vitepress/config/version-pages.generated.mjs';
 
 const dist = '.vitepress/dist';
@@ -27,6 +29,12 @@ try {
       const bundle = `${locale}/${version}`;
       const index = read(`${bundle}/llms.txt`);
       const full = read(`${bundle}/llms-full.txt`);
+      if (version !== CURRENT_VERSION && !version.endsWith('-SNAPSHOT')) {
+        const keys = pageKeys([...VERSION_PAGES[version], ...VERSION_PAGES[CURRENT_VERSION]]);
+        const unprefixed = absoluteBodyLinks(full).filter(({ url }) => keys.has(unversionedPageLink(url)?.key));
+        assert.equal(unprefixed.length, 0,
+          `${bundle}/llms-full.txt has ${unprefixed.length} unversioned page link(s); first: ${unprefixed[0]?.url}`);
+      }
       for (const name of ['llms.txt', 'llms-full.txt']) {
         assert.ok(rootLinks.has(`${bundle}/${name}`), `root index is missing ${bundle}/${name}`);
       }
@@ -50,6 +58,28 @@ try {
       }
       bundles++;
       pages += headers.length;
+    }
+  }
+  const rules = read('/_redirects').split('\n').filter((line) => line.startsWith('/'))
+    .map((line) => line.trim().split(/\s+/));
+  const firstRule = (url) => rules.find(([source]) => source.endsWith('/*')
+    ? url.startsWith(source.slice(0, -1)) : url === source);
+  for (const version of versions.filter((v) => !v.endsWith('-SNAPSHOT') && compareVersions(v, 'v6.3.0') >= 0)) {
+    for (const name of ['llms.txt', 'llms-full.txt']) {
+      for (const [source, target] of [
+        [`/${version}-SNAPSHOT/${name}`, `/${version}/${name}`],
+        [`/zh/${version}-SNAPSHOT/${name}`, `/zh/${version}/${name}`],
+        [`/${version}-SNAPSHOT/zh/${name}`, `/zh/${version}/${name}`],
+      ]) {
+        assert.deepEqual(firstRule(source), [source, target, '301'], `wrong first redirect for ${source}`);
+      }
+    }
+  }
+  for (const label of ['v999.999.999-SNAPSHOT', ...snapshots]) {
+    for (const prefix of [`/${label}`, `/zh/${label}`, `/${label}/zh`]) {
+      for (const name of ['llms.txt', 'llms-full.txt']) {
+        assert.equal(firstRule(`${prefix}/${name}`), undefined, `unexpected redirect for ${prefix}/${name}`);
+      }
     }
   }
   console.log(`check-llms-per-version: ${bundles} bundles, ${pages} page URLs passed (${withAlpha ? snapshots[0] : 'no SNAPSHOT'})`);
