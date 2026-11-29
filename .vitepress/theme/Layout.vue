@@ -580,7 +580,7 @@ if (inBrowser) {
 
 .VPSidebar>.nav {
     /* 确保 nav 至少占满可视高度，减去 top padding */
-    min-height: calc(100vh - var(--vp-nav-height) - var(--vp-layout-top-height, 0px) - 32px);
+    min-height: calc(100vh - var(--vp-nav-height) - var(--vp-layout-top-height, 0px) - var(--ut-tabbar-height) - 32px);
     display: flex;
     flex-direction: column;
 }
