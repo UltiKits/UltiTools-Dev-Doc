@@ -484,6 +484,10 @@ jobs:
         run: npm ci
 
       - name: Build site with alpha content injected
+        # alpha 自己的 CI 用严格模式：注入的 SNAPSHOT 取不到文档包时直接失败，
+        # 让缺陷在 alpha 上暴露。master 的正式站构建不设这个变量，缺包时写占位并警告。
+        env:
+          FRAMEWORK_BUNDLE_STRICT: ${{ (github.base_ref == 'alpha' || github.ref_name == 'alpha') && '1' || '' }}
         run: npm run build:with-alpha
 
       - name: Check versioned Markdown bundles including SNAPSHOT
