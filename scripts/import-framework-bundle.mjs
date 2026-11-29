@@ -232,11 +232,19 @@ function archiveIncludes(tree) {
   }));
 }
 
+function strictFromEnv() {
+  const raw = process.env.FRAMEWORK_BUNDLE_STRICT ?? '';
+  const value = raw.trim().toLowerCase();
+  if (value === '' || value === '0' || value === 'false') return false;
+  if (value === '1' || value === 'true') return true;
+  throw new Error(`FRAMEWORK_BUNDLE_STRICT must be 1/true or 0/false (or empty), got ${JSON.stringify(raw)}`);
+}
+
 export function importFrameworkBundle(version, tree, { freeze = false, injectedSnapshot = false } = {}) {
   const match = versionPattern.exec(version);
   if (!match) throw new Error(`invalid framework version: ${version}`);
   const snapshot = Boolean(match[2]);
-  const lenient = injectedSnapshot && snapshot && !freeze && process.env.FRAMEWORK_BUNDLE_STRICT !== '1';
+  const lenient = injectedSnapshot && snapshot && !freeze && !strictFromEnv();
   const includes = freeze ? archiveIncludes(tree) : [];
   if (freeze && includes.length === 0) return; // older archive source has no generated includes
   const dir = mkdtempSync(path.join(tmpdir(), 'framework-bundle-'));
@@ -264,11 +272,17 @@ export function importFrameworkBundle(version, tree, { freeze = false, injectedS
     }
     if (fallback) {
       const cause = fallback.message.replace(/[\r\n]+/g, ' ');
-      console.warn(`::warning::Framework documentation bundle for ${version} is temporarily unavailable; wrote bilingual placeholders. Cause: ${cause}`);
+      console.warn([
+        '=== WARNING: SNAPSHOT FRAMEWORK BUNDLE PLACEHOLDERS ===',
+        `::warning::Framework documentation bundle for ${version} is temporarily unavailable; wrote bilingual placeholders.`,
+        `Cause: ${cause}`,
+        '=======================================================',
+      ].join('\n'));
     } else {
       const result = bundle ? `${bundle.errors.length} error code(s), ${bundle.rows.length} migration row(s)` : 'no documentation bundle; wrote bilingual placeholders';
       console.log(`import-framework-bundle: ${jarVersion}: ${result}`);
     }
+    return bundle ? 'real' : 'placeholder';
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

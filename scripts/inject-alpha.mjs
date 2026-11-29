@@ -323,8 +323,9 @@ for (const rel of ['.vitepress/config/sidebar.en.mts', '.vitepress/config/sideba
 
 // Generate against the snapshot version in the staged tree, not the current
 // release tree. The include fragments travel with alpha's pages in the copy.
+let frameworkBundle;
 try {
-  importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'), { injectedSnapshot: true });
+  frameworkBundle = importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'), { injectedSnapshot: true });
 } catch (error) {
   fail(`framework documentation bundle: ${error.message}`);
 }
@@ -656,10 +657,8 @@ for (const file of mdFiles) {
 // ── 8. docs/public/snapshot-status.json ─────────────────────────────────────
 // docs/public/ is copied verbatim to the deployed site root (docs/public/
 // _redirects is the existing live proof of that path), so this becomes
-// https://dev.ultikits.com/snapshot-status.json — the nightly workflow's
-// (03-CONTEXT.md D-51) debounce read. Four flat string fields, no nesting:
-// a plain `curl | node -e "JSON.parse(...).commit"` read shouldn't need a
-// jq path expression to get at the one field it cares about.
+// https://dev.ultikits.com/snapshot-status.json. The nightly workflow skips
+// a rebuild only if both commits match and the deployed bundle is real.
 mkdirSync('docs/public', { recursive: true });
 const snapshotStatus = {
   commit: commitSha,
@@ -669,6 +668,7 @@ const snapshotStatus = {
   // resolves, so a framework version bump redeploys even when docs alpha
   // has not moved.
   frameworkCommit: framework.sha,
+  frameworkBundle,
   injectedAt: INJECTED_AT,
   generator: 'scripts/inject-alpha.mjs',
 };
@@ -730,5 +730,5 @@ console.log(
   `rewrote ${bodyLinkRewriteCount} absolute body link(s), ` +
   `frontmatter metadata on ${frontmatterProcessedCount} file(s), ` +
   `commit ${commitSha.slice(0, 7)}, label ${SNAPSHOT_VERSION} (${framework.repo}@${framework.sha.slice(0, 7)}), ` +
-  `snapshot-status.json written`
+  `framework bundle: ${frameworkBundle}, snapshot-status.json written`
 );
