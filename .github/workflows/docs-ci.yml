@@ -60,6 +60,9 @@ jobs:
       - name: Test rescue worker cleanup and native registration
         run: node --test scripts/test-rescue-worker.mjs
 
+      - name: Test framework JAR documentation import
+        run: node --test scripts/test-import-framework-bundle.mjs
+
       - name: Build site with dead-link checking
         run: npm run build
 
