@@ -53,20 +53,19 @@ concurrency:
 
 jobs:
   deploy:
-    name: Trigger Cloudflare Pages rebuild when alpha has moved
+    name: Trigger Cloudflare Pages rebuild when the snapshot is stale or incomplete
     runs-on: ubuntu-latest
-    # contents: read is all this job needs — it never runs a repository
-    # checkout step (see below), so there is no working tree to read
-    # either; the read scope only covers the implicit repo-metadata access
-    # the runner token always carries.
     permissions:
       contents: read
     steps:
-      # No repository checkout step: `git ls-remote` works against a bare
-      # remote URL and needs no local working tree. Skipping it means no
-      # credentials are ever written to a local .git/config on this
-      # runner — same posture as docs-ci.yml's persist-credentials: false,
-      # taken one step further since there is nothing to check out at all.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+          package-manager-cache: false
+
       - name: Resolve alpha HEAD via git ls-remote
         id: alpha-head
         run: |
@@ -102,47 +101,17 @@ jobs:
       # build — the degraded behavior below (trigger unconditionally) caps
       # out at one build per night, 31/month, well under the Cloudflare
       # Pages Free plan's 500 builds/month.
-      - name: Read last-injected commit from production snapshot-status.json
-        id: injected
-        run: |
-          body=$(curl -sS --max-time 30 --connect-timeout 10 https://dev.ultikits.com/snapshot-status.json || true)
-          commit=$(printf '%s' "$body" | grep -oE '"commit"[[:space:]]*:[[:space:]]*"[0-9a-f]{40}"' | grep -oE '[0-9a-f]{40}' || true)
-          if [ -z "$commit" ]; then
-            echo "nightly-alpha: snapshot-status unreadable, triggering unconditionally"
-          fi
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          # Absent in a status file written before the field existed: then it
-          # reads as changed and the run triggers, never as unchanged.
-          framework_commit=$(printf '%s' "$body" | grep -oE '"frameworkCommit"[[:space:]]*:[[:space:]]*"[0-9a-f]{40}"' | grep -oE '[0-9a-f]{40}' || true)
-          echo "framework_commit=$framework_commit" >> "$GITHUB_OUTPUT"
-
-      - name: Decide whether to trigger a rebuild
+      - name: Decide whether to trigger a rebuild from production snapshot-status.json
         id: decide
-        # Step outputs and the workflow_dispatch input are passed via env:
-        # rather than interpolated directly into the run: body — same
-        # defense-in-depth posture this file already applies to the Deploy
-        # Hook secret below, even though none of these three values are
-        # externally-untrusted content.
         env:
           ALPHA_SHA: ${{ steps.alpha-head.outputs.sha }}
-          INJECTED_COMMIT: ${{ steps.injected.outputs.commit }}
           FRAMEWORK_SHA: ${{ steps.framework-head.outputs.sha }}
-          INJECTED_FRAMEWORK_COMMIT: ${{ steps.injected.outputs.framework_commit }}
           FORCE_INPUT: ${{ github.event.inputs.force }}
         run: |
-          alpha_sha="$ALPHA_SHA"
-          injected_commit="$INJECTED_COMMIT"
-          force="$FORCE_INPUT"
-          framework_sha="$FRAMEWORK_SHA"
-          injected_framework="$INJECTED_FRAMEWORK_COMMIT"
-          if [ -n "$injected_commit" ] && [ "$alpha_sha" = "$injected_commit" ] \
-             && [ -n "$framework_sha" ] && [ -n "$injected_framework" ] && [ "$framework_sha" = "$injected_framework" ] \
-             && [ "$force" != "true" ]; then
-            echo "nightly-alpha: alpha unchanged at ${alpha_sha:0:7} and framework unchanged at ${framework_sha:0:7}, skipping"
-            echo "trigger=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "trigger=true" >> "$GITHUB_OUTPUT"
+          if ! body=$(curl -fsS --max-time 30 --connect-timeout 10 https://dev.ultikits.com/snapshot-status.json); then
+            body=''
           fi
+          printf '%s' "$body" | node scripts/decide-snapshot-rebuild.mjs >> "$GITHUB_OUTPUT"
 
       - name: POST Cloudflare Pages Deploy Hook
         if: steps.decide.outputs.trigger == 'true'
