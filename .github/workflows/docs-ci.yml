@@ -60,8 +60,14 @@ jobs:
       - name: Test rescue worker cleanup and native registration
         run: node --test scripts/test-rescue-worker.mjs
 
+      - name: Test Markdown bundle grouping and rendering
+        run: node --test scripts/test-llms-per-version.mjs
+
       - name: Build site with dead-link checking
         run: npm run build
+
+      - name: Check versioned Markdown bundles
+        run: node scripts/check-llms-per-version.mjs
 
       - name: Test the built rescue worker lifecycle
         run: RESCUE_WORKER_PATH=.vitepress/dist/sw.js node --test scripts/test-rescue-worker.mjs
@@ -479,6 +485,9 @@ jobs:
 
       - name: Build site with alpha content injected
         run: npm run build:with-alpha
+
+      - name: Check versioned Markdown bundles including SNAPSHOT
+        run: node scripts/check-llms-per-version.mjs --with-alpha
 
       - name: Assert SNAPSHOT artifact exists with zero residual snippet references
         run: |

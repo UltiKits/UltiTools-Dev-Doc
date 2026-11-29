@@ -9,7 +9,8 @@
 // hand-written rule per label would be one more place to forget at release.
 // Instead, every version this site has released (versionsConfig.current plus
 // each docs/archive/v* tree) from FIRST_SERVED_SNAPSHOT on gets its former
-// snapshot URLs redirected to the latest docs. The live snapshot label is
+// snapshot page URLs redirected to the latest docs. Machine-readable files
+// go to the matching release, never the moving latest. The live snapshot label is
 // never a released version, so it can never be redirected away.
 //
 // FIRST_SERVED_SNAPSHOT is a historical fact, not a moving version: 6.3.0 was
@@ -76,6 +77,16 @@ const lines = [BEGIN];
 for (const v of versions) {
   const label = `v${v}-SNAPSHOT`;
   // Most specific first: Cloudflare Pages applies the first matching rule.
+  for (const name of ['llms.txt', 'llms-full.txt']) {
+    for (const locale of ['', '/zh']) {
+      const target = `${locale}/v${v}/${name}`;
+      if (!existsSync(path.join(path.dirname(DIST_REDIRECTS), target))) {
+        fail(`missing release bundle ${target}; refusing to generate a snapshot fallback`);
+      }
+      lines.push(`${locale}/${label}/${name} ${target} 301`);
+      if (locale) lines.push(`/${label}${locale}/${name} ${target} 301`);
+    }
+  }
   lines.push(
     `/${label}/zh/* /zh/:splat 301`,
     `/zh/${label}/* /zh/:splat 301`,
