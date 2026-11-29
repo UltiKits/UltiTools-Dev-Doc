@@ -48,11 +48,23 @@ function bundle({ frameworkVersion = version, formatVersion = 1,
 }
 
 function run(name, inputVersion, args = [inputVersion, path.join(root, `out-${name}`)]) {
-  const base = pathToFileURL(path.join(repos, name)).href;
-  const result = spawnSync(process.execPath, [script, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, FRAMEWORK_BUNDLE_RELEASE_REPO: base, FRAMEWORK_BUNDLE_SNAPSHOT_REPO: base },
-  });
+  return runNode(name, [script, ...args]);
+}
+
+function runInjected(name, repo, strict) {
+  const entry = `
+    import { importFrameworkBundle } from ${JSON.stringify(pathToFileURL(script).href)};
+    importFrameworkBundle(process.argv[1], process.argv[2], { injectedSnapshot: true });
+  `;
+  return runNode(repo, ['--input-type=module', '-e', entry, version, path.join(root, `out-${name}`)], strict);
+}
+
+function runNode(repo, args, strict) {
+  const base = pathToFileURL(path.join(repos, repo)).href;
+  const env = { ...process.env, FRAMEWORK_BUNDLE_RELEASE_REPO: base, FRAMEWORK_BUNDLE_SNAPSHOT_REPO: base };
+  delete env.FRAMEWORK_BUNDLE_STRICT;
+  if (strict !== undefined) env.FRAMEWORK_BUNDLE_STRICT = strict;
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', env });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -159,6 +171,56 @@ for (const inputVersion of [version, '7.1.0', '7.10.0', '8.0.0']) {
 
 test('fails a missing download instead of writing a placeholder', () => {
   rejected(run('missing', '7.0.0'), 'missing', /download.*(curl|couldn.t open)/i);
+});
+
+for (const [name, entries, cause] of [
+  ['missing', null, /curl download .* failed/],
+  ['no-bundle', { 'META-INF/MANIFEST.MF': 'Manifest-Version: 1.0\n' }, /JAR has no META-INF\/ultitools-docs\/ bundle/],
+  ['index-v2', bundle({ formatVersion: 2 }), /index\.json: unsupported formatVersion 2/],
+  ['malformed', { ...bundle(), [`${prefix}${migrationPath}`]: '{' }, /migration\/migrations\.json:/],
+]) {
+  test(`snapshot injection warns and writes four bilingual placeholders for ${name}`, () => {
+    const fixture = `injected-${name}`;
+    if (entries) serve(fixture, jar(fixture, entries), version);
+    const result = runInjected(fixture, fixture);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stderr, /^::warning::.*7\.1\.0-SNAPSHOT.*temporarily unavailable/im);
+    assert.match(result.stderr, cause);
+    for (const type of ['errors', 'migration']) {
+      assert.match(generated(fixture, `${type}.en`), /temporarily unavailable for this pre-release/);
+      assert.match(generated(fixture, `${type}.zh`), /此预发行版本.*暂不可用/);
+    }
+  });
+}
+
+test('strict snapshot injection fails the same missing download without placeholders', () => {
+  const result = runInjected('strict-missing', 'injected-missing', '1');
+  assert.equal(result.code, 1, result.stderr);
+  assert.match(result.stderr, /curl download .* failed/);
+  assert.doesNotMatch(result.stderr, /::warning::/);
+  assert.ok(!existsSync(path.join(root, 'out-strict-missing')));
+});
+
+test('snapshot injection writes real reference fragments when the bundle is available', () => {
+  const name = 'injected-valid';
+  serve(name, jar(name, bundle()), version);
+  const result = runInjected(name, name);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  for (const locale of ['en', 'zh']) {
+    assert.match(generated(name, `errors.${locale}`), /ULTI-9999: Fixture error/);
+    assert.match(generated(name, `migration.${locale}`), /example\.Old.*removed.*Use New/);
+  }
+});
+
+test('snapshot injection still fails if it cannot write the output fragments', () => {
+  const name = 'injected-write-failure';
+  serve(name, jar(name, bundle()), version);
+  writeFileSync(path.join(root, `out-${name}`), 'not a directory');
+  const result = runInjected(name, name);
+  assert.equal(result.code, 1, result.stderr);
+  assert.match(result.stderr, /ENOTDIR/);
+  assert.doesNotMatch(result.stderr, /::warning::/);
 });
 
 test('fails an unsupported bundle index format', () => {

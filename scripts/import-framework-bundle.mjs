@@ -19,11 +19,15 @@ const localeText = {
   en: {
     errors: `This framework version ships no error-code reference. The bundled reference starts with ${firstBundledVersion}.`,
     migration: `This framework version ships no migration table. The bundled table starts with ${firstBundledVersion}.`,
+    snapshotErrors: 'The error-code reference is temporarily unavailable for this pre-release.',
+    snapshotMigration: 'The migration table is temporarily unavailable for this pre-release.',
     columns: ['Old name', 'Kind', 'Status', 'Replacement', 'Since'],
   },
   zh: {
     errors: `此框架版本未附带错误码参考。框架自 ${firstBundledVersion} 起附带此参考。`,
     migration: `此框架版本未附带迁移对照表。框架自 ${firstBundledVersion} 起附带此表。`,
+    snapshotErrors: '此预发行版本的错误码参考暂不可用。',
+    snapshotMigration: '此预发行版本的迁移对照表暂不可用。',
     columns: ['旧名', '类型', '状态', '替代写法', '起始版本'],
   },
 };
@@ -147,11 +151,11 @@ function migrationRows(text) {
   });
 }
 
-function readBundle(jar, version, numericVersion) {
+function readBundle(jar, version, numericVersion, requireBundle) {
   const listing = run('unzip', ['-Z1', jar], 'JAR listing failed').toString('utf8').split('\n');
   const bundleEntries = listing.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length));
   if (bundleEntries.length === 0) {
-    if (compareVersions(numericVersion, firstBundledVersion) >= 0) {
+    if (requireBundle || compareVersions(numericVersion, firstBundledVersion) >= 0) {
       throw new Error(`${version}: JAR has no ${prefix} bundle`);
     }
     run('unzip', ['-tqq', jar], 'JAR integrity check failed');
@@ -203,13 +207,15 @@ function fragmentName(type, locale) {
   return `${type}.${locale}.inc`;
 }
 
-function renderFragments(bundle) {
+function renderFragments(bundle, snapshotUnavailable) {
   const output = new Map();
   const tableRow = (cells) => `| ${cells.join(' | ')} |`;
   for (const [locale, text] of Object.entries(localeText)) {
-    output.set(fragmentName('errors', locale), `${bundle ? bundle.errors.join('\n\n') : text.errors}\n`);
-    output.set(fragmentName('migration', locale), `${bundle ? [tableRow(text.columns),
-      tableRow(text.columns.map(() => '---')), ...bundle.rows.map(tableRow)].join('\n') : text.migration}\n`);
+    const errors = bundle ? bundle.errors.join('\n\n') : snapshotUnavailable ? text.snapshotErrors : text.errors;
+    const migration = bundle ? [tableRow(text.columns), tableRow(text.columns.map(() => '---')),
+      ...bundle.rows.map(tableRow)].join('\n') : snapshotUnavailable ? text.snapshotMigration : text.migration;
+    output.set(fragmentName('errors', locale), `${errors}\n`);
+    output.set(fragmentName('migration', locale), `${migration}\n`);
   }
   return output;
 }
@@ -226,17 +232,26 @@ function archiveIncludes(tree) {
   }));
 }
 
-export function importFrameworkBundle(version, tree, { freeze = false } = {}) {
+export function importFrameworkBundle(version, tree, { freeze = false, injectedSnapshot = false } = {}) {
   const match = versionPattern.exec(version);
   if (!match) throw new Error(`invalid framework version: ${version}`);
+  const snapshot = Boolean(match[2]);
+  const lenient = injectedSnapshot && snapshot && !freeze && process.env.FRAMEWORK_BUNDLE_STRICT !== '1';
   const includes = freeze ? archiveIncludes(tree) : [];
   if (freeze && includes.length === 0) return; // older archive source has no generated includes
   const dir = mkdtempSync(path.join(tmpdir(), 'framework-bundle-'));
   try {
-    const { jar, jarVersion } = downloadJar(version, match[1], Boolean(match[2]), dir);
-    const bundle = readBundle(jar, version, match[1]);
+    let bundle, jarVersion, fallback;
+    try {
+      const artifact = downloadJar(version, match[1], snapshot, dir);
+      jarVersion = artifact.jarVersion;
+      bundle = readBundle(artifact.jar, version, match[1], lenient);
+    } catch (error) {
+      if (!lenient) throw error;
+      fallback = error;
+    }
     // Validate and render all fragments before writing any output.
-    const fragments = renderFragments(bundle);
+    const fragments = renderFragments(bundle, Boolean(fallback));
     if (freeze) {
       for (const { file, name, include, source } of includes) {
         const fragment = fragments.get(name).trimEnd().replaceAll('\n', source.includes('\r\n') ? '\r\n' : '\n');
@@ -247,8 +262,13 @@ export function importFrameworkBundle(version, tree, { freeze = false } = {}) {
       mkdirSync(dest, { recursive: true });
       for (const [name, content] of fragments) writeFileSync(path.join(dest, name), content);
     }
-    const result = bundle ? `${bundle.errors.length} error code(s), ${bundle.rows.length} migration row(s)` : 'no documentation bundle; wrote bilingual placeholders';
-    console.log(`import-framework-bundle: ${jarVersion}: ${result}`);
+    if (fallback) {
+      const cause = fallback.message.replace(/[\r\n]+/g, ' ');
+      console.warn(`::warning::Framework documentation bundle for ${version} is temporarily unavailable; wrote bilingual placeholders. Cause: ${cause}`);
+    } else {
+      const result = bundle ? `${bundle.errors.length} error code(s), ${bundle.rows.length} migration row(s)` : 'no documentation bundle; wrote bilingual placeholders';
+      console.log(`import-framework-bundle: ${jarVersion}: ${result}`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
