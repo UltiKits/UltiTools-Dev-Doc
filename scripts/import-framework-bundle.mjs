@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parse, postprocess, preprocess } from 'micromark';
+import { compareVersions } from './version-compare.mjs';
 
 const prefix = 'META-INF/ultitools-docs/';
 const migrationPath = 'migration/migrations.json';
@@ -10,17 +12,18 @@ const fragmentDir = '.framework-bundle';
 const releaseRepo = 'https://repo1.maven.org/maven2';
 const snapshotRepo = 'https://central.sonatype.com/repository/maven-snapshots';
 const versionPattern = /^(\d+\.\d+\.\d+)(-SNAPSHOT)?$/;
+const firstBundledVersion = '7.1.0';
 const safePath = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?:\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)*$/;
 const errorPath = /^errors\/(ULTI-\d{4})\.md$/;
 const localeText = {
   en: {
-    errors: 'This framework version ships no error-code reference. The bundled reference starts with 7.1.0.',
-    migration: 'This framework version ships no migration table. The bundled table starts with 7.1.0.',
+    errors: `This framework version ships no error-code reference. The bundled reference starts with ${firstBundledVersion}.`,
+    migration: `This framework version ships no migration table. The bundled table starts with ${firstBundledVersion}.`,
     columns: ['Old name', 'Kind', 'Status', 'Replacement', 'Since'],
   },
   zh: {
-    errors: '此框架版本未附带错误码参考。框架自 7.1.0 起附带此参考。',
-    migration: '此框架版本未附带迁移对照表。框架自 7.1.0 起附带此表。',
+    errors: `此框架版本未附带错误码参考。框架自 ${firstBundledVersion} 起附带此参考。`,
+    migration: `此框架版本未附带迁移对照表。框架自 ${firstBundledVersion} 起附带此表。`,
     columns: ['旧名', '类型', '状态', '替代写法', '起始版本'],
   },
 };
@@ -86,6 +89,28 @@ function checkFormat(data, name) {
   }
 }
 
+function escapeAngles(text) {
+  return text.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function escapeMarkdownAngles(markdown) {
+  // 用 CommonMark 的代码段位置保留原始 Markdown；不让原始 HTML 吞掉后续文本。
+  const parser = parse({ extensions: [{ disable: { null: ['htmlFlow', 'htmlText'] } }] });
+  const events = postprocess(parser.document().write(preprocess()(markdown, undefined, true)));
+  // 实体已负责转义尖括号，保留成对的反斜杠即可。
+  const escapeProse = (text) => escapeAngles(text.replace(/\\+(?=[<>])/g,
+    (slashes) => slashes.slice(0, slashes.length - slashes.length % 2)));
+  let result = '';
+  let offset = 0;
+  for (const [phase, token] of events) {
+    if (phase !== 'enter' || !['codeText', 'codeFenced', 'codeIndented'].includes(token.type)) continue;
+    result += escapeProse(markdown.slice(offset, token.start.offset));
+    result += markdown.slice(token.start.offset, token.end.offset);
+    offset = token.end.offset;
+  }
+  return result + escapeProse(markdown.slice(offset));
+}
+
 function renderError(file, text) {
   const [, code] = errorPath.exec(file);
   const [heading, ...rest] = text.replaceAll('\r\n', '\n').trimEnd().split('\n');
@@ -93,18 +118,18 @@ function renderError(file, text) {
       !['## What it means', '## Typical causes', '## How to fix'].every((section) => rest.includes(section))) {
     throw new Error(`${file}: expected the error-code title and its three sections`);
   }
-  // These pages are prose, not VitePress source templates. In particular an
-  // include would resolve on the build machine instead of inside the JAR.
-  if (/<!--|^[ \t]*<<<|\{\{|<\/?(?:script|style|template)\b/im.test(text)) {
+  const markdown = escapeMarkdownAngles(`#${heading} {#${code.toLowerCase()}}\n${rest.map((line) => /^## /.test(line) ? `#${line}` : line).join('\n')}`);
+  // VitePress 会在 Markdown 渲染前展开 include，即使它出现在代码块里。
+  if (/<!--|^[ \t]*<<<|\{\{/m.test(markdown)) {
     throw new Error(`${file}: unexpected VitePress directive or template markup`);
   }
-  return `#${heading} {#${code.toLowerCase()}}\n${rest.map((line) => /^## /.test(line) ? `#${line}` : line).join('\n')}`;
+  return markdown;
 }
 
 function tableCell(text) {
   // Escape Markdown and HTML punctuation without interpreting the source as
   // markup; in particular a replacement can contain a literal pipe or <type>.
-  return text.trim().replace(/\s+/g, ' ').replace(/[&<>|\\`*_~\[\]{}]/g, (char) => `&#${char.codePointAt(0)};`);
+  return escapeAngles(text.trim().replace(/\s+/g, ' ').replace(/[&|\\`*_~\[\]{}]/g, (char) => `&#${char.codePointAt(0)};`));
 }
 
 function migrationRows(text) {
@@ -122,10 +147,13 @@ function migrationRows(text) {
   });
 }
 
-function readBundle(jar, version) {
+function readBundle(jar, version, numericVersion) {
   const listing = run('unzip', ['-Z1', jar], 'JAR listing failed').toString('utf8').split('\n');
   const bundleEntries = listing.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length));
   if (bundleEntries.length === 0) {
+    if (compareVersions(numericVersion, firstBundledVersion) >= 0) {
+      throw new Error(`${version}: JAR has no ${prefix} bundle`);
+    }
     run('unzip', ['-tqq', jar], 'JAR integrity check failed');
     return null;
   }
@@ -158,7 +186,15 @@ function readBundle(jar, version) {
   if (!files.has('index.json') || !files.has(migrationPath)) {
     throw new Error(`index.json: expected index.json and ${migrationPath} in files array`);
   }
-  const errors = [...files].filter((file) => errorPath.test(file)).sort();
+  const errors = [];
+  const invalid = [];
+  for (const file of [...files].sort()) {
+    if (errorPath.test(file)) errors.push(file);
+    else if (file.startsWith('errors/') && /\.md$/i.test(file)) invalid.push(file);
+  }
+  if (invalid.length > 0) {
+    console.warn(`import-framework-bundle: warning: skipping invalid error-code filenames: ${invalid.join(', ')}`);
+  }
   if (errors.length === 0) throw new Error('index.json: no error-code pages');
   return { errors: errors.map((file) => renderError(file, read(file))), rows: migrationRows(read(migrationPath)) };
 }
@@ -198,7 +234,7 @@ export function importFrameworkBundle(version, tree, { freeze = false } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'framework-bundle-'));
   try {
     const { jar, jarVersion } = downloadJar(version, match[1], Boolean(match[2]), dir);
-    const bundle = readBundle(jar, version);
+    const bundle = readBundle(jar, version, match[1]);
     // Validate and render all fragments before writing any output.
     const fragments = renderFragments(bundle);
     if (freeze) {

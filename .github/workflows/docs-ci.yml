@@ -429,9 +429,9 @@ jobs:
         run: bash scripts/check-sidebar-links.sh
 
   build-with-alpha:
-    # Keep this separate from the current-release build: SNAPSHOT injection
-    # additionally depends on GitHub and Central SNAPSHOT availability. The
-    # combined command injects alpha first, then builds the site once.
+    # npm run build 需要访问 Maven Central，下载当前正式版的框架 JAR。
+    # 注入构建还依赖 GitHub 和 Central 快照仓库，因此单独检查。
+    # npm run build:with-alpha 会先注入 alpha，再构建一次站点。
     #
     # 为什么不设为 required check：这个 job 依赖 GitHub codeload 与 alpha
     # 分支的可达性——alpha 正在被强制推送、或 codeload 短暂故障时，这个 job
