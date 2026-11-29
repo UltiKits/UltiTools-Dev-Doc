@@ -200,6 +200,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
             }
         ]
     },
+    {
+        base: '/guide/',
+        text: 'Reference',
+        items: [
+            {
+                text: 'Error Codes',
+                link: 'reference/errors'
+            }
+        ]
+    },
     // D-30: this entry is added ONLY to the latest constant (sidebarGuideEN /
     // sidebarGuideZH), never to any versioned constant (_v624 / _v620 / _v610).
     // @viteplus/versions rewrites sidebar links to a version-prefixed form

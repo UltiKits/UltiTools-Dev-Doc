@@ -53,6 +53,12 @@ api-version: 700
 | `NotificationService` 的旧发送方法签名和 `InMemoryNotificationService` 的无参构造器 | 注入 `NotificationService`，迁移到[返回 `void` 的方法](#notifications-migration)。 |
 | `SecurityPolicy` 和 `ClassLoaderUtils` 上的类名过滤方法及审计桥接 | 删除这些调用，没有替代过滤器或审计。JAR 结构检查仍在，但不是沙箱。 |
 
+## 迁移对照表 {#migration-table}
+
+此表列出框架记录的旧名称、状态及替代写法。
+
+<!-- @include: ../../../.framework-bundle/migration.zh.inc -->
+
 ## 命令 {#command-migration}
 
 自 v7.0.0 起，UltiTools 将注解命令编译成 Brigadier 命令树，通过 Paper 的命令生命周期注册。按[从 6.x 迁移](../essentials/cmd-executor#从-6-x-迁移)更新旧执行器，核对参数解析和补全行为。再检查[被拒绝的格式](../essentials/cmd-executor#被拒绝的格式)：6.x 接受的格式现在可能导致相应模块无法加载。

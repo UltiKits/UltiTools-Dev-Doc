@@ -45,6 +45,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { compareVersions } from './version-compare.mjs';
+import { importFrameworkBundle } from './import-framework-bundle.mjs';
 
 // ALPHA_REPO / ALPHA_REF exist solely to let a fault-injection run point this
 // script at a ref/repo that cannot resolve, so D-44's fail-closed posture and
@@ -318,6 +319,14 @@ for (const rel of ['.vitepress/config/sidebar.en.mts', '.vitepress/config/sideba
   if (!lstatSync(full).isFile()) {
     fail(`refusing to inject: sidebar source member is not a regular file: ${full}`);
   }
+}
+
+// Generate against the snapshot version in the staged tree, not the current
+// release tree. The include fragments travel with alpha's pages in the copy.
+try {
+  importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'));
+} catch (error) {
+  fail(`framework documentation bundle: ${error.message}`);
 }
 
 // ── 4. Land the three destinations, replacing whatever was there before ────
