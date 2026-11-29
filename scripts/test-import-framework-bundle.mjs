@@ -48,11 +48,24 @@ function bundle({ frameworkVersion = version, formatVersion = 1,
 }
 
 function run(name, inputVersion, args = [inputVersion, path.join(root, `out-${name}`)]) {
-  const base = pathToFileURL(path.join(repos, name)).href;
-  const result = spawnSync(process.execPath, [script, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, FRAMEWORK_BUNDLE_RELEASE_REPO: base, FRAMEWORK_BUNDLE_SNAPSHOT_REPO: base },
-  });
+  return runNode(name, [script, ...args]);
+}
+
+function runInjected(name, repo, strict) {
+  const entry = `
+    import { importFrameworkBundle } from ${JSON.stringify(pathToFileURL(script).href)};
+    const state = importFrameworkBundle(process.argv[1], process.argv[2], { injectedSnapshot: true });
+    console.log('bundle-state=' + state);
+  `;
+  return runNode(repo, ['--input-type=module', '-e', entry, version, path.join(root, `out-${name}`)], strict);
+}
+
+function runNode(repo, args, strict) {
+  const base = pathToFileURL(path.join(repos, repo)).href;
+  const env = { ...process.env, FRAMEWORK_BUNDLE_RELEASE_REPO: base, FRAMEWORK_BUNDLE_SNAPSHOT_REPO: base };
+  delete env.FRAMEWORK_BUNDLE_STRICT;
+  if (strict !== undefined) env.FRAMEWORK_BUNDLE_STRICT = strict;
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', env });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -160,6 +173,108 @@ for (const inputVersion of [version, '7.1.0', '7.10.0', '8.0.0']) {
 test('fails a missing download instead of writing a placeholder', () => {
   rejected(run('missing', '7.0.0'), 'missing', /download.*(curl|couldn.t open)/i);
 });
+
+for (const [name, entries, cause] of [
+  ['missing', null, /curl download .* failed/],
+  ['no-bundle', { 'META-INF/MANIFEST.MF': 'Manifest-Version: 1.0\n' }, /JAR has no META-INF\/ultitools-docs\/ bundle/],
+  ['index-v2', bundle({ formatVersion: 2 }), /index\.json: unsupported formatVersion 2/],
+  ['malformed', { ...bundle(), [`${prefix}${migrationPath}`]: '{' }, /migration\/migrations\.json:/],
+]) {
+  test(`snapshot injection warns and writes four bilingual placeholders for ${name}`, () => {
+    const fixture = `injected-${name}`;
+    if (entries) serve(fixture, jar(fixture, entries), version);
+    const result = runInjected(fixture, fixture);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stderr, /^::warning::.*7\.1\.0-SNAPSHOT.*temporarily unavailable/im);
+    assert.match(result.stderr, /^=== WARNING: SNAPSHOT FRAMEWORK BUNDLE PLACEHOLDERS ===\n/m);
+    assert.match(result.stderr, cause);
+    assert.match(result.stdout, /^bundle-state=placeholder$/m);
+    for (const type of ['errors', 'migration']) {
+      assert.match(generated(fixture, `${type}.en`), /temporarily unavailable for this pre-release/);
+      assert.match(generated(fixture, `${type}.zh`), /此预发行版本.*暂不可用/);
+    }
+  });
+}
+
+for (const [index, strict] of ['1', 'true', 'TRUE', ' 1 ', '\t TrUe \n'].entries()) {
+  test(`snapshot injection is strict for FRAMEWORK_BUNDLE_STRICT=${JSON.stringify(strict)}`, () => {
+    const name = `strict-missing-${index}`;
+    const result = runInjected(name, 'injected-missing', strict);
+    assert.equal(result.code, 1, result.stderr);
+    assert.match(result.stderr, /curl download .* failed/);
+    assert.doesNotMatch(result.stderr, /::warning::/);
+    assert.ok(!existsSync(path.join(root, `out-${name}`)));
+  });
+}
+
+for (const [index, strict] of ['', ' \t ', '0', ' 0 ', 'false', ' FaLsE '].entries()) {
+  test(`snapshot injection is lenient for FRAMEWORK_BUNDLE_STRICT=${JSON.stringify(strict)}`, () => {
+    const name = `lenient-missing-${index}`;
+    const result = runInjected(name, 'injected-missing', strict);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(generated(name, 'errors.en'), /temporarily unavailable for this pre-release/);
+  });
+}
+
+test('snapshot injection rejects an unknown strict flag even with a valid bundle available', () => {
+  const name = 'invalid-strict-flag';
+  serve(name, jar(name, bundle()), version);
+  const result = runInjected(name, name, 'yes');
+  assert.equal(result.code, 1, result.stderr);
+  assert.match(result.stderr, /FRAMEWORK_BUNDLE_STRICT must be 1\/true or 0\/false/);
+  assert.doesNotMatch(result.stderr, /::warning::/);
+  assert.ok(!existsSync(path.join(root, `out-${name}`)));
+});
+
+test('snapshot injection writes real reference fragments when the bundle is available', () => {
+  const name = 'injected-valid';
+  serve(name, jar(name, bundle()), version);
+  const result = runInjected(name, name);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.match(result.stdout, /^bundle-state=real$/m);
+  for (const locale of ['en', 'zh']) {
+    assert.match(generated(name, `errors.${locale}`), /ULTI-9999: Fixture error/);
+    assert.match(generated(name, `migration.${locale}`), /example\.Old.*removed.*Use New/);
+  }
+});
+
+test('snapshot injection still fails if it cannot write the output fragments', () => {
+  const name = 'injected-write-failure';
+  serve(name, jar(name, bundle()), version);
+  writeFileSync(path.join(root, `out-${name}`), 'not a directory');
+  const result = runInjected(name, name);
+  assert.equal(result.code, 1, result.stderr);
+  assert.match(result.stderr, /ENOTDIR/);
+  assert.doesNotMatch(result.stderr, /::warning::/);
+});
+
+const alphaSha = 'a'.repeat(40);
+const frameworkSha = 'b'.repeat(40);
+const deployed = { commit: alphaSha, frameworkCommit: frameworkSha, frameworkBundle: 'real' };
+for (const [name, body, force, trigger] of [
+  ['unchanged real bundle', deployed, '', false],
+  ['unchanged placeholders', { ...deployed, frameworkBundle: 'placeholder' }, '', true],
+  ['legacy status without bundle state', { ...deployed, frameworkBundle: undefined }, '', true],
+  ['unrecognized bundle state', { ...deployed, frameworkBundle: 'unknown' }, '', true],
+  ['changed alpha commit', { ...deployed, commit: 'c'.repeat(40) }, '', true],
+  ['changed framework commit', { ...deployed, frameworkCommit: 'd'.repeat(40) }, '', true],
+  ['missing framework commit', { ...deployed, frameworkCommit: undefined }, '', true],
+  ['missing status', '', '', true],
+  ['malformed status', `${JSON.stringify(deployed)}\ninvalid`, '', true],
+  ['manual force with an unchanged real bundle', deployed, 'true', true],
+]) {
+  test(`nightly rebuild decision: ${name}`, () => {
+    const decide = fileURLToPath(new URL('./decide-snapshot-rebuild.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, [decide], {
+      encoding: 'utf8',
+      input: typeof body === 'string' ? body : JSON.stringify(body),
+      env: { ...process.env, ALPHA_SHA: alphaSha, FRAMEWORK_SHA: frameworkSha, FORCE_INPUT: force },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, `trigger=${trigger}\n`);
+  });
+}
 
 test('fails an unsupported bundle index format', () => {
   serve('index-v2', jar('index-v2', bundle({ formatVersion: 2 })), version);
