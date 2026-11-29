@@ -2,7 +2,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && vitepress dev",
-    "build": "node scripts/generate-api-version.mjs && node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && vitepress build && node scripts/generate-redirects.mjs",
+    "build": "node scripts/generate-api-version.mjs && node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && vitepress build && node scripts/generate-llms-per-version.mjs && node scripts/generate-redirects.mjs",
     "build:with-alpha": "node scripts/inject-alpha.mjs && npm run build",
     "clean:snapshot": "rm -rf docs/archive/v*-SNAPSHOT examples-snapshot .vitepress/config/.snapshot-source .vitepress/config/sidebar-snapshot.generated.mjs docs/public/snapshot-status.json",
     "preview": "vitepress preview",
@@ -20,7 +20,8 @@
     "sass": "^1.108.2",
     "typescript": "7.0.2",
     "vitepress": "^2.0.0-alpha.21",
-    "vitepress-plugin-group-icons": "^1.8.1"
+    "vitepress-plugin-group-icons": "^1.8.1",
+    "vitepress-plugin-llms": "1.15.0"
   },
   "dependencies": {
     "typewriter-effect": "^3.3.0",

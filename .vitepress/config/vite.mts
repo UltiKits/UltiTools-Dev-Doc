@@ -1,6 +1,7 @@
 import {UserConfig} from "vitepress";
 import {GitChangelog, GitChangelogMarkdownSection} from "@nolebase/vitepress-plugin-git-changelog/vite";
 import {groupIconVitePlugin} from "vitepress-plugin-group-icons";
+import llmstxt from "vitepress-plugin-llms";
 import {archiveLocaleSearchPlugin} from "./archive-locale-search.mjs";
 
 const viteConfig: UserConfig = {
@@ -12,6 +13,12 @@ const viteConfig: UserConfig = {
             GitChangelogMarkdownSection(),
             groupIconVitePlugin(),
             archiveLocaleSearchPlugin(),
+            llmstxt({
+                generateLLMsTxt: false,
+                generateLLMsFullTxt: false,
+                excludeIndexPage: false,
+                injectLLMHint: false,
+            }),
         ],
         css: {
             preprocessorOptions: {
