@@ -198,6 +198,16 @@ const sidebarGuideZH: SidebarItemExt[] = [
             }
         ]
     },
+    {
+        base: '/guide/',
+        text: '参考',
+        items: [
+            {
+                text: '错误码',
+                link: 'reference/errors'
+            }
+        ]
+    },
     // D-30：这一条只加进 latest 常量（sidebarGuideEN/ZH），不进任何版本化常量
     // （_v624/_v620/_v610）。@viteplus/versions 会把 sidebar link 重写成带版本
     // 前缀的形式（如 /v6.2.4/api/），而 Function 代理的作用域只有 /api/，归档

@@ -89,6 +89,8 @@ cleanup() {
 trap cleanup EXIT
 
 git archive "$ref" docs/src examples/src | tar -x -C "$src"
+# Inline build-time includes from this release before freezing its pages.
+node scripts/import-framework-bundle.mjs "$want" "$src/docs/src" --freeze
 cut_started=1
 mkdir -p "$dest"
 for part in guide zh api index.md; do
