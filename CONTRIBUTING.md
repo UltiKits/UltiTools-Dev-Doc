@@ -48,6 +48,8 @@
 - 新增指向未发布 API 的 `<<< @/../examples/...` 引用。`examples/` 编译的是 Maven Central 上的正式版，这类引用在 `alpha` 上就会让 `examples-ci.yml` 变红。
 - 改动 `versionsConfig.current` 或 `examples/pom.xml` 的 `<ultitools.version>`。这两个值与 Maven Central 的最新正式版构成三元等式，由 `scripts/check-version-consistency.sh` 守着，只在发版归档时一起推进。
 
+正式站构建使用 `master` 的脚本和依赖锁文件，将 `alpha` 的页面注入为 SNAPSHOT 文档。若 `alpha` 上的页面需要新的构建脚本或 npm 依赖，先将这些构建改动合入 `master`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
+
 ## Framework release preparation (as of v6.3.0)
 
 本节有意只用英文撰写（English-first），与框架仓库发布脚本的英文说明保持一致；其余各节仍为中文。

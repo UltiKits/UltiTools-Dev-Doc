@@ -524,6 +524,35 @@ jobs:
           bash scripts/verify-sw.sh
           node scripts/check-pwa-artifacts.mjs
 
+  alpha-on-master-toolchain:
+    name: Alpha builds on master's toolchain
+    if: github.event_name == 'pull_request' && github.base_ref == 'alpha'
+    runs-on: ubuntu-latest
+    # 正式站用 master 的脚本和锁文件注入 alpha 内容。这里用 PR 的 head 代替
+    # alpha 分支，检查候选页面是否依赖尚未合入 master 的构建工具。
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v7
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+
+      - name: Set up Node from .node-version
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies with npm ci
+        run: npm ci
+
+      - name: Build master with the alpha PR content injected
+        env:
+          ALPHA_REPO: ${{ github.repository }}
+          ALPHA_REF: refs/pull/${{ github.event.pull_request.number }}/head
+          FRAMEWORK_BUNDLE_STRICT: '1'
+        run: npm run build:with-alpha
+
   pages-build-command:
     name: Pages build command exists on both branches
     runs-on: ubuntu-latest
