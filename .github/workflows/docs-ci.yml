@@ -63,6 +63,9 @@ jobs:
       - name: Test Markdown bundle grouping and rendering
         run: node --test scripts/test-llms-per-version.mjs
 
+      - name: Test framework JAR documentation import
+        run: node --test scripts/test-import-framework-bundle.mjs
+
       - name: Build site with dead-link checking
         run: npm run build
 
