@@ -48,13 +48,15 @@ Lookup order is:
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
 5. No converter: selected configuration type check refuses module load.
 
-Full inherited generic types are checked before any selected config file is read or created. For example an unsupported recipe value produces a diagnostic with this structure (names reflect the affected module):
+The framework checks full inherited generic types before it reads or creates any selected config file. As of v7.1.0, a missing converter diagnostic identifies the field, suggests a fix and points to a page in the API JAR. For example:
 
 ```text
-Module UltiRecipe, file config/recipes.yml, key "recipes": no config converter for ...RecipeDefinition (declared as java.util.Map<java.lang.String, ...RecipeDefinition>). Register one with @ConfigConverterFor(RecipeDefinition.class) in the module's scan packages, or declare the value type as Map<String, Object>.
+[ULTI-5007] What happened: Module 'RecipeExample', file 'config/recipes.yml', key 'recipes' (example.config.Recipes#recipes): no config converter for example.config.RecipeDefinition (declared as Map<String, RecipeDefinition>)
+How to fix: Register a converter for the missing type with @ConfigConverterFor in the module's scan packages, or use a supported plain-data field type.
+Where to read: META-INF/ultitools-docs/errors/ULTI-5007.md in the UltiTools-API JAR
 ```
 
-The actual message names the complete type. A whole-field conversion failure uses the initially declared default; invalid elements of typed collections or maps are skipped. A binding warning can read `File <file>, key '<key>', declared as <type>: found <kind> <value> (reason: <reason>); skipped or using the declared default`. The reason is omitted when unavailable; on a secret-shaped value, both the value and reason are shown as `<redacted>`. Unsupported runtime objects refuse a save before the file changes. As of v7.0.0, the world key in a Paper-serialized location is `world_key`; see [Saved locations](/guide/essentials/config-file#saved-locations).
+A whole-field conversion failure uses the initially declared default; invalid elements of typed collections or maps are skipped. The first line of a binding warning can read `[ULTI-5024] What happened: File '<file>', key '<key>', declared as <type>: found <kind> <value> (reason: <reason>); skipped or using the declared default`. The reason is omitted when unavailable; on a secret-shaped value, both the value and reason are shown as `<redacted>`. Unsupported runtime objects refuse a save before the file changes. As of v7.0.0, the world key in a Paper-serialized location is `world_key`; see [Saved locations](/guide/essentials/config-file#saved-locations).
 
 ## Converter example
 

@@ -48,13 +48,15 @@ fromPlain(toPlain(fromPlain(q))) equals fromPlain(q)
 4. 有登记别名的 Bukkit `ConfigurationSerializable` 后备转换。
 5. 无转换器：选中配置类型检查拒绝模块加载。
 
-完整继承泛型在读取或创建任何选中配置文件前检查。配方值不支持时诊断结构如下（名称来自相关模块）：
+在读取或创建选中的配置文件前，框架会检查字段完整的继承泛型类型。自 v7.1.0 起，缺少转换器的诊断会指出字段、说明修复方法，并给出 API JAR 中的说明文件。例如：
 
 ```text
-Module UltiRecipe, file config/recipes.yml, key "recipes": no config converter for ...RecipeDefinition (declared as java.util.Map<java.lang.String, ...RecipeDefinition>). Register one with @ConfigConverterFor(RecipeDefinition.class) in the module's scan packages, or declare the value type as Map<String, Object>.
+[ULTI-5007] What happened: Module 'RecipeExample', file 'config/recipes.yml', key 'recipes' (example.config.Recipes#recipes): no config converter for example.config.RecipeDefinition (declared as Map<String, RecipeDefinition>)
+How to fix: Register a converter for the missing type with @ConfigConverterFor in the module's scan packages, or use a supported plain-data field type.
+Where to read: META-INF/ultitools-docs/errors/ULTI-5007.md in the UltiTools-API JAR
 ```
 
-实际消息列出完整类型。整个字段转换失败时使用最初声明的默认值；类型化集合或映射中的无效项跳过。绑定警告示例是 `File <file>, key '<key>', declared as <type>: found <kind> <value> (reason: <reason>); skipped or using the declared default`。有转换原因才输出括号部分；检测到疑似秘密的值时，值和原因均显示为 `<redacted>`。保存时遇到不支持的运行时对象，写入会被拒绝，文件不变。自 v7.0.0 起，Paper 序列化位置的世界键是 `world_key`，详见[保存的位置](/zh/guide/essentials/config-file#saved-locations)。
+整个字段转换失败时使用最初声明的默认值；类型化集合或映射中的无效项跳过。绑定警告的首行示例： `[ULTI-5024] What happened: File '<file>', key '<key>', declared as <type>: found <kind> <value> (reason: <reason>); skipped or using the declared default`。有转换原因才输出括号部分；检测到疑似秘密的值时，值和原因均显示为 `<redacted>`。保存时遇到不支持的运行时对象，写入会被拒绝，文件不变。自 v7.0.0 起，Paper 序列化位置的世界键是 `world_key`，详见[保存的位置](/zh/guide/essentials/config-file#saved-locations)。
 
 ## 转换器示例
 
