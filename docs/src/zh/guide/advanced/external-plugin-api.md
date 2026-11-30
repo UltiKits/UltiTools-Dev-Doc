@@ -61,13 +61,15 @@ dependencies:
 
 UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛出 `Exception` 时，API 将它包装成 `IllegalStateException`，消息为 `Failed to connect plugin <name> to UltiTools`，请检查异常原因。从登记过程中抛出的 `Error`（例如 `NoClassDefFoundError`）不会被 `connect` 包装。登记过程失败后，框架撤销已尝试登记的资源（包括只完成一部分的失败阶段），再释放容器与数据作用域。重试前检查附带的清理异常；插件代码自身的副作用不会被回滚。只在连接调用之外用 `isConnected` 查询状态，不要在 Bean 初始化器中把它当作就绪信号。
 
+自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突也会在组件扫描前终止连接，不打开存储，不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
+
 ## 组件扫描
 
 默认扫描以 `main` 所在的包为起点，包含它的子包，不从 JAR 根目录开始，也不包括同级包。如果 `main` 位于默认包中，UltiTools 会跳过组件扫描。移走示例主类时，将示例组件放在新主类所在的包或子包内。`@Table` 使用独立扫描，搜索插件自己的 JAR，不限于这个组件包。
 
 | 组件 | 登记方式 |
 |---|---|
-| `@Service` | 创建受管 Bean。可用构造器注入或 `@Autowired`，也可按 `JavaPlugin` 或具体主类类型注入插件实例。 |
+| `@Service` | 支持构造器注入和 `@Autowired` 字段注入。自 v7.1.0 起，注入 `Plugin` 或运行类到 `PluginBase` 之间的任一类均得到插件本身，见[插件实例的注入类型](#plugin-injection)。 |
 | `@CmdExecutor` | 除非设置 `manualRegister = true`，否则会把带注解的 `BaseCommandExecutor` Bean 编译成 Brigadier 命令树。框架也会发现受管的 `BrigadierCommand` Bean。 |
 | `@EventListener` | 自动注册实现 Bukkit `Listener` 的 Bean，除非设置 `manualRegister = true`。处理方法使用 Bukkit 的 `@EventHandler`。 |
 | `@Scheduled` | 受管 Bean 上的定时方法由框架调度器执行，断开时取消。使用字面量 `delay` 和 `period`；异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
@@ -77,6 +79,30 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetingService.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/JoinListener.java
+
+## 插件实例的注入类型 {#plugin-injection}
+
+自 v7.1.0 起，下表适用于调用 `UltiToolsAPI.connect(this)` 的外部插件。模块的行为不变：在 `UltiToolsPlugin` 模块中注入 Bukkit 的 `Plugin`，得到的仍是 UltiTools。
+
+| 构造器参数或字段的类型 | 注入结果 |
+|---|---|
+| `Plugin`、`PluginBase` | 调用 `connect` 的插件实例。v7.0.0 通常返回 UltiTools。 |
+| `JavaPlugin`、插件主类、实际运行类 | 同一个插件实例。原来注入 `JavaPlugin` 或主类的代码不需要改。 |
+| 插件主类与 `JavaPlugin` 之间自定义的基类 | 同一个插件实例。v7.0.0 不能注入未绑定的中间基类。 |
+| `CommandExecutor`、`TabExecutor`、`TabCompleter`、`LifecycleEventOwner`、`Namespaced` | 这些接口不绑定到插件实例。优先注入实现该接口的本地组件；没有时注入 UltiTools。 |
+
+最后一行是[已知限制（#1129）](https://github.com/UltiKits/UltiTools-Reborn/issues/1129)。需要自己的命令处理器时，让一个组件实现所需接口；需要插件本身时，注入 `Plugin` 或主类。若要取得 UltiTools，请显式调用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
+
+### 从 v7.0.0 升级
+
+检查使用注入的 `Plugin` 或 `PluginBase` 的代码。用它注册的任务和监听器现在归你的插件。`new NamespacedKey(plugin, key)` 使用你的插件名作为命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用你自己的插件数据目录。
+
+如果 v7.0.0 把数据写到了 UltiTools 名下，升级不会删除或自动迁移旧数据，启动时也没有迁移提示：
+
+- 先读新命名空间的键，仅当它不存在时才读 `ultitools:<key>`。找到旧值后，把它写入新键并保存持有该数据的对象。
+- 停服并备份。只把你自己的文件从 `plugins/UltiTools/` 移到你的数据目录，只把 `plugins/UltiTools/config.yml` 中属于你的设置复制到你的配置文件。不要移动整个目录或替换 UltiTools 的配置文件。
+
+完整步骤和持久数据的 Java 迁移示例见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
 
 ## 命令注册
 
@@ -112,6 +138,10 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 可在受管服务的方法上使用 `@Transactional`，通过注入的 Bean 调用，不要自行 `new` 服务。框架为外部插件的数据作用域接入事务管理器，适用与模块相同的[代理和事务规则](/zh/guide/advanced/transactions)。
 
+自 v7.1.0 起，外部插件在扫描组件前就已具备数据作用域和切面。即使某个服务因为 `@Configuration` 类注入它而在扫描时就被创建，通过它调用方法时，`@Transactional` 也能按规则回滚，`@ExceptionCatch` 也能返回配置的兜底值。v7.0.0 会忽略这些早期实例上的两个注解。
+
+如果这类服务有需要拦截的方法，但服务类是 `final`、`sealed` 或只有私有构造器，`connect` 会失败。让类可以被继承、目标方法可以被覆写，并提供至少一个非私有构造器；如果不需要拦截，就移除相应注解。Kotlin 类和 Lombok `@Value` 类默认都是 `final`。
+
 ## 数据与配置文件位置
 
 服主为全服选择[存储后端](/zh/guide/essentials/data-storage#entity-registration)，外部插件不能通过 UltiTools 另选后端。插件的本地文件放在自己的数据文件夹 `plugins/<插件名>/` 下，不放进 UltiTools 的模块目录。
@@ -131,6 +161,10 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。v7.0.0 不从解压的类目录启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
 
 有随包消息目录时，注入的 `Messages` 绑定到插件名规范化后的命名空间。例如，`MyExternalPlugin` 中的 `messages.key("greet.welcome")` 得到 `myexternalplugin:greet.welcome`。命名空间被 UltiTools、已加载模块或另一个外部消息目录占用时，框架拒绝连接；后到的模块也不能接管已有的外部消息目录。没有合规的随包语言文件时，不为插件加载目录或创建消息文件夹，Bean 继承框架的 `Messages` 实例，但其命名空间不作保证。要渲染框架消息，应使用显式键，例如 `MessageKey.of("ultitools", "ul.help")`。
+
+自 v7.1.0 起，命名空间冲突不会触发组件扫描或创建插件数据目录。查看 Paper 控制台中插件启用失败条目的 `Caused by`。例如，插件与已加载模块同名时，原因如下：
+
+`[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 
 在插件自己的重载命令中调用 `UltiToolsAPI.reloadMessages(this)` 可重读随包文件与覆盖文件。任何线程均可调用，但它会在文本引擎锁内同步读文件。请在 `connect` 成功返回后调用，不要放在 Bean 初始化中。未连接、正在登记或已断开时会抛出 `IllegalStateException`，消息为 `Plugin <name> is not connected to UltiTools`。没有随包消息目录的已连接插件调用此方法不会执行任何操作。无效的覆盖文件会被忽略，控制台记录警告，查找可回退到随包文本。`/ul reload` 不刷新外部插件的消息目录。
 
