@@ -70,11 +70,31 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.6.1</version>
+        <configuration>
+          <failIfNoTests>true</failIfNoTests>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 ```
 
-Before the 7.1.0 release, both previews come from Central’s snapshot repository. Declare Paper API yourself: it is not transitive from the kit. In Gradle put the same Paper API coordinate on both `compileOnly` and `testImplementation`. In Maven declare the kit before any direct MockBukkit dependency so its registry mapping takes precedence, or remove the direct dependency. Without Paper, a test taking a `ServerMock` parameter may fail to compile, or Jupiter may report `NoClassDefFoundError: org/bukkit/Server` during discovery before the extension can report `ULTI-TEST-INPROC-018`. The dependency fix is the same.
+Merge these entries into your existing POM. Pin the compiler and Surefire versions rather than relying on Maven defaults: older Surefire versions, such as 2.12.4, do not run Jupiter tests. With `failIfNoTests`, the build fails if no tests run.
 
-The [CLI templates](./ultikits-cli#scaffold-tests) for the 7.1 line generate tests for both project kinds. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/89376f270/examples/demo-module).
+Before the 7.1.0 release, both previews come from Central’s snapshot repository. Once 7.1.0 is released, set each version property to its published release and remove the `central-snapshots` repository. Declare Paper API yourself: it is not transitive from the kit. In Gradle put the same Paper API coordinate on both `compileOnly` and `testImplementation`. In Maven declare the kit before any direct MockBukkit dependency so its registry mapping takes precedence, or remove the direct dependency. Without Paper, a test taking a `ServerMock` parameter may fail to compile, or Jupiter may report `NoClassDefFoundError: org/bukkit/Server` during discovery before the extension can report `ULTI-TEST-INPROC-018`. The dependency fix is the same.
+
+Use a CLI version later than 3.0.0 that includes the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/89376f270/examples/demo-module).
 
 ## In-process module tests
 
@@ -120,7 +140,68 @@ Do not register modules during the test or dispatch commands from module startup
 
 ## In-process external plugin tests
 
-Keep the plugin’s ordinary non-final `JavaPlugin` entry class with a public no-argument constructor. Put the test in the same package as the entry class, in the test source tree. Place a matching `plugin.yml` with `depend: [UltiTools]` beside the compiled classes, or use `paper-plugin.yml` with a required UltiTools server dependency, `load: BEFORE` and classpath access. The kit enables UltiTools, then the listed modules, then the external plugins. Your plugin calls `UltiToolsAPI.connect(this)` in `onEnable()` and `UltiToolsAPI.disconnect(this)` in `onDisable()`.
+Keep the plugin’s ordinary non-final `JavaPlugin` entry class with a public no-argument constructor. Put the test in the test source tree. This example uses the entry class's package to access package-private members; the kit does not require this. Place a matching `plugin.yml` with `depend: [UltiTools]` beside the compiled classes, or use `paper-plugin.yml` with a required UltiTools server dependency, `load: BEFORE` and classpath access. Gradle's default layout puts resources in a separate directory. Configure the build to put the descriptor and `messages/` in the same output directory as the compiled classes. The kit enables UltiTools, then the listed modules, then the external plugins. Your plugin calls `UltiToolsAPI.connect(this)` in `onEnable()` and `UltiToolsAPI.disconnect(this)` in `onDisable()`.
+
+The kit does not expose the external plugin's beans. Here the service gives the plugin a reference to itself during construction; the test reads it after enable. The test also needs a command that handles `/welcomeguide hello` and replies with `Hello from WelcomePlugin!`.
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.api.UltiToolsAPI;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public class WelcomePlugin extends JavaPlugin {
+    private WelcomeService welcomeService;
+
+    public WelcomePlugin() {}
+
+    @Override
+    public void onEnable() {
+        UltiToolsAPI.connect(this);
+    }
+
+    @Override
+    public void onDisable() {
+        UltiToolsAPI.disconnect(this);
+    }
+
+    void setWelcomeService(WelcomeService welcomeService) {
+        this.welcomeService = welcomeService;
+    }
+
+    WelcomeService welcomeService() {
+        return welcomeService;
+    }
+}
+```
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.text.Messages;
+import org.bukkit.plugin.java.JavaPlugin;
+
+@Service
+public class WelcomeService {
+    final JavaPlugin owner;
+    final WelcomePlugin main;
+
+    @Autowired
+    Messages messages;
+
+    // ...
+
+    public WelcomeService(JavaPlugin owner, WelcomePlugin main) {
+        this.owner = owner;
+        this.main = main;
+        main.setWelcomeService(this);
+    }
+
+    // ...
+}
+```
 
 ```java
 package example.guide.welcome;
@@ -167,7 +248,9 @@ The connection assertion checks the plugin instance; dispatching its own command
 
 ## Messages and scheduled work
 
-`MessageAssertions` compares the next captured chat component, including styles, with the expected message rendered for the same player, locale and arguments. It checks the result, not which key the sender used. A module test can inject `Messages`. For an external plugin, obtain its `Messages` from a scanned component and pass it to `MessageAssertions.forExternalPlugin`. If catalogue fallback still renders the bare namespaced key, `ULTI-TEST-INPROC-014` fails the assertion without consuming the inbox entry.
+`MessageAssertions` compares the next captured chat component, including styles, with the expected message rendered for the same player, locale and arguments. It checks the result, not which key the sender used. A test listing one module can inject `Messages`. With several modules, each supplies its own `Messages` and a test field of that type fails with `ULTI-TEST-INPROC-006`. Inject a concrete service from the target module instead and read its `Messages`. For an external plugin, inject `Messages` into a scanned service and expose that service through the plugin, as `WelcomeService` does above. After enable, pass its `Messages` to `MessageAssertions.forExternalPlugin`. If catalogue fallback still renders the bare namespaced key, `ULTI-TEST-INPROC-014` fails the assertion without consuming the inbox entry.
+
+The module test injects `Messages`, clears the player's earlier messages and runs `demowelcome greet` before this assertion. `assertMessage` checks only the next message.
 
 ```java
 // ...
@@ -178,9 +261,23 @@ The connection assertion checks the plugin instance; dispatching its own command
 
 ```java
 // ...
+        var plugin = (WelcomePlugin) server.getPluginManager().getPlugin("WelcomePlugin");
+        assertExternalPluginConnected(plugin);
+        var messages = plugin.welcomeService().messages;
+        var key = messages.key("welcome.greeting");
+        var player = server.addPlayer();
+        player.setLocale(Locale.ENGLISH);
+
+        assertEquals(Component.text("Welcome from the bundled catalogue!", NamedTextColor.GREEN),
+                messages.render(key, Locale.ENGLISH));
+        assertTrue(player.performCommand("welcomeguide greet"));
         MessageAssertions.forExternalPlugin(plugin, messages).assertMessage(player, key);
 // ...
 ```
+
+The external plugin's `/welcomeguide greet` subcommand sends `welcome.greeting` from its `messages/en.yml` catalogue.
+
+In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. Its `markReady` method has `@Scheduled(delay = 2)` and increments the count returned by `runs()`. This is the only test method in its class.
 
 ```java
 // ...
@@ -236,7 +333,7 @@ class GreetingReplacementTest {
 
 Declare a static `@ConfigureTestBeans` callback on the annotated test class. It runs once before normal module injection. Use `BeanOverrides` only in the callback; nested tests share the existing setup. The stand-in belongs to the test: no injection, proxying, lifecycle calls, command registration, listeners or scheduled tasks are applied to it. Other modules keep their own bindings. The hook selects a listed module, not an external plugin or a real server.
 
-Replace one uniquely matching component or bean factory. If the original implements several types, replacing one type also displaces the original for the others; do not rely on bindings that the replacement does not implement. The key is a raw `Class`: two beans differing only in generic arguments cannot be selected separately. Errors `ULTI-TEST-INPROC-019` through `022` distinguish missing or ambiguous definitions, duplicate requests, invalid stand-ins and unlisted modules.
+Replace one uniquely matching component or bean factory. Types already bound by the framework or configuration, such as config entities and `UiService`, cannot be replaced. Use `@ConfigOverride` for config entities. If the original implements several types, replacing one type also displaces the original for the others; do not rely on bindings that the replacement does not implement. The key is a raw `Class`: two beans differing only in generic arguments cannot be selected separately. Errors `ULTI-TEST-INPROC-019` through `022` distinguish missing or ambiguous definitions, duplicate requests, invalid stand-ins and unlisted modules.
 
 ## Module configuration overrides
 
@@ -272,7 +369,7 @@ class WelcomeConfigTest {
 }
 ```
 
-`file` selects an existing key in bundled YAML; `entity` selects a declared `@ConfigEntry`, including a default supplied only by a Java field. The latter checks the field type and writes to the path in `@ConfigEntity`, not a different path chosen during manual registration. Supply one YAML flow value. An unquoted comma can separate values, and braces can denote a map. To keep the comma as text, include the YAML quotes inside the Java string, as in `"'Hello, friend'"` above.
+`file` selects an existing key in bundled YAML; `entity` selects a declared `@ConfigEntry`, including a default supplied only by a Java field. The latter checks the field type and writes to the path in `@ConfigEntity`, not a different path chosen during manual registration. Supply one YAML flow value. An unquoted comma can separate values, and braces can denote a map. To keep the comma as text, include the YAML quotes inside the Java string, as in `"'Hello, friend'"` above. Also quote strings that look like numbers or booleans, or contain `[`, `]`, `#`, or a colon followed by a space. For example, `"'Use #1'"` preserves the hash and `"'true'"` reads as a string.
 
 The kit stages new YAML for the listed module before loading it, so startup conditions see the override. It does not overwrite bundled defaults, existing configuration files, external plugin configuration or real-server settings, and does not change the earlier bootstrap hook. Reading bundled defaults can clean up matching stale temporary files and eligible framework backups beside the resource; keep independent copies outside the compiled resource directory. Errors `ULTI-TEST-INPROC-015` to `017` cover the key or target, the value, and file preparation respectively.
 
@@ -290,11 +387,11 @@ The kit stages new YAML for the listed module before loading it, so startup cond
 // ...
 ```
 
-A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. There is no need to pass a module entity explicitly just because it was loaded from a class directory. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
+A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. A packaged module is scanned for `@Table` entities across the entire JAR. In v7.0.0 the framework does not scan a class directory for entities. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages, selected by `scanBasePackages` or other scan settings. The default is the main class's package and subpackages. Accessing an entity outside those packages in-process fails with `ULTI-3010` even if it works from the JAR. Move the entity into a scanned package or list it in `@UltiToolsModule(additionalEntities = {MyEntity.class})`. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
 
 ## Headless Paper tests
 
-Name integration tests `*IT` and bind Maven Failsafe as follows. `mvn test` compiles them but does not run them; `mvn verify` runs them after the JAR is packaged. The kit uses the resolved framework JAR. For a nonstandard project JAR location set `ultitools.test.moduleJar` to the built file.
+Name integration tests `*IT` and add Maven Failsafe to the same `<plugins>` element. `mvn test` compiles them but does not run them; `mvn verify` runs them after the JAR is packaged. The kit uses the resolved framework JAR. For a nonstandard project JAR location set `ultitools.test.moduleJar` to the built file.
 
 ```xml
       <plugin>
@@ -365,7 +462,7 @@ class WelcomeServerIT {
 
 ### Additional JARs
 
-For either project kind, `alsoInstall` accepts `groupId:artifactId` resolved on the test classpath or a JAR path relative to the project directory. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:
+For either project kind, `alsoInstall` accepts a `groupId:artifactId` coordinate or a JAR path relative to the project directory. To use a coordinate, declare the dependency in `test` or `provided` scope. Exactly one JAR on the test classpath must contain `META-INF/maven/<groupId>/<artifactId>/pom.properties` for that coordinate. Otherwise, use a path. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:
 
 ```java
 package org.example.welcome;
@@ -422,6 +519,6 @@ Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fi
 
 ## Skipped tests and diagnostics
 
-An unsupported MockBukkit operation that reaches Jupiter aborts the test. If every test in the class aborts this way the kit prints a notice. If framework command code catches and logs the unsupported operation, it is counted in a notice, not as an aborted test. Set `-Dultitools.test.failOnSkip=true` to fail on either case.
+An unsupported MockBukkit operation that reaches Jupiter aborts the test. If every test in the class aborts this way the kit prints a notice. If framework command code catches and logs the unsupported operation, it is counted in a notice, not as an aborted test. Set `-Dultitools.test.failOnSkip=true` to fail each test aborted by an unsupported operation, and to fail when framework command code logs one before the test ends. Wait for asynchronous commands before returning. The command log check does not cover scheduled task bodies; assert their results.
 
 In-process diagnostics start with `ULTI-TEST-INPROC-`; Paper diagnostics start with `ULTI-TEST-SERVER-`. With the test kit dependency resolved, run the [Maven plugin’s `docs` goal](./maven-plugin#docs-and-migration) and look up the identifier under `target/ultitools-docs/testkit/errors/`. The [project guidance for coding agents](./ai-agents) explains the rest of that directory.

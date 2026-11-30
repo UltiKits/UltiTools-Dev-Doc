@@ -57,7 +57,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-Package `PlayerNote` in the owning module's JAR. During enable, UltiTools [registers the entity in the module's data scope](#entity-registration) by scanning that JAR for `@Table`; this scan does not register the entity as an IoC bean and is independent of `scanBasePackages`. See the [entity scan](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/manager/PluginManager.java#L2208-L2221).
+Package `PlayerNote` in the owning module's JAR. During enable, UltiTools [registers the entity in the module's data scope](#entity-registration) by scanning the entire JAR for `@Table`; this scan does not register the entity as an IoC bean and is independent of `scanBasePackages`. In v7.0.0, class directories are not scanned for entities. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages (the main class's package and subpackages by default). See the [entity scan](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/manager/PluginManager.java#L2208-L2221).
 
 `BaseDataEntity<String>` declares an `@Column("id")` field. On `insert`, a null ID is filled through `setId` with a UUID string before `onCreate()`. In SQL, `id` is the primary key and is written from `getId()`; JSON uses `getId()` to key the entry and name its file. Do not redeclare the `id` field. If you override its accessors, ensure they report the same ID on write and read.
 

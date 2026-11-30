@@ -57,7 +57,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描该 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。参见[实体扫描源码](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/manager/PluginManager.java#L2208-L2221)。
+将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。v7.0.0 不扫描类目录中的实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。参见[实体扫描源码](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/manager/PluginManager.java#L2208-L2221)。
 
 `BaseDataEntity<String>` 自带 `@Column("id")` 字段。`insert` 遇到空 ID 时，在 `onCreate()` 之前用 `setId` 填入 UUID 字符串；SQL 的 `id` 是主键，写入时从 `getId()` 取值，JSON 用 `getId()` 定位记录并命名文件。不要重新声明 `id` 字段；如果覆写其访问器，确保写入和读取使用同一个 ID。
 

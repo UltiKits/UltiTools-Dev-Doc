@@ -171,7 +171,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 测试包要求在 `plugin.yml` 中声明 `depend: [UltiTools]`，或按上文在 `paper-plugin.yml` 中声明必需的服务端依赖（`load: BEFORE` 且允许访问类路径）；不接受 `softdepend`。主类不能是 `final`，须有 public 无参构造函数，并在启用期间完成连接。
 
-从编译后的类目录加载时，UltiTools 读取随包消息，并在入口类所在包及其子包中发现 `@Table` 实体。入口类在无名包时扫描整个类目录。框架不搜索其他类路径根目录。同一输出目录内的实体若在入口包外，`ULTI-3010` 会指出实体和扫描的包：把实体移至入口包或子包，或者显式传给 `UltiToolsAPI.connect(this, MyEntity.class)`。在 Paper 上仍扫描插件自己的整个 JAR。测试包使用的 MockBukkit 类加载器不支持通过 `JavaPlugin.getPlugin(MyPlugin.class)` 查找插件实例。插件服务可以改为通过构造函数注入 `JavaPlugin` 或插件自己的主类类型。完整示例和依赖配置见[模块与插件测试](./testing)。
+自 v7.1.0 起，从编译后的类目录加载插件时，UltiTools 读取随包消息，并在入口类所在包及其子包中发现 `@Table` 实体。入口类在无名包时扫描整个类目录。框架不搜索其他类路径根目录。同一输出目录内的实体若在入口包外，`ULTI-3010` 会指出实体和扫描的包：把实体移至入口包或子包，或者显式传给 `UltiToolsAPI.connect(this, MyEntity.class)`。在 Paper 上仍扫描插件自己的整个 JAR。测试包使用的 MockBukkit 类加载器不支持通过 `JavaPlugin.getPlugin(MyPlugin.class)` 查找插件实例。插件服务可以改为通过构造函数注入 `JavaPlugin` 或插件自己的主类类型。测试示例和依赖配置见[模块与插件测试](./testing)。
 
 不使用测试包，或只测试单个处理方法时，可以直接调用命令处理方法和补全提供方法，也可以通过反射检查注解声明的映射、别名和权限。直接调用会绕过框架分派，不能验证参数绑定或权限检查。
 
