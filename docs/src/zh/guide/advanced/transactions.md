@@ -6,7 +6,7 @@ MySQL、SQLite 和 JSON 都支持 `DataOperator#transaction(...)` 与 `@Transact
 
 下方示例以模块及其已登记的实体为前提。把 `@Table` 类打包到模块自己的 JAR 中，或用 `@UltiToolsModule(additionalEntities = {...})` 声明额外的合格实体。独立 Paper 插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，再用 `UltiToolsAPI.getDataOperator(this, Entity.class)` 获取操作器。框架也扫描该插件自己 JAR 中的 `@Table` 类；额外的合格实体可用 `UltiToolsAPI.connect(this, Entity.class, ...)` 声明。两个入口都不能访问其他模块的数据。
 
-如果请求者的作用域未登记该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`）：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.`
+如果请求者的作用域未登记该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体登记](../essentials/data-storage#entity-registration)中列出的扫描包提示。
 
 ## 基本用法
 

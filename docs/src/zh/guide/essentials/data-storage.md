@@ -206,14 +206,19 @@ public class PlayerNoteStore {
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
 - 如果任一种补充登记方式指定了属于另一个已知插件的实体，登记会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的登记错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
 
-当请求方已有作用域，但请求的实体类不在该作用域内，操作器入口抛出带 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `DataAccessException`。如果没有查到归属模块，`getMessage()` 的原文如下；如果查到了，则是第二种（占位符替换为实际值）：
+当请求方已有作用域，但请求的实体类不在该作用域内，操作器入口抛出带 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `DataAccessException`。`getMessage()` 会根据实体归属和加载方式给出以下消息（占位符替换为实际值）：
 
-```text
-Entity <fully-qualified class name> is not registered to '<requesting plugin>' -- use the owning module's exposed service or the EventBus instead.
-Entity <fully-qualified class name> belongs to module '<owner>', not '<requesting plugin>' -- use <owner>'s exposed service or the EventBus instead.
-```
+- 已知归属模块：`Entity <fully-qualified class name> belongs to module '<owner>', not '<requesting plugin>' -- use <owner>'s exposed service or the EventBus instead.`
+- 未知归属模块，且不符合下列类目录条件：`Entity <fully-qualified class name> is not registered to '<requesting plugin>' -- use the owning module's exposed service or the EventBus instead.`
 
-先确认实体类能加载、带 `@Table`，并随调用方打包或已补充登记。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但不是上面这两种消息；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
+自 v7.1.0 起，如果未登记的 `@Table` 实体没有已知归属模块，与入口类位于同一编译输出目录，但不在任何扫描包或其子包内，则会收到与加载方式对应的提示：
+
+- 模块：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only these scan packages and their subpackages: <scan packages>. A module JAR is scanned in full. Add the class to @UltiToolsModule(additionalEntities = {<simple class name>.class}), keeping existing entries, or move the entity under one of the listed scan packages.`
+- 外部插件（提示不变）：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only <entry package> and its subpackages; this entity is outside that package. Use UltiToolsAPI.connect(plugin, <simple class name>.class) or move the entity under <entry package>.`
+
+模块提示以逗号分隔列出全部扫描包。这次只改了模块的报错文字，没有改变实体发现和登记规则。显式登记和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
+
+先确认实体类能加载、带 `@Table`，并随调用方打包或已补充登记。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但消息与上述情况不同；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
 
 ### 插入
 
