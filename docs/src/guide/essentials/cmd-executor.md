@@ -47,17 +47,21 @@ For a module, a description path can resolve through its message catalogue at re
 
 ### Registration after start-up
 
-Paper has already received the tree shape after the initial commands event. Unregistering the owner hides its tree and blocks execution. A genuinely registered replacement with the same signature can rebind the existing shape. A new root or a replacement with a different signature waits for `/minecraft:reload` or a restart:
+Paper has already received the tree shape after the initial commands event. Unregistering the owner hides its tree and blocks execution. A genuinely registered replacement with the same signature can rebind the existing shape. A new root or a replacement with a different signature waits for `/minecraft:reload` or a restart.
+
+As of v7.1.0, the command declaration diagnostics on this page have three lines: `What happened:` describes the event, `How to fix:` gives the advice for that code, and `Where to read:` points to its documentation in the UltiTools-API JAR. The late-registration warning below is shown in full; subsequent examples show only the first line.
 
 ```text
-Command /<label> from <owner> was registered after start-up; it becomes available after /minecraft:reload or a restart.
+[ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.
+How to fix: Register the command during module startup where possible. To activate a late binding, run /minecraft:reload or restart the server.
+Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-If another UltiTools owner already claims the same root or alias, that binding is rejected without blocking the owner's other commands. If the Paper registrar does not register a requested label, the framework logs a separate warning:
+If another UltiTools owner already claims the same root or alias, the framework logs a `SEVERE` message and rejects only that binding, not the owner's other commands. If the Paper registrar does not register a requested label, the framework logs a `WARNING` instead:
 
 ```text
-Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
-Command label /<label> from <owner> was not registered by Paper (label occupied).
+[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
+[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).
 ```
 
 `/minecraft:reload` reloads data packs and fires another commands event. `/ul reload` does not recreate executors, rebind trees, or apply changes to conditional command registration; those changes require a restart. The framework does not trigger a data-pack reload automatically. Installing or updating a module JAR still requires a restart: Paper retains argument-type instances, including those holding a custom parser. Bukkit's plugin `/reload` and hot reload are not supported.
@@ -66,10 +70,10 @@ Command label /<label> from <owner> was not registered by Paper (label occupied)
 
 Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent. A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
 
-A compilation failure rolls back the failing module or external connection, not other owners' commands. The format diagnostic is logged at SEVERE; examples of reasons are `competing parameter with <method>`, `duplicate path with <method>` and `greedy parameter must be last`:
+A compilation failure rolls back the failing module or external plugin connection without affecting other owners’ commands. The framework logs the registration failure at `SEVERE`. The code depends on the cause; an uncoded failure uses the generic `ULTI-4000`. See `How to fix:` for the advice. Reasons in the detail include `competing parameter '<name>' with '<sibling>' in <method>`, `duplicate path with <method>`, and `greedy parameter must be last: <part>`.
 
 ```text
-Cannot load module <module>: executor <class>: <class>#<method> [<format>]: <reason>. Change @CmdMapping formats to use distinct literal prefixes, one parameter name/type per position, terminal <name...> arrays, and registered custom type parsers.
+[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>
 ```
 
 ### Migrating from 6.x {#migrating-from-6-x}
@@ -128,7 +132,7 @@ Brigadier supplies literal suggestions. For an argument node, the framework merg
 
 ## Access and feedback
 
-Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation, starting with `Refused to register command class due to ambiguous @CmdTarget composition:`.
+Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation. Its first line is `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
@@ -226,10 +230,10 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`; an invalid value logs once per executor and value:
+`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. Each executor warns once per invalid value, naming the first method that triggered the warning:
 
 ```text
-Invalid processingMessageKey on <executor class>: <value>; using the default processing message
+[ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.
 ```
 
 A non-positive `timeout` disables the watcher. Otherwise it reports once, via `entity(player)` for a player or `global()` for another sender, and is cancelled if the body finishes first. Timeout does not cancel or interrupt the body. Before unload, new async submissions to the unloading executor are refused, and accepted bodies and their completion hooks have a shared wait allowance of about ten seconds. A single module unload gets its own allowance; shutdown shares one across all executors, starting with framework commands before services close. Only time actually spent waiting counts. When the allowance expires, unloading continues and an executor with pending work logs:

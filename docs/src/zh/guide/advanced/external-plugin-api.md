@@ -88,13 +88,15 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
 
+自 v7.1.0 起，下表列出每条诊断的首行；其后还有 `How to fix:` 和 `Where to read:` 两行。
+
 | 情况 | 控制台诊断 |
 |---|---|
-| 首次事件后才连接，新注册命令根或更改命令树 | `Command /<label> from <owner> was registered after start-up; it becomes available after /minecraft:reload or a restart.` |
-| 名称与 UltiTools 已为另一归属方绑定的命令冲突 | `Command /<label> from <owner> (<class>) conflicts with <previous owner> (<previous class>); rejected.` |
-| Paper 注册器未返回请求的名称 | `Command label /<label> from <owner> was not registered by Paper (label occupied).` |
+| 首次事件后才连接，新注册命令根或更改命令树 | `[ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.` |
+| 名称与 UltiTools 已为另一归属方绑定的命令冲突 | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
+| Paper 注册器未返回请求的名称 | `[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).` |
 
-无效的映射则可能使连接被拒绝。控制台可见 `Cannot load module <owner>: executor <class>: <reason>. Change @CmdMapping formats to use distinct literal prefixes, one parameter name/type per position, terminal <name...> arrays, and registered custom type parsers.` 这条诊断即便针对外部插件也写作 `module`。仅命令名称冲突不代表 `connect` 失败。
+无效的映射可能导致连接失败。注册失败诊断的首行是 `[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>`，其中 `<owner>` 是插件名，错误码取决于具体原因。仅命令名称冲突不代表 `connect` 失败。
 
 `/minecraft:reload` 重载数据包并再次触发命令事件，不会断开插件。`/ul reload` 不会重新连接插件、重新绑定命令，也不刷新其配置或消息覆盖文件。安装或更换 JAR 后应停服重启。不支持 Bukkit `/reload` 或用插件管理器热重载。
 

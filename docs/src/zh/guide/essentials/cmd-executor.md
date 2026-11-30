@@ -47,17 +47,21 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 
 ### 启动后注册的命令
 
-首次命令事件后，Paper 已收到命令树结构。注销所有者会隐藏其命令树并阻止执行。实际注册签名相同的替换实例时，可重新绑定到已有结构。新根命令或签名不同的替换命令要等到 `/minecraft:reload` 或重启才可用：
+首次命令事件后，Paper 已收到命令树结构。注销所有者会隐藏其命令树并阻止执行。实际注册签名相同的替换实例时，可重新绑定到已有结构。新根命令或签名不同的替换命令要等到 `/minecraft:reload` 或重启才可用。
+
+自 v7.1.0 起，本页所列的命令声明诊断分三行：`What happened:` 描述具体情况，`How to fix:` 给出该错误码的修复建议，`Where to read:` 指向 UltiTools-API JAR 内的错误码文档。以下是启动后注册命令的完整警告；后续示例只列首行。
 
 ```text
-Command /<label> from <owner> was registered after start-up; it becomes available after /minecraft:reload or a restart.
+[ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.
+How to fix: Register the command during module startup where possible. To activate a late binding, run /minecraft:reload or restart the server.
+Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-如果另一 UltiTools 所有者已使用相同根标签或别名，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未登记请求的标签，框架会另外记录警告：
+如果另一 UltiTools 所有者已占用同一根标签或别名，框架会记录 `SEVERE`，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未登记请求的标签，框架会记录 `WARNING`：
 
 ```text
-Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
-Command label /<label> from <owner> was not registered by Paper (label occupied).
+[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
+[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).
 ```
 
 `/minecraft:reload` 重载数据包并重新触发命令事件。`/ul reload` 不重建执行器、不重新绑定命令树，也不应用条件注册配置的变动；这类变动需要重启。框架不会自行重载数据包。安装或更新模块 JAR 仍需重启：Paper 会保留参数类型实例，包括其中持有的自定义解析器。Bukkit 的插件 `/reload` 与热重载不受支持。
@@ -66,10 +70,10 @@ Command label /<label> from <owner> was not registered by Paper (label occupied)
 
 以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略可变参数后得到的执行路径重合。
 
-编译失败会回滚出错的模块或外部插件连接，不影响其他所有者的命令。格式诊断以 SEVERE 级别记录，原因例如 `competing parameter with <method>`、`duplicate path with <method>` 和 `greedy parameter must be last`：
+编译失败会回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因；若异常没有诊断码，则使用通用的 `ULTI-4000`。修复建议在 `How to fix:` 行。详情中的原因示例有 `competing parameter '<name>' with '<sibling>' in <method>`、`duplicate path with <method>` 和 `greedy parameter must be last: <part>`。
 
 ```text
-Cannot load module <module>: executor <class>: <class>#<method> [<format>]: <reason>. Change @CmdMapping formats to use distinct literal prefixes, one parameter name/type per position, terminal <name...> arrays, and registered custom type parsers.
+[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>
 ```
 
 ### 从 6.x 迁移 {#从-6-x-迁移}
@@ -128,7 +132,7 @@ Cannot load module <module>: executor <class>: <class>#<method> [<format>]: <rea
 
 ## 权限与回复
 
-类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，开头为 `Refused to register command class due to ambiguous @CmdTarget composition:`。
+类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
@@ -226,10 +230,10 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`；无效值按每个执行器和取值记录一次警告：
+`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`。同一执行器对同一无效值只警告一次，日志显示首次触发该警告的方法：
 
 ```text
-Invalid processingMessageKey on <executor class>: <value>; using the default processing message
+[ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.
 ```
 
 `timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
