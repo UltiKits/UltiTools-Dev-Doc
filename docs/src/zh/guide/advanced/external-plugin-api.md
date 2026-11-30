@@ -126,7 +126,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 
-自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录；从解压的类目录运行也不会启用。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
+自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。v7.0.0 不从解压的类目录启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
 
 有随包消息目录时，注入的 `Messages` 绑定到插件名规范化后的命名空间。例如，`MyExternalPlugin` 中的 `messages.key("greet.welcome")` 得到 `myexternalplugin:greet.welcome`。命名空间被 UltiTools、已加载模块或另一个外部消息目录占用时，框架拒绝连接；后到的模块也不能接管已有的外部消息目录。没有合规的随包语言文件时，不为插件加载目录或创建消息文件夹，Bean 继承框架的 `Messages` 实例，但其命名空间不作保证。要渲染框架消息，应使用显式键，例如 `MessageKey.of("ultitools", "ul.help")`。
 
@@ -171,7 +171,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 测试包要求在 `plugin.yml` 中声明 `depend: [UltiTools]`，或按上文在 `paper-plugin.yml` 中声明必需的服务端依赖（`load: BEFORE` 且允许访问类路径）；不接受 `softdepend`。主类不能是 `final`，须有 public 无参构造函数，并在启用期间完成连接。
 
-进程内测试不会加载插件自带的 `messages/`，也不会自动发现 `@Table` 实体。请用 `UltiToolsAPI.connect(this, MyEntity.class)` 显式传入实体，并在 Paper 上检查消息目录中的文本。测试包使用的 MockBukkit 类加载器不支持通过 `JavaPlugin.getPlugin(MyPlugin.class)` 查找插件实例。插件服务可以改为通过构造函数注入 `JavaPlugin`。
+从编译后的类目录加载时，UltiTools 读取随包消息，并在入口类所在包及其子包中发现 `@Table` 实体。入口类在无名包时扫描整个类目录。框架不搜索其他类路径根目录。同一输出目录内的实体若在入口包外，`ULTI-3010` 会指出实体和扫描的包：把实体移至入口包或子包，或者显式传给 `UltiToolsAPI.connect(this, MyEntity.class)`。在 Paper 上仍扫描插件自己的整个 JAR。测试包使用的 MockBukkit 类加载器不支持通过 `JavaPlugin.getPlugin(MyPlugin.class)` 查找插件实例。插件服务可以改为通过构造函数注入 `JavaPlugin` 或插件自己的主类类型。完整示例和依赖配置见[模块与插件测试](./testing)。
 
 不使用测试包，或只测试单个处理方法时，可以直接调用命令处理方法和补全提供方法，也可以通过反射检查注解声明的映射、别名和权限。直接调用会绕过框架分派，不能验证参数绑定或权限检查。
 

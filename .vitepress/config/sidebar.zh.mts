@@ -179,6 +179,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/maven-plugin'
             },
             {
+                text: '模块与插件测试',
+                link: 'advanced/testing'
+            },
+            {
                 text: '编程助手的项目指南',
                 link: 'advanced/ai-agents'
             },

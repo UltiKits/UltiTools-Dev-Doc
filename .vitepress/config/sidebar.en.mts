@@ -181,6 +181,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/maven-plugin'
             },
             {
+                text: 'Testing modules and plugins',
+                link: 'advanced/testing'
+            },
+            {
                 text: 'Project guidance for coding agents',
                 link: 'advanced/ai-agents'
             },

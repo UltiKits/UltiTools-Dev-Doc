@@ -242,7 +242,7 @@ Async command unload wait expired for <executor class>: <n> invocation(s); work 
 
 ## 命令测试
 
-自 v7.1.0 起，模块作者可以添加实验性测试依赖 [`com.ultikits:ultitools-testkit`](../advanced/external-plugin-api#命令测试)，用 `@UltiToolsTest(MyModule.class)` 加载模块，通过 MockBukkit 分派已注册的注解命令并检查回复，无需启动 Paper。
+自 v7.1.0 起，模块作者可以添加实验性测试依赖 [`com.ultikits:ultitools-testkit`](../advanced/testing)，用 `@UltiToolsTest(MyModule.class)` 加载模块，通过 MockBukkit 分派已注册的注解命令并检查回复，无需启动 Paper。
 
 不使用测试包，或只测试单个处理方法时，可以直接调用映射的处理方法和补全提供方法，检查其结果或副作用；也可以通过反射检查注解是否声明了预期的别名、映射和权限。直接调用会绕过框架分派，因此这些测试不能证明框架会绑定参数或执行权限检查。
 

@@ -242,7 +242,7 @@ Do not wait from the body for a global or entity callback while unload waits on 
 
 ## Command tests
 
-As of v7.1.0, module authors can load a module with the experimental [`com.ultikits:ultitools-testkit`](../advanced/external-plugin-api#command-tests) dependency and `@UltiToolsTest(MyModule.class)`, dispatch its registered annotated command through MockBukkit and check the reply without starting Paper.
+As of v7.1.0, module authors can load a module with the experimental [`com.ultikits:ultitools-testkit`](../advanced/testing) dependency and `@UltiToolsTest(MyModule.class)`, dispatch its registered annotated command through MockBukkit and check the reply without starting Paper.
 
 Without the kit, or to test a handler on its own, call your mapped handler and completion-provider methods directly to check their results or side effects. You can also use reflection to check that the annotations declare the intended aliases, mappings and permissions. Direct calls bypass framework dispatch, so these tests do not show that the framework binds arguments or enforces those permissions.
 
