@@ -61,14 +61,16 @@ mvn ultitools:delete-module -Dultitools.confirm=example-module
 
 自 v7.1.0 起，模块和外部插件的 Maven 项目均可使用 Maven 插件 2.1.0 的文档生成和迁移检查目标。上面的已发布版本 2.0.0 不含这两个目标。正式发布前没有插件 2.1.0 的公开快照；使用 JDK 25 时，先在[插件源码](https://github.com/UltiKits/ultitools-maven-plugin)检出目录运行 `mvn -DskipTests -Dinvoker.skip=true install`，将 `2.1.0-SNAPSHOT` 安装到本地 Maven 仓库。
 
-在依赖框架的项目中直接调用目标：
+如果项目使用框架的 `-SNAPSHOT` 版本，请先在 POM 中添加 [Central 快照仓库](./external-plugin-api#命令测试)。在依赖框架的项目中直接调用目标：
 
 ```bash
 mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:docs
 mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:check-migration
 ```
 
-在 POM 的 `<execution><goals>` 中声明目标后，`docs` 的默认阶段是 `generate-resources`，`check-migration` 是 `process-sources`。7.1 脚手架将 `docs` 提前绑定到 `initialize`，所以迁移诊断运行时可以指向已经生成的文档。只声明插件、不绑定目标不会自动执行。
+Maven 插件 2.1.0 正式发布后，将 `2.1.0-SNAPSHOT` 换成 `2.1.0`，不必再从源码安装。
+
+在 POM 的 `<execution><goals>` 中声明目标后，`docs` 的默认阶段是 `generate-resources`，`check-migration` 是 `process-sources`。[7.1 脚手架](./ultikits-cli#scaffold-tests)（CLI 3.0.0 不含）将 `docs` 提前绑定到 `initialize`，所以迁移诊断运行时可以指向已经生成的文档。只声明插件、不绑定目标不会自动执行。
 
 | 目标 | POM 参数 | 命令行属性 | 默认值与作用 |
 | --- | --- | --- | --- |
@@ -77,6 +79,8 @@ mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:check-migration
 | `docs` | `docsSiteUrl` | `ultitools.docs.siteUrl` | `https://dev.ultikits.com`；按解析到的框架版本在该站取英文全文 |
 | `check-migration` | `skip` | `ultitools.migration.skip` | `false`；设为 `true` 跳过源码检查 |
 
-命令行属性用 `-D属性=值` 传入。两个目标都有名为 `skip` 的 POM 参数；只想跳过一个时，在对应的 `<execution>` 内配置，或使用表中各自的命令行属性。`docs` 写入 `${project.build.directory}/ultitools-docs/`，Maven 离线时只用匹配版本的缓存。全文下载失败不会使构建失败。
+命令行属性用 `-D属性=值` 传入。两个目标都有名为 `skip` 的 POM 参数；只想跳过一个时，在对应的 `<execution>` 内配置，或使用表中各自的命令行属性。`docs` 写入 `${project.build.directory}/ultitools-docs/`，Maven 离线时只用匹配版本的缓存。全文下载失败不会使构建失败，后续构建在 24 小时内不会重试。已缓存的 `-SNAPSHOT` 全文默认也最多每 24 小时更新一次。使用 `-U` 可立即重试失败的下载或更新快照全文。
 
-`check-migration` 直接从框架 JAR 读取迁移表，不依赖全文下载。它扫描主源码和测试源码中的 Java 类与注解引用；命中已移除项会使构建失败，已弃用项只警告。没有迁移表时不执行检查。输出文件及阅读顺序见[编程助手的项目指南](./ai-agents)。
+`check-migration` 直接从框架 JAR 读取迁移表，不依赖全文下载。它扫描主源码和测试源码中的 Java 类与注解引用；命中已移除项会使构建失败，已弃用项只警告。
+
+UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。使用这些版本时，`docs` 仍可提供 `VERSION` 和线上全文，但 `check-migration` 会跳过扫描。即使日志显示 `Checked 0 Java file(s) against 0 class/annotation migration row(s)`，构建也可能成功。只有文件数和规则数都不为零，才表示确实用迁移规则检查过源码。输出文件及阅读顺序见[编程助手的项目指南](./ai-agents)。

@@ -80,7 +80,7 @@ The default scan starts at the package of `main` and includes its subpackages. I
 
 ## Command registration
 
-As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the trees to Paper's registrar at `LifecycleEvents.COMMANDS`. On normal Paper 26.3 startup, `POSTWORLD` plugins finish enabling before the initial command event, so connecting in `onEnable()` is early enough. Use `@CmdExecutor` and `@CmdMapping` without a `commands:` entry or a separate Bukkit `onCommand` handler. The Paper event registers command labels; `@CmdExecutor` supplies the aliases, permission and description.
+As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the trees to Paper's registrar at `LifecycleEvents.COMMANDS`. The `LifecycleEvents.COMMANDS` handler is registered with the lifecycle manager of UltiTools, not that of the external `JavaPlugin`. On normal Paper 26.3 startup, `POSTWORLD` plugins finish enabling before the initial command event, so connecting in `onEnable()` is early enough. Use `@CmdExecutor` and `@CmdMapping` without a `commands:` entry or a separate Bukkit `onCommand` handler. The Paper event registers command labels; `@CmdExecutor` supplies the aliases, permission and description.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
@@ -146,8 +146,37 @@ Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread 
 
 The [UltiTools external-plugin example repository](https://github.com/UltiKits/UltiTools-External-Example) demonstrates the `JavaPlugin` integration. Choose an example revision that targets your framework version.
 
-As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player’s reply. The `LifecycleEvents.COMMANDS` handler is registered with the lifecycle manager of UltiTools, not that of the external `JavaPlugin`. In unit tests, call command handlers and completion providers directly, or use reflection to check the declared mappings, aliases and permissions. Direct calls bypass framework dispatch and cannot verify argument binding or permission checks.
+As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
+
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line. A 7.1 kit cannot be paired with the 7.0.0 framework dependency shown above. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. For the preview, set UltiTools-API to `7.1.0-SNAPSHOT` too and add the following repository and test dependency to your POM:
+
+```xml
+<repositories>
+    <repository>
+        <id>central-snapshots</id>
+        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+        <releases><enabled>false</enabled></releases>
+        <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+</repositories>
+<dependencies>
+    <dependency>
+        <groupId>com.ultikits</groupId>
+        <artifactId>ultitools-testkit</artifactId>
+        <version>7.1.0-SNAPSHOT</version>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
+```
+
+The kit requires `depend: [UltiTools]` in `plugin.yml`, or the required `paper-plugin.yml` server dependency shown above (`load: BEFORE` with classpath access). It does not accept `softdepend`. The main class must be non-final, have a public no-argument constructor and connect during enable.
+
+In-process, UltiTools does not load the plugin's bundled `messages/` or discover its `@Table` entities. Pass entities to `UltiToolsAPI.connect(this, MyEntity.class)` and check catalogue text on Paper. Under the kit's MockBukkit class loader, `JavaPlugin.getPlugin(MyPlugin.class)` cannot look up the plugin. In a plugin service, inject `JavaPlugin` through its constructor instead.
+
+Without the kit, or to test a handler on its own, call command handlers and completion providers directly, or use reflection to check the declared mappings, aliases and permissions. Direct calls bypass framework dispatch and cannot verify argument binding or permission checks.
 
 On Paper, verify that the commands and aliases register, that players with and without permission see the expected commands and suggestions, and that dispatch and syntax-error feedback work through the actual command tree.
+
+If you do not use the kit and your tests depend directly on `org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.123.0` and fail during registry initialization, check the fixture `registries/registry_key_class_relation.json`. That version lacks the `minecraft:timeline` and `minecraft:world_clock` mappings needed by Paper 26.3. The framework's matching fixture lives in `src/test/resources/registries/registry_key_class_relation.json` in [UltiTools-Reborn](https://github.com/UltiKits/UltiTools-Reborn). Keep it under `src/test/resources`, not in your plugin JAR.
 
 As of v7.1.0, the test kit includes `registries/registry_key_class_relation.json` for its pinned MockBukkit and Paper versions. Kit users do not need to copy the registry patch. Declare the test kit before any direct MockBukkit dependency in Maven, or remove that direct dependency and use the version the kit brings.

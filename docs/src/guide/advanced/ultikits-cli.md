@@ -97,7 +97,7 @@ The project directory defaults to the module name. To specify another name, use 
 | `Java package name:` | Derived from the module name, e.g. `com.ultikits.plugins.home` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
 | `Short description:` | None | A short description. It must not be blank after trimming. |
 | `Author:` | `git config user.name`, if available | An author name. It must not be blank after trimming. |
-| `UltiTools-API version:` | `7.0.0` | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. As of v7.1.0, use a release version or the `-SNAPSHOT` suffix only. The derived API level must fit in a signed 32-bit integer. Versions below `7.0.0` are rejected and the prompt is shown again. |
+| `UltiTools-API version:` | `7.0.0` | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.0 and later, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. Versions below `7.0.0` are rejected and the prompt is shown again. |
 
 ### Generated Project
 
@@ -155,9 +155,11 @@ public class UltiHome extends UltiToolsPlugin {
 
 ### Examples and tests in the 7.1 template {#scaffold-tests}
 
+The published CLI 3.0.0 accepts 7.1.0 and later, including `7.1.0-SNAPSHOT`, but generates the 7.0 template without reporting an error. The template described here requires a later CLI release.
+
 As of v7.1.0, selecting framework version 7.1.0 or later in `X.Y.Z` or `X.Y.Z-SNAPSHOT` format also generates a greeting command (`ScaffoldExampleCommand`), an in-process test that dispatches it, a headless Paper test of module loading (`*ServerIT`), and an editable, removable [`AGENTS.md`](./ai-agents). Selecting `7.0.x` keeps the original scaffold without these files.
 
-In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the experimental test kit (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. Select `7.1.0-SNAPSHOT` for the preview. The framework and kit resolve from Central's snapshot repository, but Maven plugin 2.1.0 has no public snapshot and must first be [installed from source](./maven-plugin#docs-and-migration). The POM binds both `docs` and `check-migration`.
+In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the experimental test kit (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. With a CLI release that includes this template, select `7.1.0-SNAPSHOT` for the preview. The framework and kit resolve from Central's snapshot repository, but Maven plugin 2.1.0 has no public snapshot and must first be [installed from source](./maven-plugin#docs-and-migration). The POM binds both `docs` and `check-migration`.
 
 With JDK 25, `mvn verify` runs the in-process tests. Failsafe defaults to `skipITs=true` and does not start a real server. Only after you have read and personally agreed to the [Mojang EULA](https://aka.ms/MinecraftEULA), run `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`. Alternatively, set `ULTITOOLS_ACCEPT_MOJANG_EULA=true` yourself and run `mvn verify -DskipITs=false`. The scaffold does not agree on your behalf.
 
