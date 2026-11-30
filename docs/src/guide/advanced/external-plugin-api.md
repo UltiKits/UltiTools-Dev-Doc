@@ -61,13 +61,15 @@ On success, the console includes `[UltiTools-API] External plugin connected: <na
 
 If UltiTools has not loaded, `connect` throws `IllegalStateException`. If registration throws an `Exception`, the API wraps it in `IllegalStateException` with `Failed to connect plugin <name> to UltiTools`; inspect the cause. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped by `connect`. The framework unwinds resources already registered, including the stage that failed, then releases the container and data scope for failures during registration. Inspect suppressed cleanup failures before retrying; plugin code's own side effects are not rolled back. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
 
+As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
+
 ## Component scanning
 
 The default scan starts at the package of `main` and includes its subpackages. It does not start at the JAR root or include sibling packages. If `main` is in the default package, UltiTools skips component scanning. If you move the example main class, put the example components in the same package or below it. The separate `@Table` scan looks in the plugin's own JAR, not just that component package.
 
 | Component | Registration |
 |---|---|
-| `@Service` | Creates a managed bean. Use constructor injection or `@Autowired`; the plugin instance can be injected as `JavaPlugin` or its concrete main type. |
+| `@Service` | Creates a managed bean with constructor or `@Autowired` field injection. As of v7.1.0, requesting `Plugin` or any class from the runtime class through `PluginBase` gives you the plugin itself. See [Plugin injection types](#plugin-injection). |
 | `@CmdExecutor` | An annotated `BaseCommandExecutor` bean is compiled into a Brigadier tree unless `manualRegister = true`. The framework also discovers managed `BrigadierCommand` beans. |
 | `@EventListener` | A bean implementing Bukkit `Listener` is registered unless `manualRegister = true`. Use Bukkit `@EventHandler` on its methods. |
 | `@Scheduled` | Scheduled methods on managed beans use the framework scheduler and are cancelled on disconnect. Use literal `delay` and `period`; an asynchronous literal period is measured in wall-clock time at 50 ms per configured tick. |
@@ -77,6 +79,30 @@ The default scan starts at the package of `main` and includes its subpackages. I
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetingService.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/JoinListener.java
+
+## Plugin injection types {#plugin-injection}
+
+As of v7.1.0, the following rules apply to an external plugin that calls `UltiToolsAPI.connect(this)`. Modules are unchanged: injecting Bukkit's `Plugin` into an `UltiToolsPlugin` module still gives you UltiTools.
+
+| Constructor parameter or field type | Injected object |
+|---|---|
+| `Plugin`, `PluginBase` | The plugin that called `connect`. In v7.0.0 these types normally returned UltiTools. |
+| `JavaPlugin`, the plugin's main class, its runtime class | The same plugin instance. Code already injecting `JavaPlugin` or the main class needs no change. |
+| An author-defined base class between the main class and `JavaPlugin` | The same plugin instance. In v7.0.0 an unbound intermediate class could not be injected. |
+| `CommandExecutor`, `TabExecutor`, `TabCompleter`, `LifecycleEventOwner`, `Namespaced` | These interfaces are not bound to the plugin instance. You get a local component implementing the interface, or UltiTools if there is none. |
+
+The last row is a [known limitation (#1129)](https://github.com/UltiKits/UltiTools-Reborn/issues/1129). For your own command handler, declare a component that implements the required interface. For the plugin itself, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so do not implement it in a component; to use your plugin as the lifecycle owner, inject `Plugin` or the main class. To obtain UltiTools explicitly, use `Bukkit.getPluginManager().getPlugin("UltiTools")`. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
+
+### Migration from v7.0.0
+
+Check code that uses an injected `Plugin` or `PluginBase`. Tasks and listeners registered with that object now belong to your plugin. `new NamespacedKey(plugin, key)` uses your plugin's namespace; `getDataFolder()`, `getConfig()`, `saveConfig()` and `saveResource()` use your plugin's data folder.
+
+If your plugin wrote data under the UltiTools name on v7.0.0, upgrading neither removes nor migrates it, and there is no migration notice at startup. Move it yourself:
+
+- Read the new key first. Only if it is absent, read `ultitools:<key>`. If you find an old value, write it to the new key and persist the object that holds the data. Leave the old key in place.
+- Stop the server and make a backup. Move only your plugin's files out of `plugins/UltiTools/` into your data folder. Copy only your settings from `plugins/UltiTools/config.yml` into your configuration. Do not move the whole folder or replace the UltiTools configuration file.
+
+See the framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71) for the full procedure and a Java example for persistent data.
 
 ## Command registration
 
@@ -112,6 +138,10 @@ Use mapped column names in queries.
 
 Annotate a managed service method with `@Transactional` and call it through the injected bean, rather than creating the service with `new`. The framework attaches the transaction manager for the external plugin's data scope. The same [proxy and transaction rules](/guide/advanced/transactions) apply as for a module.
 
+As of v7.1.0, the data scope and aspects are ready before component scanning. Even if injection into a `@Configuration` class creates a service during the scan, calls through that service now honor `@Transactional` rollback rules and `@ExceptionCatch` fallback values. In v7.0.0 both annotations were ignored on these early instances. A component created during the scan can also request data operators for the plugin's own entities from its initializer.
+
+If such a service has a method that would be intercepted, `connect` fails if the class is `final` or `sealed`, or has only private constructors. Make the class subclassable and the target method overridable, and provide a non-private constructor. If interception is unnecessary, remove the annotation instead. Kotlin classes and Lombok `@Value` classes are final by default.
+
 ## Data and configuration locations
 
 The server administrator selects the [storage backend](/guide/essentials/data-storage#entity-registration) for the whole server. External plugins cannot choose a different backend through UltiTools. Local files for your plugin go in its own data folder, `plugins/<plugin name>/`, not in UltiTools' module directories.
@@ -131,6 +161,10 @@ After a successful connection with a bundled catalogue, UltiTools writes referen
 As of v7.0.0, bundle at least one `messages/<locale>.yml` directly under `messages/` in the plugin's own JAR, for example `messages/en.yml` or `messages/zh-CN.yml`. The filename stem must be recognized by the text engine as a locale; `messages/config.yml`, nested files and `.yaml` files do not enable a catalogue. In v7.0.0 an unpacked class directory does not enable a catalogue. As of v7.1.0 the same catalogue rules apply to the entry class's own output directory, including `target/classes/messages/` in Maven. UltiTools does not search other classpath roots. Use the same [catalogue format and language selection](/guide/essentials/messages) as a module. Choose `source-language` in `paper-plugin.yml` or, if there is no `paper-plugin.yml`, in `plugin.yml`; absent or invalid values use `en`.
 
 With a catalogue, the injected `Messages` is bound to your plugin's normalized name. For `MyExternalPlugin`, `messages.key("greet.welcome")` gives `myexternalplugin:greet.welcome`. The framework refuses a connection if that namespace belongs to UltiTools, a loaded module or another external catalogue; a module arriving later cannot take over an existing external catalogue. Without a recognized bundled catalogue, there is no plugin-owned catalogue or generated messages directory. The bean inherits the framework `Messages` instance, with no namespace guarantee. To render a framework key, use an explicit key, such as `MessageKey.of("ultitools", "ul.help")`.
+
+A namespace conflict is refused before component scanning and does not create the plugin data folder. Look under `Caused by` in Paper's console entry for the failed enable. For example, if a loaded module has the same name as the plugin, the cause includes:
+
+`[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 
 Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread the bundled files and overrides. It can run on any thread, but performs synchronous file I/O under the text engine lock. Call it after `connect` returns successfully, not during bean initialization. Before connection, during registration or after disconnect, it throws `IllegalStateException` with `Plugin <name> is not connected to UltiTools`. A connected plugin without a bundled catalogue gets a no-op. Malformed override files warn in the console and are ignored; bundled text remains the fallback. `/ul reload` does not refresh external catalogues.
 
