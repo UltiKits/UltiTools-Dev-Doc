@@ -19,19 +19,37 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 Resolve the build dependency from Maven Central. Do not bundle UltiTools-API in your JAR; Gradle uses `compileOnly`. Download the framework JAR from GitHub Releases or Maven Central, as described in [Quick Start](/guide/quick-start).
 
-### 2. Server dependency
+### 2. Dependencies in plugin descriptors
+
+If your plugin calls `connect` unconditionally, declare UltiTools as a required server dependency in the descriptor your plugin uses.
+
+For `plugin.yml`, use `depend`:
 
 ```yaml
-name: MyExternalPlugin
-version: '1.0.0'
-main: com.ultikits.docs.external.MyExternalPlugin
+name: MyPlugin
+main: com.example.myplugin.MyPlugin
+version: '1.0'
 api-version: '26.3'
 depend: [UltiTools]
 ```
 
-As of v7.0.0 UltiTools itself is a Paper plugin, but on Paper 26.3 a regular `plugin.yml` plugin can still declare `depend: [UltiTools]`. Use it when enable always calls `connect`: Paper must load and enable UltiTools before your plugin. `softdepend: [UltiTools]` is for an optional integration: Paper can enable your plugin without UltiTools. In that case, check that UltiTools is enabled before entering code that uses its types; do not call `connect` unconditionally.
+For an optional integration in `plugin.yml`, use `softdepend: [UltiTools]` instead. Check that UltiTools is enabled before entering code that uses its types; do not call `connect` unconditionally.
 
-In this `plugin.yml`, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`. Commands registered by UltiTools do not need a `commands:` entry.
+For `paper-plugin.yml`, use [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependencies):
+
+```yaml
+name: MyPlugin
+main: com.example.myplugin.MyPlugin
+version: '1.0'
+api-version: '26.3'
+dependencies:
+  server:
+    UltiTools: {load: BEFORE, required: true, join-classpath: true}
+```
+
+Keep `load: BEFORE` explicit. If you omit it, Paper does not order UltiTools before your plugin, so your plugin may enable first and `connect` can fail. `required: true` requires UltiTools to be installed; `join-classpath: true` lets your plugin access UltiTools classes.
+
+In both descriptors, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`.
 
 ### 3. Connection and disconnection
 
@@ -88,17 +106,29 @@ As of v7.0.0, `connect` discovers `@Table` entities in the plugin's own JAR usin
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsService.java
 
-The server selects the [storage backend](/guide/essentials/data-storage#entity-registration). JSON and SQLite use the external plugin's data folder. MySQL uses the configured database and the `@Table` name; choose a name that does not collide with another plugin's table. Use mapped column names in queries.
+Use mapped column names in queries.
 
 Annotate a managed service method with `@Transactional` and call it through the injected bean, rather than creating the service with `new`. The framework attaches the transaction manager for the external plugin's data scope. The same [proxy and transaction rules](/guide/advanced/transactions) apply as for a module.
+
+## Data and configuration locations
+
+The server administrator selects the [storage backend](/guide/essentials/data-storage#entity-registration) for the whole server. External plugins cannot choose a different backend through UltiTools. Local files for your plugin go in its own data folder, `plugins/<plugin name>/`, not in UltiTools' module directories.
+
+| Backend or file | Location |
+|---|---|
+| SQLite | `plugins/<plugin name>/data.db` |
+| JSON | `plugins/<plugin name>/data/<table name>/`, where the table name is the value of `@Table`. |
+| MySQL | The shared database configured by the server administrator. UltiTools uses the value of `@Table` without a prefix; choose a table name that does not collide with another plugin's or module's table. |
+| Message overrides | `plugins/<plugin name>/messages/<locale>.yml`, if your plugin bundles a [message catalogue](#external-plugin-messages). Put only changed keys in these files. |
+| Plugin configuration | Use your `JavaPlugin`'s own `getConfig()` to read its `config.yml` and `reloadConfig()` to reload it. |
+
+After a successful connection with a bundled catalogue, UltiTools writes reference copies such as `plugins/<plugin name>/messages/reference/en.yml`. These copies show the bundled messages, are not read as overrides, and can be overwritten at startup. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting its files.
 
 ## External plugin messages {#external-plugin-messages}
 
 As of v7.0.0, bundle at least one `messages/<locale>.yml` directly under `messages/` in the plugin's own JAR, for example `messages/en.yml` or `messages/zh-CN.yml`. The filename stem must be recognized by the text engine as a locale; `messages/config.yml`, nested files and `.yaml` files do not enable a catalogue. Classes run from an unpacked directory do not enable one either. Use the same [catalogue format and language selection](/guide/essentials/messages) as a module. Choose `source-language` in `paper-plugin.yml` or, if there is no `paper-plugin.yml`, in `plugin.yml`; absent or invalid values use `en`.
 
 With a catalogue, the injected `Messages` is bound to your plugin's normalized name. For `MyExternalPlugin`, `messages.key("greet.welcome")` gives `myexternalplugin:greet.welcome`. The framework refuses a connection if that namespace belongs to UltiTools, a loaded module or another external catalogue; a module arriving later cannot take over an existing external catalogue. Without a recognized bundled catalogue, there is no plugin-owned catalogue or generated messages directory. The bean inherits the framework `Messages` instance, with no namespace guarantee. To render a framework key, use an explicit key, such as `MessageKey.of("ultitools", "ul.help")`.
-
-Put only changed keys in `plugins/<plugin name>/messages/<locale>.yml` (under the plugin's data folder). After a successful connection the framework writes bundled reference copies to its `messages/reference/`; editing those copies does not change the output. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting files.
 
 Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread the bundled files and overrides. It can run on any thread, but performs synchronous file I/O under the text engine lock. Call it after `connect` returns successfully, not during bean initialization. Before connection, during registration or after disconnect, it throws `IllegalStateException` with `Plugin <name> is not connected to UltiTools`. A connected plugin without a bundled catalogue gets a no-op. Malformed override files warn in the console and are ignored; bundled text remains the fallback. `/ul reload` does not refresh external catalogues.
 
@@ -108,7 +138,7 @@ Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread 
 |---|---|
 | Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods and manage your own reload command. |
 | Module bootstrap | `connect` is an enable-time API, not an entry point to UltiTools' early bootstrap for module enchantments, tags and data packs. An ordinary `plugin.yml` plugin does not get `ModuleBootstrapContext`. |
-| Configuration entities | No module `@ConfigEntity` registration or typed `UltiToolsPlugin.getConfig(Class)`; manage your plugin's files with `JavaPlugin.getConfig()` and `reloadConfig()`. |
+| Configuration entities | No module `@ConfigEntity` registration or typed `UltiToolsPlugin.getConfig(Class)`. |
 | Config-bound timing | A config-bound `@Scheduled` or `@CmdCD` on a discovered bean refuses connection. Use literal `delay` / `period` / `value`, or manage your own scheduling and configuration. |
 | Module admission and updates | Module-level `api-version` and `/upm` do not apply. Install your JAR as a server plugin. |
 
