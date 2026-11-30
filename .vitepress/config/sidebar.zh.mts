@@ -179,6 +179,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/maven-plugin'
             },
             {
+                text: '编程助手的项目指南',
+                link: 'advanced/ai-agents'
+            },
+            {
                 text: 'UltiKits CLI',
                 link: 'advanced/ultikits-cli'
             }

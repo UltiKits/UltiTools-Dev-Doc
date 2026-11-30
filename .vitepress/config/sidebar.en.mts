@@ -181,6 +181,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/maven-plugin'
             },
             {
+                text: 'Project guidance for coding agents',
+                link: 'advanced/ai-agents'
+            },
+            {
                 text: 'UltiKits CLI',
                 link: 'advanced/ultikits-cli'
             }
