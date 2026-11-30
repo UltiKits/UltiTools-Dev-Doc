@@ -214,9 +214,9 @@ public class PlayerNoteStore {
 自 v7.1.0 起，如果未登记的 `@Table` 实体没有已知归属模块，与入口类位于同一编译输出目录，但不在任何扫描包或其子包内，则会收到与加载方式对应的提示：
 
 - 模块：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only these scan packages and their subpackages: <scan packages>. A module JAR is scanned in full. Add the class to @UltiToolsModule(additionalEntities = {<simple class name>.class}), keeping existing entries, or move the entity under one of the listed scan packages.`
-- 外部插件（提示不变）：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only <entry package> and its subpackages; this entity is outside that package. Use UltiToolsAPI.connect(plugin, <simple class name>.class) or move the entity under <entry package>.`
+- 外部插件：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only <entry package> and its subpackages; this entity is outside that package. Use UltiToolsAPI.connect(plugin, <simple class name>.class) or move the entity under <entry package>.`
 
-模块提示以逗号分隔列出全部扫描包。这次只改了模块的报错文字，没有改变实体发现和登记规则。显式登记和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
+模块提示以逗号分隔列出全部扫描包。这些消息不影响哪些实体被发现或登记。显式登记和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
 
 先确认实体类能加载、带 `@Table`，并随调用方打包或已补充登记。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但消息与上述情况不同；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
 
