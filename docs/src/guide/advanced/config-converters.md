@@ -48,7 +48,7 @@ Lookup order is:
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
 5. No converter: selected configuration type check refuses module load.
 
-The framework checks full inherited generic types before it reads or creates any selected config file. As of v7.1.0, a missing converter diagnostic identifies the field, suggests a fix and points to a page in the API JAR. For example:
+The framework checks full inherited generic types before it reads or creates any selected config file. As of v7.1.0, the refusal also names the declaring class and field, carries an error code and points to a page in the API JAR. The exception attached to the module's load warning reads, for example:
 
 ```text
 [ULTI-5007] What happened: Module 'RecipeExample', file 'config/recipes.yml', key 'recipes' (example.config.Recipes#recipes): no config converter for example.config.RecipeDefinition (declared as Map<String, RecipeDefinition>)

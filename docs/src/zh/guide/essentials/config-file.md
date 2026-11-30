@@ -88,7 +88,7 @@ Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry de
 形如 `{config.lock.timeout}` 的注释由模块的 `messages/` 目录按服务器后备语言解析。
 :::
 
-字面 `comment` 在插入该键时写入。去除首尾空白后恰好是一个令牌的注释，按[注解文本规则](/zh/guide/essentials/messages#module-annotation-text)取纯文本，查找时也可回退到模块的源语言。找不到时保留令牌，每次配置加载对该字段最多告警一次。自 v7.1.0 起，警告首行的格式为：`[ULTI-5023] What happened: Module 'MyModule', file 'config/config.yml', key 'lock.timeout': missing comment catalogue key 'config.lock.timeout'`。写入 YAML 注释前会清理换行和控制字符。
+字面 `comment` 在插入该键时写入。去除首尾空白后恰好是一个令牌的注释，按[注解文本规则](/zh/guide/essentials/messages#module-annotation-text)取纯文本，查找时也可回退到模块的源语言。找不到时保留令牌，每次配置加载对该字段最多告警一次。自 v7.1.0 起，警告首行例如：`[ULTI-5023] What happened: Module 'MyModule', file 'config/config.yml', key 'lock.timeout': missing comment catalogue key 'config.lock.timeout'`。写入 YAML 注释前会清理换行和控制字符。
 
 启动和 `/ul reload` 只刷新框架能识别为自己写过的令牌注释：整段或连续末尾几行必须逐字匹配任一随包译文、当前解析文字、原样令牌或 `previousComments` 中登记的文字。其他注释保持原样；如果手写文字恰好匹配，也会被当作框架注释。保存、服主命令写入和面板编辑不刷新注释。
 
@@ -150,7 +150,7 @@ boolean something = someConfig.getSomething();
 服务器关闭时不会保存任何配置。代码做出需要写入文件的改动时，请调用 `save()`。
 :::
 
-服务器关闭、模块卸载或模块被替换时都不写任何配置。从未保存的模块改动以一条警告列出（自 v7.1.0 起为 `ULTI-5025`，只列文件和键，不列值），随后丢弃；`ConfigManager#saveAll()` 不再写入并已标记弃用。服务器运行期间服主对文件所做的修改不会因关闭而被改动。上次加载时无法读取或解析的文件改为提示一次。面板只确认触及的字段，无关的未保存字段仍未保存。
+服务器关闭、模块卸载或模块被替换时都不写任何配置。从未保存的模块改动以一条警告列出（只列文件和键，不列值；自 v7.1.0 起代码为 `ULTI-5025`），随后丢弃；`ConfigManager#saveAll()` 不再写入并已标记弃用。服务器运行期间服主对文件所做的修改不会因关闭而被改动。上次加载时无法读取或解析的文件改为提示一次。面板只确认触及的字段，无关的未保存字段仍未保存。
 
 服务器运行时，初始化、重载和 ConfigManager 注册表操作限主线程。自 v7.1.0 起，非主线程调用会报告 `ULTI-5014`。异步 void 操作警告且不执行；注册表 getter、JSON 读写警告并抛 `IllegalStateException`。面板更新、上传、重连回调整体排到主线程，执行后回复。实体监视器串行化持久化，但不保护模块自己异步修改字段；请安排在主线程修改和重载。
 
