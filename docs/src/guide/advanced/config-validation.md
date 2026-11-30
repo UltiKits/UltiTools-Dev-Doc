@@ -48,10 +48,10 @@ An absent key is not an explicit empty value. An absent key uses the declared de
 private List<String> lines = new ArrayList<>(Arrays.asList("Welcome", "Online: %online%"));
 ```
 
-With `lines: []` in the file, the console shows:
+As of v7.1.0, the warning for `lines: []` starts with:
 
 ```
-File config/sidebar.yml, key 'lines': the list is empty (found []) but the setting is declared @NotEmpty; using the declared default [Welcome, Online: %online%] in memory (the file is not changed)
+[ULTI-5004] What happened: File 'config/sidebar.yml', key 'lines': the list is empty (found []) but the setting is declared @NotEmpty; using the declared default [Welcome, Online: %online%] in memory (the file is not changed)
 ```
 
 The declared default has to satisfy the field's constraints itself: it must not be empty, and it must lie inside the field's `@Size` if there is one. A class whose default does not is refused at load, whatever the file holds. A panel edit that would empty the value is refused like any other violation.
@@ -114,7 +114,7 @@ Each annotation checks the value kinds it can measure. The collection column als
 
 ### Unsupported Declarations
 
-A declaration error refuses the module at load, before its configuration file is read or created. One console message names every such field, the annotation and the reason. The same applies to a constraint on a field of a config class that is not a `@ConfigEntry`. Each field is judged by its own declared type: `@Range` on a `List<Integer>` is an error, because it does not apply to the list itself. A declared type that can hold a value the annotation checks, such as `Object`, `Serializable`, `Comparable`, `CharSequence` or `Number`, is not a constraint error: the value bound at load is checked. Only `Object` binds without a converter; the others need a module converter (`@ConfigConverterFor`), or the module is refused with `no config converter for ...`. A bound value of a kind the annotation cannot read, such as text in an `Object` setting under `@Range`, is a violation like any other: the module is refused at load, and a reload is refused with the running values kept. Only a type that can never hold a checkable value is refused as a declaration error.
+A declaration error refuses the module at load, before its configuration file is read or created. One console message names every such field, the annotation and the reason. The same applies to a constraint on a field of a config class that is not a `@ConfigEntry`. Each field is judged by its own declared type: `@Range` on a `List<Integer>` is an error, because it does not apply to the list itself. A declared type that can hold a value the annotation checks, such as `Object`, `Serializable`, `Comparable`, `CharSequence` or `Number`, is not a constraint error: the value bound at load is checked. Only `Object` binds without a converter; the others need a module converter (`@ConfigConverterFor`), or the module is refused with the missing converter diagnostic (`ULTI-5007` as of v7.1.0). A bound value of a kind the annotation cannot read, such as text in an `Object` setting under `@Range`, is a violation like any other: the module is refused at load, and a reload is refused with the running values kept. Only a type that can never hold a checkable value is refused as a declaration error.
 
 The constraint annotations take effect only on fields that are themselves `@ConfigEntry` settings of a config class. An annotation on a field of a value type, a nested class or anything a converter produces is never checked and not reported:
 
