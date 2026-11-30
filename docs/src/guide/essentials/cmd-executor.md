@@ -57,7 +57,7 @@ How to fix: Register the command during module startup where possible. To activa
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-If another UltiTools owner already claims the same root or alias, the framework logs a `SEVERE` message and rejects only that binding, not the owner's other commands. If the Paper registrar does not register a requested label, the framework logs a `WARNING` instead:
+If another UltiTools owner already claims the same root or alias, the framework logs a `SEVERE` message and rejects only that binding, not the owner's other commands. If the Paper registrar does not register a requested label, the framework logs a `WARNING`:
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
@@ -70,7 +70,7 @@ If another UltiTools owner already claims the same root or alias, the framework 
 
 Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent. A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
 
-A compilation failure rolls back the failing module or external plugin connection without affecting other owners’ commands. The framework logs the registration failure at `SEVERE`. The code depends on the cause; an uncoded failure uses the generic `ULTI-4000`. See `How to fix:` for the advice. Reasons in the detail include `competing parameter '<name>' with '<sibling>' in <method>`, `duplicate path with <method>`, and `greedy parameter must be last: <part>`.
+A compilation failure rolls back the failing module or external plugin connection without affecting other owners' commands. The framework logs the registration failure at `SEVERE`. The code depends on the cause, and `How to fix:` gives the advice for that code. A failure without a code uses the generic `ULTI-4000`, whose advice is not specific to command declarations; use the detail instead. For a rejected format, `<detail>` is `<class>#<method> [<format>]: <reason>`. Reasons include `competing parameter '<name>' with '<sibling>' in <sibling method>`, `duplicate path with <other method>`, and `greedy parameter must be last: <part>`.
 
 ```text
 [ULTI-<code>] What happened: Cannot register command for <owner>: <detail>
@@ -132,7 +132,7 @@ Brigadier supplies literal suggestions. For an argument node, the framework merg
 
 ## Access and feedback
 
-Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation. Its first line is `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`.
+Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation. As of v7.1.0, its first line is `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
@@ -230,7 +230,7 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. Each executor warns once per invalid value, naming the first method that triggered the warning:
+`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. Each executor warns once per invalid value (as of v7.1.0, `ULTI-4021`), naming the first method that triggered the warning:
 
 ```text
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.

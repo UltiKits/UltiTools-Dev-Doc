@@ -57,7 +57,7 @@ How to fix: Register the command during module startup where possible. To activa
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-如果另一 UltiTools 所有者已占用同一根标签或别名，框架会记录 `SEVERE`，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未登记请求的标签，框架会记录 `WARNING`：
+如果另一 UltiTools 所有者已占用同一根标签或别名，框架记录一条 `SEVERE` 日志，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未登记请求的标签，框架记录一条 `WARNING` 日志：
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
@@ -70,7 +70,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略可变参数后得到的执行路径重合。
 
-编译失败会回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因；若异常没有诊断码，则使用通用的 `ULTI-4000`。修复建议在 `How to fix:` 行。详情中的原因示例有 `competing parameter '<name>' with '<sibling>' in <method>`、`duplicate path with <method>` 和 `greedy parameter must be last: <part>`。
+编译失败会回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因，`How to fix:` 行给出该错误码的修复建议。若异常没有诊断码，则使用通用的 `ULTI-4000`，其修复建议并不针对命令声明，请以详情为准。格式被拒绝时，`<detail>` 的形式为 `<class>#<method> [<format>]: <reason>`。原因示例有 `competing parameter '<name>' with '<sibling>' in <sibling method>`、`duplicate path with <other method>` 和 `greedy parameter must be last: <part>`。
 
 ```text
 [ULTI-<code>] What happened: Cannot register command for <owner>: <detail>
@@ -132,7 +132,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ## 权限与回复
 
-类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
+类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，自 v7.1.0 起首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
@@ -230,7 +230,7 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`。同一执行器对同一无效值只警告一次，日志显示首次触发该警告的方法：
+`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`。同一执行器对同一无效值只警告一次（自 v7.1.0 起为 `ULTI-4021`），日志显示首次触发该警告的方法：
 
 ```text
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.

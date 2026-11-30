@@ -88,7 +88,7 @@ An external plugin's `description` is literal even when it has its own message c
 
 Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. If an executor uses a custom `TypeParser`, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree. Custom parsers do not replace built-in argument mappings.
 
-As of v7.1.0, the table shows the first line of each diagnostic. Each is followed by `How to fix:` and `Where to read:`.
+As of v7.1.0, each diagnostic has three lines: `What happened:`, `How to fix:` and `Where to read:`. The table shows the first line.
 
 | Situation | Console diagnostic |
 |---|---|
@@ -96,7 +96,7 @@ As of v7.1.0, the table shows the first line of each diagnostic. Each is followe
 | The label collides with a command already bound by UltiTools for another owner | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
 | The Paper registrar does not return the requested label | `[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).` |
 
-An invalid mapping can cause the connection to fail. The registration diagnostic starts with `[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>`, where `<owner>` is the plugin name and the code depends on the cause. A label conflict alone does not mean that `connect` failed.
+An invalid mapping can cause the connection to fail. The registration diagnostic starts with `[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>`, where `<owner>` is the plugin name and the code depends on the cause. For a rejected format, `<detail>` has the form described in [Rejected formats](/guide/essentials/cmd-executor#rejected-formats). A label conflict alone does not mean that `connect` failed.
 
 `/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. `/ul reload` does not reconnect the plugin, rebind commands, or reload its configuration or catalogue overrides. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
 
