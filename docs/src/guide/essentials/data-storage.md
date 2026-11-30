@@ -206,12 +206,17 @@ Create `new PlayerNoteStore(this)` from the owning module after the framework ha
 - An ordinary Paper plugin calls `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`. The framework scans the plugin's own JAR; to include an owned entity in a library JAR, use `UltiToolsAPI.connect(this, UserData.class)` instead. After connecting, call the static `UltiToolsAPI.getDataOperator(this, UserData.class)`; do not construct an `UltiToolsPlugin`. Call `UltiToolsAPI.disconnect(this)` when the plugin disables. See the [External Plugin API](../advanced/external-plugin-api).
 - If either additional-registration mechanism names an entity that belongs to another known plugin, registration throws `PluginModuleException` with `ENTITY_NOT_OWNED` (`ULTI-3010`). The module fails to load; `UltiToolsAPI.connect` wraps that cause in `IllegalStateException`. This is a registration error, before any operator lookup. Use its exposed service or the `EventBus`, not its data operator.
 
-If the caller has a data scope but the requested class is not registered in it, the operator lookup throws `DataAccessException` with `ENTITY_NOT_OWNED` (`ULTI-3010`). `getMessage()` uses the first line if no owning module is known, and the second if the owner is known (placeholders are replaced by their values):
+If the caller has a data scope but the requested class is not registered in it, the operator lookup throws `DataAccessException` with `ENTITY_NOT_OWNED` (`ULTI-3010`). The message from `getMessage()` depends on ownership and how the caller was loaded (placeholders are replaced by their values):
 
-```text
-Entity <fully-qualified class name> is not registered to '<requesting plugin>' -- use the owning module's exposed service or the EventBus instead.
-Entity <fully-qualified class name> belongs to module '<owner>', not '<requesting plugin>' -- use <owner>'s exposed service or the EventBus instead.
-```
+- Known owning module: `Entity <fully-qualified class name> belongs to module '<owner>', not '<requesting plugin>' -- use <owner>'s exposed service or the EventBus instead.`
+- No known owning module and neither class-directory case below applies: `Entity <fully-qualified class name> is not registered to '<requesting plugin>' -- use the owning module's exposed service or the EventBus instead.`
+
+As of v7.1.0, an unregistered `@Table` entity with no known owner gets a more specific message if it is in the entry class's compiled output directory but outside every scan package and its subpackages:
+
+- Module: `Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only these scan packages and their subpackages: <scan packages>. A module JAR is scanned in full. Add the class to @UltiToolsModule(additionalEntities = {<simple class name>.class}), keeping existing entries, or move the entity under one of the listed scan packages.`
+- External plugin: `Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only <entry package> and its subpackages; this entity is outside that package. Use UltiToolsAPI.connect(plugin, <simple class name>.class) or move the entity under <entry package>.`
+
+The module message lists all scan packages, separated by commas. The message does not change which entities are discovered or registered. Explicit registration and moving the class are options for your own entities, not ways to claim another plugin's entity. There is no scan-package advice for a module loaded from a JAR or for an entity in a separate output directory such as `target/test-classes`.
 
 Check that the class can load, has `@Table`, and is packaged or explicitly registered with the caller. A module instance without a scope also gets `ULTI-3010`, but with a different message. An external plugin that has not connected gets `IllegalStateException`: `Plugin <plugin name> is not connected to UltiTools`. See [Exception Handling](../advanced/exception-handling) for error codes and formatted messages.
 
