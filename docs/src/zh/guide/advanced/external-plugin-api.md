@@ -80,7 +80,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 ## 命令注册
 
-自 v7.0.0 起，`connect` 发现并编译命令，UltiTools 在 `LifecycleEvents.COMMANDS` 事件中将命令树交给 Paper 的注册器。Paper 26.3 正常启动时，`POSTWORLD` 插件在首次命令事件之前完成启用，因此在 `onEnable()` 里连接来得及。使用 `@CmdExecutor` 和 `@CmdMapping`，不需要 `commands:` 或独立的 Bukkit `onCommand` 处理器。命令名称由 Paper 事件注册，别名、权限和描述取自 `@CmdExecutor`。
+自 v7.0.0 起，`connect` 发现并编译命令，UltiTools 在 `LifecycleEvents.COMMANDS` 事件中将命令树交给 Paper 的注册器。`LifecycleEvents.COMMANDS` 的处理器登记在 UltiTools 自己的生命周期管理器上，不在外部 `JavaPlugin` 上。Paper 26.3 正常启动时，`POSTWORLD` 插件在首次命令事件之前完成启用，因此在 `onEnable()` 里连接来得及。使用 `@CmdExecutor` 和 `@CmdMapping`，不需要 `commands:` 或独立的 Bukkit `onCommand` 处理器。命令名称由 Paper 事件注册，别名、权限和描述取自 `@CmdExecutor`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
@@ -146,8 +146,37 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 [UltiTools 外部插件示例仓库](https://github.com/UltiKits/UltiTools-External-Example)演示了 `JavaPlugin` 的接入方式。请选择与框架版本相符的示例版本。
 
-UltiTools 7.0 没有为外部插件提供受支持的无服务器命令注册测试夹具。`LifecycleEvents.COMMANDS` 的处理器登记在 UltiTools 自己的生命周期管理器上，不在外部 `JavaPlugin` 上。在单元测试中，可以直接调用命令处理方法和补全提供方法，也可以通过反射检查注解声明的映射、别名和权限。直接调用会绕过框架分派，不能验证参数绑定或权限检查。
+自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
+
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API。7.1 测试包不能与上文的 7.0.0 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。使用预览版时，将 UltiTools-API 也改为 `7.1.0-SNAPSHOT`，并将以下仓库和测试依赖添加到 POM：
+
+```xml
+<repositories>
+    <repository>
+        <id>central-snapshots</id>
+        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+        <releases><enabled>false</enabled></releases>
+        <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+</repositories>
+<dependencies>
+    <dependency>
+        <groupId>com.ultikits</groupId>
+        <artifactId>ultitools-testkit</artifactId>
+        <version>7.1.0-SNAPSHOT</version>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
+```
+
+测试包要求在 `plugin.yml` 中声明 `depend: [UltiTools]`，或按上文在 `paper-plugin.yml` 中声明必需的服务端依赖（`load: BEFORE` 且允许访问类路径）；不接受 `softdepend`。主类不能是 `final`，须有 public 无参构造函数，并在启用期间完成连接。
+
+进程内测试不会加载插件自带的 `messages/`，也不会自动发现 `@Table` 实体。请用 `UltiToolsAPI.connect(this, MyEntity.class)` 显式传入实体，并在 Paper 上检查消息目录中的文本。测试包使用的 MockBukkit 类加载器不支持通过 `JavaPlugin.getPlugin(MyPlugin.class)` 查找插件实例。插件服务可以改为通过构造函数注入 `JavaPlugin`。
+
+不使用测试包，或只测试单个处理方法时，可以直接调用命令处理方法和补全提供方法，也可以通过反射检查注解声明的映射、别名和权限。直接调用会绕过框架分派，不能验证参数绑定或权限检查。
 
 在 Paper 服务器上验证命令和别名实际注册、有权限和无权限的玩家看到预期的命令和补全建议，以及实际命令树能正确分派命令并给出语法错误提示。
 
-如果测试使用 `org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.123.0`，且在初始化注册表时失败，请检查夹具 `registries/registry_key_class_relation.json`。这个版本缺少 Paper 26.3 需要的 `minecraft:timeline` 和 `minecraft:world_clock` 映射。[UltiTools-Reborn](https://github.com/UltiKits/UltiTools-Reborn) 的对应夹具位于 `src/test/resources/registries/registry_key_class_relation.json`。请放在 `src/test/resources`，不要打入插件 JAR。
+如果不使用测试包，而是直接依赖 `org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.123.0`，且在初始化注册表时失败，请检查夹具 `registries/registry_key_class_relation.json`。这个版本缺少 Paper 26.3 需要的 `minecraft:timeline` 和 `minecraft:world_clock` 映射。[UltiTools-Reborn](https://github.com/UltiKits/UltiTools-Reborn) 的对应夹具位于 `src/test/resources/registries/registry_key_class_relation.json`。请放在 `src/test/resources`，不要打入插件 JAR。
+
+自 v7.1.0 起，测试包已包含与其 MockBukkit 和 Paper 版本匹配的注册表映射 `registries/registry_key_class_relation.json`，使用测试包时不必手工复制补丁。如果直接依赖 MockBukkit，请将测试包写在该依赖之前，或移除直接依赖，使用测试包引入的版本。

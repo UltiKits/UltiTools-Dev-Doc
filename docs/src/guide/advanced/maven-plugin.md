@@ -56,3 +56,31 @@ mvn ultitools:withdraw -Dultitools.withdrawVersion=1.2.3 -Dultitools.confirm=exa
 # Delete the module.
 mvn ultitools:delete-module -Dultitools.confirm=example-module
 ```
+
+## Documentation and migration goals {#docs-and-migration}
+
+As of v7.1.0, both module and external-plugin Maven projects can use two goals from Maven plugin 2.1.0. These goals are not in the published 2.0.0 version shown above. There is no public plugin 2.1.0 snapshot before release. With JDK 25, run `mvn -DskipTests -Dinvoker.skip=true install` in the [plugin source checkout](https://github.com/UltiKits/ultitools-maven-plugin) to install `2.1.0-SNAPSHOT` into your local Maven repository first.
+
+If the project uses a framework `-SNAPSHOT`, add the [Central snapshot repository](./external-plugin-api#command-tests) to its POM. Invoke the goals directly from the project that depends on the framework:
+
+```bash
+mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:docs
+mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:check-migration
+```
+
+After Maven plugin 2.1.0 is released, replace `2.1.0-SNAPSHOT` with `2.1.0`. You no longer need to install it from source.
+
+When listed in `<execution><goals>` in the POM, `docs` defaults to `generate-resources` and `check-migration` to `process-sources`. The [7.1 scaffold](./ultikits-cli#scaffold-tests) (not in CLI 3.0.0) explicitly binds `docs` to `initialize` so migration diagnostics can point to files that already exist. Declaring the plugin without a goal execution does not run either automatically.
+
+| Goal | POM parameter | Command-line property | Default and effect |
+| --- | --- | --- | --- |
+| `docs` | `skip` | `ultitools.docs.skip` | `false`; set to `true` to skip the whole goal |
+| `docs` | `downloadGuide` | `ultitools.docs.downloadGuide` | `true`; setting it to `false` still extracts embedded docs but omits the online full guide |
+| `docs` | `docsSiteUrl` | `ultitools.docs.siteUrl` | `https://dev.ultikits.com`; base site for the resolved framework version's English guide |
+| `check-migration` | `skip` | `ultitools.migration.skip` | `false`; set to `true` to skip the source check |
+
+Pass properties as `-Dproperty=value`. Both goals have a POM parameter named `skip`; to skip just one, configure it inside that goal's `<execution>` or use its distinct command-line property. `docs` writes to `${project.build.directory}/ultitools-docs/`. Offline Maven uses only a matching cached guide. A failed download does not fail the build. Maven waits 24 hours before retrying; by default, a cached `-SNAPSHOT` guide also refreshes at most once every 24 hours. Pass `-U` to retry a failed download or refresh a snapshot guide immediately.
+
+`check-migration` reads the migration table directly from the framework JAR and does not depend on a guide download. It scans class and annotation references in main and test Java sources. Removed entries fail the build; deprecated entries warn.
+
+UltiTools-API 7.0.0 and earlier have no embedded documentation bundle or migration table. With these versions, `docs` can still provide `VERSION` and the online guide, but `check-migration` skips the scan. The build can succeed with `Checked 0 Java file(s) against 0 class/annotation migration row(s)`. Both counts must be nonzero for any source to have been checked against a rule. See [project guidance for coding agents](./ai-agents) for the generated files and where to start reading.

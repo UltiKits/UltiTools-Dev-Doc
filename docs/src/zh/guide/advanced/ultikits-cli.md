@@ -97,11 +97,11 @@ ultikits create
 | `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
-| `UltiTools-API version:` | `7.0.0` | 框架版本。使用三段数字（`X.Y.Z`），可附加一段或多段以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。换算出的 API 级别不得超出 32 位有符号整数的范围。低于 `7.0.0` 的版本会被拒绝，命令会要求重新输入。 |
+| `UltiTools-API version:` | `7.0.0` | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.0 及以上只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。低于 `7.0.0` 的版本会被拒绝，命令会要求重新输入。 |
 
 ### 生成的工程
 
-以模块名 `UltiHome` 和默认 Java 包名为例，命令会生成以下文件：
+以 7.0.x 模板、模块名 `UltiHome` 和默认 Java 包名为例，命令会生成以下文件：
 
 ```text
 UltiHome/
@@ -152,6 +152,16 @@ public class UltiHome extends UltiToolsPlugin {
     }
 }
 ```
+
+### 7.1 模板的示例与测试 {#scaffold-tests}
+
+已发布的 CLI 3.0.0 接受 7.1.0 及以上版本（包括 `7.1.0-SNAPSHOT`），但仍生成 7.0 模板，而且不会报错。本节所述模板需要使用之后发布的 CLI 版本。
+
+自 v7.1.0 起，选择 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT` 格式的 7.1.0 及以上框架版本时，模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。选择 `7.0.x` 时仍生成原有工程，不增加这些文件。
+
+POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定实验性测试包（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。使用包含此模板的 CLI 版本时，预览阶段可选 `7.1.0-SNAPSHOT`；框架和测试包可从 Central 快照仓库解析，但 Maven 插件 2.1.0 没有公开快照，须先[从源码安装](./maven-plugin#docs-and-migration)。POM 还绑定了 `docs` 和 `check-migration` 两个目标。
+
+使用 JDK 25 运行 `mvn verify` 会执行进程内测试；Failsafe 默认 `skipITs=true`，不会启动真服务器。只有你本人阅读并同意 [Mojang EULA](https://aka.ms/MinecraftEULA) 后，才运行 `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`。也可自行设置 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`，再运行 `mvn verify -DskipITs=false`。脚手架不会代为同意。
 
 ### 构建与测试
 
