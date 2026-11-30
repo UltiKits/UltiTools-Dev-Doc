@@ -26,8 +26,8 @@
 使用 `plugin.yml` 时，填写 `depend`：
 
 ```yaml
-name: MyPlugin
-main: com.example.myplugin.MyPlugin
+name: MyExternalPlugin
+main: com.ultikits.docs.external.MyExternalPlugin
 version: '1.0'
 api-version: '26.3'
 depend: [UltiTools]
@@ -35,11 +35,11 @@ depend: [UltiTools]
 
 在 `plugin.yml` 中，只有可选集成才改用 `softdepend: [UltiTools]`。先检查 UltiTools 是否已启用，再进入使用其类型的代码，不要无条件调用 `connect`。
 
-使用 `paper-plugin.yml` 时，填写 [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependencies)：
+使用 `paper-plugin.yml` 时，填写 [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependency-declaration)：
 
 ```yaml
-name: MyPlugin
-main: com.example.myplugin.MyPlugin
+name: MyExternalPlugin
+main: com.ultikits.docs.external.MyExternalPlugin
 version: '1.0'
 api-version: '26.3'
 dependencies:
@@ -47,7 +47,7 @@ dependencies:
     UltiTools: {load: BEFORE, required: true, join-classpath: true}
 ```
 
-不要省略 `load: BEFORE`。省略后，Paper 不保证 UltiTools 排在你的插件之前，你的插件可能先启用，导致 `connect` 失败。`required: true` 要求安装 UltiTools；`join-classpath: true` 让你的插件可以访问 UltiTools 的类。
+不要省略 `load: BEFORE`。省略后，Paper 不保证 UltiTools 排在你的插件之前。如果你的插件先启用，`connect` 会抛出 `IllegalStateException`，消息为 `Failed to connect plugin <name> to UltiTools`。`required: true` 要求安装 UltiTools；`join-classpath: true` 让你的插件可以访问 UltiTools 的类。
 
 两种描述文件中的 `api-version: '26.3'` 都是 Paper API 版本，不是 UltiTools 模块等级 `700`。
 
@@ -118,11 +118,11 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 |---|---|
 | SQLite | `plugins/<插件名>/data.db` |
 | JSON | `plugins/<插件名>/data/<表名>/`，其中表名取自 `@Table` 的值。 |
-| MySQL | 服主配置的共享数据库。UltiTools 直接使用 `@Table` 的值作为表名，不加前缀。请选择不与其他插件或模块冲突的表名。 |
+| MySQL | 服主配置的共享数据库。UltiTools 直接使用 `@Table` 的值作为表名，不加前缀。请选择不与其他插件或模块冲突的表名。如果启动时 MySQL 不可用，服务器会回退到 JSON，数据存放在 JSON 一行所列的位置。 |
 | 消息覆盖 | 插件随 JAR 提供[消息目录](#external-plugin-messages)时，覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，只写要改动的键。 |
-| 插件配置 | 用插件自己的 `JavaPlugin.getConfig()` 读取 `config.yml`，用 `reloadConfig()` 重新加载。 |
+| 插件配置 | `plugins/<插件名>/config.yml`。用插件自己的 `JavaPlugin.getConfig()` 读取，用 `reloadConfig()` 重新加载。UltiTools 不管理这个文件。 |
 
-带有随包消息目录的插件连接成功后，UltiTools 会写出 `plugins/<插件名>/messages/reference/en.yml` 这样的参考副本。副本展示随包消息，不会被读作覆盖文件，启动时可能被覆盖。连接被拒绝时不写参考副本；断开只撤下内存中的消息目录，不删除文件。
+带有随包消息目录的插件连接成功后，UltiTools 会写出 `plugins/<插件名>/messages/reference/en.yml` 这样的参考副本。副本展示随包消息，不会被读作覆盖文件。每次连接成功，UltiTools 都会重写这些副本，并删除 `messages/reference/` 中其他符合命名规则的 `.yml` 文件（扩展名前只包含英文字母、数字、下划线或连字符）。请将覆盖文件直接放在 `messages/` 下，不要放进 `messages/reference/`。连接被拒绝时不写参考副本；断开只撤下内存中的消息目录，不删除文件。
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 
@@ -137,7 +137,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 | 功能 | 外部插件 |
 |---|---|
 | 模块生命周期 | 没有 `@UltiToolsModule` 生命周期、`registerSelf()` 或模块的 `onReload()` 钩子。使用 `JavaPlugin` 生命周期，并自行管理重载命令。 |
-| 模块引导期 | `connect` 是启用阶段 API，不是 UltiTools 模块提前登记附魔、标签和数据包的入口。普通 `plugin.yml` 插件拿不到 `ModuleBootstrapContext`。 |
+| 模块引导期 | `connect` 是启用阶段 API，不是 UltiTools 模块提前登记附魔、标签和数据包的入口。外部插件无论使用哪种描述文件，都不会获得 `ModuleBootstrapContext`。 |
 | 配置实体 | 不登记模块的 `@ConfigEntity`，也没有类型化的 `UltiToolsPlugin.getConfig(Class)`。 |
 | 配置绑定时间 | 被识别到的 Bean 使用配置绑定的 `@Scheduled` 或 `@CmdCD` 会使连接被拒绝。请使用字面量 `delay` / `period` / `value`，或自行管理调度和配置。 |
 | 模块准入与更新 | 模块的 `api-version` 等级和 `/upm` 不适用。将 JAR 作为服务端插件安装。 |

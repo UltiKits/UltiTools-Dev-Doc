@@ -26,8 +26,8 @@ If your plugin calls `connect` unconditionally, declare UltiTools as a required 
 For `plugin.yml`, use `depend`:
 
 ```yaml
-name: MyPlugin
-main: com.example.myplugin.MyPlugin
+name: MyExternalPlugin
+main: com.ultikits.docs.external.MyExternalPlugin
 version: '1.0'
 api-version: '26.3'
 depend: [UltiTools]
@@ -35,11 +35,11 @@ depend: [UltiTools]
 
 For an optional integration in `plugin.yml`, use `softdepend: [UltiTools]` instead. Check that UltiTools is enabled before entering code that uses its types; do not call `connect` unconditionally.
 
-For `paper-plugin.yml`, use [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependencies):
+For `paper-plugin.yml`, use [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependency-declaration):
 
 ```yaml
-name: MyPlugin
-main: com.example.myplugin.MyPlugin
+name: MyExternalPlugin
+main: com.ultikits.docs.external.MyExternalPlugin
 version: '1.0'
 api-version: '26.3'
 dependencies:
@@ -47,7 +47,7 @@ dependencies:
     UltiTools: {load: BEFORE, required: true, join-classpath: true}
 ```
 
-Keep `load: BEFORE` explicit. If you omit it, Paper does not order UltiTools before your plugin, so your plugin may enable first and `connect` can fail. `required: true` requires UltiTools to be installed; `join-classpath: true` lets your plugin access UltiTools classes.
+Keep `load: BEFORE` explicit. If you omit it, Paper does not guarantee that UltiTools loads before your plugin. If your plugin enables first, `connect` throws `IllegalStateException` with the message `Failed to connect plugin <name> to UltiTools`. `required: true` requires UltiTools to be installed; `join-classpath: true` lets your plugin access UltiTools classes.
 
 In both descriptors, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`.
 
@@ -118,11 +118,11 @@ The server administrator selects the [storage backend](/guide/essentials/data-st
 |---|---|
 | SQLite | `plugins/<plugin name>/data.db` |
 | JSON | `plugins/<plugin name>/data/<table name>/`, where the table name is the value of `@Table`. |
-| MySQL | The shared database configured by the server administrator. UltiTools uses the value of `@Table` without a prefix; choose a table name that does not collide with another plugin's or module's table. |
+| MySQL | The shared database configured by the server administrator. UltiTools uses the value of `@Table` without a prefix; choose a table name that does not collide with another plugin's or module's table. If MySQL is unavailable at startup, the server falls back to JSON and the JSON location applies. |
 | Message overrides | `plugins/<plugin name>/messages/<locale>.yml`, if your plugin bundles a [message catalogue](#external-plugin-messages). Put only changed keys in these files. |
-| Plugin configuration | Use your `JavaPlugin`'s own `getConfig()` to read its `config.yml` and `reloadConfig()` to reload it. |
+| Plugin configuration | `plugins/<plugin name>/config.yml`. Use your `JavaPlugin`'s own `getConfig()` to read it and `reloadConfig()` to reload it. UltiTools does not manage this file. |
 
-After a successful connection with a bundled catalogue, UltiTools writes reference copies such as `plugins/<plugin name>/messages/reference/en.yml`. These copies show the bundled messages, are not read as overrides, and can be overwritten at startup. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting its files.
+After a successful connection with a bundled catalogue, UltiTools writes reference copies such as `plugins/<plugin name>/messages/reference/en.yml`. These copies show the bundled messages and are not read as overrides. On each successful connection, UltiTools rewrites them and deletes other message `.yml` files in `messages/reference/` (names containing only letters, digits, underscores or hyphens before `.yml`). Put overrides directly in `messages/`, not in `messages/reference/`. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting its files.
 
 ## External plugin messages {#external-plugin-messages}
 
@@ -137,7 +137,7 @@ Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread 
 | Feature | External plugin |
 |---|---|
 | Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods and manage your own reload command. |
-| Module bootstrap | `connect` is an enable-time API, not an entry point to UltiTools' early bootstrap for module enchantments, tags and data packs. An ordinary `plugin.yml` plugin does not get `ModuleBootstrapContext`. |
+| Module bootstrap | `connect` is an enable-time API, not an entry point to UltiTools' early bootstrap for module enchantments, tags and data packs. An external plugin does not get `ModuleBootstrapContext`, regardless of which descriptor it uses. |
 | Configuration entities | No module `@ConfigEntity` registration or typed `UltiToolsPlugin.getConfig(Class)`. |
 | Config-bound timing | A config-bound `@Scheduled` or `@CmdCD` on a discovered bean refuses connection. Use literal `delay` / `period` / `value`, or manage your own scheduling and configuration. |
 | Module admission and updates | Module-level `api-version` and `/upm` do not apply. Install your JAR as a server plugin. |
