@@ -1,6 +1,6 @@
 # Project guidance for coding agents
 
-As of v7.1.0, module authors and developers using UltiTools from their own plugins can give a coding agent documentation for the framework version their project resolves. The documentation bundle, `AGENTS.md` and the experimental test kit are independent options. None requires adopting the scaffold or a particular testing workflow.
+As of v7.1.0, module authors and developers using UltiTools from their own plugins can give a coding agent documentation for the framework version their project resolves. The documentation bundle, `AGENTS.md` and the [experimental test kit](./testing) are independent options. None requires adopting the scaffold or a particular testing workflow.
 
 ## Version-matched local documentation
 
