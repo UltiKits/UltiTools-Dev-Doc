@@ -397,10 +397,10 @@ class WelcomeConfigTest {
 
 - 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。提供编译后的模块类，或在 Paper 上测试打好的模块，通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
 - 实体扫描（两类项目）：JAR 能区分实体归属，多个项目却可能共用一个输出目录。从类目录加载时，模块只在扫描包及其子包中发现 `@Table` 实体，外部插件只扫描入口包及其子包。把实体移到相应包下，或显式声明：模块用 [`additionalEntities`](#sqlite-数据)，外部插件在 [`connect` 调用](./external-plugin-api#命令测试)中列出实体类。
-- 描述符依赖（外部插件）：`@UltiToolsTest` 和 `@UltiToolsServerTest` 都不接受只写 `softdepend`。两层都要求 UltiTools 先加载，且插件能访问框架类。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。
+- 描述符依赖（外部插件）：这是整个测试包的规则，不只限于进程内。`@UltiToolsTest` 和 `@UltiToolsServerTest` 都不接受只写 `softdepend`，因为两层都要求 UltiTools 先加载，且插件能访问框架类。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。
 - 入口类（外部插件）：MockBukkit 创建主类的子类并调用 public 无参构造函数。按[外部插件示例](#外部插件进程内测试)使用非 `final` 主类并提供该构造函数。这种加载方式不执行 Paper 的 `bootstrapper` 或 `loader`；要验证它们，用 `projectKind = EXTERNAL_PLUGIN` 测试打好的 JAR。
 
-### 行为不同
+### 行为差异
 
 - 资源目录（两类项目）：Gradle 将资源单独输出时，启动时可能找不到描述符，消息也可能只显示键名。测试包从入口类的输出目录读取资源。按[模块](#模块进程内测试)或[外部插件](#外部插件进程内测试)的布局，把描述符和 `messages/` 放在类的输出目录中，或测试打好的 JAR。
 - 注册顺序（模块）：测试包按 `@UltiToolsTest` 中列出的顺序注册模块，不会发现未列出的依赖，也不像真服务器那样按依赖排序。按[模块进程内测试](#模块进程内测试)列全所需模块，把依赖放在使用它的模块之前。
@@ -414,7 +414,7 @@ class WelcomeConfigTest {
 - 引导期内容（模块）：MockBukkit 没有用于安装附魔等内容的 Paper 引导上下文。只要模块声明了内容，整个[模块测试类](#模块进程内测试)就会在运行测试前中止；不声明内容的钩子可以运行。用打好的模块在 Paper 上测试这些内容。
 - 未实现的操作（两类项目）：调用 MockBukkit 未实现的 Bukkit 或 Paper 操作时，如果异常传播到 Jupiter，默认中止该测试。命令捕获异常时的行为，以及如何将跳过改为失败，见[跳过的测试与错误诊断](#跳过的测试与错误诊断)。改用受支持的操作，或在 Paper 上验证原有行为。
 
-进程内测试通过，不能证明打好的 JAR 能正常[扫描组件](./ioc-container#自动扫描)：扫描包缺少目录条目，或多个模块 JAR 的基础包相同或互相嵌套，进程内都测不出来。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册，参见[真服务器命令测试](#无客户端的-paper-测试)。
+进程内测试通过，不能证明打好的 JAR 能正常[扫描组件](./ioc-container#自动扫描)：扫描包缺少目录条目，或多个模块 JAR 的基础包相同或互相嵌套，进程内都测不出来。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册；可能与它共用基础包的其他模块 JAR 也要通过 `alsoInstall` 一并安装，参见[无客户端的 Paper 测试](#无客户端的-paper-测试)。
 
 ## 无客户端的 Paper 测试
 

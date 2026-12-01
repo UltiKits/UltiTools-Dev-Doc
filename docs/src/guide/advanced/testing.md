@@ -397,24 +397,24 @@ As of v7.1.0, `@UltiToolsTest` loads compiled classes on MockBukkit. Some code t
 
 - Module JARs (modules): the in-process loader accepts only class directories, even for dependency modules. Supply compiled module classes or test the packaged module on Paper with [additional JARs](#additional-jars) in `alsoInstall`.
 - Entity discovery (both): a JAR identifies its owner, but several projects can share an output directory. In a class directory, a module discovers `@Table` entities only under its scan packages; an external plugin scans under its entry package. Move the entity under the appropriate package or declare it explicitly: see [`additionalEntities` for modules](#sqlite-data) and [`connect` for external plugins](./external-plugin-api#command-tests).
-- Descriptor dependencies (external plugins): both `@UltiToolsTest` and `@UltiToolsServerTest` reject `softdepend` alone. Both require UltiTools to load first and its classes to be visible. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests).
+- Descriptor dependencies (external plugins): this rule belongs to the whole test kit, not only the in-process layer. Both `@UltiToolsTest` and `@UltiToolsServerTest` reject `softdepend` alone, because both require UltiTools to load first and its classes to be visible. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests).
 - Entry class (external plugins): MockBukkit creates a subclass and calls a public no-argument constructor. Use a non-final entry class with that constructor as in the [external plugin example](#in-process-external-plugin-tests). This loading path does not run a Paper `bootstrapper` or `loader`; test those on the packaged JAR with `projectKind = EXTERNAL_PLUGIN`.
 
 ### Differences in behavior
 
 - Resource directories (both): when Gradle outputs resources separately, startup can miss the descriptor or a message can render as its bare key. The kit reads from the entry class's output directory. Put the descriptor and `messages/` beside the classes as in the [module](#in-process-module-tests) or [external plugin](#in-process-external-plugin-tests) setup, or test the packaged JAR.
-- Registration order (modules): the kit registers only the classes listed in `@UltiToolsTest`, in the order given. It neither finds unlisted dependencies nor sorts them as it does on a server. List every required module, dependencies first, as in [module setup](#in-process-module-tests).
+- Registration order (modules): the kit registers only the classes listed in `@UltiToolsTest`, in the order given. It neither finds unlisted dependencies nor sorts them by dependency as UltiTools does on a server. List every required module, dependencies first, as in [module setup](#in-process-module-tests).
 - Async schedules (both): a literal async `@Scheduled` delay or period follows elapsed time on Paper. Advancing mock ticks cannot establish that cadence. Use the [tick helpers](#messages-and-scheduled-work) for tick-triggered work and check elapsed time on Paper.
 - Server startup (both): the framework skips bStats, update checks and their operator join notices, UltiCloud login and WebSocket connection, and console mirroring during test boot to avoid network calls and external side effects. Check these on a real server.
 - Command registration (both): MockBukkit fires the registration event only on the first command dispatch, so commands registered later can be absent. List all modules and external plugins up front and avoid dispatch during module startup; see [module setup](#in-process-module-tests).
 - Storage backends (both): each test class uses isolated [SQLite data](#sqlite-data). Module configuration overrides do not switch the framework's backend. To check MySQL or JSON behavior, use a server configured for that backend.
 
-### Unsupported in process
+### Features unsupported in process
 
 - Bootstrap content (modules): MockBukkit has no Paper bootstrap context to install content such as enchantments. Declaring content aborts the entire [module test class](#in-process-module-tests) before any test runs; a hook that declares none can run. Test the content on Paper with the packaged module.
 - Unimplemented operations (both): a Bukkit or Paper call that MockBukkit does not implement aborts the test by default if the exception reaches Jupiter. See [skipped tests](#skipped-tests-and-diagnostics) for exceptions caught by commands and how to turn skips into failures. Use a supported operation or check the original behavior on Paper.
 
-A passing in-process test does not prove that [component scanning](./ioc-container#automatic-scanning) works in the packaged JAR: it cannot detect missing package directory entries or shared or nested base packages across module JARs. Use `@UltiToolsServerTest` to check that the packaged component actually registers, as in the [Paper command tests](#headless-paper-tests).
+A passing in-process test does not prove that [component scanning](./ioc-container#automatic-scanning) works in the packaged JAR: it cannot detect missing package directory entries or shared or nested base packages across module JARs. Use `@UltiToolsServerTest` to check that the packaged component actually registers, and list other module JARs that may share its base package in `alsoInstall`, as in [headless Paper tests](#headless-paper-tests).
 
 ## Headless Paper tests
 
