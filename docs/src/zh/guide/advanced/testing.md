@@ -88,7 +88,7 @@
 
 框架和测试包均来自 Maven Central。显式声明 Paper API，测试包不会传递该依赖。Gradle 项目在 `compileOnly` 和 `testImplementation` 中添加同一 Paper API 坐标。Maven 项目若直接依赖 MockBukkit，将测试包写在它之前，使测试包的注册表映射优先；也可以移除直接依赖。缺少 Paper 时，带 `ServerMock` 参数的测试可能无法编译，或在 Jupiter 发现测试时先报 `NoClassDefFoundError: org/bukkit/Server`，扩展来不及报告 `ULTI-TEST-INPROC-018`。两种情况都通过补全依赖解决。
 
-使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
+使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。在 `UltiTools-API version:` 提示处输入 `7.1.0`，默认值是 `7.0.0`。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
 
 ## 模块进程内测试
 

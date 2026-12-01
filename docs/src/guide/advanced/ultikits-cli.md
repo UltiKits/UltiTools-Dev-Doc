@@ -5,12 +5,12 @@
 This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
 
 ::: info Module template (as of v7.0.0)
-In CLI 3.0.0, `ultikits create` scaffolds a module for Paper 26.3 and JDK 25. It defaults to framework version `7.0.0` and rejects versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
+`ultikits create` scaffolds a module for Paper 26.3 and JDK 25. It defaults to framework version `7.0.0` and rejects versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
 To create a 7.0 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
-The optional argument to `ultikits create [directory]` only selects the output directory; `create` always prompts and has no non-interactive options.
+The optional argument to `ultikits create [directory]` selects the output directory. In CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). `create` always prompts for the project details and has no other non-interactive options.
 
 ::: tip Recommended: local publishing
 Official UltiTools modules are published locally by their maintainers: the accepted JAR is attached to a GitHub release and that same file is published to UltiCloud with the CLI. Third-party developers can use the same path.
@@ -79,7 +79,7 @@ ultikits logout     # Remove stored credentials
 
 ## Scaffolding a New Module
 
-In CLI 3.0.0, `ultikits create` generates modules only for UltiTools-API 7.0.0 or later. The template targets Paper 26.3 and Java 25.
+`ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 accepts only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
 To upgrade an existing 6.x module, see [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7).
 
@@ -87,7 +87,17 @@ To upgrade an existing 6.x module, see [Upgrading from 6.x to 7.0](/guide/advanc
 ultikits create
 ```
 
-The project directory defaults to the module name. To specify another name, use `ultikits create my-plugin-dir`.
+The project directory defaults to the module name. To specify another name, use `ultikits create my-plugin-dir`. CLI 3.1.0 also accepts an absolute path. If the target directory already exists, the command leaves it untouched and exits with status 2.
+
+### Template Selection
+
+```bash
+ultikits create --template external-plugin
+```
+
+`--template` accepts `module` (the default) and `external-plugin`. Any other value exits with status 2 before any prompt. The `external-plugin` template scaffolds an ordinary Paper plugin, not a module: it declares `depend: [UltiTools]` and calls `UltiToolsAPI.connect(this)`. It supports the same 7.0.x and 7.1.x lines. On 7.1.x it also generates an example command, message catalogues, in-process and headless Paper connection tests, and an `AGENTS.md`.
+
+The first prompt is `Plugin name (e.g., MyPlugin):`. It follows the module name rules and also rejects `JavaPlugin`, `UltiToolsAPI` and `UltiTools` in any letter case. The default Java package is derived from the name under `com.example`. The other prompts are the same as below.
 
 ### Interactive Prompts
 
@@ -97,7 +107,7 @@ The project directory defaults to the module name. To specify another name, use 
 | `Java package name:` | Derived from the module name, e.g. `com.ultikits.plugins.home` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
 | `Short description:` | None | A short description. It must not be blank after trimming. |
 | `Author:` | `git config user.name`, if available | An author name. It must not be blank after trimming. |
-| `UltiTools-API version:` | `7.0.0` | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.0 and later, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. Versions below `7.0.0` are rejected and the prompt is shown again. |
+| `UltiTools-API version:` | `7.0.0` | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. In CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again; upgrade the CLI for newer lines. |
 
 ### Generated Project
 
@@ -157,9 +167,9 @@ public class UltiHome extends UltiToolsPlugin {
 
 The 7.1 template requires CLI 3.1.0 or later. CLI 3.0.0 accepts framework versions 7.1.0 and later but generates the 7.0 template without reporting an error.
 
-As of v7.1.0, selecting framework version 7.1.0 or later in `X.Y.Z` or `X.Y.Z-SNAPSHOT` format also generates a greeting command (`ScaffoldExampleCommand`), an in-process test that dispatches it, a headless Paper test of module loading (`*ServerIT`), and an editable, removable [`AGENTS.md`](./ai-agents). Selecting `7.0.x` keeps the original scaffold without these files.
+As of v7.1.0, selecting a 7.1.x framework version in `X.Y.Z` or `X.Y.Z-SNAPSHOT` format also generates a greeting command (`ScaffoldExampleCommand`), an in-process test that dispatches it, a headless Paper test of module loading (`*ServerIT`), and an editable, removable [`AGENTS.md`](./ai-agents). Selecting `7.0.x` keeps the original scaffold without these files.
 
-In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the [experimental test kit](./testing) (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. Selecting release `7.1.0` resolves test kit `7.1.0` and Maven plugin `2.1.0` from Maven Central. The POM binds the plugin’s [documentation and migration goals](./maven-plugin#docs-and-migration), `docs` and `check-migration`.
+In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the [experimental test kit](./testing) (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. A `-SNAPSHOT` framework selection also pins Maven plugin `2.1.0-SNAPSHOT`, which is not published; change it to `2.1.0`. Selecting release `7.1.0` resolves test kit `7.1.0` and Maven plugin `2.1.0` from Maven Central. The POM binds the plugin’s [documentation and migration goals](./maven-plugin#docs-and-migration), `docs` and `check-migration`.
 
 With JDK 25, `mvn verify` runs the in-process tests. Failsafe defaults to `skipITs=true` and does not start a real server. Only after you have read and personally agreed to the [Mojang EULA](https://aka.ms/MinecraftEULA), run `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`. Alternatively, set `ULTITOOLS_ACCEPT_MOJANG_EULA=true` yourself and run `mvn verify -DskipITs=false`. The scaffold does not agree on your behalf.
 

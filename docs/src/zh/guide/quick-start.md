@@ -14,7 +14,7 @@ footer: false
 
 ## 项目创建
 
-自 v7.0.0 起，可以用 [UltiKits CLI](/zh/guide/advanced/ultikits-cli) 的 7.0 模块模板创建项目。安装 `@ultikits/cli` 3.0.0 后，执行：
+自 v7.0.0 起，可以用 [UltiKits CLI](/zh/guide/advanced/ultikits-cli) 的 7.0 模块模板创建项目。安装 `@ultikits/cli` 3.0.0 或更高版本后，执行：
 
 ```bash
 ultikits create HelloModule

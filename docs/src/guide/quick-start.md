@@ -14,7 +14,7 @@ Download the framework JAR from the [v7.0.0 release on GitHub](https://github.co
 
 ## Project Setup
 
-As of v7.0.0, you can use the 7.0 module template from the [UltiKits CLI](/guide/advanced/ultikits-cli). With `@ultikits/cli` 3.0.0 installed, run:
+As of v7.0.0, you can use the 7.0 module template from the [UltiKits CLI](/guide/advanced/ultikits-cli). With `@ultikits/cli` 3.0.0 or later installed, run:
 
 ```bash
 ultikits create HelloModule

@@ -4,7 +4,7 @@
 The Maven plugin is a separate artifact; its copy and publishing workflows have not been verified with a 7.0 module.
 :::
 
-For a new 7.0 module, follow [Quick Start](../quick-start.md). Use `ultikits create` from `@ultikits/cli` 3.0.0 to scaffold a 7.0 project, or follow Quick Start to create it by hand. The Maven plugin does not scaffold projects and is not required to build or manually install a module.
+For a new 7.0 module, follow [Quick Start](../quick-start.md). Use `ultikits create` from `@ultikits/cli` 3.0.0 or later (3.1.0 or later for the 7.1 template) to scaffold a project, or follow Quick Start to create it by hand. The Maven plugin does not scaffold projects and is not required to build or manually install a module.
 
 ## Plugin configuration
 
@@ -59,7 +59,7 @@ mvn ultitools:delete-module -Dultitools.confirm=example-module
 
 ## Documentation and migration goals {#docs-and-migration}
 
-With UltiTools-API 7.1.0 or later, module and external-plugin Maven projects can use Maven plugin 2.1.0 to generate documentation and check migrations. Run these goals in the project that depends on the framework:
+As of v7.1.0, module and external-plugin Maven projects can use Maven plugin 2.1.0 to generate documentation and check migrations. Run these goals in the project that depends on the framework:
 
 ```bash
 mvn com.ultikits:ultitools-maven-plugin:2.1.0:docs

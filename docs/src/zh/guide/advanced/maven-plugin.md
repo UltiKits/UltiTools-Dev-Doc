@@ -1,10 +1,10 @@
 # UltiTools Maven 插件
 
 ::: info Maven 插件与 UltiTools-API 7.0
-Maven 插件 是独立构件；它的复制和发布流程尚未在 7.0 模块上验证。
+Maven 插件是独立构件；它的复制和发布流程尚未在 7.0 模块上验证。
 :::
 
-新建 7.0 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 的 `ultikits create` 生成 7.0 项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
+新建 7.0 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 及以上版本（7.1 模板需要 3.1.0 及以上）的 `ultikits create` 生成项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
 
 ## 插件配置
 

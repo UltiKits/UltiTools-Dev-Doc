@@ -4,7 +4,7 @@
 
 ## 与依赖匹配的本地文档
 
-CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
+CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。请在 `UltiTools-API version:` 提示处输入 `7.1.0`；默认值是 `7.0.0`，会生成 7.0 模板。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
 
 | 路径（相对于 `target/ultitools-docs/`） | 用途 |
 | --- | --- |
@@ -13,11 +13,11 @@ CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已�
 | `testkit/` | 解析到测试包依赖且其 JAR 携带文档包时，包含测试包自己的索引、错误码与测试参考 |
 | `guide/llms-full.txt` | 与 `VERSION` 对应的英文指南全文；只有允许下载且能取得文件或缓存时才有 |
 
-手写 Maven 工程依赖 `com.ultikits:UltiTools-API` 7.1.0或更高版本时，同样可以调用[文档与迁移目标](./maven-plugin#docs-and-migration)。外部插件仍保留自己的 `JavaPlugin`，在描述文件中声明依赖，并在启用时调用 `UltiToolsAPI.connect(this)`；不需要把它改成模块，也不使用模块的复制或上传目标。不用 Maven 插件时，也可以在这些版本的框架 JAR 的 `META-INF/ultitools-docs/` 中直接读取文档包。UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。
+手写 Maven 工程依赖 `com.ultikits:UltiTools-API` 7.1.0 或更高版本时，同样可以调用[文档与迁移目标](./maven-plugin#docs-and-migration)。外部插件仍保留自己的 `JavaPlugin`，在描述文件中声明依赖，并在启用时调用 `UltiToolsAPI.connect(this)`；不需要把它改成模块，也不使用模块的复制或上传目标。不用 Maven 插件时，也可以在这些版本的框架 JAR 的 `META-INF/ultitools-docs/` 中直接读取文档包。UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。
 
 ## 项目根目录的 AGENTS.md
 
-[7.1 模块模板](./ultikits-cli#scaffold-tests)（CLI 3.0.0 不含）生成的 `AGENTS.md` 列出生成文档、使用 JDK 25 构建和运行进程内测试的命令，也说明如何在本人同意 Mojang EULA 后选用真服务器测试。测试包不验证客户端可见效果；是否使用以及测试什么由作者决定。
+[7.1 模板](./ultikits-cli#scaffold-tests)（模块和外部插件各一种，CLI 3.0.0 不含）生成的 `AGENTS.md` 列出生成文档、使用 JDK 25 构建和运行进程内测试的命令，也说明如何在本人同意 Mojang EULA 后选用真服务器测试。测试包不验证客户端可见效果；是否使用以及测试什么由作者决定。
 
 `<!-- ultitools:managed:start -->` 和 `<!-- ultitools:managed:end -->` 标出以后 CLI 可能刷新的范围，不表示构建会重写文件。项目约定写在标记之外。你也可以修改或删除整个文件；手写工程可以在自己的说明中指向本地文档或线上全文。
 
@@ -27,4 +27,4 @@ CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已�
 
 ## 迁移诊断
 
-更新依赖或应用助手的修改后，如果 POM 已绑定 `check-migration`，运行 `mvn verify` 即可。7.1 模板会添加这项绑定，CLI 3.0.0 不会。没有绑定时，可以[直接调用迁移检查目标](./maven-plugin#docs-and-migration)。`check-migration` 会扫描项目和测试的 Java 源码：命中迁移表中已移除的类或注解会使构建失败，命中仍存在但已弃用的条目只会警告。诊断会给出文件、行号、替代写法和本地文档位置。可用 `-Dultitools.migration.skip=true` 单独关闭检查；这不会关闭文档生成。
+更新依赖或应用助手的修改后，如果 POM 已绑定 `check-migration`，运行 `mvn verify` 即可。两种 7.1 模板都会添加这项绑定，CLI 3.0.0 不会。没有绑定时，可以[直接调用迁移检查目标](./maven-plugin#docs-and-migration)。`check-migration` 会扫描项目和测试的 Java 源码：命中迁移表中已移除的类或注解会使构建失败，命中仍存在但已弃用的条目只会警告。诊断会给出文件、行号、替代写法和本地文档位置。可用 `-Dultitools.migration.skip=true` 单独关闭检查；这不会关闭文档生成。
