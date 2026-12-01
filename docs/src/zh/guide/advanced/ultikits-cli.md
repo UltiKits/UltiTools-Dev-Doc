@@ -2,15 +2,15 @@
 
 `@ultikits/cli` 是官方命令行工具，用于将 UltiTools 插件模块发布到 [UltiCloud](https://panel.ultikits.com/) 市场。开发者可以使用它进行身份验证、初始化项目元数据、上传 JAR 文件，以及管理已发布的模块和版本。
 
-本页对应 `@ultikits/cli` 3.0.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
+本页对应 `@ultikits/cli` 3.0.0 和 3.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
-CLI 3.0.0 的 `ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，默认框架版本为 `7.0.0`，不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
+`ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），两者都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
 如果要手工创建 7.0 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
-`ultikits create [directory]` 的可选参数只指定输出目录；`create` 始终通过交互提示收集输入，没有非交互选项。
+`ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 
 ::: tip 推荐：本地发布
 官方 UltiTools 模块由维护者在本地发布：把验收通过的 JAR 附加到 GitHub Release，再用 CLI 将同一个文件发布到 UltiCloud。第三方开发者也可以使用相同的路径。
@@ -79,7 +79,7 @@ ultikits logout     # 删除已保存的凭据
 
 ## 创建新模块
 
-在 CLI 3.0.0 中，`ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的模块工程。模板以 Paper 26.3 和 Java 25 为目标。
+`ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
 要升级已有的 6.x 模块，见[从 6.x 升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
 
@@ -87,7 +87,17 @@ ultikits logout     # 删除已保存的凭据
 ultikits create
 ```
 
-项目目录默认与模块同名。要指定其他目录名，可运行 `ultikits create my-plugin-dir`。
+项目目录默认与模块同名。要指定其他目录名，可运行 `ultikits create my-plugin-dir`。CLI 3.1.0 也接受绝对路径。目标目录已存在时，命令不会改动它，并以状态码 2 退出。
+
+### 模板选择
+
+```bash
+ultikits create --template external-plugin
+```
+
+`--template` 接受 `module`（默认）和 `external-plugin`。其他值会在任何提示之前以状态码 2 退出。`external-plugin` 模板生成的是普通 Paper 插件，不是模块：它声明 `depend: [UltiTools]`，并调用 `UltiToolsAPI.connect(this)`。支持相同的 7.0.x 和 7.1.x 版本线；7.1.x 还会生成示例命令、消息目录、进程内和无客户端 Paper 的连接测试，以及 `AGENTS.md`。
+
+第一个提示是 `Plugin name (e.g., MyPlugin):`。它遵循模块名规则，并且不接受 `JavaPlugin`、`UltiToolsAPI` 和不区分大小写的 `UltiTools`。默认 Java 包名由插件名推导，位于 `com.example` 之下。其余提示与下文相同。
 
 ### 交互提示
 
@@ -97,7 +107,7 @@ ultikits create
 | `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
-| `UltiTools-API version:` | `7.0.0` | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.0 及以上只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。低于 `7.0.0` 的版本会被拒绝，命令会要求重新输入。 |
+| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。CLI 3.1.0 会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入；更新的版本线需要升级 CLI。 |
 
 ### 生成的工程
 
@@ -155,11 +165,11 @@ public class UltiHome extends UltiToolsPlugin {
 
 ### 7.1 模板的示例与测试 {#scaffold-tests}
 
-已发布的 CLI 3.0.0 接受 7.1.0 及以上版本（包括 `7.1.0-SNAPSHOT`），但仍生成 7.0 模板，而且不会报错。本节所述模板需要使用之后发布的 CLI 版本。
+7.1 模板需要 CLI 3.1.0 或更高版本。CLI 3.0.0 虽然接受 7.1.0 及以上框架版本，但仍生成 7.0 模板，而且不会报错。
 
-自 v7.1.0 起，选择 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT` 格式的 7.1.0 及以上框架版本时，模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。选择 `7.0.x` 时仍生成原有工程，不增加这些文件。
+自 v7.1.0 起，选择 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT` 格式的 7.1.x 框架版本时，模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。选择 `7.0.x` 时仍生成原有工程，不增加这些文件。
 
-POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。使用包含此模板的 CLI 版本时，预览阶段可选 `7.1.0-SNAPSHOT`；框架和测试包可从 Central 快照仓库解析，但 Maven 插件 2.1.0 没有公开快照，须先[从源码安装](./maven-plugin#docs-and-migration)。POM 还绑定了 `docs` 和 `check-migration` 两个目标。
+POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。选择 `-SNAPSHOT` 框架版本时，POM 还会把 Maven 插件固定为尚未发布的 `2.1.0-SNAPSHOT`，请改为 `2.1.0`。选择正式版 `7.1.0` 时，Maven 从 Central 解析测试包 `7.1.0` 和 Maven 插件 `2.1.0`。POM 绑定了插件的[文档与迁移目标](./maven-plugin#docs-and-migration) `docs` 和 `check-migration`。
 
 使用 JDK 25 运行 `mvn verify` 会执行进程内测试；Failsafe 默认 `skipITs=true`，不会启动真服务器。只有你本人阅读并同意 [Mojang EULA](https://aka.ms/MinecraftEULA) 后，才运行 `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`。也可自行设置 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`，再运行 `mvn verify -DskipITs=false`。脚手架不会代为同意。
 

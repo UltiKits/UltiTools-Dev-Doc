@@ -14,14 +14,14 @@ footer: false
 
 ## 项目创建
 
-自 v7.0.0 起，可以用 [UltiKits CLI](/zh/guide/advanced/ultikits-cli) 的 7.0 模块模板创建项目。安装 `@ultikits/cli` 3.0.0 后，执行：
+自 v7.0.0 起，可以用 [UltiKits CLI](/zh/guide/advanced/ultikits-cli) 的 7.0 模块模板创建项目。安装 `@ultikits/cli` 3.0.0 或更高版本后，执行：
 
 ```bash
 ultikits create HelloModule
 cd HelloModule
 ```
 
-参数 `HelloModule` 指定目标目录名。在交互提示中另填模块名 `HelloModule`，Java 包名填 `com.example.hellomodule`，再填写简介和作者，框架版本保留默认的 `7.0.0`。如果不使用 CLI，请新建 `HelloModule` 目录，再按下文手工创建文件。
+参数 `HelloModule` 指定目标目录名。在交互提示中另填模块名 `HelloModule`，Java 包名填 `com.example.hellomodule`，再填写简介和作者，框架版本填写 `7.0.0`，因为本文描述的是 7.0 模板（CLI 3.1.0 的默认值是 `7.1.0`）。如果不使用 CLI，请新建 `HelloModule` 目录，再按下文手工创建文件。
 
 ### 初始目录结构
 

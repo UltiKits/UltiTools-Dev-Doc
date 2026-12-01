@@ -1,20 +1,20 @@
 # UltiTools Maven 插件
 
 ::: info Maven 插件与 UltiTools-API 7.0
-已发布的 Maven 插件 `2.0.0` 是独立构件；它的复制和发布流程尚未在 7.0 模块上验证。
+Maven 插件是独立构件；它的复制和发布流程尚未在 7.0 模块上验证。
 :::
 
-新建 7.0 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 的 `ultikits create` 生成 7.0 项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
+新建 7.0 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 及以上版本（7.1 模板需要 3.1.0 及以上）的 `ultikits create` 生成项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
 
 ## 插件配置
 
-将 [Maven Central 上已发布的构件](https://repo.maven.apache.org/maven2/com/ultikits/ultitools-maven-plugin/2.0.0/)添加到 `pom.xml` 的 `<build><plugins>` 下。只需填写所用目标的配置：
+将 [Maven Central 上已发布的构件](https://repo.maven.apache.org/maven2/com/ultikits/ultitools-maven-plugin/2.1.0/)添加到 `pom.xml` 的 `<build><plugins>` 下。只需填写所用目标的配置：
 
 ```xml
 <plugin>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-maven-plugin</artifactId>
-    <version>2.0.0</version>
+    <version>2.1.0</version>
     <configuration>
         <pluginFolder>/path/to/server/plugins/UltiTools/plugins</pluginFolder>
         <identifyString>example-module</identifyString>
@@ -35,7 +35,7 @@
 
 构建 UltiTools-API 7.0 模块时，按快速开始使用 `mvn clean package` 构建，停服后手动把 JAR 复制到 `plugins/UltiTools/plugins/`。替换自己的构建时移除旧 JAR，再启动服务器。`/ul reload` 不会加载新 JAR。
 
-在 Maven 插件 2.0.0 中，`mvn clean package ultitools:install` 先打包，再把构建生成的 JAR 复制到 `pluginFolder`，覆盖同名文件。`ultitools:install` 是插件目标，不是 Maven 的 `install` 生命周期阶段。仅声明插件而未配置执行项，不会自动运行这个目标。
+在 Maven 插件 2.1.0 中，`mvn clean package ultitools:install` 先打包，再把构建生成的 JAR 复制到 `pluginFolder`，覆盖同名文件。`ultitools:install` 是插件目标，不是 Maven 的 `install` 生命周期阶段。仅声明插件而未配置执行项，不会自动运行这个目标。
 
 ### UltiCloud 发布
 
@@ -59,18 +59,14 @@ mvn ultitools:delete-module -Dultitools.confirm=example-module
 
 ## 文档与迁移目标 {#docs-and-migration}
 
-自 v7.1.0 起，模块和外部插件的 Maven 项目均可使用 Maven 插件 2.1.0 的文档生成和迁移检查目标。上面的已发布版本 2.0.0 不含这两个目标。正式发布前没有插件 2.1.0 的公开快照；使用 JDK 25 时，先在[插件源码](https://github.com/UltiKits/ultitools-maven-plugin)检出目录运行 `mvn -DskipTests -Dinvoker.skip=true install`，将 `2.1.0-SNAPSHOT` 安装到本地 Maven 仓库。
-
-如果项目使用框架的 `-SNAPSHOT` 版本，请先在 POM 中添加 [Central 快照仓库](./external-plugin-api#命令测试)。在依赖框架的项目中直接调用目标：
+自 v7.1.0 起，模块和外部插件的 Maven 项目均可使用 Maven 插件 2.1.0 的文档生成和迁移检查目标。在依赖框架的项目中运行：
 
 ```bash
-mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:docs
-mvn com.ultikits:ultitools-maven-plugin:2.1.0-SNAPSHOT:check-migration
+mvn com.ultikits:ultitools-maven-plugin:2.1.0:docs
+mvn com.ultikits:ultitools-maven-plugin:2.1.0:check-migration
 ```
 
-Maven 插件 2.1.0 正式发布后，将 `2.1.0-SNAPSHOT` 换成 `2.1.0`，不必再从源码安装。
-
-在 POM 的 `<execution><goals>` 中声明目标后，`docs` 的默认阶段是 `generate-resources`，`check-migration` 是 `process-sources`。[7.1 脚手架](./ultikits-cli#scaffold-tests)（CLI 3.0.0 不含）将 `docs` 提前绑定到 `initialize`，所以迁移诊断运行时可以指向已经生成的文档。只声明插件、不绑定目标不会自动执行。
+在 POM 的 `<execution><goals>` 中声明目标后，`docs` 的默认阶段是 `generate-resources`，`check-migration` 是 `process-sources`。[7.1 脚手架](./ultikits-cli#scaffold-tests)（CLI 3.1.0 起提供）将 `docs` 提前绑定到 `initialize`，所以迁移诊断运行时可以指向已经生成的文档。只声明插件、不绑定目标不会自动执行。
 
 | 目标 | POM 参数 | 命令行属性 | 默认值与作用 |
 | --- | --- | --- | --- |
