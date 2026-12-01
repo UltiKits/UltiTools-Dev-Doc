@@ -287,7 +287,7 @@ UltiCloud 从发布到它上面的每个 JAR 的 `plugin.yml` 中读取 `api-ver
 
 | 服务器运行的框架 | 提供并安装的版本 |
 |---|---|
-| UltiTools-API 7.0 起 | 整数 `api-version` 从 700 到框架自身的 API 级别（7.0.0 为 700） |
+| UltiTools-API 7.0 起 | 整数 `api-version` 从 700 到框架自身的 API 级别（7.0.0 为 700，7.1.0 为 710） |
 | UltiTools-API 6.3.0 至 6.x | `api-version` 从 630 到框架自身的 API 级别（6.3.0 为 630） |
 | UltiTools-API 6.3.0 之前 | 只有 `api-version` 低于 630 的版本 |
 

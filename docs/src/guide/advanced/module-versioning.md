@@ -287,7 +287,7 @@ Which versions a server is offered and installs depends on the framework it runs
 
 | Server runs | Versions offered and installed |
 |---|---|
-| UltiTools-API 7.0 onward | Integer `api-version` from 700 up to the framework's own API level (700 for 7.0.0) |
+| UltiTools-API 7.0 onward | Integer `api-version` from 700 up to the framework's own API level (700 for 7.0.0, 710 for 7.1.0) |
 | UltiTools-API 6.3.0 through 6.x | `api-version` from 630 up to the framework's own API level (630 for 6.3.0) |
 | UltiTools-API before 6.3.0 | `api-version` below 630 only |
 
