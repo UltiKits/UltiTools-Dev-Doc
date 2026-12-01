@@ -21,7 +21,7 @@ ultikits create HelloModule
 cd HelloModule
 ```
 
-参数 `HelloModule` 指定目标目录名。在交互提示中另填模块名 `HelloModule`，Java 包名填 `com.example.hellomodule`，再填写简介和作者，框架版本选 `7.1.0`。如果不使用 CLI，请新建 `HelloModule` 目录，再按下文手工创建文件。
+参数 `HelloModule` 指定目标目录名。在交互提示中另填模块名 `HelloModule`，Java 包名填 `com.example.hellomodule`，再填写简介和作者，在 `UltiTools-API version:` 提示处直接回车，接受默认值 `7.1.0`。如果不使用 CLI，请新建 `HelloModule` 目录，再按下文手工创建文件。
 
 ### 初始目录结构
 
@@ -37,7 +37,7 @@ src/main/
         └── zh.yml
 ```
 
-CLI 还会生成[示例命令和测试](./advanced/ultikits-cli#scaffold-tests)。下文只展示本示例所需的文件。如果使用 CLI，保留生成的 `pom.xml`、`plugin.yml` 和主类，再添加下文的命令与消息键。
+CLI 还会生成 `README.md`、`.gitignore`、`AGENTS.md` 和[示例命令和测试](./advanced/ultikits-cli#scaffold-tests)。下文只展示本示例所需的文件。如果使用 CLI，保留生成的 `pom.xml`、`plugin.yml` 和主类，再添加下文的命令与消息键。
 
 ### Maven 构建配置
 

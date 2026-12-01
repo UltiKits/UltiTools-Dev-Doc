@@ -184,7 +184,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API。7.1 测试包不能与上文的 7.0.0 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。将上文的 UltiTools-API 版本改为 `7.1.0`，并在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.1.0 依赖。7.1 测试包不能与 7.0.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>

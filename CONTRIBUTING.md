@@ -119,7 +119,7 @@ npm run dev
 
 ### 机器易读文档
 
-两种构建都在 `.vitepress/dist/` 生成单页 Markdown，以及每个版本和语言的 `llms.txt` 索引、`llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如当前版中文全文是 `/zh/v7.0.0/llms-full.txt`；注入构建才提供 `/v7.1.0-SNAPSHOT/llms-full.txt` 这类 SNAPSHOT 地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。
+两种构建都在 `.vitepress/dist/` 生成单页 Markdown，以及每个版本和语言的 `llms.txt` 索引、`llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如当前版中文全文是 `/zh/v7.1.0/llms-full.txt`；注入构建才提供 `/v7.2.0-SNAPSHOT/llms-full.txt` 这类 SNAPSHOT 地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。
 
 SNAPSHOT 退役后，两个文本文件永久重定向到同一版本号的正式版，保留语言和文件名。例如 `/v7.0.0-SNAPSHOT/llms-full.txt` 指向 `/v7.0.0/llms-full.txt`。如果当前构建没有该 SNAPSHOT，也没有对应正式版，地址返回 404，不回退到当前版。
 

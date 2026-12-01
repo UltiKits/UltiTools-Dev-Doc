@@ -21,7 +21,7 @@ ultikits create HelloModule
 cd HelloModule
 ```
 
-The `HelloModule` argument names the target directory. At the prompts, enter `HelloModule` separately as the module name and `com.example.hellomodule` as the Java package. Enter a description and author, and select framework version `7.1.0`. If you are not using the CLI, create the files below in a new `HelloModule` directory instead.
+The `HelloModule` argument names the target directory. At the prompts, enter `HelloModule` separately as the module name and `com.example.hellomodule` as the Java package. Enter a description and author, and press Enter at the `UltiTools-API version:` prompt to accept the default `7.1.0`. If you are not using the CLI, create the files below in a new `HelloModule` directory instead.
 
 ### Initial Project Layout
 
@@ -37,7 +37,7 @@ src/main/
         └── zh.yml
 ```
 
-The CLI also generates an [example command and tests](./advanced/ultikits-cli#scaffold-tests). The next sections show the files required for this example. If you use the CLI, keep its `pom.xml`, `plugin.yml` and main class, then add the command and message keys below.
+The CLI also generates `README.md`, `.gitignore`, `AGENTS.md`, and an [example command and tests](./advanced/ultikits-cli#scaffold-tests). The next sections show the files required for this example. If you use the CLI, keep its `pom.xml`, `plugin.yml` and main class, then add the command and message keys below.
 
 ### Maven Build
 
