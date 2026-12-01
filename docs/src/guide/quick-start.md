@@ -21,7 +21,7 @@ ultikits create HelloModule
 cd HelloModule
 ```
 
-The `HelloModule` argument names the target directory. At the prompts, enter `HelloModule` separately as the module name and `com.example.hellomodule` as the Java package. Enter a description and author, and accept the default framework version, `7.0.0`. If you are not using the CLI, create the files below in a new `HelloModule` directory instead.
+The `HelloModule` argument names the target directory. At the prompts, enter `HelloModule` separately as the module name and `com.example.hellomodule` as the Java package. Enter a description and author, and enter `7.0.0` as the framework version, because this guide describes the 7.0 template (CLI 3.1.0 defaults to `7.1.0`). If you are not using the CLI, create the files below in a new `HelloModule` directory instead.
 
 ### Initial Project Layout
 

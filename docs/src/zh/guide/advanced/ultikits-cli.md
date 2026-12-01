@@ -5,7 +5,7 @@
 本页对应 `@ultikits/cli` 3.0.0 和 3.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
-`ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，默认框架版本为 `7.0.0`，不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
+`ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），两者都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
 如果要手工创建 7.0 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
@@ -107,7 +107,7 @@ ultikits create --template external-plugin
 | `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
-| `UltiTools-API version:` | `7.0.0` | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。CLI 3.1.0 会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入；更新的版本线需要升级 CLI。 |
+| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。CLI 3.1.0 会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入；更新的版本线需要升级 CLI。 |
 
 ### 生成的工程
 

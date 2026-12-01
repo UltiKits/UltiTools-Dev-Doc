@@ -4,7 +4,7 @@
 
 ## 与依赖匹配的本地文档
 
-CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。请在 `UltiTools-API version:` 提示处输入 `7.1.0`；默认值是 `7.0.0`，会生成 7.0 模板。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
+CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
 
 | 路径（相对于 `target/ultitools-docs/`） | 用途 |
 | --- | --- |

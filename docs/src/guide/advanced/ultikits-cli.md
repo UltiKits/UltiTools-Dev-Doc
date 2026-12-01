@@ -5,7 +5,7 @@
 This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
 
 ::: info Module template (as of v7.0.0)
-`ultikits create` scaffolds a module for Paper 26.3 and JDK 25. It defaults to framework version `7.0.0` and rejects versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
+`ultikits create` scaffolds a module for Paper 26.3 and JDK 25. CLI 3.1.0 defaults to framework version `7.1.0` (CLI 3.0.0 defaulted to `7.0.0`) and both reject versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
 To create a 7.0 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
@@ -107,7 +107,7 @@ The first prompt is `Plugin name (e.g., MyPlugin):`. It follows the module name 
 | `Java package name:` | Derived from the module name, e.g. `com.ultikits.plugins.home` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
 | `Short description:` | None | A short description. It must not be blank after trimming. |
 | `Author:` | `git config user.name`, if available | An author name. It must not be blank after trimming. |
-| `UltiTools-API version:` | `7.0.0` | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. In CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again; upgrade the CLI for newer lines. |
+| `UltiTools-API version:` | `7.1.0` (CLI 3.0.0: `7.0.0`) | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. In CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again; upgrade the CLI for newer lines. |
 
 ### Generated Project
 

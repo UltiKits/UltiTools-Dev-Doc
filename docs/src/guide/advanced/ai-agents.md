@@ -4,7 +4,7 @@ As of v7.1.0, module authors and developers using UltiTools from their own plugi
 
 ## Version-matched local documentation
 
-The [7.1 scaffold](./ultikits-cli#scaffold-tests) in CLI 3.1.0 and later configures Maven plugin 2.1.0. Enter `7.1.0` at the `UltiTools-API version:` prompt; the default is `7.0.0`, which generates the 7.0 template. Run `mvn initialize`, then read `target/ultitools-docs/VERSION` to check which framework version Maven resolved. The build generates this directory; keep your own project notes elsewhere.
+The [7.1 scaffold](./ultikits-cli#scaffold-tests) in CLI 3.1.0 and later configures Maven plugin 2.1.0. Press Enter at the `UltiTools-API version:` prompt to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. Run `mvn initialize`, then read `target/ultitools-docs/VERSION` to check which framework version Maven resolved. The build generates this directory; keep your own project notes elsewhere.
 
 | Path relative to `target/ultitools-docs/` | What to read |
 | --- | --- |
