@@ -78,7 +78,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 格式被拒绝时，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。对于 `ULTI-4016`，若参数异名，原因为 `competing parameter '<name>' with '<sibling>' in <sibling method>`。自 v7.1.0 起，若同名参数的类型或是否为 `<name...>` 形式不同，原因会列出双方的类型，例如 `competing parameter 'n' (java.lang.String) with 'n' (int) in count`；若某个参数是 `<name...>` 形式的可变参数，其类型后会加上 `, greedy`。其他格式错误的原因包括 `duplicate path with <other method>` 和 `greedy parameter must be last: <part>`。
 
-自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）；v7.0.0 对这种情况报 `ULTI-4000`。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。构建手写命令树时抛出的其他异常不按这种方式报告。对于 `ULTI-4022`，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
+自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）；v7.0.0 中所有命令编译失败都输出不带编号的日志，并以 `ULTI-4006` 抛出。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。构建手写命令树时抛出的其他异常不按这种方式报告。对于 `ULTI-4022`，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
 
 `How to fix: Fix the command tree that the named executor declares, using the cause below; every command of this owner has been unregistered.`
 

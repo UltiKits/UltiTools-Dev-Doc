@@ -20,6 +20,8 @@ UltiTools 默认扫描模块主类所在的包及其子包。可用 `@UltiToolsM
 
 自 v7.0.0 起，扫描到的命令执行器通过 Paper 注册为 Brigadier 命令树。发现 Bean、注册命令或监听器，以及 AOP 拦截是不同的步骤。
 
+在 v7.0.0 和 v7.1.0 中，打包时应保留每个扫描包的目录条目，如 `com/example/`（Maven JAR 和 Shade 插件默认会写入）；否则模块能加载、外部插件能接入，但该包中的服务、命令和监听器扫描不到，且没有警告或错误。
+
 扫描时加载失败的类可能被跳过。逐类警告以 `Failed to load scanned class: ` 开头；插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文：
 
 ```text
