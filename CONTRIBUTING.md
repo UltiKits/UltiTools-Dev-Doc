@@ -96,6 +96,12 @@ Documentation preparation targets `alpha`; `master` remains the released site. K
 
 脚本从**同一个提交**读取页面和示例（`git archive`），复制到 `docs/archive/<版本>/`，把页面引用的每个示例冻结到 `examples-archive/<版本>/`（不是 Maven 模块，不编译），并把归档页面里的 `<<< @/../examples/` 改写为 `<<< @/../examples-archive/<版本>/`。原因：`examples/` 随每次发版变化，归档页面如果继续引用它，就会在归档之后被改写。v6.2.4 的归档实测有 78 个示例文件，其中 11 个在切出之后已经变了。
 
+发版前先运行 `git fetch origin`。如果 `git log --oneline origin/alpha..origin/master` 有输出，说明 `master` 上有 `alpha` 没有的提交，需要先把 `master` 合进 `alpha`。例如，只修主题的提交先合进 `alpha`，再用 `cherry-pick` 挑进 `master`，两边内容相同，提交却不同。用 `git merge-tree --write-tree origin/master origin/alpha` 预查发版合并时，如果报冲突，也先按以下步骤同步：
+
+- 从最新的 `origin/alpha` 切出分支，运行 `git merge --no-ff origin/master`。解决冲突时，保留 `alpha` 上的下一版内容，同时并入 `master` 上的修复。
+- 如果 `package-lock.json` 冲突，不手工合并。先用 `git checkout --ours -- package-lock.json` 取 `alpha` 一侧，再运行 `npm install --package-lock-only` 重新生成锁文件。
+- 向 `alpha` 开同步 PR，合并时选择 **Create a merge commit**。不要用 squash 或 rebase，否则 `master` 上的提交不会成为 `alpha` 的祖先。
+
 按下面四步依次执行，没有第二条路径：
 
 1. 在发版的 `alpha` → `master` 合并**之前**记下提交：`REF=$(git rev-parse origin/master)`。合并之后 `master` 已经带着新版本的页面，再取就晚了。
