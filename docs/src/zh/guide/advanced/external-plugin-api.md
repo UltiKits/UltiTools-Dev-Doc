@@ -122,7 +122,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 | 名称与 UltiTools 已为另一归属方绑定的命令冲突 | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
 | Paper 注册器未返回请求的名称 | `[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).` |
 
-无效的映射可能导致连接失败。注册失败诊断的首行是 `[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>`，其中 `<owner>` 是插件名，错误码取决于具体原因。格式被拒绝时，`<detail>` 的形式见[被拒绝的格式](/zh/guide/essentials/cmd-executor#被拒绝的格式)。仅命令名称冲突不代表 `connect` 失败。
+无效的映射可能导致连接失败。自 v7.1.0 起，注册失败诊断的首行是 `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`，其中 `<owner>` 是插件名，错误码取决于具体原因。格式被拒绝时，`<detail>` 的形式见[被拒绝的格式](/zh/guide/essentials/cmd-executor#被拒绝的格式)。仅命令名称冲突不代表 `connect` 失败。
 
 `/minecraft:reload` 重载数据包并再次触发命令事件，不会断开插件。`/ul reload` 不会重新连接插件、重新绑定命令，也不刷新其配置或消息覆盖文件。安装或更换 JAR 后应停服重启。不支持 Bukkit `/reload` 或用插件管理器热重载。
 

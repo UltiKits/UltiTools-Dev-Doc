@@ -70,11 +70,17 @@ If another UltiTools owner already claims the same root or alias, the framework 
 
 Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent. A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
 
-A compilation failure rolls back the failing module or external plugin connection without affecting other owners' commands. The framework logs the registration failure at `SEVERE`. The code depends on the cause, and `How to fix:` gives the advice for that code. A failure without a code uses the generic `ULTI-4000`, whose advice is not specific to command declarations; use the detail instead. For a rejected format, `<detail>` is `<class>#<method> [<format>]: <reason>`. Reasons include `competing parameter '<name>' with '<sibling>' in <sibling method>`, `duplicate path with <other method>`, and `greedy parameter must be last: <part>`.
+A compilation failure rolls back only the failing module or external plugin connection. The framework logs the failure at `SEVERE`. The code depends on the cause, and `How to fix:` gives the advice for that code. In the first line, as of v7.1.0, it names the owner whose commands were unregistered:
 
 ```text
-[ULTI-<code>] What happened: Cannot register command for <owner>: <detail>
+[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>
 ```
+
+For a rejected format, `<detail>` is `<class>#<method> [<format>]: <reason>`. For `ULTI-4016`, parameters with different names give the reason `competing parameter '<name>' with '<sibling>' in <sibling method>`. As of v7.1.0, if the names match but the types or the greedy form differ, the reason shows both types, for example `competing parameter 'n' (java.lang.String) with 'n' (int) in count`. A greedy parameter has `, greedy` after its type. Other format errors include `duplicate path with <other method>` and `greedy parameter must be last: <part>`.
+
+As of v7.1.0, a compilation failure that carries no specific diagnostic code uses `ULTI-4022` (`Command registration failed`); v7.0.0 reported this case as `ULTI-4000`. The framework's own compilation checks always report a specific code, so ordinary command declarations do not reach this fallback. Other exceptions thrown while a hand-written tree is built are not reported this way. For `ULTI-4022`, `<detail>` is `executor <class>: <cause message>`, and the thrown registration exception keeps the original exception as its cause. The advice is:
+
+`How to fix: Fix the command tree that the named executor declares, using the cause below; every command of this owner has been unregistered.`
 
 ### Migrating from 6.x {#migrating-from-6-x}
 
@@ -230,7 +236,7 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. Each executor warns once per invalid value (as of v7.1.0, `ULTI-4021`), naming the first method that triggered the warning:
+`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. As of v7.1.0, each executor logs one `ULTI-4021` warning per method and invalid value, when that command first runs. The warning names the method:
 
 ```text
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.
