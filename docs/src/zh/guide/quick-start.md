@@ -4,24 +4,24 @@ footer: false
 
 # 快速开始
 
-本指南以 UltiTools-API 7.0 为目标构建模块，并用 `/hellomodule hello` 验证安装。
+本指南以 UltiTools-API 7.1 为目标构建模块，并用 `/hellomodule hello` 验证安装。
 
 ## 前置条件
 
-自 v7.0.0 起，使用 JDK 25 和 Maven 构建模块。在符合[框架目标环境](/zh/guide/introduction#运行环境)的服务器上运行 UltiTools 7.0 来测试模块。将 UltiTools 框架 JAR 放在服务器的 `plugins/` 目录；模块 JAR 的安装目录不同，见下文。请从 [Paper 官方下载页](https://papermc.io/downloads/paper)获取 Paper 26.3 build 258。启动框架时需要联网解析运行库，除非这些库已缓存。
+自 v7.0.0 起，使用 JDK 25 和 Maven 构建模块。在符合[框架目标环境](/zh/guide/introduction#运行环境)的服务器上运行 UltiTools 7.1 来测试模块。将 UltiTools 框架 JAR 放在服务器的 `plugins/` 目录；模块 JAR 的安装目录不同，见下文。请从 [Paper 官方下载页](https://papermc.io/downloads/paper)获取 Paper 26.3 build 258。启动框架时需要联网解析运行库，除非这些库已缓存。
 
-从 [GitHub 的 v7.0.0 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.0.0)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.0.0/UltiTools-API-7.0.0.jar)下载框架 JAR。这个 JAR 是 Paper 插件。为 7.0 构建的模块需要 7.0 框架，6.x 版本不会加载它。
+从 [GitHub 的 v7.1.0 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.1.0)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.1.0/UltiTools-API-7.1.0.jar)下载框架 JAR。这个 JAR 是 Paper 插件。为 7.1 构建的模块需要 7.1 框架，6.x 版本不会加载它。
 
 ## 项目创建
 
-自 v7.0.0 起，可以用 [UltiKits CLI](/zh/guide/advanced/ultikits-cli) 的 7.0 模块模板创建项目。安装 `@ultikits/cli` 3.0.0 后，执行：
+要生成 7.1 模块项目，先安装 `@ultikits/cli` 3.1.0 或更高版本，再执行：
 
 ```bash
 ultikits create HelloModule
 cd HelloModule
 ```
 
-参数 `HelloModule` 指定目标目录名。在交互提示中另填模块名 `HelloModule`，Java 包名填 `com.example.hellomodule`，再填写简介和作者，框架版本保留默认的 `7.0.0`。如果不使用 CLI，请新建 `HelloModule` 目录，再按下文手工创建文件。
+参数 `HelloModule` 指定目标目录名。在交互提示中另填模块名 `HelloModule`，Java 包名填 `com.example.hellomodule`，再填写简介和作者，在 `UltiTools-API version:` 提示处直接回车，接受默认值 `7.1.0`。如果不使用 CLI，请新建 `HelloModule` 目录，再按下文手工创建文件。
 
 ### 初始目录结构
 
@@ -37,11 +37,11 @@ src/main/
         └── zh.yml
 ```
 
-CLI 还会生成 `README.md` 和 `.gitignore`。下文只展示本示例所需的文件。如果使用 CLI，保留生成的 `pom.xml`、`plugin.yml` 和主类，再添加下文的命令与消息键。
+CLI 还会生成 `README.md`、`.gitignore`、`AGENTS.md` 和[示例命令和测试](./advanced/ultikits-cli#scaffold-tests)。下文只展示本示例所需的文件。如果使用 CLI，保留生成的 `pom.xml`、`plugin.yml` 和主类，再添加下文的命令与消息键。
 
 ### Maven 构建配置
 
-手工创建项目时，使用下面的 `pom.xml`。它使用与 7.0 模板相同的 API 坐标、`provided` 作用域和 Java 编译目标。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
+手工创建项目时，使用下面的 `pom.xml`。它使用与 7.1 模板相同的 API 坐标、`provided` 作用域和 Java 编译目标。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -52,7 +52,7 @@ CLI 还会生成 `README.md` 和 `.gitignore`。下文只展示本示例所需�
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.0.0</ultitools.version>
+    <ultitools.version>7.1.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -101,11 +101,11 @@ CLI 还会生成 `README.md` 和 `.gitignore`。下文只展示本示例所需�
 name: HelloModule
 version: '${project.version}'
 main: com.example.hellomodule.HelloModule
-api-version: 700
+api-version: 710
 source-language: en
 ```
 
-自 v7.0.0 起，`api-version` 是必填项。它是模块支持的最低 UltiTools API 级别，不是 Paper 版本，也不是模块自身的版本。框架接受 `700` 至自身 API 级别之间的整数，含两端。选择框架版本 `7.0.0` 时，模板生成的值为 `700`。
+自 v7.0.0 起，`api-version` 是必填项。它是模块支持的最低 UltiTools API 级别，不是 Paper 版本，也不是模块自身的版本。框架接受 `700` 至自身 API 级别之间的整数，含两端。选择框架版本 `7.1.0` 时，模板生成的值为 `710`。
 
 ### 模块主类
 

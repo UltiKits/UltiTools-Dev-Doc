@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.0.0</version>
+    <version>7.1.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -61,13 +61,15 @@ dependencies:
 
 UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛出 `Exception` 时，API 将它包装成 `IllegalStateException`，消息为 `Failed to connect plugin <name> to UltiTools`，请检查异常原因。从登记过程中抛出的 `Error`（例如 `NoClassDefFoundError`）不会被 `connect` 包装。登记过程失败后，框架撤销已尝试登记的资源（包括只完成一部分的失败阶段），再释放容器与数据作用域。重试前检查附带的清理异常；插件代码自身的副作用不会被回滚。只在连接调用之外用 `isConnected` 查询状态，不要在 Bean 初始化器中把它当作就绪信号。
 
+自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突与 v7.0.0 相同，仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
+
 ## 组件扫描
 
 默认扫描以 `main` 所在的包为起点，包含它的子包，不从 JAR 根目录开始，也不包括同级包。如果 `main` 位于默认包中，UltiTools 会跳过组件扫描。移走示例主类时，将示例组件放在新主类所在的包或子包内。`@Table` 使用独立扫描，搜索插件自己的 JAR，不限于这个组件包。
 
 | 组件 | 登记方式 |
 |---|---|
-| `@Service` | 创建受管 Bean。可用构造器注入或 `@Autowired`，也可按 `JavaPlugin` 或具体主类类型注入插件实例。 |
+| `@Service` | 创建受管 Bean，支持构造器注入和 `@Autowired` 字段注入。自 v7.1.0 起，注入 `Plugin`，或从实际运行类到 `PluginBase`（含两端）的任一类，均得到插件本身，见[插件实例的注入类型](#plugin-injection)。 |
 | `@CmdExecutor` | 除非设置 `manualRegister = true`，否则会把带注解的 `BaseCommandExecutor` Bean 编译成 Brigadier 命令树。框架也会发现受管的 `BrigadierCommand` Bean。 |
 | `@EventListener` | 自动注册实现 Bukkit `Listener` 的 Bean，除非设置 `manualRegister = true`。处理方法使用 Bukkit 的 `@EventHandler`。 |
 | `@Scheduled` | 受管 Bean 上的定时方法由框架调度器执行，断开时取消。使用字面量 `delay` 和 `period`；异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
@@ -78,9 +80,33 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/JoinListener.java
 
+## 插件实例的注入类型 {#plugin-injection}
+
+自 v7.1.0 起，下表适用于调用 `UltiToolsAPI.connect(this)` 的外部插件。模块的行为不变：在 `UltiToolsPlugin` 模块中注入 Bukkit 的 `Plugin`，得到的仍是 UltiTools。
+
+| 构造器参数或字段的类型 | 注入结果 |
+|---|---|
+| `Plugin`、`PluginBase` | 调用 `connect` 的插件实例。v7.0.0 通常返回 UltiTools。 |
+| `JavaPlugin`、插件主类、实际运行类 | 同一个插件实例。原来注入 `JavaPlugin` 或主类的代码不需要改。 |
+| 插件主类与 `JavaPlugin` 之间自定义的基类 | 同一个插件实例。v7.0.0 不能注入未绑定的中间基类。 |
+| `CommandExecutor`、`TabExecutor`、`TabCompleter`、`LifecycleEventOwner`、`Namespaced` | 这些接口不绑定到插件实例。优先注入实现该接口的本地组件；没有时注入 UltiTools。 |
+
+最后一行是[已知限制（#1129）](https://github.com/UltiKits/UltiTools-Reborn/issues/1129)。需要自己的命令处理器时，让一个组件实现所需接口；需要插件本身时，注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，不要让组件实现它；要以自己的插件作为生命周期所有者，请注入 `Plugin` 或主类。若要取得 UltiTools，请显式调用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
+
+### 从 v7.0.0 升级
+
+检查使用注入的 `Plugin` 或 `PluginBase` 的代码。用它注册的任务和监听器现在归你的插件。`new NamespacedKey(plugin, key)` 使用你的插件名作为命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用你自己的插件数据目录。
+
+如果你的插件在 v7.0.0 下把数据写到了 UltiTools 名下，升级不会删除或自动迁移这些数据，启动时也没有迁移提示。请自行迁移：
+
+- 先读新命名空间的键，仅当它不存在时才读 `ultitools:<key>`。找到旧值后，把它写入新键并保存持有该数据的对象。不要删除旧键。
+- 停服并备份。只把你自己的文件从 `plugins/UltiTools/` 移到你的数据目录，只把 `plugins/UltiTools/config.yml` 中属于你的设置复制到你的配置文件。不要移动整个目录或替换 UltiTools 的配置文件。
+
+完整步骤和持久数据的 Java 迁移示例见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
+
 ## 命令注册
 
-自 v7.0.0 起，`connect` 发现并编译命令，UltiTools 在 `LifecycleEvents.COMMANDS` 事件中将命令树交给 Paper 的注册器。Paper 26.3 正常启动时，`POSTWORLD` 插件在首次命令事件之前完成启用，因此在 `onEnable()` 里连接来得及。使用 `@CmdExecutor` 和 `@CmdMapping`，不需要 `commands:` 或独立的 Bukkit `onCommand` 处理器。命令名称由 Paper 事件注册，别名、权限和描述取自 `@CmdExecutor`。
+自 v7.0.0 起，`connect` 发现并编译命令，UltiTools 在 `LifecycleEvents.COMMANDS` 事件中将命令树交给 Paper 的注册器。`LifecycleEvents.COMMANDS` 的处理器登记在 UltiTools 自己的生命周期管理器上，不在外部 `JavaPlugin` 上。Paper 26.3 正常启动时，`POSTWORLD` 插件在首次命令事件之前完成启用，因此在 `onEnable()` 里连接来得及。使用 `@CmdExecutor` 和 `@CmdMapping`，不需要 `commands:` 或独立的 Bukkit `onCommand` 处理器。命令名称由 Paper 事件注册，别名、权限和描述取自 `@CmdExecutor`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
@@ -88,13 +114,15 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
 
+自 v7.1.0 起，每条诊断分 `What happened:`、`How to fix:`、`Where to read:` 三行。下表列出首行。
+
 | 情况 | 控制台诊断 |
 |---|---|
-| 首次事件后才连接，新注册命令根或更改命令树 | `Command /<label> from <owner> was registered after start-up; it becomes available after /minecraft:reload or a restart.` |
-| 名称与 UltiTools 已为另一归属方绑定的命令冲突 | `Command /<label> from <owner> (<class>) conflicts with <previous owner> (<previous class>); rejected.` |
-| Paper 注册器未返回请求的名称 | `Command label /<label> from <owner> was not registered by Paper (label occupied).` |
+| 首次事件后才连接，新注册命令根或更改命令树 | `[ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.` |
+| 名称与 UltiTools 已为另一归属方绑定的命令冲突 | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
+| Paper 注册器未返回请求的名称 | `[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).` |
 
-无效的映射则可能使连接被拒绝。控制台可见 `Cannot load module <owner>: executor <class>: <reason>. Change @CmdMapping formats to use distinct literal prefixes, one parameter name/type per position, terminal <name...> arrays, and registered custom type parsers.` 这条诊断即便针对外部插件也写作 `module`。仅命令名称冲突不代表 `connect` 失败。
+无效的映射可能导致连接失败。自 v7.1.0 起，注册失败诊断的首行是 `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`，其中 `<owner>` 是插件名，错误码取决于具体原因。格式被拒绝时，`<detail>` 的形式见[被拒绝的格式](/zh/guide/essentials/cmd-executor#被拒绝的格式)。仅命令名称冲突不代表 `connect` 失败。
 
 `/minecraft:reload` 重载数据包并再次触发命令事件，不会断开插件。`/ul reload` 不会重新连接插件、重新绑定命令，也不刷新其配置或消息覆盖文件。安装或更换 JAR 后应停服重启。不支持 Bukkit `/reload` 或用插件管理器热重载。
 
@@ -109,6 +137,10 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 查询使用实体映射的列名。
 
 可在受管服务的方法上使用 `@Transactional`，通过注入的 Bean 调用，不要自行 `new` 服务。框架为外部插件的数据作用域接入事务管理器，适用与模块相同的[代理和事务规则](/zh/guide/advanced/transactions)。
+
+自 v7.1.0 起，外部插件在扫描组件前就已具备数据作用域和切面。即使某个服务因为 `@Configuration` 类注入它而在扫描时就被创建，通过它调用方法时，`@Transactional` 也能按规则回滚，`@ExceptionCatch` 也能返回配置的兜底值。v7.0.0 会忽略这些早期实例上的两个注解。扫描时创建的组件也可以在初始化方法中为插件自己的实体获取数据操作器。
+
+如果这类服务有需要拦截的方法，但服务类是 `final`、`sealed` 或只有私有构造器，`connect` 会失败。让类可以被继承、目标方法可以被覆写，并提供至少一个非私有构造器；如果不需要拦截，就移除相应注解。Kotlin 类和 Lombok `@Value` 类默认都是 `final`。
 
 ## 数据与配置文件位置
 
@@ -126,9 +158,13 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 
-自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录；从解压的类目录运行也不会启用。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
+自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。v7.0.0 不从解压的类目录启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
 
 有随包消息目录时，注入的 `Messages` 绑定到插件名规范化后的命名空间。例如，`MyExternalPlugin` 中的 `messages.key("greet.welcome")` 得到 `myexternalplugin:greet.welcome`。命名空间被 UltiTools、已加载模块或另一个外部消息目录占用时，框架拒绝连接；后到的模块也不能接管已有的外部消息目录。没有合规的随包语言文件时，不为插件加载目录或创建消息文件夹，Bean 继承框架的 `Messages` 实例，但其命名空间不作保证。要渲染框架消息，应使用显式键，例如 `MessageKey.of("ultitools", "ul.help")`。
+
+命名空间冲突会在组件扫描前被拒绝，不创建插件数据目录。查看 Paper 控制台中插件启用失败条目的 `Caused by`。例如，插件与已加载模块同名时，原因中包含：
+
+`[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 
 在插件自己的重载命令中调用 `UltiToolsAPI.reloadMessages(this)` 可重读随包文件与覆盖文件。任何线程均可调用，但它会在文本引擎锁内同步读文件。请在 `connect` 成功返回后调用，不要放在 Bean 初始化中。未连接、正在登记或已断开时会抛出 `IllegalStateException`，消息为 `Plugin <name> is not connected to UltiTools`。没有随包消息目录的已连接插件调用此方法不会执行任何操作。无效的覆盖文件会被忽略，控制台记录警告，查找可回退到随包文本。`/ul reload` 不刷新外部插件的消息目录。
 
@@ -146,8 +182,27 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 [UltiTools 外部插件示例仓库](https://github.com/UltiKits/UltiTools-External-Example)演示了 `JavaPlugin` 的接入方式。请选择与框架版本相符的示例版本。
 
-UltiTools 7.0 没有为外部插件提供受支持的无服务器命令注册测试夹具。`LifecycleEvents.COMMANDS` 的处理器登记在 UltiTools 自己的生命周期管理器上，不在外部 `JavaPlugin` 上。在单元测试中，可以直接调用命令处理方法和补全提供方法，也可以通过反射检查注解声明的映射、别名和权限。直接调用会绕过框架分派，不能验证参数绑定或权限检查。
+自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
+
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.1.0 依赖。7.1 测试包不能与 7.0.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+
+```xml
+<dependency>
+    <groupId>com.ultikits</groupId>
+    <artifactId>ultitools-testkit</artifactId>
+    <version>7.1.0</version>
+    <scope>test</scope>
+</dependency>
+```
+
+测试包要求在 `plugin.yml` 中声明 `depend: [UltiTools]`，或按上文在 `paper-plugin.yml` 中声明必需的服务端依赖（`load: BEFORE` 且允许访问类路径）；不接受 `softdepend`。主类不能是 `final`，须有 public 无参构造函数，并在启用期间完成连接。
+
+自 v7.1.0 起，从编译后的类目录加载插件时，UltiTools 读取随包消息，并在入口类所在包及其子包中发现 `@Table` 实体。入口类在无名包时扫描整个类目录。框架不搜索其他类路径根目录。同一输出目录内的实体若在入口包外，`ULTI-3010` 会指出实体和扫描的包：把实体移至入口包或子包，或者显式传给 `UltiToolsAPI.connect(this, MyEntity.class)`。在 Paper 上仍扫描插件自己的整个 JAR。测试包使用的 MockBukkit 类加载器不支持通过 `JavaPlugin.getPlugin(MyPlugin.class)` 查找插件实例。插件服务可以改为通过构造函数注入 `JavaPlugin` 或插件自己的主类类型。测试示例和依赖配置见[模块与插件测试](./testing)。
+
+不使用测试包，或只测试单个处理方法时，可以直接调用命令处理方法和补全提供方法，也可以通过反射检查注解声明的映射、别名和权限。直接调用会绕过框架分派，不能验证参数绑定或权限检查。
 
 在 Paper 服务器上验证命令和别名实际注册、有权限和无权限的玩家看到预期的命令和补全建议，以及实际命令树能正确分派命令并给出语法错误提示。
 
-如果测试使用 `org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.123.0`，且在初始化注册表时失败，请检查夹具 `registries/registry_key_class_relation.json`。这个版本缺少 Paper 26.3 需要的 `minecraft:timeline` 和 `minecraft:world_clock` 映射。[UltiTools-Reborn](https://github.com/UltiKits/UltiTools-Reborn) 的对应夹具位于 `src/test/resources/registries/registry_key_class_relation.json`。请放在 `src/test/resources`，不要打入插件 JAR。
+如果不使用测试包，而是直接依赖 `org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.123.0`，且在初始化注册表时失败，请检查夹具 `registries/registry_key_class_relation.json`。这个版本缺少 Paper 26.3 需要的 `minecraft:timeline` 和 `minecraft:world_clock` 映射。[UltiTools-Reborn](https://github.com/UltiKits/UltiTools-Reborn) 的对应夹具位于 `src/test/resources/registries/registry_key_class_relation.json`。请放在 `src/test/resources`，不要打入插件 JAR。
+
+自 v7.1.0 起，测试包已包含与其 MockBukkit 和 Paper 版本匹配的注册表映射 `registries/registry_key_class_relation.json`，使用测试包时不必手工复制补丁。如果直接依赖 MockBukkit，请将测试包写在该依赖之前，或移除直接依赖，使用测试包引入的版本。

@@ -20,6 +20,10 @@ By default, UltiTools scans the module main class's package and its subpackages.
 
 As of v7.0.0, scanned command executors are registered through Paper as Brigadier command trees. Discovery as a bean is distinct from command or listener registration and from AOP interception.
 
+In v7.0.0 and v7.1.0, keep the directory entry of each scan package, such as `com/example/`, when building a JAR (the Maven JAR and Shade plugins do this by default): without it a module can load or an external plugin can connect with no warning or error, yet none of the services, commands or listeners in that package are found.
+
+In v7.0.0 and v7.1.0, give each module its own base package, the package it scans (by default the main class's package; see `scanBasePackages` above). Module JARs share one class loader, so when two module JARs use the same base package, or one module's base package contains another's (`com.example` and `com.example.extra`), the scanner finds that package in only one JAR. External plugins connected with `UltiToolsAPI.connect(this)` use their own plugin class loader and are not affected.
+
 A class that fails to load during discovery may be skipped. The per-class warning begins `Failed to load scanned class: `; the plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
 
 ```text

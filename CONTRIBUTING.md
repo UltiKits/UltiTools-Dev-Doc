@@ -48,6 +48,8 @@
 - 新增指向未发布 API 的 `<<< @/../examples/...` 引用。`examples/` 编译的是 Maven Central 上的正式版，这类引用在 `alpha` 上就会让 `examples-ci.yml` 变红。
 - 改动 `versionsConfig.current` 或 `examples/pom.xml` 的 `<ultitools.version>`。这两个值与 Maven Central 的最新正式版构成三元等式，由 `scripts/check-version-consistency.sh` 守着，只在发版归档时一起推进。
 
+正式站构建使用 `master` 的脚本和依赖锁文件，将 `alpha` 的页面注入为 SNAPSHOT 文档。若 `alpha` 上的页面需要新的构建脚本或 npm 依赖，先将这些构建改动合入 `master`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
+
 ## Framework release preparation (as of v6.3.0)
 
 本节有意只用英文撰写（English-first），与框架仓库发布脚本的英文说明保持一致；其余各节仍为中文。
@@ -117,7 +119,7 @@ npm run dev
 
 ### 机器易读文档
 
-两种构建都在 `.vitepress/dist/` 生成单页 Markdown，以及每个版本和语言的 `llms.txt` 索引、`llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如当前版中文全文是 `/zh/v7.0.0/llms-full.txt`；注入构建才提供 `/v7.1.0-SNAPSHOT/llms-full.txt` 这类 SNAPSHOT 地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。
+两种构建都在 `.vitepress/dist/` 生成单页 Markdown，以及每个版本和语言的 `llms.txt` 索引、`llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如当前版中文全文是 `/zh/v7.1.0/llms-full.txt`；注入构建才提供 `/v7.2.0-SNAPSHOT/llms-full.txt` 这类 SNAPSHOT 地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。
 
 SNAPSHOT 退役后，两个文本文件永久重定向到同一版本号的正式版，保留语言和文件名。例如 `/v7.0.0-SNAPSHOT/llms-full.txt` 指向 `/v7.0.0/llms-full.txt`。如果当前构建没有该 SNAPSHOT，也没有对应正式版，地址返回 404，不回退到当前版。
 

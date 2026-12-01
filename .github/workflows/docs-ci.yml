@@ -429,12 +429,9 @@ jobs:
         run: bash scripts/check-sidebar-links.sh
 
   build-with-alpha:
-    # 为什么不并进 build job（D-40）：`npm run build` 要保持纯净、不依赖外部
-    # 网络（scripts/inject-alpha.mjs 匿名下载 alpha 的 codeload tarball），
-    # 这样「站点自己坏了」与「注入之后坏了」在 CI 上从第一屏就分得开——两个
-    # 红绿信号分开显示，而不是合并构建再靠日志滚动去猜是哪一半坏的。一次
-    # 构建，不跑两遍：这个 job 内部只调用一次 `npm run build:with-alpha`，
-    # 它自己就会先注入再跑一次纯净的 `npm run build` 组合命令。
+    # npm run build 需要访问 Maven Central，下载当前正式版的框架 JAR。
+    # 注入构建还依赖 GitHub 和 Central 快照仓库，因此单独检查。
+    # npm run build:with-alpha 会先注入 alpha，再构建一次站点。
     #
     # 为什么不设为 required check：这个 job 依赖 GitHub codeload 与 alpha
     # 分支的可达性——alpha 正在被强制推送、或 codeload 短暂故障时，这个 job
@@ -487,6 +484,10 @@ jobs:
         run: npm ci
 
       - name: Build site with alpha content injected
+        # alpha 自己的 CI 用严格模式：注入的 SNAPSHOT 取不到文档包时直接失败，
+        # 让缺陷在 alpha 上暴露。master 的正式站构建不设这个变量，缺包时写占位并警告。
+        env:
+          FRAMEWORK_BUNDLE_STRICT: ${{ (github.base_ref == 'alpha' || github.ref_name == 'alpha') && '1' || '' }}
         run: npm run build:with-alpha
 
       - name: Check versioned Markdown bundles including SNAPSHOT
@@ -522,6 +523,35 @@ jobs:
           RESCUE_WORKER_PATH=.vitepress/dist/sw.js node --test scripts/test-rescue-worker.mjs
           bash scripts/verify-sw.sh
           node scripts/check-pwa-artifacts.mjs
+
+  alpha-on-master-toolchain:
+    name: Alpha builds on master's toolchain
+    if: github.event_name == 'pull_request' && github.base_ref == 'alpha'
+    runs-on: ubuntu-latest
+    # 正式站用 master 的脚本和锁文件注入 alpha 内容。这里用 PR 的 head 代替
+    # alpha 分支，检查候选页面是否依赖尚未合入 master 的构建工具。
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v7
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+
+      - name: Set up Node from .node-version
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies with npm ci
+        run: npm ci
+
+      - name: Build master with the alpha PR content injected
+        env:
+          ALPHA_REPO: ${{ github.repository }}
+          ALPHA_REF: refs/pull/${{ github.event.pull_request.number }}/head
+          FRAMEWORK_BUNDLE_STRICT: '1'
+        run: npm run build:with-alpha
 
   pages-build-command:
     name: Pages build command exists on both branches

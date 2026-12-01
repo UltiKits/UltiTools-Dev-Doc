@@ -6,7 +6,7 @@ MySQL, SQLite and JSON support both `DataOperator#transaction(...)` and `@Transa
 
 The examples assume a module and its registered entities. Package `@Table` classes in the module's own JAR, or declare additional eligible classes in `@UltiToolsModule(additionalEntities = {...})`. For a standalone Paper plugin, call `UltiToolsAPI.connect(this)` in `onEnable()` and use `UltiToolsAPI.getDataOperator(this, Entity.class)`. Its own JAR is also scanned for `@Table`; use `UltiToolsAPI.connect(this, Entity.class, ...)` for additional eligible classes. Neither entry point grants access to another module's data.
 
-If the entity is not in the requesting scope and no owning module is known, lookup throws `DataAccessException` (`ULTI-3010`, `ENTITY_NOT_OWNED`): `Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` If an owner is known, the message is `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.`
+If the entity is not in the requesting scope and no owning module is known, lookup throws `DataAccessException` (`ULTI-3010`, `ENTITY_NOT_OWNED`), usually with this message: `Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` If an owner is known, the message is `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` As of v7.1.0, when no owner is known, callers loaded from a class directory may get the [scan-package advice under Entity Registration](../essentials/data-storage#entity-registration) instead.
 
 ## Basic Usage
 

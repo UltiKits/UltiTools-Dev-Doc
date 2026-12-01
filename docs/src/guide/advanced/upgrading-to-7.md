@@ -53,6 +53,12 @@ Use this table to find 6.x calls and types to replace before you rebuild. The le
 | Old `NotificationService` sending method signatures and the no-argument `InMemoryNotificationService` constructor | Inject `NotificationService` and migrate to [its `void` methods](#notifications-migration). |
 | Class-name filter methods and audit bridges on `SecurityPolicy` and `ClassLoaderUtils` | Remove these calls. There is no replacement filter or audit. JAR structure checks still exist; they are not a sandbox. |
 
+## Migration Table {#migration-table}
+
+This table lists the previous name, its status, and the replacement as recorded by the framework.
+
+<!-- @include: ../../.framework-bundle/migration.en.inc -->
+
 ## Commands {#command-migration}
 
 As of v7.0.0, UltiTools compiles annotation-based commands into Brigadier trees and registers them through Paper's command lifecycle. Update the old executors and check argument parsing and completion against [Migrating from 6.x](../essentials/cmd-executor#migrating-from-6-x). Also check [Rejected formats](../essentials/cmd-executor#rejected-formats); a format accepted by 6.x can now prevent that module from loading.
