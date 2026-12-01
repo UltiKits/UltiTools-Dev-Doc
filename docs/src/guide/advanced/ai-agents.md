@@ -4,7 +4,7 @@ As of v7.1.0, module authors and developers using UltiTools from their own plugi
 
 ## Version-matched local documentation
 
-CLI 3.0.0 does not include the [7.1 scaffold](./ultikits-cli#scaffold-tests). If a later CLI release generated your project with that template, first make sure Maven plugin 2.1.0 is available. Before its release, [install the Maven plugin from source](./maven-plugin#docs-and-migration). Run `mvn initialize`, then read `target/ultitools-docs/VERSION` to check which framework version Maven resolved. The build generates this directory; keep your own project notes elsewhere.
+The [7.1 scaffold](./ultikits-cli#scaffold-tests) in CLI 3.1.0 and later configures Maven plugin 2.1.0. Run `mvn initialize`, then read `target/ultitools-docs/VERSION` to check which framework version Maven resolved. The build generates this directory; keep your own project notes elsewhere.
 
 | Path relative to `target/ultitools-docs/` | What to read |
 | --- | --- |
@@ -13,7 +13,7 @@ CLI 3.0.0 does not include the [7.1 scaffold](./ultikits-cli#scaffold-tests). If
 | `testkit/` | The test kit's own index, errors and testing reference, when its dependency resolves and its JAR contains a bundle |
 | `guide/llms-full.txt` | The full English guide matching `VERSION`, when downloading is enabled and a download or cached copy is available |
 
-A hand-written Maven project that depends on `com.ultikits:UltiTools-API` 7.1.0 (including its snapshot) or later can invoke the same [docs and migration goals](./maven-plugin#docs-and-migration). An external plugin keeps its own `JavaPlugin`, declares the UltiTools dependency in its descriptor and calls `UltiToolsAPI.connect(this)` on enable. It does not need to become a module or use the module copy or upload goals. Without the Maven plugin, you can also read the bundle directly under `META-INF/ultitools-docs/` in these framework JARs. UltiTools-API 7.0.0 and earlier do not contain the bundle or the migration table.
+A hand-written Maven project that depends on `com.ultikits:UltiTools-API` 7.1.0 or later can invoke the same [docs and migration goals](./maven-plugin#docs-and-migration). An external plugin keeps its own `JavaPlugin`, declares the UltiTools dependency in its descriptor and calls `UltiToolsAPI.connect(this)` on enable. It does not need to become a module or use the module copy or upload goals. Without the Maven plugin, you can also read the bundle directly under `META-INF/ultitools-docs/` in these framework JARs. UltiTools-API 7.0.0 and earlier do not contain the bundle or the migration table.
 
 ## The project AGENTS.md file
 
@@ -23,7 +23,7 @@ The [7.1 module template](./ultikits-cli#scaffold-tests), not included in CLI 3.
 
 ## Full guides by version
 
-Use `https://dev.ultikits.com/v<version>/llms-full.txt` for English; insert `/zh` before the version for Chinese. For example, the Chinese guide for release `7.0.0` is `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`; the English guide for preview `7.1.0-SNAPSHOT` is `https://dev.ultikits.com/v7.1.0-SNAPSHOT/llms-full.txt`. Keep the `-SNAPSHOT` suffix rather than substituting the site's unversioned full guide. `/llms.txt` lists the available versions and languages.
+Use `https://dev.ultikits.com/v<version>/llms-full.txt` for English; insert `/zh` before the version for Chinese. For example, the Chinese guide for release `7.0.0` is `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`; the English guide for release `7.1.0` is `https://dev.ultikits.com/v7.1.0/llms-full.txt`. For a snapshot version, keep the `-SNAPSHOT` suffix rather than substituting the site's unversioned full guide. `/llms.txt` lists the available versions and languages.
 
 ## Migration diagnostics
 

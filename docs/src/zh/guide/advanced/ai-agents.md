@@ -4,7 +4,7 @@
 
 ## 与依赖匹配的本地文档
 
-CLI 3.0.0 不含 [7.1 脚手架](./ultikits-cli#scaffold-tests)。如果项目由之后发布的 CLI 用该模板生成，先确认 Maven 能取得插件 2.1.0；正式发布前需要[从源码安装 Maven 插件](./maven-plugin#docs-and-migration)。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
+CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
 
 | 路径（相对于 `target/ultitools-docs/`） | 用途 |
 | --- | --- |
@@ -13,7 +13,7 @@ CLI 3.0.0 不含 [7.1 脚手架](./ultikits-cli#scaffold-tests)。如果项目�
 | `testkit/` | 解析到测试包依赖且其 JAR 携带文档包时，包含测试包自己的索引、错误码与测试参考 |
 | `guide/llms-full.txt` | 与 `VERSION` 对应的英文指南全文；只有允许下载且能取得文件或缓存时才有 |
 
-手写 Maven 工程依赖 `com.ultikits:UltiTools-API` 7.1.0（含快照）或更高版本时，同样可以调用[文档与迁移目标](./maven-plugin#docs-and-migration)。外部插件仍保留自己的 `JavaPlugin`，在描述文件中声明依赖，并在启用时调用 `UltiToolsAPI.connect(this)`；不需要把它改成模块，也不使用模块的复制或上传目标。不用 Maven 插件时，也可以在这些版本的框架 JAR 的 `META-INF/ultitools-docs/` 中直接读取文档包。UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。
+手写 Maven 工程依赖 `com.ultikits:UltiTools-API` 7.1.0或更高版本时，同样可以调用[文档与迁移目标](./maven-plugin#docs-and-migration)。外部插件仍保留自己的 `JavaPlugin`，在描述文件中声明依赖，并在启用时调用 `UltiToolsAPI.connect(this)`；不需要把它改成模块，也不使用模块的复制或上传目标。不用 Maven 插件时，也可以在这些版本的框架 JAR 的 `META-INF/ultitools-docs/` 中直接读取文档包。UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。
 
 ## 项目根目录的 AGENTS.md
 
@@ -23,7 +23,7 @@ CLI 3.0.0 不含 [7.1 脚手架](./ultikits-cli#scaffold-tests)。如果项目�
 
 ## 按版本访问线上全文
 
-用 `https://dev.ultikits.com/v<版本>/llms-full.txt` 访问英文全文，中文在版本前加 `/zh`。例如正式版 `7.0.0` 的中文地址是 `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`；预览版 `7.1.0-SNAPSHOT` 的英文地址是 `https://dev.ultikits.com/v7.1.0-SNAPSHOT/llms-full.txt`。保留 `-SNAPSHOT` 后缀，不要用站点根目录的全文替代项目所用版本。`/llms.txt` 列出站点提供的版本与语言。
+用 `https://dev.ultikits.com/v<版本>/llms-full.txt` 访问英文全文，中文在版本前加 `/zh`。例如正式版 `7.0.0` 的中文地址是 `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`；正式版 `7.1.0` 的英文地址是 `https://dev.ultikits.com/v7.1.0/llms-full.txt`。查阅快照版本时，保留 `-SNAPSHOT` 后缀，不要用站点根目录的全文替代项目所用版本。`/llms.txt` 列出站点提供的版本与语言。
 
 ## 迁移诊断
 

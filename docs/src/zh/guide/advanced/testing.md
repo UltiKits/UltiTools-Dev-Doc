@@ -20,8 +20,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.1.0-SNAPSHOT</ultitools.version>
-    <ultitools.testkit.version>7.1.0-SNAPSHOT</ultitools.testkit.version>
+    <ultitools.version>7.1.0</ultitools.version>
+    <ultitools.testkit.version>7.1.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -29,12 +29,6 @@
       <id>papermc</id>
       <url>https://repo.papermc.io/repository/maven-public/</url>
       <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-    <repository>
-      <id>central-snapshots</id>
-      <url>https://central.sonatype.com/repository/maven-snapshots/</url>
-      <releases><enabled>false</enabled></releases>
-      <snapshots><enabled>true</enabled></snapshots>
     </repository>
   </repositories>
 
@@ -92,9 +86,9 @@
 
 把这些配置合并到现有 POM，固定编译插件和 Surefire 的版本，不要依赖 Maven 的默认值。较旧的 Surefire（如 2.12.4）不运行 Jupiter 测试。设置 `failIfNoTests` 后，没有测试运行时构建会失败。
 
-7.1.0 正式发布前，两个预览构件都来自 Central 快照仓库。7.1.0 发布后，将两个版本属性分别改为已发布的正式版，并删除 `central-snapshots` 仓库。显式声明 Paper API，测试包不会传递该依赖。Gradle 项目在 `compileOnly` 和 `testImplementation` 中添加同一 Paper API 坐标。Maven 项目若直接依赖 MockBukkit，将测试包写在它之前，使测试包的注册表映射优先；也可以移除直接依赖。缺少 Paper 时，带 `ServerMock` 参数的测试可能无法编译，或在 Jupiter 发现测试时先报 `NoClassDefFoundError: org/bukkit/Server`，扩展来不及报告 `ULTI-TEST-INPROC-018`。两种情况都通过补全依赖解决。
+框架和测试包均来自 Maven Central。显式声明 Paper API，测试包不会传递该依赖。Gradle 项目在 `compileOnly` 和 `testImplementation` 中添加同一 Paper API 坐标。Maven 项目若直接依赖 MockBukkit，将测试包写在它之前，使测试包的注册表映射优先；也可以移除直接依赖。缺少 Paper 时，带 `ServerMock` 参数的测试可能无法编译，或在 Jupiter 发现测试时先报 `NoClassDefFoundError: org/bukkit/Server`，扩展来不及报告 `ULTI-TEST-INPROC-018`。两种情况都通过补全依赖解决。
 
-使用 3.0.0 之后且包含 [7.1 模板](./ultikits-cli#scaffold-tests)的 CLI 版本，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/89376f270/examples/demo-module)。
+使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
 
 ## 模块进程内测试
 

@@ -2,7 +2,7 @@
 
 `@ultikits/cli` is the official command-line tool for publishing UltiTools plugin modules to the [UltiCloud](https://panel.ultikits.com/) marketplace. Developers can use it to authenticate, initialize project metadata, upload JAR files, and manage published modules and versions.
 
-This page covers `@ultikits/cli` 3.0.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
+This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
 
 ::: info Module template (as of v7.0.0)
 In CLI 3.0.0, `ultikits create` scaffolds a module for Paper 26.3 and JDK 25. It defaults to framework version `7.0.0` and rejects versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
@@ -155,11 +155,11 @@ public class UltiHome extends UltiToolsPlugin {
 
 ### Examples and tests in the 7.1 template {#scaffold-tests}
 
-The published CLI 3.0.0 accepts 7.1.0 and later, including `7.1.0-SNAPSHOT`, but generates the 7.0 template without reporting an error. The template described here requires a later CLI release.
+The 7.1 template requires CLI 3.1.0 or later. CLI 3.0.0 accepts framework versions 7.1.0 and later but generates the 7.0 template without reporting an error.
 
 As of v7.1.0, selecting framework version 7.1.0 or later in `X.Y.Z` or `X.Y.Z-SNAPSHOT` format also generates a greeting command (`ScaffoldExampleCommand`), an in-process test that dispatches it, a headless Paper test of module loading (`*ServerIT`), and an editable, removable [`AGENTS.md`](./ai-agents). Selecting `7.0.x` keeps the original scaffold without these files.
 
-In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the [experimental test kit](./testing) (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. With a CLI release that includes this template, select `7.1.0-SNAPSHOT` for the preview. The framework and kit resolve from Central's snapshot repository, but Maven plugin 2.1.0 has no public snapshot and must first be [installed from source](./maven-plugin#docs-and-migration). The POM binds both `docs` and `check-migration`.
+In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the [experimental test kit](./testing) (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. Selecting release `7.1.0` resolves test kit `7.1.0` and Maven plugin `2.1.0` from Maven Central. The POM binds the plugin’s [documentation and migration goals](./maven-plugin#docs-and-migration), `docs` and `check-migration`.
 
 With JDK 25, `mvn verify` runs the in-process tests. Failsafe defaults to `skipITs=true` and does not start a real server. Only after you have read and personally agreed to the [Mojang EULA](https://aka.ms/MinecraftEULA), run `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`. Alternatively, set `ULTITOOLS_ACCEPT_MOJANG_EULA=true` yourself and run `mvn verify -DskipITs=false`. The scaffold does not agree on your behalf.
 

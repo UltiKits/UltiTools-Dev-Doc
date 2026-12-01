@@ -2,7 +2,7 @@
 
 `@ultikits/cli` 是官方命令行工具，用于将 UltiTools 插件模块发布到 [UltiCloud](https://panel.ultikits.com/) 市场。开发者可以使用它进行身份验证、初始化项目元数据、上传 JAR 文件，以及管理已发布的模块和版本。
 
-本页对应 `@ultikits/cli` 3.0.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
+本页对应 `@ultikits/cli` 3.0.0 和 3.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
 CLI 3.0.0 的 `ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，默认框架版本为 `7.0.0`，不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
@@ -155,11 +155,11 @@ public class UltiHome extends UltiToolsPlugin {
 
 ### 7.1 模板的示例与测试 {#scaffold-tests}
 
-已发布的 CLI 3.0.0 接受 7.1.0 及以上版本（包括 `7.1.0-SNAPSHOT`），但仍生成 7.0 模板，而且不会报错。本节所述模板需要使用之后发布的 CLI 版本。
+7.1 模板需要 CLI 3.1.0 或更高版本。CLI 3.0.0 虽然接受 7.1.0 及以上框架版本，但仍生成 7.0 模板，而且不会报错。
 
 自 v7.1.0 起，选择 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT` 格式的 7.1.0 及以上框架版本时，模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。选择 `7.0.x` 时仍生成原有工程，不增加这些文件。
 
-POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。使用包含此模板的 CLI 版本时，预览阶段可选 `7.1.0-SNAPSHOT`；框架和测试包可从 Central 快照仓库解析，但 Maven 插件 2.1.0 没有公开快照，须先[从源码安装](./maven-plugin#docs-and-migration)。POM 还绑定了 `docs` 和 `check-migration` 两个目标。
+POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。选择正式版 `7.1.0` 时，Maven 从 Central 解析测试包 `7.1.0` 和 Maven 插件 `2.1.0`。POM 绑定了插件的[文档与迁移目标](./maven-plugin#docs-and-migration) `docs` 和 `check-migration`。
 
 使用 JDK 25 运行 `mvn verify` 会执行进程内测试；Failsafe 默认 `skipITs=true`，不会启动真服务器。只有你本人阅读并同意 [Mojang EULA](https://aka.ms/MinecraftEULA) 后，才运行 `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`。也可自行设置 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`，再运行 `mvn verify -DskipITs=false`。脚手架不会代为同意。
 

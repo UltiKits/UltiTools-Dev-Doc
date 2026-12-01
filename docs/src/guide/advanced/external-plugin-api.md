@@ -184,22 +184,14 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line. A 7.1 kit cannot be paired with the 7.0.0 framework dependency shown above. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. For the preview, set UltiTools-API to `7.1.0-SNAPSHOT` too and add the following repository and test dependency to your POM:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line. A 7.1 kit cannot be paired with the 7.0.0 framework dependency shown above. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Set the UltiTools-API version above to `7.1.0` and add this test dependency to your POM:
 
 ```xml
-<repositories>
-    <repository>
-        <id>central-snapshots</id>
-        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
-        <releases><enabled>false</enabled></releases>
-        <snapshots><enabled>true</enabled></snapshots>
-    </repository>
-</repositories>
 <dependencies>
     <dependency>
         <groupId>com.ultikits</groupId>
         <artifactId>ultitools-testkit</artifactId>
-        <version>7.1.0-SNAPSHOT</version>
+        <version>7.1.0</version>
         <scope>test</scope>
     </dependency>
 </dependencies>
