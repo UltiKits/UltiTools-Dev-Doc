@@ -4,24 +4,24 @@ footer: false
 
 # Quick Start
 
-This guide builds a module for UltiTools-API 7.0 and verifies it with `/hellomodule hello`.
+This guide builds a module for UltiTools-API 7.1 and verifies it with `/hellomodule hello`.
 
 ## Prerequisites
 
-As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.0 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. Download Paper 26.3 build 258 from the [official Paper downloads page](https://papermc.io/downloads/paper). Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
+As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.1 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. Download Paper 26.3 build 258 from the [official Paper downloads page](https://papermc.io/downloads/paper). Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
-Download the framework JAR from the [v7.0.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.0.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.0.0/UltiTools-API-7.0.0.jar). This JAR is the Paper plugin. A module built for 7.0 needs a 7.0 framework; 6.x versions do not load it.
+Download the framework JAR from the [v7.1.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.1.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.1.0/UltiTools-API-7.1.0.jar). This JAR is the Paper plugin. A module built for 7.1 needs a 7.1 framework; 6.x versions do not load it.
 
 ## Project Setup
 
-As of v7.0.0, you can use the 7.0 module template from the [UltiKits CLI](/guide/advanced/ultikits-cli). With `@ultikits/cli` 3.0.0 or later installed, run:
+To generate a module for 7.1, install `@ultikits/cli` 3.1.0 or later and run:
 
 ```bash
 ultikits create HelloModule
 cd HelloModule
 ```
 
-The `HelloModule` argument names the target directory. At the prompts, enter `HelloModule` separately as the module name and `com.example.hellomodule` as the Java package. Enter a description and author, and enter `7.0.0` as the framework version, because this guide describes the 7.0 template (CLI 3.1.0 defaults to `7.1.0`). If you are not using the CLI, create the files below in a new `HelloModule` directory instead.
+The `HelloModule` argument names the target directory. At the prompts, enter `HelloModule` separately as the module name and `com.example.hellomodule` as the Java package. Enter a description and author, and select framework version `7.1.0`. If you are not using the CLI, create the files below in a new `HelloModule` directory instead.
 
 ### Initial Project Layout
 
@@ -37,11 +37,11 @@ src/main/
         └── zh.yml
 ```
 
-The CLI also generates a `README.md` and `.gitignore`. The next sections show the files required for this example. If you use the CLI, keep its `pom.xml`, `plugin.yml` and main class, then add the command and message keys below.
+The CLI also generates an [example command and tests](./advanced/ultikits-cli#scaffold-tests). The next sections show the files required for this example. If you use the CLI, keep its `pom.xml`, `plugin.yml` and main class, then add the command and message keys below.
 
 ### Maven Build
 
-For manual setup, use this `pom.xml`. It uses the same API coordinates, `provided` scopes and Java release as the 7.0 template. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
+For manual setup, use this `pom.xml`. It uses the same API coordinates, `provided` scopes and Java release as the 7.1 template. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -52,7 +52,7 @@ For manual setup, use this `pom.xml`. It uses the same API coordinates, `provide
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.0.0</ultitools.version>
+    <ultitools.version>7.1.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -101,11 +101,11 @@ Place `plugin.yml` in `src/main/resources/` so Maven puts it at the JAR root. Se
 name: HelloModule
 version: '${project.version}'
 main: com.example.hellomodule.HelloModule
-api-version: 700
+api-version: 710
 source-language: en
 ```
 
-As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. The template generates `700` for framework version `7.0.0`.
+As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. The template generates `710` for framework version `7.1.0`.
 
 ### Module Entry Point
 

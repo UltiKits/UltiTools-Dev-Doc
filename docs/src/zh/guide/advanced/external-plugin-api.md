@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.0.0</version>
+    <version>7.1.0</version>
     <scope>provided</scope>
 </dependency>
 ```
