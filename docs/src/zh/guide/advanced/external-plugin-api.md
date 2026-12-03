@@ -59,13 +59,23 @@ dependencies:
 
 连接成功后，控制台会出现 `[UltiTools-API] External plugin connected: <name> v<version>`。对同一个已连接实例重复调用 `connect` 会被忽略，控制台记录 `[UltiTools-API] Plugin <name> is already connected. Ignoring duplicate connect().`，不会重新扫描或给本次连接追加实体。
 
-UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛出 `Exception` 时，API 将它包装成 `IllegalStateException`，消息为 `Failed to connect plugin <name> to UltiTools`，请检查异常原因。从登记过程中抛出的 `Error`（例如 `NoClassDefFoundError`）不会被 `connect` 包装。登记过程失败后，框架撤销已尝试登记的资源（包括只完成一部分的失败阶段），再释放容器与数据作用域。重试前检查附带的清理异常；插件代码自身的副作用不会被回滚。只在连接调用之外用 `isConnected` 查询状态，不要在 Bean 初始化器中把它当作就绪信号。
+UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛出 `Exception` 时，API 将它包装成 `IllegalStateException`。自 v7.2.0 起，`getMessage()` 以 `Failed to connect plugin <name> to UltiTools` 开头，并附上异常原因的诊断首行；如果诊断首行含有 `ULTI-` 错误码，也会一并保留。用 `getCause()` 获取原异常。从登记过程中抛出的 `Error`（例如 `NoClassDefFoundError`）不会被包装。
+
+登记失败时，UltiTools 撤销框架已做的登记，包括只完成一部分的步骤，再释放容器与数据作用域。清理失败以附带异常的形式保留在原始失败上，重试前请检查这些异常。框架不会回滚插件代码自身的副作用。只在连接调用之外用 `isConnected` 查询状态，不要在 Bean 初始化器中把它当作就绪信号。
 
 自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突与 v7.0.0 相同，仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
+
+自 v7.2.0 起，`disconnect` 先在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再撤销登记并销毁受管 Bean。清理失败不会跳过后续步骤。框架关停时，先尝试断开外部插件，再卸载模块；失败时按插件或模块名记录日志，继续处理其余插件或模块。
 
 ## 组件扫描
 
 默认扫描以 `main` 所在的包为起点，包含它的子包，不从 JAR 根目录开始，也不包括同级包。如果 `main` 位于默认包中，UltiTools 会跳过组件扫描。移走示例主类时，将示例组件放在新主类所在的包或子包内。`@Table` 使用独立扫描，搜索插件自己的 JAR，不限于这个组件包。
+
+自 v7.2.0 起，扫描使用插件自己的 JAR 或类目录。如果实际运行类是测试时生成的子类，且没有代码来源位置，UltiTools 使用插件作者编写的类所在的位置。扫描不搜索其他类路径根目录，JAR 不需要包目录条目。`@ComponentScan` 指定的包在该来源中没有类时，框架输出 `WARNING` 并跳过该包。见[自动扫描](./ioc-container#自动扫描)。
+
+共用编译输出目录时，使用互不重叠的包。例如，入口包为 `com.example` 的插件也会发现 `com.example.extra` 中的组件；如果这些组件依赖另一个插件的 Bean，接入可能失败。
+
+`connect` 会自动注册命令和监听器，`JavaPlugin` 上的 `@EnableAutoRegister` 不改变这一行为。命令和监听器各自的 `manualRegister` 仍然有效。
 
 | 组件 | 登记方式 |
 |---|---|
@@ -89,9 +99,10 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 | `Plugin`、`PluginBase` | 调用 `connect` 的插件实例。v7.0.0 通常返回 UltiTools。 |
 | `JavaPlugin`、插件主类、实际运行类 | 同一个插件实例。原来注入 `JavaPlugin` 或主类的代码不需要改。 |
 | 插件主类与 `JavaPlugin` 之间自定义的基类 | 同一个插件实例。v7.0.0 不能注入未绑定的中间基类。 |
-| `CommandExecutor`、`TabExecutor`、`TabCompleter`、`LifecycleEventOwner`、`Namespaced` | 这些接口不绑定到插件实例。优先注入实现该接口的本地组件；没有时注入 UltiTools。 |
+| `CommandExecutor`、`TabExecutor`、`TabCompleter` | 自 v7.2.0 起，只在插件自己的容器中查找实现该接口的组件。未找到时，可选依赖保持缺失，必需依赖注入失败。v7.1.0 中，这些类型可能回退到 UltiTools。 |
+| `LifecycleEventOwner`、`Namespaced` | 这些接口不绑定到接入的插件实例。没有匹配的本地组件时，仍可能通过父容器取到 UltiTools。 |
 
-最后一行是[已知限制（#1129）](https://github.com/UltiKits/UltiTools-Reborn/issues/1129)。需要自己的命令处理器时，让一个组件实现所需接口；需要插件本身时，注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，不要让组件实现它；要以自己的插件作为生命周期所有者，请注入 `Plugin` 或主类。若要取得 UltiTools，请显式调用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
+最后一行的回退行为仍是[已知限制（#1129）](https://github.com/UltiKits/UltiTools-Reborn/issues/1129)。要注入自己的命令处理器，请声明实现相应命令回调接口的组件。要取得接入的插件实例，请注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，请使用插件实例，不要让组件实现它。若要取得 UltiTools，请显式调用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
 
 ### 从 v7.0.0 升级
 
@@ -105,6 +116,8 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 完整步骤和持久数据的 Java 迁移示例见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
 
 ## 命令注册
+
+自 v7.2.0 起，在 `connect` 期间执行的 Bean 初始化方法可以通过 `TabCompletionManager.getInstance().register(key, completer)` 注册自定义补全器。UltiTools 将补全器归到本次连接，并在 `disconnect` 时移除。
 
 自 v7.0.0 起，`connect` 发现并编译命令，UltiTools 在 `LifecycleEvents.COMMANDS` 事件中将命令树交给 Paper 的注册器。`LifecycleEvents.COMMANDS` 的处理器登记在 UltiTools 自己的生命周期管理器上，不在外部 `JavaPlugin` 上。Paper 26.3 正常启动时，`POSTWORLD` 插件在首次命令事件之前完成启用，因此在 `onEnable()` 里连接来得及。使用 `@CmdExecutor` 和 `@CmdMapping`，不需要 `commands:` 或独立的 Bukkit `onCommand` 处理器。命令名称由 Paper 事件注册，别名、权限和描述取自 `@CmdExecutor`。
 

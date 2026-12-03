@@ -10,6 +10,8 @@
 
 自 v7.0.0 起，按接口 `com.ultikits.ultitools.services.NotificationService` 注入通知服务，或调用 `getBean(NotificationService.class)` 获取。旧的名称别名已移除。框架在首次按类型查找时创建并缓存该服务。
 
+自 v7.2.0 起，按类型注入 Bukkit 的 `CommandExecutor`、`TabExecutor` 和 `TabCompleter` 时，只查找模块自己容器中的匹配组件，不通过父容器取框架的插件实例。未找到时，可选依赖保持缺失，必需依赖注入失败。要取得正在运行的模块实例，请注入模块主类。
+
 ## Bean注册
 
 ### 自动扫描
@@ -20,9 +22,11 @@ UltiTools 默认扫描模块主类所在的包及其子包。可用 `@UltiToolsM
 
 自 v7.0.0 起，扫描到的命令执行器通过 Paper 注册为 Brigadier 命令树。发现 Bean、注册命令或监听器，以及 AOP 拦截是不同的步骤。
 
-在 v7.0.0 和 v7.1.0 中，打包时应保留每个扫描包的目录条目，如 `com/example/`（Maven JAR 和 Shade 插件默认会写入）；否则模块能加载、外部插件能接入，但该包中的服务、命令和监听器扫描不到，且没有警告或错误。
+自 v7.2.0 起，每个模块或接入的外部插件只扫描自己的 JAR 或编译输出目录。JAR 不需要包目录条目。不同 JAR 可以使用相同或互相嵌套的扫描包，不会发现对方的组件。如果类加载器从其他位置解析出同名类，扫描器会记录日志并跳过该类。共用类加载器的模块应使用不同的类全名。
 
-在 v7.0.0 和 v7.1.0 中，每个模块用自己独有的基础包，即它扫描的包（默认是主类所在的包，也可用上文的 `scanBasePackages` 指定）。模块 JAR 共用同一个类加载器，所以两个模块 JAR 使用同一个基础包，或一个模块的基础包包含另一个模块的基础包（如 `com.example` 与 `com.example.extra`）时，扫描器只会在其中一个 JAR 中找到该包。通过 `UltiToolsAPI.connect(this)` 接入的外部插件使用自己的插件类加载器，不受影响。
+如果 `scanBasePackages` 或 `@ComponentScan` 指定的包在扫描来源中没有类，框架会输出一条包含插件名和包名的 `WARNING`，该包不会发现任何组件。框架不会搜索其他类路径根目录，配置类上的 `@ComponentScan` 也遵守此规则。扫描不会跟随编译输出目录内指向包目录的符号链接。如果两个插件共用一个编译输出目录，扫描包不要重叠：`com.example` 包含 `com.example.extra`，扫描器无法区分同一目录内的类分别属于哪个插件。
+
+v7.2.0 之前各版本的打包要求见 [7.1.0 的已知限制](../release-notes/7.1.0#已知限制)。
 
 扫描时加载失败的类可能被跳过。逐类警告以 `Failed to load scanned class: ` 开头；插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文：
 

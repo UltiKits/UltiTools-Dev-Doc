@@ -11,7 +11,7 @@
 此注解包含了自动扫描并注册此类包名下的命令，监听器和配置文件。
 
 ::: tip @UltiToolsModule 上的 eventListener、cmdExecutor 与 config 现在会生效（v6.3.0 起）
-`registerBukkit` 现在改用会遵循 `@AliasFor` 的合并注解查找来解析 `@EnableAutoRegister`，所以直接在 `@UltiToolsModule` 上把 `eventListener`、`cmdExecutor` 或 `config` 设为 `false`，就能关掉对应的自动注册。
+UltiTools 遵循 `@UltiToolsModule` 中的 `@AliasFor` 设置。将 `eventListener`、`cmdExecutor` 或 `config` 设为 `false`，即可关闭对应的自动注册。
 :::
 
 ```java
@@ -60,7 +60,7 @@ public class PluginMain extends UltiToolsPlugin {
 新的独立 Bukkit 插件优先在自己的 `JavaPlugin` 中调用 `UltiToolsAPI.connect(this)`，见[外部插件 API](/zh/guide/advanced/external-plugin-api)。
 :::
 
-`@UltiToolsModule` 内包含了 `@EnableAutoRegister` 注解，在不适合使用 `@UltiToolsModule` 的情况下，你可以使用 `@EnableAutoRegister` 注解，比如你想在你自己的插件中使用 UltiTools 的自动注册。
+`@UltiToolsModule` 包含 `@EnableAutoRegister`。如果不使用 `@UltiToolsModule`，可以直接在 `UltiToolsPlugin` 的子类上添加 `@EnableAutoRegister`。它不控制[通过 `connect` 接入的 `JavaPlugin` 的自动注册](./external-plugin-api#组件扫描)。
 
 在继承了 `UltiToolsPlugin` 的类的上方添加这一注解，UltiTools 在加载你的模块时会根据你的配置进行自动注册：
 

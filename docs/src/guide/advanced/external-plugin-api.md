@@ -59,13 +59,23 @@ Call `connect` in `onEnable()`, after any plugin state needed by scanned bean in
 
 On success, the console includes `[UltiTools-API] External plugin connected: <name> v<version>`. Repeating `connect` on the same connected instance is ignored and logs `[UltiTools-API] Plugin <name> is already connected. Ignoring duplicate connect().` It does not rescan or add entities to that connection.
 
-If UltiTools has not loaded, `connect` throws `IllegalStateException`. If registration throws an `Exception`, the API wraps it in `IllegalStateException` with `Failed to connect plugin <name> to UltiTools`; inspect the cause. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped by `connect`. The framework unwinds resources already registered, including the stage that failed, then releases the container and data scope for failures during registration. Inspect suppressed cleanup failures before retrying; plugin code's own side effects are not rolled back. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
+If UltiTools has not loaded, `connect` throws `IllegalStateException`. If registration throws an `Exception`, the API wraps it in `IllegalStateException`. As of v7.2.0, `getMessage()` starts with `Failed to connect plugin <name> to UltiTools` and appends the first line of the cause's diagnostic, including its `ULTI-` code when available. Use `getCause()` for the original exception. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped.
+
+On registration failure, UltiTools rolls back its registrations, including partially completed steps, then releases the container and data scope. Cleanup failures are suppressed on the original failure; inspect them before retrying. The framework does not roll back side effects in your plugin code. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
 
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
+
+As of v7.2.0, `disconnect` waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload), then releases registrations and destroys managed beans. A cleanup failure does not skip subsequent cleanup. During framework shutdown, UltiTools attempts external disconnections before unloading its modules and logs failures by plugin or module name without skipping later hosts.
 
 ## Component scanning
 
 The default scan starts at the package of `main` and includes its subpackages. It does not start at the JAR root or include sibling packages. If `main` is in the default package, UltiTools skips component scanning. If you move the example main class, put the example components in the same package or below it. The separate `@Table` scan looks in the plugin's own JAR, not just that component package.
+
+As of v7.2.0, the scan uses the plugin's own JAR or class directory. If the runtime class is a generated test subclass without a code source location, UltiTools uses the author's class location. The scan does not use other classpath roots or require package directory entries in a JAR. A `@ComponentScan` package with no classes in that source is skipped with a `WARNING`. See [automatic scanning](./ioc-container#automatic-scanning).
+
+When sharing a compiled output directory, use disjoint packages. For example, a plugin with entry package `com.example` also discovers components under `com.example.extra`; it can fail to connect if those components depend on the other plugin's beans.
+
+`connect` automatically registers commands and listeners; `@EnableAutoRegister` on a `JavaPlugin` does not change this policy. The individual `manualRegister` flags still apply.
 
 | Component | Registration |
 |---|---|
@@ -89,9 +99,10 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `Plugin`, `PluginBase` | The plugin that called `connect`. In v7.0.0 these types normally returned UltiTools. |
 | `JavaPlugin`, the plugin's main class, its runtime class | The same plugin instance. Code already injecting `JavaPlugin` or the main class needs no change. |
 | An author-defined base class between the main class and `JavaPlugin` | The same plugin instance. In v7.0.0 an unbound intermediate class could not be injected. |
-| `CommandExecutor`, `TabExecutor`, `TabCompleter`, `LifecycleEventOwner`, `Namespaced` | These interfaces are not bound to the plugin instance. You get a local component implementing the interface, or UltiTools if there is none. |
+| `CommandExecutor`, `TabExecutor`, `TabCompleter` | As of v7.2.0, resolved only from assignable components in the plugin's own container. If none match, an optional dependency stays absent and a required dependency fails. In v7.1.0, these types could fall back to UltiTools. |
+| `LifecycleEventOwner`, `Namespaced` | These interfaces are not bound to the connected plugin. With no matching local component, the lookup can still return UltiTools through the parent container. |
 
-The last row is a [known limitation (#1129)](https://github.com/UltiKits/UltiTools-Reborn/issues/1129). For your own command handler, declare a component that implements the required interface. For the plugin itself, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so do not implement it in a component; to use your plugin as the lifecycle owner, inject `Plugin` or the main class. To obtain UltiTools explicitly, use `Bukkit.getPluginManager().getPlugin("UltiTools")`. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
+The fallback in the last row remains a [known limitation (#1129)](https://github.com/UltiKits/UltiTools-Reborn/issues/1129). Declare a component implementing the required command callback interface to inject your own handler. To obtain the connected plugin, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so use the plugin rather than implementing it in a component. To obtain UltiTools explicitly, use `Bukkit.getPluginManager().getPlugin("UltiTools")`. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
 
 ### Migration from v7.0.0
 
@@ -105,6 +116,8 @@ If your plugin wrote data under the UltiTools name on v7.0.0, upgrading neither 
 See the framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71) for the full procedure and a Java example for persistent data.
 
 ## Command registration
+
+As of v7.2.0, a bean initializer running during `connect` can register a custom completer with `TabCompletionManager.getInstance().register(key, completer)`. UltiTools attributes it to the connection and removes it on `disconnect`.
 
 As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the trees to Paper's registrar at `LifecycleEvents.COMMANDS`. The `LifecycleEvents.COMMANDS` handler is registered with the lifecycle manager of UltiTools, not that of the external `JavaPlugin`. On normal Paper 26.3 startup, `POSTWORLD` plugins finish enabling before the initial command event, so connecting in `onEnable()` is early enough. Use `@CmdExecutor` and `@CmdMapping` without a `commands:` entry or a separate Bukkit `onCommand` handler. The Paper event registers command labels; `@CmdExecutor` supplies the aliases, permission and description.
 
