@@ -66,9 +66,13 @@ The future always completes normally. A failed answer carries a `Failure` and a 
 |---|---|
 | `NOT_CONNECTED` | The server has no open UltiCloud connection; nothing was sent |
 | `RATE_LIMITED` | The gateway's rate limit was reached; a later attempt may succeed |
-| `LINK_NOT_PERMITTED` | The gateway does not issue links: the server is suspended, the owner disabled player links, or the game identity is banned |
+| `LINK_NOT_PERMITTED` | The gateway refuses to issue a link: the server is suspended, the owner disabled player links, the game identity is banned, or none of the offered proofs is acceptable for the reported game authentication |
 | `TIMED_OUT` | The gateway did not answer within 30 seconds |
 | `INTERNAL_ERROR` | The gateway answered with an unexpected error |
+
+For example, the gateway rejects `create(..., GameAuth.none(), EnumSet.of(LinkProof.WEB_REGISTRATION))` with
+`LINK_NOT_PERMITTED`. It allows `web_registration` only when a login plugin reports that it has no account for the player name,
+for example with `GameAuth.authPlugin(false, false)`.
 
 The future may complete on a framework thread. As of v7.0.0, continue in the player's entity context before you
 call Bukkit API, using the module's injected [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api), for example
