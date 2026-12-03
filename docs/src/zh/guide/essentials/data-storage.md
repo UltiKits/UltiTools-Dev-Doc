@@ -198,7 +198,7 @@ public class PlayerNoteStore {
 }
 ```
 
-请在框架为所属模块分配数据作用域后，从模块中调用 `new PlayerNoteStore(this)`，不要在模块构造函数中调用。把 `addNote` 返回的 ID 传给 `findNote`；找不到该 ID 的记录时返回 `null`。请在所属插件的生命周期内使用操作器，不要把旧模块实例的操作器交给替换后的实例。参见 [`UltiToolsPlugin#getDataOperator` 源码](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L583-L598)。
+请在框架为所属模块分配数据作用域后，从模块中调用 `new PlayerNoteStore(this)`，不要在模块构造函数中调用。把 `addNote` 返回的 ID 传给 `findNote`；找不到该 ID 的记录时返回 `null`。请在所属插件的生命周期内使用操作器，不要把旧模块实例的操作器交给替换后的实例。参见 [`UltiToolsPlugin#getDataOperator` 源码](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L729)。
 
 ### 实体登记 {#entity-registration}
 
@@ -393,7 +393,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 不要给 `value` 或 `likeType` 传入 `null`。SQL 后端会把 `null` 值拼成文本 `null`（例如 `CONTAINS` 得到 `%null%`），而不是查找 SQL `NULL`；若 `likeType` 为 `null`，则在执行 SQL 前抛出 `NullPointerException`。在 JSON 上，只有遇到指定路径上有非 `null` 值的记录时，`value` 或 `likeType` 为 `null` 才会抛出 `NullPointerException`；否则返回空列表。空字符串不会被拒绝：在 SQL 上会生成匹配任意非 `NULL` 值的模式，在 JSON 上匹配指定路径下所有非 `null` 的值。
 
-需要在各后端按字面匹配前缀、后缀或子串时，请改用 `WhereCondition` 的 `STARTSWITH`、`ENDSWITH` 或 `INCLUDE`；大小写与重音处理仍取决于后端。参见 [SQL 共用实现](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/interfaces/impl/data/AbstractRelationalDataOperator.java#L842-L863)和 [JSON 实现](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/interfaces/impl/data/json/SimpleJsonDataOperator.java#L635-L670)。
+需要在各后端按字面匹配前缀、后缀或子串时，请改用 `WhereCondition` 的 `STARTSWITH`、`ENDSWITH` 或 `INCLUDE`；大小写与重音处理仍取决于后端。参见 [SQL 共用实现](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/interfaces/impl/data/AbstractRelationalDataOperator.java#L635-L655)和 [JSON 实现](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/interfaces/impl/data/json/SimpleJsonDataOperator.java#L1320-L1325)。
 
 ### 事务
 
