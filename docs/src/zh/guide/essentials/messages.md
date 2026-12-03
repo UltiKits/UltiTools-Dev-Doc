@@ -175,7 +175,7 @@ fallback-language: "auto"
 | --- | --- |
 | `config.yml` 中的 `language` 或 `fallback-language` | 成功的完整 `/ul reload`，或重启 |
 | 模块覆盖文件 | 重载该模块（`/ul reload <模块>`）、完整的 `/ul reload`，或重启 |
-| 外部插件覆盖文件（v7.2.0 起） | 重载已连接的插件（`/ul reload <名称>`）、完整的 `/ul reload`，或重启 |
+| 外部插件覆盖文件 | `/ul reload <名称>`、完整的 `/ul reload` 或 `UltiToolsAPI.reload(this)`（v7.2.0 起）；也可在连接后调用 `UltiToolsAPI.reloadMessages(this)`，或重启 |
 | 框架覆盖文件 | 完整的 `/ul reload`，或重启 |
 | 玩家的客户端语言 | 下一条消息 |
 
@@ -189,7 +189,7 @@ fallback-language: "auto"
 
 自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 接入时，如果自己的 JAR 包含合规的 `messages/<语言>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包语言文件时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会生成消息文件夹。
 
-将覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载和按名称重载在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。语言文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
+将覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载、按名称重载和 `UltiToolsAPI.reload(this)` 都会在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。语言文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
 
 断开连接会撤下已发布的消息目录。在该命名空间没有已发布目录期间，旧的 `Messages` 视图查不到其中的键：`isDefined` 返回 `false`，渲染时使用带命名空间的键本身。之后若有目录在同一命名空间发布，旧视图可以渲染该目录的消息。断开时丢弃旧视图，重连后使用新注入的 `Messages`。
 

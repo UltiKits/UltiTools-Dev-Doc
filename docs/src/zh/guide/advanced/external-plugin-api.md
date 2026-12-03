@@ -183,7 +183,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入受管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。
 
-UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-` 错误码、文件名和键，例如约束校验失败时的 `ULTI-5004`。本次登记涉及的配置文件均不会被写入。
+UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-` 错误码、文件名和 Java 字段名，例如约束校验失败时的 `ULTI-5004`。本次登记涉及的配置文件均不会被写入。
 
 在服务器主线程调用 `UltiToolsAPI.disconnect(this)`。框架释放已登记的配置实体，对未保存的改动发出警告，但不会保存这些改动。面板配置编辑器不列出或编辑外部插件的配置文件。
 
@@ -193,7 +193,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 `UltiToolsAPI.reload(JavaPlugin)` 与按名称重载使用相同的步骤。在 `connect` 返回后于服务器主线程调用。对已连接插件从其他线程调用时，返回说明拒绝原因的部分重载报告 `ReloadReport`，不改变运行状态；连接完成前或断开后调用则抛出 `IllegalStateException`。重载先读取类型化配置，再刷新消息和框架写入的注释，最后检查[条件注册结果是否变化](/zh/guide/advanced/conditional-registration)。如果某个文件重载失败，API 抛出 `ConfigurationException`，该插件剩余的步骤（包括消息刷新）不再执行。完整重载仍会处理其他插件。
 
-不要同时用 Bukkit 配置保存方法（`getConfig().save(...)` 或 `saveConfig()`）和配置实体写入同一个文件。Bukkit 写入后，文件可能与 UltiTools 记录的指纹不符，导致实体的下次写入被拒绝。每个文件只使用一种写入方式。
+每个文件只由 Bukkit 或配置实体中的一方写入。实体保存时会重读文件；如果 Bukkit 的改动与本次保存冲突，框架会跳过有冲突的键并记录警告，仍会写入其他可以保存的改动。Bukkit 的 `saveConfig()` 会用内存中的副本重写整个文件；如果该副本已过时，就可能覆盖实体写入的值和框架注释。
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 

@@ -175,7 +175,7 @@ As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `
 | --- | --- |
 | `language` or `fallback-language` in `config.yml` | a successful full `/ul reload`, or a restart |
 | a module override file | reloading the module (`/ul reload <module>`), a full `/ul reload`, or a restart |
-| an external plugin override file (v7.2.0+) | reloading the connected plugin (`/ul reload <name>`), a full `/ul reload`, or a restart |
+| an external plugin override file | `/ul reload <name>`, a full `/ul reload`, or `UltiToolsAPI.reload(this)` (v7.2.0+); `UltiToolsAPI.reloadMessages(this)` after connection, or a restart |
 | a framework override file | a full `/ul reload`, or a restart |
 | a player's client language | the next message |
 
@@ -189,7 +189,7 @@ As of v7.0.0, the full `/ul reload` also re-reads the bundled message catalogue 
 
 As of v7.0.0, a `JavaPlugin` connected through `UltiToolsAPI.connect(this)` gets its own namespace-bound `Messages` when its JAR includes a recognized `messages/<locale>.yml`. The same file format and [language selection](#language-selection) apply. Without a bundled locale file, the plugin inherits the framework `Messages` instance and does not get its own catalogue or messages directory.
 
-Put overrides in `plugins/<plugin name>/messages/<locale>.yml`, not in `messages/reference/`. As of v7.2.0, full and named reloads refresh these overrides after the plugin's typed configuration reloads successfully. After connection, `UltiToolsAPI.reloadMessages(this)` can still refresh only messages, including when the typed configuration cannot be reloaded. Before v7.2.0, `/ul reload` does not refresh external overrides. See [External Plugin API](/guide/advanced/external-plugin-api#external-plugin-messages) for locale filenames, source language and reload restrictions.
+Put overrides in `plugins/<plugin name>/messages/<locale>.yml`, not in `messages/reference/`. As of v7.2.0, full and named reloads and `UltiToolsAPI.reload(this)` refresh these overrides after the plugin's typed configuration reloads successfully. After connection, `UltiToolsAPI.reloadMessages(this)` can still refresh only messages, including when the typed configuration cannot be reloaded. Before v7.2.0, `/ul reload` did not refresh external overrides. See [External Plugin API](/guide/advanced/external-plugin-api#external-plugin-messages) for locale filenames, source language and reload restrictions.
 
 Disconnect withdraws the published catalogue. While no catalogue is published for that namespace, the old `Messages` view cannot find its keys: `isDefined` returns `false` and rendering falls back to the namespaced key itself. The view can render messages from a catalogue later published under the same namespace. Discard the view on disconnect and use the newly injected `Messages` after reconnecting.
 

@@ -183,7 +183,7 @@ After a successful connection with a bundled catalogue, UltiTools writes referen
 
 As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages).
 
-UltiTools does not copy bundled YAML for an external plugin. If a file is missing, the framework generates it from the entity's field defaults. If you want to start from a bundled YAML template instead, call `saveResource` before `connect`. If validation fails, `connect` throws `IllegalStateException` with a diagnostic that includes a `ULTI-` code, file name and key (for example, `ULTI-5004` for a constraint violation). No configuration file in that registration batch is written.
+UltiTools does not copy bundled YAML for an external plugin. If a file is missing, the framework generates it from the entity's field defaults. If you want to start from a bundled YAML template instead, call `saveResource` before `connect`. If validation fails, `connect` throws `IllegalStateException` with a diagnostic that includes a `ULTI-` code, file name and Java field name (for example, `ULTI-5004` for a constraint violation). No configuration file in that registration batch is written.
 
 Call `UltiToolsAPI.disconnect(this)` on the server thread. It releases the registered configuration entities and warns about any unsaved changes without saving them. The panel configuration editor does not list or edit external plugin files.
 
@@ -193,7 +193,7 @@ Register a `ConfigChangeListener` with the injected entity's `addChangeListener(
 
 `UltiToolsAPI.reload(JavaPlugin)` uses the same reload steps as the named command. Call it after `connect` returns, on the server thread. Calling it from another thread for a connected plugin returns a partial `ReloadReport` explaining the refusal without changing anything. Calling it before connection completes or after disconnection throws `IllegalStateException`. The reload reads typed configuration, refreshes messages and framework-owned comments, then checks for [conditional registration drift](/guide/advanced/conditional-registration). If a file fails to reload, the API throws `ConfigurationException` and the remaining steps for that plugin, including message refresh, do not run. A full reload continues with other plugins.
 
-Do not use both Bukkit configuration saves (`getConfig().save(...)` or `saveConfig()`) and a configuration entity for the same file. A Bukkit write can change the file after UltiTools recorded its fingerprint, so the entity's next write can be refused. Assign each file to one writer.
+Use one writer per file: either Bukkit or a configuration entity. When the entity saves, it rereads the file, skips conflicting keys changed by Bukkit and logs a warning, but still writes other eligible changes. Bukkit's `saveConfig()` rewrites the whole file from its in-memory copy. If that copy is stale, it can overwrite values and framework comments written by the entity.
 
 ## External plugin messages {#external-plugin-messages}
 
