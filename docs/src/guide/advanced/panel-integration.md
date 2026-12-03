@@ -108,7 +108,7 @@ Responders run on registry workers, not the global tick thread or the connection
 
 ### External plugins {#external-plugins}
 
-After `UltiToolsAPI.connect(this)` succeeds in your `JavaPlugin`, get the registry via `UltiTools.getInstance().getPanelResponderRegistry()`. Use the three-argument `registerResponder` overload. Pass your exact `plugin.yml` name as the third argument, for example via `getName()`. Do not pass the normalized identifier there: disconnect removes registrations by plugin name, so it cannot remove a responder registered under a different name.
+After `UltiToolsAPI.connect(this)` succeeds in your `JavaPlugin`, get the registry via `UltiTools.getInstance().getPanelResponderRegistry()`. Use the three-argument `registerResponder` overload. Pass the name returned by `getName()` as the third argument, not the normalized identifier or the raw `plugin.yml` value. Bukkit replaces spaces in the `plugin.yml` name with underscores. Disconnect removes registrations by plugin name, so it cannot remove a responder registered under a different name. If the wrong name forms a valid identifier but matches no loaded module or connected plugin, the handshake declares version `0.0.0` for it.
 
 <!-- UltiCloudDocSnippetsTest: external-plugin-responders -->
 ```java
@@ -118,6 +118,8 @@ private void registerPanelResponders() {
             getName());
 }
 ```
+
+Import `com.ultikits.ultitools.UltiTools`, `java.util.concurrent.CompletableFuture` and `com.google.gson.JsonPrimitive` for this example.
 
 This example assumes `name: Example-Plugin`. UltiTools trims the name and converts it to lowercase to form the identifier used in `<identifier>.<action>`. An identifier is at most 64 characters, starts with an ASCII letter, and consists of lowercase letters and digits in segments separated by single dots or hyphens. `My_Plugin`, `My Plugin` and `2Plugin` cannot form identifiers; UltiTools logs a warning and omits their responders from the handshake. Use a name and identifier distinct from those of UltiTools modules and other external plugins.
 
@@ -143,6 +145,8 @@ private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler
     links.setHandler(this, handler);
 }
 ```
+
+Import `com.ultikits.ultitools.UltiTools`, `com.ultikits.ultitools.websocket.CloudPlayerLinks`, `java.util.UUID`, `java.util.Set` and `java.util.concurrent.CompletableFuture` for this example.
 
 Call `setHandler` after a successful `UltiToolsAPI.connect(this)`. It throws `IllegalStateException` if the plugin is not connected or a different owner already has the handler. There is one handler per server: a module and an external plugin cannot hold it at the same time. Its callbacks run on a dedicated worker, not the server's main thread. Schedule any server API work in the context that owns the state.
 

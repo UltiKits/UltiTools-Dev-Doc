@@ -108,7 +108,7 @@ public boolean registerSelf() {
 
 ### 外部插件 {#external-plugins}
 
-在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `plugin.yml` 中原样的插件名，可以用 `getName()` 获取。不要传入规范化后的标识符：断开时按插件名注销，以其他名称登记的响应器不会被这一操作释放。
+在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `getName()` 返回的名称，不要传入规范化后的标识符或 `plugin.yml` 中的原始值。Bukkit 会把 `plugin.yml` 插件名中的空格替换为下划线。断开时按插件名注销，以其他名称登记的响应器不会被这一操作释放。如果错误名称能形成合法标识符，但不匹配任何已加载模块或已连接插件，握手中的版本会是 `0.0.0`。
 
 <!-- UltiCloudDocSnippetsTest: external-plugin-responders -->
 ```java
@@ -118,6 +118,8 @@ private void registerPanelResponders() {
             getName());
 }
 ```
+
+此示例需要导入 `com.ultikits.ultitools.UltiTools`、`java.util.concurrent.CompletableFuture` 和 `com.google.gson.JsonPrimitive`。
 
 示例假定插件描述中有 `name: Example-Plugin`。UltiTools 去掉名称首尾的空白并转为小写，作为 `<identifier>.<action>` 中的标识符。标识符最多 64 个字符，以 ASCII 字母开头，由小写字母和数字组成的各段之间可用单个点或连字符分隔。`My_Plugin`、`My Plugin` 和 `2Plugin` 无法形成合法标识符，UltiTools 会记录警告，不在握手中声明其响应器。插件名和标识符都不要与 UltiTools 模块或其他外部插件重复。
 
@@ -143,6 +145,8 @@ private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler
     links.setHandler(this, handler);
 }
 ```
+
+此示例需要导入 `com.ultikits.ultitools.UltiTools`、`com.ultikits.ultitools.websocket.CloudPlayerLinks`、`java.util.UUID`、`java.util.Set` 和 `java.util.concurrent.CompletableFuture`。
 
 在 `UltiToolsAPI.connect(this)` 成功后调用 `setHandler`。插件未连接或已有其他属主时，调用会抛出 `IllegalStateException`。每台服务器只有一个处理器，模块和外部插件不能同时持有它。处理器回调在专用工作线程上执行，不在服务端主线程上。需要调用服务端 API 时，将操作提交到拥有相应状态的调度上下文。
 
