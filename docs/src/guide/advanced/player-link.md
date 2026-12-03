@@ -22,7 +22,7 @@ enabled.
 
 | Argument | Meaning |
 |---|---|
-| `requester` | The calling module, for ownership and diagnostics |
+| `requester` | The calling module, for ownership and diagnostics. With the [external plugin overload](/guide/advanced/panel-integration#external-plugin-player-links) added in v7.2.0, pass the plugin's `JavaPlugin` instance instead. |
 | `playerUuid`, `playerName` | The player's Minecraft UUID and name |
 | `gameAuth` | `GameAuth.none()` when no login plugin is involved, or `GameAuth.authPlugin(authenticated, accountExists)` when one authenticates players on this server |
 | `offeredProofs` | One to three `LinkProof` values this server can support: `IN_GAME_SESSION`, `LINKED_WEB_ACCOUNT`, `WEB_REGISTRATION` |

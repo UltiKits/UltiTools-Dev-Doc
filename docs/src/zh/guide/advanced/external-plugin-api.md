@@ -195,6 +195,10 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 不要在连接断开后继续持有插件自己的 `Messages` 视图。视图的生命周期见[外部插件消息](/zh/guide/essentials/messages#external-plugin-messages)。
 
+## 面板与 UltiCloud
+
+外部插件连接后可以[注册面板响应器和观察请求](/zh/guide/advanced/panel-integration#external-plugins)。自 v7.2.0 起，UltiTools 会向 UltiCloud 声明晚注册的响应器，无需执行 `/ul reload`；`JavaPlugin` 也可以[创建玩家关联链接并处理完成事件](/zh/guide/advanced/panel-integration#external-plugin-player-links)。
+
 ## 模块专属功能
 
 | 功能 | 外部插件 |

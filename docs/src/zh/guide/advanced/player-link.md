@@ -14,7 +14,7 @@ API 是 `com.ultikits.ultitools.websocket.CloudPlayerLinks`，用 `UltiTools.get
 
 | 参数 | 含义 |
 |---|---|
-| `requester` | 发起调用的模块，用于归属与诊断 |
+| `requester` | 发起调用的模块，用于归属与诊断。使用 v7.2.0 新增的[外部插件重载](/zh/guide/advanced/panel-integration#external-plugin-player-links)时，改为传入插件的 `JavaPlugin` 实例。 |
 | `playerUuid`、`playerName` | 玩家的 Minecraft UUID 与名字 |
 | `gameAuth` | 不涉及登录插件时用 `GameAuth.none()`；本服务器由登录插件认证玩家时用 `GameAuth.authPlugin(authenticated, accountExists)` |
 | `offeredProofs` | 本服务器能支持的一到三种 `LinkProof`：`IN_GAME_SESSION`、`LINKED_WEB_ACCOUNT`、`WEB_REGISTRATION` |

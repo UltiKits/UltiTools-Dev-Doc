@@ -1,12 +1,12 @@
 # 面板集成
 
-本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；变更概览见 [7.0.0 版本说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
+本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 版本说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
 
 使用[当前的设备码登录](./cloud-login.md)时，`/ulticloud login` 会打印 `Requesting a device code from UltiCloud...`。收到设备码后，控制台会打印验证地址和设备码，再打印 ` Or open this link directly: <uri>` 和 `The code expires in <minutes> minutes. Waiting for confirmation...`。随附的中英文语言文件都使用这些英文提示。
 
 ## UltiCloud 协议 2.1.0 的历史 {#ulticloud-协议-2-1-0}
 
-UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 归档：面板集成](/zh/v6.3.1/guide/advanced/panel-integration.html#ulticloud-协议-2-1-0)，其中也有当时的[敏感命令](/zh/v6.3.1/guide/advanced/panel-integration.html#敏感命令)和[响应器注册](/zh/v6.3.1/guide/advanced/panel-integration.html#拥有一个请求-响应类型-panelresponderregistry)说明。下文说明 7.0 框架处理哪些请求，不规定具体面板部署提供哪些控件。
+UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 归档：面板集成](/zh/v6.3.1/guide/advanced/panel-integration.html#ulticloud-协议-2-1-0)，其中也有当时的[敏感命令](/zh/v6.3.1/guide/advanced/panel-integration.html#敏感命令)和[响应器注册](/zh/v6.3.1/guide/advanced/panel-integration.html#拥有一个请求-响应类型-panelresponderregistry)说明。下文说明框架处理哪些请求，不规定具体面板部署提供哪些控件。
 
 ## 能力开关 {#能力开关}
 
@@ -105,3 +105,49 @@ public boolean registerSelf() {
 响应器收到 `params` 的副本，其中 `actor` 由请求中单独提供并经校验的操作者对象替换。返回一个包含 JSON 值的 future；以 `null` 完成表示成功，结果为 `data: null`，而不返回 future、抛出异常或以异常完成都算失败。找不到响应器时返回 `module_not_found`，超过期限时返回 `deadline_exceeded`。响应只在接收该请求的连接上发出，不会在重连后转发到新连接。
 
 响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。见 [7.0 调度](/zh/guide/advanced/upgrading-to-7#scheduler-and-screens)。
+
+### 外部插件 {#external-plugins}
+
+在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `getName()` 返回的名称，不要传入规范化后的标识符或 `plugin.yml` 中的原始值。Bukkit 会把 `plugin.yml` 插件名中的空格替换为下划线。断开时按插件名注销，以其他名称登记的响应器不会被这一操作释放。如果错误名称能形成合法标识符，但不匹配任何已加载模块或已连接插件，握手中的版本会是 `0.0.0`。
+
+<!-- UltiCloudDocSnippetsTest: external-plugin-responders -->
+```java
+private void registerPanelResponders() {
+    UltiTools.getInstance().getPanelResponderRegistry().registerResponder(
+            "example-plugin.status", data -> CompletableFuture.completedFuture(new JsonPrimitive("ready")),
+            getName());
+}
+```
+
+此示例需要导入 `com.ultikits.ultitools.UltiTools`、`java.util.concurrent.CompletableFuture` 和 `com.google.gson.JsonPrimitive`。
+
+示例假定插件描述中有 `name: Example-Plugin`。UltiTools 去掉名称首尾的空白并转为小写，作为 `<identifier>.<action>` 中的标识符。标识符最多 64 个字符，以 ASCII 字母开头，由小写字母和数字组成的各段之间可用单个点或连字符分隔。`My_Plugin`、`My Plugin` 和 `2Plugin` 无法形成合法标识符，UltiTools 会记录警告，不在握手中声明其响应器。插件名和标识符都不要与 UltiTools 模块或其他外部插件重复。
+
+自 v7.2.0 起，握手使用已连接外部插件自己的描述文件版本来声明 `modules:<identifier>@<X.Y.Z>`，版本统一为 `X.Y.Z`。连接建立后，UltiTools 每五秒检查一次声明的能力集合。连续两次观察到相同的变更后集合会触发一次重连，通常在变更后约十秒内触发，另加正常的重连等待。晚注册和断开连接都会纳入检查，不必执行 `/ul reload`。为已经声明的能力增加响应器不会触发重连。
+
+外部插件可以在受管理 Bean 上用 `@ModuleEventHandler` 方法接收 [PanelMessageEvent](#观察每一条消息-panelmessageevent)。面板的「插件」页列出 Bukkit 插件，其中包括外部插件。模块网页功能尚未上线，该页面不列出响应器。
+
+#### 玩家关联 {#external-plugin-player-links}
+
+自 v7.2.0 起，通过 `UltiTools.getInstance().getCloudPlayerLinks()` 获取 `CloudPlayerLinks`，并将 `JavaPlugin` 实例作为第一个参数传入。`create` 返回一次性链接请求的 future。请求参数、结果和处理器约定见[玩家关联](/zh/guide/advanced/player-link)。
+
+<!-- UltiCloudDocSnippetsTest: external-plugin-player-links -->
+```java
+private CompletableFuture<CloudPlayerLinks.LinkCreation> requestPlayerLink(
+        UUID playerUuid, String playerName, CloudPlayerLinks.GameAuth gameAuth,
+        Set<CloudPlayerLinks.LinkProof> offeredProofs) {
+    CloudPlayerLinks links = UltiTools.getInstance().getCloudPlayerLinks();
+    return links.create(this, playerUuid, playerName, gameAuth, offeredProofs);
+}
+
+private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler) {
+    CloudPlayerLinks links = UltiTools.getInstance().getCloudPlayerLinks();
+    links.setHandler(this, handler);
+}
+```
+
+此示例需要导入 `com.ultikits.ultitools.UltiTools`、`com.ultikits.ultitools.websocket.CloudPlayerLinks`、`java.util.UUID`、`java.util.Set` 和 `java.util.concurrent.CompletableFuture`。
+
+在 `UltiToolsAPI.connect(this)` 成功后调用 `setHandler`。插件未连接或已有其他属主时，调用会抛出 `IllegalStateException`。每台服务器只有一个处理器，模块和外部插件不能同时持有它。处理器回调在专用工作线程上执行，不在服务端主线程上。需要调用服务端 API 时，将操作提交到拥有相应状态的调度上下文。
+
+调用 `links.removeHandler(this)` 可主动释放处理器。插件与框架断开连接时，UltiTools 也会释放处理器，包括 Paper 禁用插件引发的自动断开。如果框架的插件管理器已不可用，断开时无法执行这一步清理。
