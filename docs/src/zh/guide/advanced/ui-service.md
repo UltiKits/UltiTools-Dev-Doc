@@ -1,6 +1,6 @@
 # 界面：意图与会话
 
-自 v7.0.0 起，模块通过框架的 `UiService`（包 `com.ultikits.ultitools.ui`）向玩家显示界面。模块把要显示或要询问的内容描述为一个意图（intent），服务选择能够显示它的后端，即 Paper 对话框或箱子物品栏，并返回一个 `UiSession`，其结果说明界面如何结束。[声明式 GUI](/zh/guide/advanced/declarative-gui) 的页面也建立在同一个服务之上。
+自 v7.0.0 起，模块通过框架的 `UiService`（包 `com.ultikits.ultitools.ui`）向玩家显示界面。自 v7.2.0 起，已连接的外部插件也可使用此服务。你把要显示或要询问的内容描述为一个意图（intent），服务选择能够显示它的后端，即 Paper 对话框或箱子物品栏，并返回一个 `UiSession`，其结果说明界面如何结束。[声明式 GUI](/zh/guide/advanced/declarative-gui) 的页面也建立在同一个服务之上。
 
 ::: info 自 v7.0.0 起
 6.x 没有 `UiService`。旧版界面类见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/gui.html)。
@@ -24,7 +24,7 @@ public class ArenaScreens {
 
 框架在组件扫描之前就把服务注册进模块的容器，因此它在任何 `@PostConstruct` 方法运行之前已经注入。模块主类与其扫描到的 bean 拿到的是同一个实例。
 
-模块每个已加载的副本都有自己的服务。框架按模块实例而不是按模块名区分：同名的替换副本会拿到新的服务，卸载一个副本只结束该副本的界面。`owner()` 返回模块名，仅用于诊断。`UiService` 的方法都可以在任意线程调用，只有 `container(...)` 必须在服务器线程调用。
+每个已加载的模块实例都有自己的服务。自 v7.2.0 起，每次外部插件连接也拥有自己的 `UiService`，受管 Bean 在 `@PostConstruct` 之前就可以注入它。框架不按名称区分所有者：替换模块或重连插件会得到新的服务，卸载或断开只结束该所有者的界面。`owner()` 返回模块名或插件名，仅用于诊断。`UiService` 的方法都可以在任意线程调用，只有 `container(...)` 必须在服务器线程调用。
 
 ## 意图 {#intents}
 
@@ -88,7 +88,7 @@ player.sendMessage(Component.text("Delete this home?").appendNewline().append(ye
 - 点击不经过命令管线，其他插件的命令拦截器看不到它。
 - 按钮动作抛出的异常由 Paper 记录，不会让玩家掉线。
 - 两个按钮相互独立：先点确认再点取消，两个动作各执行一次。需要互斥的模块须自己保证。
-- 卸载模块不会撤销待点回调；在回调过期之前，点击旧按钮仍可能运行已卸载模块的代码。
+- 模块卸载或外部插件断开时，待处理的按钮回调不会撤销。在回调过期之前，点击旧按钮仍可能执行相应动作。
 
 ### Choice {#choice}
 
@@ -181,8 +181,8 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 | `Closed(DISCONNECTED)` | 玩家离开服务器，或调用 `show` 时玩家已离线 |
 | `Closed(REPLACED)` | 同一玩家被显示了另一个意图；每个玩家最多有一个打开的会话 |
 | `Closed(TIMED_OUT)` | 超时 |
-| `Closed(CLOSED_BY_CODE)` | 模块调用了 `session.close()` |
-| `Closed(OWNER_UNLOADED)` | 显示它的模块被卸载 |
+| `Closed(CLOSED_BY_CODE)` | 代码调用了 `session.close()` |
+| `Closed(OWNER_UNLOADED)` | 模块被卸载，或自 v7.2.0 起外部插件断开 |
 | `Closed(UNSUPPORTED)` | 没有后端能向该玩家显示这个意图，或打开失败 |
 
 没有后端支持某个意图时，什么也不会打开，玩家之前的会话保持打开。7.x 的次版本可能增加 `CloseReason` 常量。
@@ -199,8 +199,8 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 | `DISCONNECTED` | 玩家离开服务器 | 玩家离开服务器。游戏报告「无法使用」且同一 tick 内玩家退出，也算这个原因 |
 | `INTERRUPTED` | 玩家死亡、换世界，或为玩家打开了另一个物品栏（打开事件没有被取消） | 游戏或其他插件关闭了物品栏：死亡、传送、打开另一个物品栏、插件调用。框架无法打开界面，或在改标题后无法重新打开时也是这个原因 |
 | `REPLACED` | 框架向玩家显示了下一个界面 | 相同 |
-| `CLOSED_BY_CODE` | 模块调用了 `session.close()` | 相同 |
-| `OWNER_UNLOADED` | 模块被卸载 | 相同 |
+| `CLOSED_BY_CODE` | 代码调用了 `session.close()` | 相同 |
+| `OWNER_UNLOADED` | 模块被卸载，或自 v7.2.0 起外部插件断开 | 相同 |
 | `TIMED_OUT` | 超时 | 相同（需要自己设置超时） |
 
 箱子界面首次打开，或改标题后的重新打开被拒绝（例如其他插件取消了打开事件）时，会话也立即以 `INTERRUPTED` 结束。存储照常提交（见下文）。
@@ -252,11 +252,11 @@ ui.show(player, form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build
 | 内容 | 线程 |
 | --- | --- |
 | `result()` 完成 | 在查看者实体上下文的任务中；查看者已退出时在全局上下文的任务中 |
-| 拥有者卸载时的 `result()` | 在卸载线程上、卸载返回之前（Paper 上为主线程） |
+| 所有者卸载或断开时的 `result()` | 在服务器线程上，卸载或断开返回之前 |
 | `GridAction` | 在查看者实体上下文随后的任务中，从不在物品栏事件内部 |
 | `SlotContainer` 的方法 | 只能在服务器线程调用，`owner()`、`size()` 与 `kind()` 除外 |
 
-结果完成之前挂上的非异步后续操作在完成它的线程上运行。结果完成之后才挂上的非异步后续操作立即在挂上它的线程上运行，这可能是异步线程。无论在哪个线程挂上，都要操作玩家时，使用异步变体并传入模块的[调度器](/zh/guide/advanced/scheduled-tasks#调度器-api)：
+结果完成之前挂上的非异步后续操作在完成它的线程上运行。结果完成之后才挂上的非异步后续操作立即在挂上它的线程上运行，这可能是异步线程。无论在哪个线程挂上，都要操作玩家时，使用异步变体并传入你自己的[调度器](/zh/guide/advanced/scheduled-tasks#调度器-api)：
 
 ```java
 session.result().thenAcceptAsync(result -> handle(player, result), scheduler.entity(player));
@@ -350,26 +350,28 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 自 v7.0.0 起，`/upm uninstall <模块>` 将卸载排到下次重启，不会卸载正在运行的模块或关闭它的界面。见[服务器上的模块变更](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。模块真正卸载时，例如服务器停止或取得界面服务后加载失败时，框架先结束它的界面，然后才取消模块的 `@Scheduled` 任务、运行 `onUnregister()`。在卸载线程上，框架依次执行待处理的发放，开始写入每个有改动的 `COMMIT` 容器，以 `Closed(OWNER_UNLOADED)`（或已经选定的结果）结束每个打开的会话，然后等待存储的回答。卸载期间或之后调用 `show`，返回的会话已经是 `Closed(OWNER_UNLOADED)`，不会打开任何界面。
 
+自 v7.2.0 起，外部插件断开时（包括 Paper 禁用插件时）也按上述方式结束会话，且先于调度器停用及受管 Bean 的 `@PreDestroy`。断开后通过旧服务调用 `show` 会返回 `Closed(OWNER_UNLOADED)`，不会打开界面。请在服务器线程调用 `disconnect`。
+
 存储等待有上限：
 
 | 情形 | 等待 |
 | --- | --- |
-| 卸载单个模块 | 每次写入最多等待其剩余的提交超时，或剩余的约 10 秒卸载等待，以先到者为准 |
-| 停服 | 所有模块共用约 10 秒的预算，在卸载第一个模块之前开始计算。只扣除界面存储卸载本身的耗时，不扣其他模块卸载钩子的耗时；预算不会重新补满 |
+| 服务器运行时卸载单个模块或断开单个外部插件 | 每次写入最多等待其剩余的提交超时，或剩余的约 10 秒卸载等待，以先到者为准 |
+| UltiTools 关闭 | 在 UltiTools 关闭期间清理的模块和外部连接共用约 10 秒的预算。只扣除界面存储卸载本身的耗时，不扣其他清理步骤的耗时；预算不会重新补满 |
 
-存储等待用完停服预算之后，后面的模块完全没有等待时间，其写入立即按超时处理。未得到回答的写入按未知处理，这些容器以 `UNKNOWN_KEPT_BY_STORE` 结束：不退还物品，物品由存储负责。
+存储等待用完关闭预算之后，后续清理的所有者没有等待时间，其写入立即按超时处理。未得到回答的写入按未知处理，这些容器以 `UNKNOWN_KEPT_BY_STORE` 结束：不退还物品，物品由存储负责。
 
-::: warning 存储资源保留到 onUnregister
-`ContainerStore` 使用的连接与线程池要一直保持打开，直到你的 `onUnregister()` 钩子运行。完成存储返回的阶段时不要依赖服务器线程：卸载期间正是服务器线程在等待，排给它的任务不会再运行。
+::: warning 清理期间的存储资源
+`ContainerStore` 使用的连接与线程池要一直保持打开，直到模块的 `onUnregister()` 运行，或外部插件的 `disconnect` 完成。完成存储返回的阶段时不要依赖服务器线程，因为它在清理期间会等待存储。
 :::
 
 ## 已知限制 {#known-limitations}
 
-- 停服时所有模块共用约 10 秒的存储等待预算，见上文；预算用完之后才卸载的模块没有等待时间。
+- UltiTools 关闭时，上文所述的共用存储等待预算可能在某个模块或外部连接被清理前用完。
 - 箱子物品栏里是展示副本。后端先取消点击与拖拽，再执行自己的转移。其他插件不得用 `setCancelled(false)` 或 `setResult(ALLOW)` 清掉取消状态，否则原版可能移动展示副本并复制物品。
 - 数字键交换与 Shift 移动依赖 Paper 根据展示副本算出的 `InventoryAction`。重绘尚未到达时这次输入可能不生效；请等重绘完成后重试。
 - 其他插件替换对话框时 Paper 不发出信号。如果其他插件在你的对话框之后显示了自己的对话框，你的对话框超时关闭时也会关掉那个对话框。
 - 不要为同一个存储键同时打开两个界面。某个键的界面仍开着、还有未保存的改动时，再为同一个键打开另一个界面，新界面读到的是旧数据；框架不会合并两份副本。请先结束旧界面、等它提交完成，再读取该键并重新显示。
 - 框架拒绝某次点击时，客户端会先画出自己的预测，随后被服务器纠正，画面可能闪一下。这是游戏协议本身的特性。同一个容器的其他观看者比操作的玩家晚一个 tick 看到变化。
-- 在运行中的服务器上实际卸载或重载模块时，框架在服务器线程上等待未保存的存储界面，最多约 10 秒。这与 Paper 默认的 `watchdog.early-warning-delay`（10000 毫秒）相同，等满时 Paper 可能打印 `The server has not responded for 10 seconds! Creating thread dump` 和一段线程转储。服务器并没有崩溃，该排查的是没有答复的存储。停服过程中 Paper 不打印这种预警。
+- 在运行中的服务器上实际卸载或重载模块，或断开外部插件时，框架在服务器线程上等待未保存的存储界面，最多约 10 秒。这与 Paper 默认的 `watchdog.early-warning-delay`（10000 毫秒）相同，等满时 Paper 可能打印 `The server has not responded for 10 seconds! Creating thread dump` 和一段线程转储。这条预警并不表示服务器崩溃，请检查没有答复的存储。停服过程中 Paper 不打印这种预警。
 - 声明式引擎现在向 `UiService` 提交 `Grid` 快照，不再继承 obliviate 的 `Gui`。使用 6.x 界面的模块需要迁移并针对 7.0 重新构建；参见[声明式 GUI](/zh/guide/advanced/declarative-gui)。旧箱子页面和两个旧确认组件（箱子式与聊天式）也已删除，见[聊天确认](#chat-confirmation)和[7.0 中的旧箱子页面与确认组件](/zh/guide/advanced/upgrading-to-7#chest-and-confirmation)。

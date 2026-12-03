@@ -1,6 +1,6 @@
 # UI: Intents and Sessions
 
-As of v7.0.0, modules show screens to players through the framework's `UiService` (package `com.ultikits.ultitools.ui`). A module describes what it wants to show or ask as an intent. The service picks a backend that can display it, a Paper dialog or a chest inventory, and returns a `UiSession` whose result says how the screen ended. The [declarative GUI](/guide/advanced/declarative-gui) builds its pages on the same service.
+As of v7.0.0, modules show screens to players through the framework's `UiService` (package `com.ultikits.ultitools.ui`). As of v7.2.0, connected external plugins can use it too. You describe what you want to show or ask as an intent. The service picks a backend that can display it, a Paper dialog or a chest inventory, and returns a `UiSession` whose result says how the screen ended. The [declarative GUI](/guide/advanced/declarative-gui) builds its pages on the same service.
 
 ::: info As of v7.0.0
 6.x has no `UiService`. For the 6.x screen classes, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/gui.html).
@@ -24,7 +24,7 @@ public class ArenaScreens {
 
 The framework registers the service in the module's container before the component scan, so it is injected before any `@PostConstruct` method runs. The module's main class and its scanned beans receive the same instance.
 
-Each loaded copy of a module has its own service. The framework keys it by the module instance, not by the module name: a replacement copy with the same name receives a new service, and unloading one copy ends only that copy's screens. `owner()` returns the module name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)`, which must be called on the server thread.
+Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)`, which must be called on the server thread.
 
 ## Intents
 
@@ -88,7 +88,7 @@ Properties to plan for:
 - Clicks do not pass through the command pipeline, so command blockers of other plugins never see them.
 - Paper logs an exception thrown by a button's action and does not disconnect the player.
 - The two buttons are independent: confirm and then cancel runs both actions once each. A module that needs mutually exclusive actions enforces that itself.
-- Unloading the module does not revoke pending callbacks; until one expires, clicking an old button can still run code of the unloaded module.
+- Unloading a module or disconnecting an external plugin does not revoke pending callbacks. Until a callback expires, clicking an old button can still run the action.
 
 ### Choice
 
@@ -181,8 +181,8 @@ Paper's dialog carries slider numbers as `float`. The dialog backend accepts a f
 | `Closed(DISCONNECTED)` | The player left the server, or was already offline when `show` was called |
 | `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session |
 | `Closed(TIMED_OUT)` | The timeout elapsed |
-| `Closed(CLOSED_BY_CODE)` | The module called `session.close()` |
-| `Closed(OWNER_UNLOADED)` | The module that showed it was unloaded |
+| `Closed(CLOSED_BY_CODE)` | Code called `session.close()` |
+| `Closed(OWNER_UNLOADED)` | The module was unloaded or, as of v7.2.0, the external plugin disconnected |
 | `Closed(UNSUPPORTED)` | No backend can show the intent to this player, or opening it failed |
 
 When no backend supports an intent, nothing opens and the player's previous session stays open. More `CloseReason` constants may be added in a 7.x minor release.
@@ -199,8 +199,8 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
 | `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, teleport, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change |
 | `REPLACED` | The framework showed the player's next screen | The same |
-| `CLOSED_BY_CODE` | The module called `session.close()` | The same |
-| `OWNER_UNLOADED` | The module was unloaded | The same |
+| `CLOSED_BY_CODE` | Code called `session.close()` | The same |
+| `OWNER_UNLOADED` | The module was unloaded or, as of v7.2.0, the external plugin disconnected | The same |
 | `TIMED_OUT` | The timeout elapsed | The same, if you set a timeout |
 
 A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
@@ -252,11 +252,11 @@ ui.show(player, form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build
 | What | Thread |
 | --- | --- |
 | `result()` completes | In a task of the viewer's entity context, or of the global context if the viewer has quit |
-| `result()` at owner unload | On the unloading thread before the unload returns (on Paper the main thread) |
+| `result()` at owner unload or disconnect | On the server thread before unload or disconnect returns |
 | `GridAction` | In a later task of the viewer's entity context, never inside the inventory event |
 | `SlotContainer` methods | The server thread only, except `owner()`, `size()` and `kind()` |
 
-A non-async dependent attached before the result completes runs on the completing thread. A non-async dependent attached after completion runs at once on the attaching thread, which may be an async thread. To touch the player whatever thread attaches the dependent, use an async variant with the module's [scheduler](/guide/advanced/scheduled-tasks#scheduler-api):
+A non-async dependent attached before the result completes runs on the completing thread. A non-async dependent attached after completion runs at once on the attaching thread, which may be an async thread. To touch the player whatever thread attaches the dependent, use an async variant with your [scheduler](/guide/advanced/scheduled-tasks#scheduler-api):
 
 ```java
 session.result().thenAcceptAsync(result -> handle(player, result), scheduler.entity(player));
@@ -350,26 +350,28 @@ The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)
 
 As of v7.0.0, `/upm uninstall <module>` queues removal for the next restart; it does not unload the running module or close its UI. See [module changes on a server](/guide/advanced/module-versioning#updating-and-uninstalling-on-a-server). When a module actually unloads, for example at server stop or after a load failure once the service was issued, the framework ends its UI before it cancels the module's `@Scheduled` tasks and before `onUnregister()` runs. On the unloading thread it runs pending deliveries, starts the write of every `COMMIT` container with changes, ends every open session with `Closed(OWNER_UNLOADED)` (or the outcome already chosen), and then waits for the store answers. `show` during or after the unload returns a session that is already `Closed(OWNER_UNLOADED)` and opens nothing.
 
+As of v7.2.0, an external plugin's sessions end the same way on `disconnect`, including when Paper disables the plugin. They end before its scheduler retires and before its managed beans run `@PreDestroy`. An old service's `show` returns `Closed(OWNER_UNLOADED)` after disconnect and opens nothing. Call `disconnect` on the server thread.
+
 The store wait is bounded:
 
 | Situation | Wait |
 | --- | --- |
-| Unloading one module | Each write waits at most its remaining commit timeout or the remaining unload wait of about 10 seconds, whichever comes first |
-| Server stop | All modules share one budget of about 10 seconds, started before the first module unloads. Only the time spent unloading UI storage is charged, not the time other modules spend in their shutdown hooks; the budget is never refilled |
+| Unloading one module or disconnecting one external plugin during normal operation | Each write waits at most its remaining commit timeout or the remaining unload wait of about 10 seconds, whichever comes first |
+| UltiTools shutdown | Modules and external connections torn down during UltiTools shutdown share one budget of about 10 seconds. Only the time spent unloading UI storage is charged, not time spent in other shutdown steps; the budget is never refilled |
 
-Once storage waits have used up the server-stop budget, later modules get no wait at all: their writes are treated as timed out at once. Unanswered writes count as unknown and those containers end with `UNKNOWN_KEPT_BY_STORE`: no items are returned and the store is responsible for them.
+Once storage waits have used up the shutdown budget, later owners get no wait at all: their writes are treated as timed out at once. Unanswered writes count as unknown and those containers end with `UNKNOWN_KEPT_BY_STORE`: no items are returned and the store is responsible for them.
 
-::: warning Keep storage alive until onUnregister
-Keep the connections and thread pools your `ContainerStore` uses open until your `onUnregister()` hook runs. Complete the store's stage without the server thread: during an unload the server thread is the one waiting, and tasks scheduled for it no longer run.
+::: warning Storage resources during teardown
+Keep the connections and thread pools your `ContainerStore` uses open until `onUnregister()` for a module or until `disconnect` completes for an external plugin. Complete the store's stage without relying on the server thread, which is waiting during teardown.
 :::
 
 ## Known limitations
 
-- The server stop shares one storage-wait budget of about 10 seconds across all modules, as described above; a module unloaded after the budget is used up gets no wait.
+- During UltiTools shutdown, the shared storage-wait budget described above can run out before a module or external connection is torn down.
 - Chest inventories contain display copies. The backend cancels clicks and drags before it applies its own transfers. Another plugin must not clear that cancellation with `setCancelled(false)` or `setResult(ALLOW)`, or vanilla can move the display copies and duplicate items.
 - Number-key swaps and Shift moves depend on the `InventoryAction` Paper computes from the displayed copy. While a redraw is pending the input may be ignored; wait for the redraw and retry.
 - Paper gives no signal when another plugin replaces a dialog. If another plugin shows its own dialog after yours, the timeout dismissal of yours also closes that dialog.
 - Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again.
 - When the framework rejects a click, the client first draws its own prediction and the server then corrects it, so the picture can flicker. This is part of the game protocol. Other viewers of the same container see a change one tick later than the player who made it.
-- During an actual unload or reload on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. The server is not crashing; look at the store that did not answer. Paper prints no such warning while the server is stopping.
+- During an actual module unload or reload, or when an external plugin disconnects on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. This warning does not mean the server crashed; check the store that did not answer. Paper prints no such warning while the server is stopping.
 - The declarative engine now hands `Grid` snapshots to the `UiService` instead of inheriting obliviate's `Gui`. Modules with 6.x screens must be migrated and rebuilt against 7.0; see [Declarative GUI](/guide/advanced/declarative-gui). The legacy chest pages and both old confirmation widgets (chest and chat) are removed too; see [Chat confirmation](#chat-confirmation) and [Legacy chest pages and confirmation widgets in 7.0](/guide/advanced/upgrading-to-7#chest-and-confirmation).

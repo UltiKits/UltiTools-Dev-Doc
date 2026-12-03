@@ -65,7 +65,11 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突与 v7.0.0 相同，仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
 
-自 v7.2.0 起，`disconnect` 先在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再撤销登记并销毁受管 Bean。清理失败不会跳过后续步骤。
+自 v7.2.0 起，请在服务器线程调用 `disconnect`。在其他线程调用会导致界面清理失败。UltiTools 会记录该错误，但其余清理步骤会继续。
+
+显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再停用其 `Scheduler` 调度器、撤销登记，并运行受管 Bean 的 `@PreDestroy`。向已停用的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
+
+自 v7.2.0 起，直接调用 `PluginManager.registerExternal` 时，每次登记都须使用新的 `ExternalPluginAdapter`。复用会抛出 `IllegalStateException`，即使上次登记失败也一样。`UltiToolsAPI.connect` 建立连接时已创建新的适配器，使用此 API 无须修改。
 
 框架关停时，仍先尝试断开外部插件，再卸载模块。自 v7.2.0 起，框架按插件或模块名记录每次清理失败，并继续处理其余插件或模块。断开失败不再阻止模块卸载。
 
@@ -84,7 +88,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 | `@Service` | 创建受管 Bean，支持构造器注入和 `@Autowired` 字段注入。自 v7.1.0 起，注入 `Plugin`，或从实际运行类到 `PluginBase`（含两端）的任一类，均得到插件本身，见[插件实例的注入类型](#plugin-injection)。 |
 | `@CmdExecutor` | 除非设置 `manualRegister = true`，否则会把带注解的 `BaseCommandExecutor` Bean 编译成 Brigadier 命令树。框架也会发现受管的 `BrigadierCommand` Bean。 |
 | `@EventListener` | 自动注册实现 Bukkit `Listener` 的 Bean，除非设置 `manualRegister = true`。处理方法使用 Bukkit 的 `@EventHandler`。 |
-| `@Scheduled` | 受管 Bean 上的定时方法由框架调度器执行，断开时取消。使用字面量 `delay` 和 `period`；异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
+| `@Scheduled` | 自 v7.2.0 起，受管 Bean 的定时方法与通过注入的 `Scheduler` 提交的任务使用同一个连接的调度器。断开时，两种来源的排队任务与重复任务都会取消。使用字面量 `delay` 和 `period`；异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
 | `@PlayerCache` | 登记玩家缓存字段，在玩家退出时处理，包括已配置的保存回调。断开后停止跟踪这些字段。 |
 | `@ModuleEventHandler` | 受管 Bean 的公开方法只接收一个 `ModuleEvent` 或其子类型参数时，可订阅共享事件总线。发布事件使用 `UltiToolsAPI.getEventBus().publish(event)`。 |
 
@@ -102,9 +106,13 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 | `JavaPlugin`、插件主类、实际运行类 | 同一个插件实例。原来注入 `JavaPlugin` 或主类的代码不需要改。 |
 | 插件主类与 `JavaPlugin` 之间自定义的基类 | 同一个插件实例。v7.0.0 不能注入未绑定的中间基类。 |
 | `CommandExecutor`、`TabExecutor`、`TabCompleter` | 自 v7.2.0 起，只在插件自己的容器中查找实现该接口的组件。未找到时，可选依赖保持缺失，必需依赖注入失败。v7.1.0 中，这些类型可能回退到 UltiTools。 |
-| `LifecycleEventOwner`、`Namespaced` | 这些接口不绑定到接入的插件实例。没有匹配的本地组件时，仍可能通过父容器取到 UltiTools。 |
+| `LifecycleEventOwner`、`Namespaced` | 自 v7.2.0 起，优先注入匹配的本地组件；没有时注入接入的插件实例。v7.1.0 在没有本地组件时可能返回 UltiTools。 |
+| `UltiTools`（具体类） | 自 v7.2.0 起，按类型查找不再回退到框架插件。没有匹配的本地组件时，可选依赖保持未注入，必需依赖使连接失败。 |
+| `Scheduler`、`UiService` | 自 v7.2.0 起，每个连接获得自己的[调度器](./scheduled-tasks#调度器-api)和[界面服务](./ui-service)。 |
 
-最后一行的回退行为仍是[已知限制（#1129）](https://github.com/UltiKits/UltiTools-Reborn/issues/1129)。要注入自己的命令处理器，请声明实现相应命令回调接口的组件。要取得接入的插件实例，请注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，请使用插件实例，不要让组件实现它。若要取得 UltiTools，请显式调用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
+自 v7.2.0 起，按类型查找回退到框架插件时，如果接入的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。若原先用 `@Autowired UltiTools` 取得框架插件，请改用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。
+
+要注入自己的命令处理器，请声明实现相应命令回调接口的组件。要取得接入的插件实例，请注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，请使用插件实例，不要让组件实现它。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
 
 ### 从 v7.0.0 升级
 
@@ -181,7 +189,11 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 `[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 
+准备消息目录时也可能抛出运行时异常，例如路径无效时的 `InvalidPathException`，或读取已签名 JAR 时签名验证失败导致的 `SecurityException`。这些错误不一定带有消息目录专用的 `ULTI-` 错误码。请查看 `connect` 异常的原因，并检查打包后的 JAR 及其路径。
+
 在插件自己的重载命令中调用 `UltiToolsAPI.reloadMessages(this)` 可重读随包文件与覆盖文件。任何线程均可调用，但它会在文本引擎锁内同步读文件。请在 `connect` 成功返回后调用，不要放在 Bean 初始化中。未连接、正在登记或已断开时会抛出 `IllegalStateException`，消息为 `Plugin <name> is not connected to UltiTools`。没有随包消息目录的已连接插件调用此方法不会执行任何操作。无效的覆盖文件会被忽略，控制台记录警告，查找可回退到随包文本。`/ul reload` 不刷新外部插件的消息目录。
+
+不要在连接断开后继续持有插件自己的 `Messages` 视图。视图的生命周期见[外部插件消息](/zh/guide/essentials/messages#external-plugin-messages)。
 
 ## 模块专属功能
 
