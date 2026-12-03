@@ -22,6 +22,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # 3.x moves the current version under a /<version>/ path and would break published documentation URLs; per-version paths will be planned separately.
+    ignore:
+      - dependency-name: "@viteplus/versions"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]

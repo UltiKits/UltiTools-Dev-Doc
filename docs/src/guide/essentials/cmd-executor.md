@@ -208,13 +208,13 @@ Here the class is `WorldCheckCommand`. To supply your own chain, build it with `
 
 ### Binding the cooldown to a config key {#binding-the-cooldown-to-a-config-key}
 
-For a module, set `config` to the config entity class and `key` to its `@ConfigEntry` path (or the field name if the path is empty). Leave `value` unset and put the default on the config field:
+Modules and, as of v7.2.0, [connected external plugins](/guide/advanced/external-plugin-api#config-bound-timing) can bind cooldowns. Set `config` to the config entity class and `key` to its `@ConfigEntry` path (or the field name if the path is empty). Leave `value` unset and put the default on the config field:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownConfig.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownCommand.java
 
-Register the file-backed config exactly once. A missing key, conflicting literal value, non-`int`/`long` field (boxed forms are accepted), or value outside `0..Integer.MAX_VALUE` (including `null`) refuses the binding at load. Directory entities and external executors cannot use this binding. `0` disables new cooldowns; a non-positive literal also disables them.
+Register the file-backed config exactly once for the module or plugin that owns the command. A missing key, conflicting literal value, non-`int`/`long` field (boxed forms are accepted), or value outside `0..Integer.MAX_VALUE` (including `null`) refuses the binding at module load or plugin connection. Directory entities cannot use this binding. `0` disables new cooldowns; a non-positive literal also disables them.
 
 With `/ul reload`, a valid new value applies to future cooldowns, not ones already running. An invalid binding update keeps the running value, logs a warning and reports a partial reload. An out-of-range panel write is refused. Avoid adding `@Range` to the same field: its validation can fail the config reload itself. See [config-bound scheduling](/guide/advanced/scheduled-tasks#config-bound-timing) for the equivalent timing pattern.
 

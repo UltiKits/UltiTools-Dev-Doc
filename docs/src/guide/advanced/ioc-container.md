@@ -10,6 +10,8 @@ Every module has its own `SimpleContainer`, available from the module instance's
 
 As of v7.0.0, obtain the framework `NotificationService` by its interface (`com.ultikits.ultitools.services.NotificationService`), through injection or `getBean(NotificationService.class)`. The old name aliases are gone. The framework creates and caches the service on first type lookup.
 
+As of v7.2.0, by-type injection of Bukkit's `CommandExecutor`, `TabExecutor` and `TabCompleter` uses only matching components in the module's own container. It does not use the framework's plugin instance through the parent. If there is no match, optional dependencies stay absent and required injection fails. Inject the module's main class to obtain the running module instance.
+
 ## Bean registration
 
 ### Automatic scanning
@@ -20,9 +22,11 @@ By default, UltiTools scans the module main class's package and its subpackages.
 
 As of v7.0.0, scanned command executors are registered through Paper as Brigadier command trees. Discovery as a bean is distinct from command or listener registration and from AOP interception.
 
-In v7.0.0 and v7.1.0, keep the directory entry of each scan package, such as `com/example/`, when building a JAR (the Maven JAR and Shade plugins do this by default): without it a module can load or an external plugin can connect with no warning or error, yet none of the services, commands or listeners in that package are found.
+As of v7.2.0, each module or connected external plugin scans only its own JAR or compiled class directory. JARs do not need package directory entries. Separate JARs can use the same or nested scan packages without discovering each other's components. If the class loader resolves the same class name from another location, the scanner logs and skips that class. Use distinct class names where modules share a class loader.
 
-In v7.0.0 and v7.1.0, give each module its own base package, the package it scans (by default the main class's package; see `scanBasePackages` above). Module JARs share one class loader, so when two module JARs use the same base package, or one module's base package contains another's (`com.example` and `com.example.extra`), the scanner finds that package in only one JAR. External plugins connected with `UltiToolsAPI.connect(this)` use their own plugin class loader and are not affected.
+If a package named in `scanBasePackages` or `@ComponentScan` has no classes in the scan source, the framework logs one `WARNING` naming the plugin and package and discovers nothing for that package. It does not search other classpath roots, including during a configuration class's `@ComponentScan`. Scans do not follow symbolic links to package directories inside a compiled class directory. If two plugins share one compiled output directory, use disjoint scan packages: `com.example` includes `com.example.extra`, and the scanner cannot distinguish ownership within the same directory.
+
+For version-specific packaging requirements before v7.2.0, see the [7.1.0 known limitations](../release-notes/7.1.0#known-limitations).
 
 A class that fails to load during discovery may be skipped. The per-class warning begins `Failed to load scanned class: `; the plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
 

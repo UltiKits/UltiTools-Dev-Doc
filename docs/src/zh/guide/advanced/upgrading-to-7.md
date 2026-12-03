@@ -247,6 +247,12 @@ notifications.sendBossBarNotification(player, Text.of(messages.key("arena.closin
 
 6.x 中，`datasource.flushRate` 为负数时，JSON 存储在启动后不久于后台落盘一次；此后的改动要到正常停服时才写入数据文件。自 v7.0.0 起，负数不启动周期落盘，那一次后台落盘也不再发生，UltiTools 会在启动时记录一条警告。正常停服仍与 6.x 一样尝试最后一次落盘。要恢复周期落盘，请设置为正数秒并重启服务器。参见 [JSON 存储的运维](../essentials/data-storage#json-存储的运维)。
 
+## 模块配置发现 {#module-config-discovery}
+
+自 v7.2.0 起，即使模块共用扫描包和类加载器，框架也只在模块自己的 JAR 或编译输出目录中自动发现 `@ConfigEntity` 和 `@ConfigConverterFor`。如果你的模块曾依赖从其他 JAR 发现配置类或转换器，请将这些类放入模块自己的 JAR 中，并确保它们位于扫描包内。已有 YAML 文件不会被删除或迁移。`PackageScanUtils` 已弃用，没有公开的替代 API；启用配置自动注册时，由框架负责发现配置类。
+
+使用旧式连接器构造函数并启用了配置自动注册的模块，现在会发现自己的配置实体，并将文件写入连接器的资源目录。升级前检查新纳入注册的配置文件；如果校验失败，模块不会加载。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的两个构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。

@@ -57,7 +57,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。v7.0.0 不扫描类目录中的实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。参见[实体扫描源码](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/manager/PluginManager.java#L2208-L2221)。
+将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。v7.0.0 不扫描类目录中的实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会登记从其他位置解析出的同名类。
 
 `BaseDataEntity<String>` 自带 `@Column("id")` 字段。`insert` 遇到空 ID 时，在 `onCreate()` 之前用 `setId` 填入 UUID 字符串；SQL 的 `id` 是主键，写入时从 `getId()` 取值，JSON 用 `getId()` 定位记录并命名文件。不要重新声明 `id` 字段；如果覆写其访问器，确保写入和读取使用同一个 ID。
 
@@ -198,13 +198,15 @@ public class PlayerNoteStore {
 }
 ```
 
-请在框架为所属模块分配数据作用域后，从模块中调用 `new PlayerNoteStore(this)`，不要在模块构造函数中调用。把 `addNote` 返回的 ID 传给 `findNote`；找不到该 ID 的记录时返回 `null`。请在所属插件的生命周期内使用操作器，不要把旧模块实例的操作器交给替换后的实例。参见 [`UltiToolsPlugin#getDataOperator` 源码](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L583-L598)。
+请在框架为所属模块分配数据作用域后，从模块中调用 `new PlayerNoteStore(this)`，不要在模块构造函数中调用。把 `addNote` 返回的 ID 传给 `findNote`；找不到该 ID 的记录时返回 `null`。请在所属插件的生命周期内使用操作器，不要把旧模块实例的操作器交给替换后的实例。参见 [`UltiToolsPlugin#getDataOperator` 源码](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L729)。
 
 ### 实体登记 {#entity-registration}
 
 - 模块启用时，框架会自动登记模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充登记；内置扫描仍然执行。
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
 - 如果任一种补充登记方式指定了属于另一个已知插件的实体，登记会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的登记错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
+
+自 v7.2.0 起，UltiTools 在创建组件前预留实体归属。初始化方法中的 `connect` 调用不能认领正在加载的插件已经预留的实体。加载失败、卸载或断开连接时，会释放对应数据作用域的归属；原归属方不再有任何作用域后，另一个插件才可以认领共享库中的实体。卸载旧版模块不会释放替代版本的归属。另一个插件自身 JAR 中定义的实体仍不能通过 `additionalEntities` 认领。
 
 当请求方已有作用域，但请求的实体类不在该作用域内，操作器入口抛出带 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `DataAccessException`。`getMessage()` 会根据实体归属和加载方式给出以下消息（占位符替换为实际值）：
 
@@ -391,7 +393,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 不要给 `value` 或 `likeType` 传入 `null`。SQL 后端会把 `null` 值拼成文本 `null`（例如 `CONTAINS` 得到 `%null%`），而不是查找 SQL `NULL`；若 `likeType` 为 `null`，则在执行 SQL 前抛出 `NullPointerException`。在 JSON 上，只有遇到指定路径上有非 `null` 值的记录时，`value` 或 `likeType` 为 `null` 才会抛出 `NullPointerException`；否则返回空列表。空字符串不会被拒绝：在 SQL 上会生成匹配任意非 `NULL` 值的模式，在 JSON 上匹配指定路径下所有非 `null` 的值。
 
-需要在各后端按字面匹配前缀、后缀或子串时，请改用 `WhereCondition` 的 `STARTSWITH`、`ENDSWITH` 或 `INCLUDE`；大小写与重音处理仍取决于后端。参见 [SQL 共用实现](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/interfaces/impl/data/AbstractRelationalDataOperator.java#L842-L863)和 [JSON 实现](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/interfaces/impl/data/json/SimpleJsonDataOperator.java#L635-L670)。
+需要在各后端按字面匹配前缀、后缀或子串时，请改用 `WhereCondition` 的 `STARTSWITH`、`ENDSWITH` 或 `INCLUDE`；大小写与重音处理仍取决于后端。参见 [SQL 共用实现](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/interfaces/impl/data/AbstractRelationalDataOperator.java#L635-L655)和 [JSON 实现](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/interfaces/impl/data/json/SimpleJsonDataOperator.java#L1320-L1325)。
 
 ### 事务
 

@@ -102,11 +102,11 @@ public interface PlayerCacheSaver {
 
 The interface is in `com.ultikits.ultitools.annotations`. It is required only for beans with a field that sets `saveBeforeRemove = true`.
 
-::: warning Cache registration refusal
-A missing saver throws `PluginModuleException` (`ULTI-1001`) and fails module loading or external plugin connection. Implement `PlayerCacheSaver` on the bean or leave `saveBeforeRemove` at `false`.
+::: warning Cache validation failure
+As of v7.2.0, UltiTools rejects an unsupported field shape or a missing `PlayerCacheSaver` before a module's `registerSelf()` or an external plugin's automatic registration. Implement `PlayerCacheSaver` on the bean if you set `saveBeforeRemove = true`.
 :::
 
-The exception message is `@PlayerCache field '<field>' declared on <declaring class> requests saveBeforeRemove = true, but bean <bean class> does not implement PlayerCacheSaver`. For a module, the load failure is also logged as `[UltiTools-API] <module> load failed!`. For an external plugin, `connect(...)` throws `IllegalStateException` with the message `Failed to connect plugin <plugin> to UltiTools` and keeps the original exception as its cause.
+A missing saver throws `PluginModuleException` (`ULTI-1001`) with the detail `@PlayerCache field '<field>' declared on <declaring class> requests saveBeforeRemove = true, but bean <bean class> does not implement PlayerCacheSaver`. As of v7.2.0, `<bean class>` is the author's class, not a generated proxy. For external plugins, the [connection exception](./external-plugin-api#_3-connection-and-disconnection) includes the first line of the diagnostic and retains the original cause.
 
 ## Multiple Maps
 

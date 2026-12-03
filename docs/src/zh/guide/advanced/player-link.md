@@ -14,7 +14,7 @@ API 是 `com.ultikits.ultitools.websocket.CloudPlayerLinks`，用 `UltiTools.get
 
 | 参数 | 含义 |
 |---|---|
-| `requester` | 发起调用的模块，用于归属与诊断 |
+| `requester` | 发起调用的模块，用于归属与诊断。使用 v7.2.0 新增的[外部插件重载](/zh/guide/advanced/panel-integration#external-plugin-player-links)时，改为传入插件的 `JavaPlugin` 实例。 |
 | `playerUuid`、`playerName` | 玩家的 Minecraft UUID 与名字 |
 | `gameAuth` | 不涉及登录插件时用 `GameAuth.none()`；本服务器由登录插件认证玩家时用 `GameAuth.authPlugin(authenticated, accountExists)` |
 | `offeredProofs` | 本服务器能支持的一到三种 `LinkProof`：`IN_GAME_SESSION`、`LINKED_WEB_ACCOUNT`、`WEB_REGISTRATION` |
@@ -57,9 +57,12 @@ public class PanelLinkRequest {
 |---|---|
 | `NOT_CONNECTED` | 服务器当前没有打开的 UltiCloud 连接，什么也没有发出 |
 | `RATE_LIMITED` | 达到网关的速率限制，稍后再试可能成功 |
-| `LINK_NOT_PERMITTED` | 网关不签发链接：服务器被停用、服主关闭了玩家链接，或该游戏身份被封禁 |
+| `LINK_NOT_PERMITTED` | 网关拒绝签发链接：服务器被停用、服主关闭了玩家链接、该游戏身份被封禁，或提供的证明方式都不适用于上报的游戏认证状态 |
 | `TIMED_OUT` | 网关 30 秒内没有回复 |
 | `INTERNAL_ERROR` | 网关回复了意外的错误 |
+
+例如，网关会拒绝 `create(..., GameAuth.none(), EnumSet.of(LinkProof.WEB_REGISTRATION))`，返回 `LINK_NOT_PERMITTED`。
+网关只在登录插件报告该玩家名没有游戏账号时允许 `web_registration`，例如使用 `GameAuth.authPlugin(false, false)` 上报。
 
 future 可能在框架线程上完成。自 v7.0.0 起，调用 Bukkit API 之前先切到该玩家的实体上下文，使用模块注入的 [`Scheduler`](/zh/guide/advanced/scheduled-tasks#调度器-api)，例如 `future.thenAcceptAsync(text -> player.sendMessage(text), scheduler.entity(player))`。如果那时玩家已经离开，该执行器会拒绝任务，后续阶段以 `RejectedExecutionException` 异常完成。
 

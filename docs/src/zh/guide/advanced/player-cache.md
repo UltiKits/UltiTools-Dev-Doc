@@ -102,11 +102,11 @@ public interface PlayerCacheSaver {
 
 该接口位于 `com.ultikits.ultitools.annotations`。仅当 Bean 的字段设置了 `saveBeforeRemove = true` 时才必须实现。
 
-::: warning 缓存注册被拒绝
-缺少保存接口会抛出 `PluginModuleException`（`ULTI-1001`），导致模块加载或外部插件接入失败。请让该 Bean 实现 `PlayerCacheSaver`，或保持 `saveBeforeRemove` 为 `false`。
+::: warning 缓存校验失败
+自 v7.2.0 起，字段类型不受支持或缺少 `PlayerCacheSaver` 时，UltiTools 会在模块执行 `registerSelf()` 或外部插件执行自动注册前拒绝加载。设置 `saveBeforeRemove = true` 时，Bean 必须实现 `PlayerCacheSaver`。
 :::
 
-异常原文为 `@PlayerCache field '<field>' declared on <declaring class> requests saveBeforeRemove = true, but bean <bean class> does not implement PlayerCacheSaver`。模块加载失败时还会记录 `[UltiTools-API] <module> load failed!`。外部插件的 `connect(...)` 则抛出 `IllegalStateException`，原文为 `Failed to connect plugin <plugin> to UltiTools`，并保留原异常作为原因。
+缺少保存器时抛出 `PluginModuleException`（`ULTI-1001`），详情为 `@PlayerCache field '<field>' declared on <declaring class> requests saveBeforeRemove = true, but bean <bean class> does not implement PlayerCacheSaver`。自 v7.2.0 起，`<bean class>` 是插件作者编写的类，而不是生成的代理类。外部插件的[接入异常](./external-plugin-api#_3-连接与断开)包含诊断的首行，并保留原异常作为原因。
 
 ## 多个 Map
 

@@ -169,12 +169,13 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 
 ## Reloading
 
-As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. `/ul reload <module>` re-reads only that module's message overrides (see [Operator overrides](#operator-overrides)).
+As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` re-reads only the selected module's or external plugin's message overrides, not the framework's.
 
 | Change | Takes effect on |
 | --- | --- |
 | `language` or `fallback-language` in `config.yml` | a successful full `/ul reload`, or a restart |
 | a module override file | reloading the module (`/ul reload <module>`), a full `/ul reload`, or a restart |
+| an external plugin override file | `/ul reload <name>`, a full `/ul reload`, or `UltiToolsAPI.reload(this)` (v7.2.0+); `UltiToolsAPI.reloadMessages(this)` after connection, or a restart |
 | a framework override file | a full `/ul reload`, or a restart |
 | a player's client language | the next message |
 
@@ -188,7 +189,11 @@ As of v7.0.0, the full `/ul reload` also re-reads the bundled message catalogue 
 
 As of v7.0.0, a `JavaPlugin` connected through `UltiToolsAPI.connect(this)` gets its own namespace-bound `Messages` when its JAR includes a recognized `messages/<locale>.yml`. The same file format and [language selection](#language-selection) apply. Without a bundled locale file, the plugin inherits the framework `Messages` instance and does not get its own catalogue or messages directory.
 
-Put overrides in `plugins/<plugin name>/messages/<locale>.yml`, not in `messages/reference/`. `/ul reload` does not read these overrides; use your plugin's reload command to call `UltiToolsAPI.reloadMessages(this)` after connection. See [External Plugin API](/guide/advanced/external-plugin-api#external-plugin-messages) for locale filenames, source language, and reload restrictions.
+Put overrides in `plugins/<plugin name>/messages/<locale>.yml`, not in `messages/reference/`. As of v7.2.0, full and named reloads and `UltiToolsAPI.reload(this)` refresh these overrides after the plugin's typed configuration reloads successfully. After connection, `UltiToolsAPI.reloadMessages(this)` can still refresh only messages, including when the typed configuration cannot be reloaded. Before v7.2.0, `/ul reload` did not refresh external overrides. See [External Plugin API](/guide/advanced/external-plugin-api#external-plugin-messages) for locale filenames, source language and reload restrictions.
+
+Disconnect withdraws the published catalogue. While no catalogue is published for that namespace, the old `Messages` view cannot find its keys: `isDefined` returns `false` and rendering falls back to the namespaced key itself. The view can render messages from a catalogue later published under the same namespace. Discard the view on disconnect and use the newly injected `Messages` after reconnecting.
+
+A module using the [legacy connector constructor](../advanced/auto-register) does not publish a catalogue and can load after an external plugin with the same namespace; it does not replace the external catalogue.
 
 ## Module annotation text {#module-annotation-text}
 

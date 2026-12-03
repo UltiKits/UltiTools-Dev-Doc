@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.1.0</version>
+    <version>7.2.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -59,20 +59,36 @@ Call `connect` in `onEnable()`, after any plugin state needed by scanned bean in
 
 On success, the console includes `[UltiTools-API] External plugin connected: <name> v<version>`. Repeating `connect` on the same connected instance is ignored and logs `[UltiTools-API] Plugin <name> is already connected. Ignoring duplicate connect().` It does not rescan or add entities to that connection.
 
-If UltiTools has not loaded, `connect` throws `IllegalStateException`. If registration throws an `Exception`, the API wraps it in `IllegalStateException` with `Failed to connect plugin <name> to UltiTools`; inspect the cause. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped by `connect`. The framework unwinds resources already registered, including the stage that failed, then releases the container and data scope for failures during registration. Inspect suppressed cleanup failures before retrying; plugin code's own side effects are not rolled back. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
+If UltiTools has not loaded, `connect` throws `IllegalStateException`. If registration throws an `Exception`, the API wraps it in `IllegalStateException`. As of v7.2.0, `getMessage()` starts with `Failed to connect plugin <name> to UltiTools` and appends the first line of the cause's diagnostic, including its `ULTI-` code when available. Use `getCause()` for the original exception. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped.
+
+On registration failure, UltiTools rolls back its registrations, including partially completed steps, then releases the container and data scope. Cleanup failures are suppressed on the original failure; inspect them before retrying. The framework does not roll back side effects in your plugin code. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
 
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
+
+As of v7.2.0, call `disconnect` on the server thread. Off-thread calls cannot tear down UI sessions or release registered configuration entities.
+
+On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
+
+As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `ExternalPluginAdapter` for every attempt. Reusing an adapter throws `IllegalStateException`, even if the previous registration failed. `UltiToolsAPI.connect` already creates a fresh adapter when connecting, so callers of that API need no change.
+
+During framework shutdown, UltiTools still attempts external disconnections before unloading its modules. As of v7.2.0, it logs each teardown failure by plugin or module name and continues, so a failed disconnect no longer prevents module unload.
 
 ## Component scanning
 
 The default scan starts at the package of `main` and includes its subpackages. It does not start at the JAR root or include sibling packages. If `main` is in the default package, UltiTools skips component scanning. If you move the example main class, put the example components in the same package or below it. The separate `@Table` scan looks in the plugin's own JAR, not just that component package.
+
+As of v7.2.0, the scan uses the plugin's own JAR or class directory. If the runtime class is a generated test subclass without a code source location, UltiTools uses the author's class location. The scan does not use other classpath roots or require package directory entries in a JAR. A `@ComponentScan` package with no classes in that source is skipped with a `WARNING`. See [automatic scanning](./ioc-container#automatic-scanning).
+
+When sharing a compiled output directory, use disjoint packages. For example, a plugin with entry package `com.example` also discovers components under `com.example.extra`; it can fail to connect if those components depend on the other plugin's beans.
+
+`connect` automatically registers commands and listeners; `@EnableAutoRegister` on a `JavaPlugin` does not change this policy. The individual `manualRegister` flags still apply.
 
 | Component | Registration |
 |---|---|
 | `@Service` | Creates a managed bean with constructor or `@Autowired` field injection. As of v7.1.0, requesting `Plugin` or any class from the runtime class through `PluginBase` gives you the plugin itself. See [Plugin injection types](#plugin-injection). |
 | `@CmdExecutor` | An annotated `BaseCommandExecutor` bean is compiled into a Brigadier tree unless `manualRegister = true`. The framework also discovers managed `BrigadierCommand` beans. |
 | `@EventListener` | A bean implementing Bukkit `Listener` is registered unless `manualRegister = true`. Use Bukkit `@EventHandler` on its methods. |
-| `@Scheduled` | Scheduled methods on managed beans use the framework scheduler and are cancelled on disconnect. Use literal `delay` and `period`; an asynchronous literal period is measured in wall-clock time at 50 ms per configured tick. |
+| `@Scheduled` | As of v7.2.0, scheduled methods on managed beans use the same scheduler as work submitted through the connection's injected `Scheduler`. Disconnect cancels pending and repeating work from both sources. Timings can be literal or [bound to configuration](#config-bound-timing). An asynchronous literal period is measured in wall-clock time at 50 ms per configured tick. |
 | `@PlayerCache` | Registers per-player cache fields for quit handling, including any configured save hook; the fields stop being tracked on disconnect. |
 | `@ModuleEventHandler` | A public method on a managed bean with one `ModuleEvent` parameter (or a subtype) subscribes to the shared EventBus. Publish with `UltiToolsAPI.getEventBus().publish(event)`. |
 
@@ -89,9 +105,14 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `Plugin`, `PluginBase` | The plugin that called `connect`. In v7.0.0 these types normally returned UltiTools. |
 | `JavaPlugin`, the plugin's main class, its runtime class | The same plugin instance. Code already injecting `JavaPlugin` or the main class needs no change. |
 | An author-defined base class between the main class and `JavaPlugin` | The same plugin instance. In v7.0.0 an unbound intermediate class could not be injected. |
-| `CommandExecutor`, `TabExecutor`, `TabCompleter`, `LifecycleEventOwner`, `Namespaced` | These interfaces are not bound to the plugin instance. You get a local component implementing the interface, or UltiTools if there is none. |
+| `CommandExecutor`, `TabExecutor`, `TabCompleter` | As of v7.2.0, resolved only from assignable components in the plugin's own container. If none match, an optional dependency stays absent and a required dependency fails. In v7.1.0, these types could fall back to UltiTools. |
+| `LifecycleEventOwner`, `Namespaced` | As of v7.2.0, an assignable local component wins; otherwise, injection gives you the connected plugin. In v7.1.0, the fallback could return UltiTools. |
+| `UltiTools` (concrete class) | As of v7.2.0, the framework plugin is no longer a by-type fallback. Without a matching local component, an optional dependency stays absent and a required dependency fails the connection. |
+| `Scheduler`, `UiService` | As of v7.2.0, each connection receives its own [scheduler](./scheduled-tasks#scheduler-api) and [UI service](./ui-service). |
 
-The last row is a [known limitation (#1129)](https://github.com/UltiKits/UltiTools-Reborn/issues/1129). For your own command handler, declare a component that implements the required interface. For the plugin itself, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so do not implement it in a component; to use your plugin as the lifecycle owner, inject `Plugin` or the main class. To obtain UltiTools explicitly, use `Bukkit.getPluginManager().getPlugin("UltiTools")`. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
+As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. Replace `@Autowired UltiTools` used to obtain the framework plugin with `Bukkit.getPluginManager().getPlugin("UltiTools")`.
+
+Declare a component implementing the required command callback interface to inject your own handler. To obtain the connected plugin, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so use the plugin rather than implementing it in a component. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
 
 ### Migration from v7.0.0
 
@@ -105,6 +126,8 @@ If your plugin wrote data under the UltiTools name on v7.0.0, upgrading neither 
 See the framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71) for the full procedure and a Java example for persistent data.
 
 ## Command registration
+
+As of v7.2.0, a bean initializer running during `connect` can register a custom completer with `TabCompletionManager.getInstance().register(key, completer)`. UltiTools attributes it to the connection and removes it on `disconnect`.
 
 As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the trees to Paper's registrar at `LifecycleEvents.COMMANDS`. The `LifecycleEvents.COMMANDS` handler is registered with the lifecycle manager of UltiTools, not that of the external `JavaPlugin`. On normal Paper 26.3 startup, `POSTWORLD` plugins finish enabling before the initial command event, so connecting in `onEnable()` is early enough. Use `@CmdExecutor` and `@CmdMapping` without a `commands:` entry or a separate Bukkit `onCommand` handler. The Paper event registers command labels; `@CmdExecutor` supplies the aliases, permission and description.
 
@@ -124,7 +147,7 @@ As of v7.1.0, each diagnostic has three lines: `What happened:`, `How to fix:` a
 
 An invalid mapping can cause the connection to fail. The registration diagnostic, as of v7.1.0, starts with `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`, where `<owner>` is the plugin name and the code depends on the cause. For a rejected format, `<detail>` has the form described in [Rejected formats](/guide/essentials/cmd-executor#rejected-formats). A label conflict alone does not mean that `connect` failed.
 
-`/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. `/ul reload` does not reconnect the plugin, rebind commands, or reload its configuration or catalogue overrides. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
+`/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. As of v7.2.0, `/ul reload` reloads [typed configuration](#typed-configuration) and message overrides for connected external plugins, but does not reconnect them or rebind commands. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
 
 ## Data storage and transactions
 
@@ -152,9 +175,33 @@ The server administrator selects the [storage backend](/guide/essentials/data-st
 | JSON | `plugins/<plugin name>/data/<table name>/`, where the table name is the value of `@Table`. |
 | MySQL | The shared database configured by the server administrator. UltiTools uses the value of `@Table` without a prefix; choose a table name that does not collide with another plugin's or module's table. If MySQL is unavailable at startup, the server falls back to JSON and the JSON location applies. |
 | Message overrides | `plugins/<plugin name>/messages/<locale>.yml`, if your plugin bundles a [message catalogue](#external-plugin-messages). Put only changed keys in these files. |
-| Plugin configuration | `plugins/<plugin name>/config.yml`. Use your `JavaPlugin`'s own `getConfig()` to read it and `reloadConfig()` to reload it. UltiTools does not manage this file. |
+| Plugin configuration | Both [typed configuration](#typed-configuration) and Bukkit `config.yml` live under `plugins/<plugin name>/`. For a file managed by Bukkit, use `JavaPlugin.getConfig()` and `reloadConfig()`; the UltiTools reload does not call `reloadConfig()`. |
 
 After a successful connection with a bundled catalogue, UltiTools writes reference copies such as `plugins/<plugin name>/messages/reference/en.yml`. These copies show the bundled messages and are not read as overrides. On each successful connection, UltiTools rewrites them and deletes other message `.yml` files in `messages/reference/` (names containing only letters, digits, underscores or hyphens before `.yml`). Put overrides directly in `messages/`, not in `messages/reference/`. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting its files.
+
+## Typed configuration {#typed-configuration}
+
+As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages).
+
+UltiTools does not copy bundled YAML for an external plugin. If a file is missing, the framework generates it from the entity's field defaults. If you want to start from a bundled YAML template instead, call `saveResource` before `connect`. If an entity fails constraint validation, `connect` throws `IllegalStateException` with a diagnostic that includes `ULTI-5004`, the file name and Java field name.
+
+Call `UltiToolsAPI.disconnect(this)` on the server thread. It releases the registered configuration entities and warns about any unsaved changes without saving them. The panel configuration editor does not list or edit external plugin files.
+
+Register a `ConfigChangeListener` with the injected entity's `addChangeListener(...)` to react to reloads. A successful entity reload calls `onConfigReload`; a rejected reload leaves that entity's running values unchanged and does not notify its listeners.
+
+`/ul reload` reloads connected external plugins after the modules, with separate results for each group. `/ul reload <name>` targets one connected plugin by name, ignoring case. Completion includes connected plugins; if a module has the same name, the command selects the module. Use the full reload or `UltiToolsAPI.reload(this)` to reach that external plugin instead.
+
+`UltiToolsAPI.reload(JavaPlugin)` uses the same reload steps as the named command. Call it after `connect` returns, on the server thread. Calling it from another thread for a connected plugin returns a partial `ReloadReport` explaining the refusal without changing anything. Calling it before connection completes or after disconnection throws `IllegalStateException`. The reload reads typed configuration, applies configuration bindings, refreshes messages and framework-owned comments, then checks for [conditional registration drift](/guide/advanced/conditional-registration). If a file fails to reload, the API throws `ConfigurationException` and the remaining steps for that plugin, including message refresh, do not run. A full reload continues with other plugins.
+
+Use one writer per file: either Bukkit or a configuration entity. When the entity saves, it rereads the file, skips conflicting keys changed by Bukkit and logs a warning, but still writes other eligible changes. Bukkit's `saveConfig()` rewrites the whole file from its in-memory copy. If that copy is stale, it can overwrite values and framework comments written by the entity.
+
+### Config-bound timing {#config-bound-timing}
+
+As of v7.2.0, a connected external plugin can bind an `@Scheduled` period or initial delay and an `@CmdCD` cooldown to values in its own registered configuration entities. For tasks, use `config` with `periodKey`, `delayKey`, or both. For cooldowns, use `config` and `key`. See [Config-Bound Timing](./scheduled-tasks#config-bound-timing) and [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key) for the annotation rules and value ranges.
+
+`connect` validates bindings using the same declaration and range rules as for modules. The minimum `api-version` check applies only to modules. An invalid binding declaration reports `ULTI-5000`; an out-of-range bound value reports `ULTI-5004`. Either refuses the connection and rolls back its registrations. The rejected value is not rewritten. As with modules, configuration initialization can write missing defaults or refresh framework comments before binding validation, and those writes are not undone. Fix the declaration or value and connect again.
+
+`/ul reload`, `/ul reload <name>` and `UltiToolsAPI.reload(this)` apply valid changes. A rescheduled task keeps its place in the schedule: UltiTools cancels the old trigger before scheduling its replacement on the plugin's scheduler. New cooldown values apply to future invocations without resetting cooldowns already in progress. A rejected update keeps the previous timing and is reported as a partial reload. Disconnect retires the scheduler, including its bound tasks.
 
 ## External plugin messages {#external-plugin-messages}
 
@@ -166,16 +213,22 @@ A namespace conflict is refused before component scanning and does not create th
 
 `[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 
-Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread the bundled files and overrides. It can run on any thread, but performs synchronous file I/O under the text engine lock. Call it after `connect` returns successfully, not during bean initialization. Before connection, during registration or after disconnect, it throws `IllegalStateException` with `Plugin <name> is not connected to UltiTools`. A connected plugin without a bundled catalogue gets a no-op. Malformed override files warn in the console and are ignored; bundled text remains the fallback. `/ul reload` does not refresh external catalogues.
+Catalogue preparation can also fail with a runtime exception, such as `InvalidPathException` for an invalid path or `SecurityException` when signature verification fails while reading a signed JAR. These errors do not necessarily have a catalogue-specific `ULTI-` code. Check the cause of the `connect` exception, and inspect the packaged JAR and its path.
+
+Call `UltiToolsAPI.reloadMessages(this)` to reread the bundled files and overrides without reloading configuration. It can run on any thread, but performs synchronous file I/O under the text engine lock. Call it after `connect` returns successfully, not during bean initialization. Before connection, during registration or after disconnect, it throws `IllegalStateException` with `Plugin <name> is not connected to UltiTools`. A connected plugin without a bundled catalogue gets a no-op. Malformed override files warn in the console and are ignored; bundled text remains the fallback. As of v7.2.0, `/ul reload` and `/ul reload <name>` also refresh the overrides for the connected plugins they reload, after their typed configuration has reloaded successfully.
+
+Do not retain a plugin-owned `Messages` view across disconnection. See [External plugin messages](/guide/essentials/messages#external-plugin-messages) for the lifetime of that view.
+
+## Panel and UltiCloud
+
+After connecting, an external plugin can register [panel responders and observe requests](/guide/advanced/panel-integration#external-plugins). As of v7.2.0, UltiTools advertises late responder registrations to UltiCloud without requiring `/ul reload`, and a `JavaPlugin` can [create player links and handle completions](/guide/advanced/panel-integration#external-plugin-player-links).
 
 ## Module-only features
 
 | Feature | External plugin |
 |---|---|
-| Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods and manage your own reload command. |
+| Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods. |
 | Module bootstrap | `connect` is an enable-time API, not an entry point to UltiTools' early bootstrap for module enchantments, tags and data packs. An external plugin does not get `ModuleBootstrapContext`, regardless of which descriptor it uses. |
-| Configuration entities | No module `@ConfigEntity` registration or typed `UltiToolsPlugin.getConfig(Class)`. |
-| Config-bound timing | A config-bound `@Scheduled` or `@CmdCD` on a discovered bean refuses connection. Use literal `delay` / `period` / `value`, or manage your own scheduling and configuration. |
 | Module admission and updates | Module-level `api-version` and `/upm` do not apply. Install your JAR as a server plugin. |
 
 ## Command tests
@@ -184,13 +237,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.1.0 dependency shown above. A 7.1 kit cannot be paired with a 7.0.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.2.0 dependency shown above. A 7.2 kit cannot be paired with a 7.1.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.1.0</version>
+    <version>7.2.0</version>
     <scope>test</scope>
 </dependency>
 ```

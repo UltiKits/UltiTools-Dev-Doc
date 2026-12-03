@@ -103,10 +103,10 @@ public class BoundScheduleService {
 
 ### Load-time checks
 
-The framework rejects invalid bindings at module load. For example, it refuses a module when:
+The framework checks bindings at module load and, as of v7.2.0, at [external plugin connection](./external-plugin-api#config-bound-timing). It refuses the load or connection when, for example:
 
 - `config` is missing or neither key is set, or a key is paired with a non-default literal for the same setting;
-- the config class is not registered exactly once for the module. A directory `@ConfigEntity` cannot be bound;
+- the config class is not registered exactly once for the module or external plugin. A directory `@ConfigEntity` cannot be bound;
 - the key matches no `@ConfigEntry` path;
 - the bound field is not an `int`, `long`, `Integer` or `Long`;
 - the value is `null`, below 1 second, or above 107,374,182 seconds (`Integer.MAX_VALUE / 20`). `0` does not mean off;
@@ -121,7 +121,6 @@ For a refused value, the running timing is kept, the framework logs a WARNING, a
 ### Binding restrictions
 
 - Avoid adding `@Range` to a bound field. A custom range can make configuration reload fail before the task binding can handle the value and keep the running timing.
-- Only modules can bind timing. The [External Plugin API](external-plugin-api) supports literal `@Scheduled` tasks on discovered beans but rejects config-bound tasks.
 
 ### Config-bound async execution
 
@@ -139,7 +138,7 @@ The 7.0 module descriptor must declare an integer `api-version` of at least `700
 
 ## Scheduler API {#scheduler-api}
 
-Each module instance owns one `Scheduler`. Inject it into a module bean:
+Each module instance owns one `Scheduler`. As of v7.2.0, each external plugin connection also owns a `Scheduler`. Inject it into a managed bean:
 
 ```java
 @Service
@@ -207,6 +206,8 @@ An async delay is not a deadline: the actual start depends on the server’s asy
 
 Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. Submission to a retired owner throws `RejectedExecutionException`, so perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
 
+As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`. Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
+
 ### Framework-scheduled work {#framework-scheduled-work}
 
 As of v7.0.0, the framework schedules its own background and main-thread work on a framework-owned `Scheduler` whose owner name is `UltiTools`, with the same contexts and rules as a module's scheduler ([#963](https://github.com/UltiKits/UltiTools-Reborn/pull/963)). Module code does not change; the differences you can observe are these:
@@ -231,7 +232,7 @@ As of v7.0.0, async command bodies (`@RunAsync`, `@AsyncCommand`) and the comman
 
 ## Automatic Lifecycle
 
-UltiTools schedules eligible bean methods after `registerSelf()` succeeds. When the module unloads or the server stops, the owning scheduler cancels pending and repeating tasks; a running method can finish. If an annotated method throws, the framework logs a WARNING naming the method. A repeating annotation continues on subsequent triggers. This warning comes from the annotation handler, not from the direct `Scheduler` task-failure contract above.
+For a module, UltiTools schedules eligible bean methods after `registerSelf()` succeeds. For an external plugin, it schedules them during `connect`. When the module unloads or the plugin disconnects, the owning scheduler cancels pending and repeating tasks; a running method can finish. If an annotated method throws, the framework logs a WARNING naming the method. A repeating annotation continues on subsequent triggers. This warning comes from the annotation handler, not from the direct `Scheduler` task-failure contract above.
 
 ## Requirements
 

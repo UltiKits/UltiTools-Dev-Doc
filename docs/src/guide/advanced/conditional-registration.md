@@ -1,8 +1,8 @@
 # Conditional Registration
 
-This guide describes conditional component registration in UltiTools-API 7.0. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the changes.
+This guide describes conditional component registration in UltiTools-API 7.x. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the 7.0 changes.
 
-`@ConditionalOnConfig` lets module authors use a YAML setting to control which components are registered at startup.
+`@ConditionalOnConfig` uses a YAML setting to control which components are registered at startup.
 
 ## Basic Usage
 
@@ -17,11 +17,13 @@ enableWarp: true
 
 If `enableWarp` is `false` or missing, the scanner skips `WarpCommands` without logging that the condition failed. It does not create that bean or register its command through the normal scan path. As of v7.0.0, with the setting `true`, the executor is registered through Paper as a Brigadier command. This example only supplies the root help handler.
 
-If the evaluator cannot resolve the owning module or its resource folder, it logs a warning and lets scanning proceed as though the condition passed. In either locale the warning begins `@ConditionalOnConfig on <class> could not be evaluated:` and ends `Registering by default (fail-open).` This differs from a missing YAML file, which is treated as `false` before applying `negate`.
+As of v7.2.0, the condition also evaluates when an [external plugin connects](./external-plugin-api#typed-configuration). Its YAML path is relative to the plugin's data folder, `plugins/<plugin name>/`. Earlier versions registered external components by default without evaluating the setting. Make sure the key is `true` for a component you need, or use `negate = true` to reverse the test.
+
+If the evaluator cannot resolve the owning module or plugin or its configuration directory, it logs a warning and lets scanning proceed as though the condition passed. In either locale the warning begins `@ConditionalOnConfig on <class> could not be evaluated:` and ends `Registering by default (fail-open).` This differs from a missing YAML file, which is treated as `false` before applying `negate`.
 
 ## Reload Drift Reporting <Badge type="tip" text="v6.3.0+" />
 
-The component scan decides what to register. `/ul reload` or `/ul reload <name>` compares the recorded startup decisions with the current files, but never creates or removes components in response. The drift check warns when a recorded decision changes or when the check itself fails. The targeted command’s success reply (`Module <module> has been reloaded` in English) confirms reload completion, not a change to the registered component set.
+The component scan decides what to register. `/ul reload` or `/ul reload <name>` compares the recorded startup decisions with the current files, but never creates or removes components in response. As of v7.2.0, this also applies to connected external plugins, including when reloaded through `UltiToolsAPI.reload(this)`. The drift check warns when a recorded decision changes or when the check itself fails. A successful reload does not mean that the registered component set changed.
 
 The warning states the new decision and whether the container already holds a constructed instance. Both locales use the same English diagnostic:
 
@@ -35,7 +37,7 @@ If an instance exists and is now disabled, restart to remove it. If no instance 
 
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `value` | `String` | Required | YAML path relative to the module data folder |
+| `value` | `String` | Required | YAML path relative to the module configuration directory or the external plugin's data folder |
 | `path` | `String` | Required | Dot-separated path to a boolean setting; nested, flat dotted and mixed forms are supported |
 | `negate` | `boolean` | `false` | Invert the boolean result before applying it |
 

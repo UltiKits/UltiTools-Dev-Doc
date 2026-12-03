@@ -11,7 +11,7 @@ This annotation can only be used in the main class of the UltiTools module to si
 This annotation includes automatic scanning and registration of commands, listeners and configuration files under this class package name.
 
 ::: tip eventListener, cmdExecutor and config on @UltiToolsModule take effect (as of v6.3.0)
-`registerBukkit` now resolves `@EnableAutoRegister` through a merged-annotation lookup that honours `@AliasFor`, so setting `eventListener`, `cmdExecutor` or `config` to `false` directly on `@UltiToolsModule` disables that registration.
+UltiTools honours the `@AliasFor` settings in `@UltiToolsModule`. Set `eventListener`, `cmdExecutor` or `config` to `false` to disable that category of automatic registration.
 :::
 
 ```java
@@ -60,7 +60,7 @@ The six-parameter constructor has been removed. Both connector examples below us
 For a new standalone Bukkit plugin, prefer `UltiToolsAPI.connect(this)` in your own `JavaPlugin`; see the [External Plugin API](/guide/advanced/external-plugin-api).
 :::
 
-`@UltiToolsModule` contains the `@EnableAutoRegister` annotation. If you cannot use `@UltiToolsModule`, you can use the `@EnableAutoRegister` annotation, such as if you want to use UltiTools' automatic registration in your own plugin.
+`@UltiToolsModule` contains `@EnableAutoRegister`. Use `@EnableAutoRegister` directly on a class extending `UltiToolsPlugin` if you do not use `@UltiToolsModule`. It does not control [automatic registration for a `JavaPlugin` using `connect`](./external-plugin-api#component-scanning).
 
 Add this annotation above the class that extends `UltiToolsPlugin`, UltiTools will automatically register according to your configuration when loading your module:
 

@@ -20,8 +20,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.1.0</ultitools.version>
-    <ultitools.testkit.version>7.1.0</ultitools.testkit.version>
+    <ultitools.version>7.2.0</ultitools.version>
+    <ultitools.testkit.version>7.2.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -394,6 +394,17 @@ class WelcomeConfigTest {
 - 描述符依赖（外部插件）：这是整个测试包的规则，不只限于进程内。`@UltiToolsTest` 和 `@UltiToolsServerTest` 都不接受只写 `softdepend`，因为两层都要求 UltiTools 先加载，且插件能访问框架类。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。
 - 入口类（外部插件）：MockBukkit 创建主类的子类并调用 public 无参构造函数。按[外部插件示例](#外部插件进程内测试)使用非 `final` 主类并提供该构造函数。这种加载方式不执行 Paper 的 `bootstrapper` 或 `loader`；要验证它们，用 `projectKind = EXTERNAL_PLUGIN` 测试打好的 JAR。
 
+### 模块的附加类目录
+
+自 v7.2.0 起，`@UltiToolsTest` 默认不搜索同级编译输出目录。如果构建时将多个类目录打包进同一个模块 JAR，请为该模块声明每个附加目录，并用该目录中的一个类作为标记：
+
+```java
+@UltiToolsTest(value = MyModule.class, additionalModuleCodeSources =
+    @UltiToolsTest.ModuleCodeSource(module = MyModule.class, marker = SiblingOutputMarker.class))
+```
+
+保留模块的扫描包设置：测试包按这些包在已声明的目录中发现组件和 `@Table` 实体。不要把依赖 JAR 或测试类声明成模块代码。如果多个插件共用编译目录，不要用重叠或互相嵌套的扫描包；要验证各插件只扫描自己的代码，请使用各自独立的输出目录。
+
 ### 行为差异
 
 - 资源目录（两类项目）：Gradle 将资源单独输出时，启动时可能找不到描述符，消息也可能只显示键名。测试包从入口类的输出目录读取资源。按[模块](#模块进程内测试)或[外部插件](#外部插件进程内测试)的布局，把描述符和 `messages/` 放在类的输出目录中，或测试打好的 JAR。
@@ -401,6 +412,7 @@ class WelcomeConfigTest {
 - 异步定时任务（两类项目）：在 Paper 上，异步 `@Scheduled` 的字面量延迟或周期按实际经过的时间计算，推进模拟 tick 不能验证其执行频率。[推进 tick 的辅助方法](#消息与定时任务)适用于按 tick 触发的任务；要验证实际时间间隔，请在 Paper 上测。
 - 服务器启动（两类项目）：为避免联网和改变外部状态，框架在测试启动时跳过 bStats、更新检查及管理员加入时的更新提示、UltiCloud 登录与 WebSocket 连接，以及控制台日志镜像。这些行为要在真服务器上检查。
 - 命令注册（两类项目）：MockBukkit 只在首次分派命令时触发注册事件，之后注册的命令可能不可用。按[模块进程内测试](#模块进程内测试)的说明，预先列出所有模块和外部插件，不要在模块启动时分派命令。
+- 监听器测试替身（两类项目）：自 v7.2.0 起，两种加载方式都不会向 Bukkit 注册进程内测试的监听器替身。需要验证事件分派时，请使用真实的监听器 Bean。
 - 存储后端（两类项目）：每个测试类使用独立的 [SQLite 数据](#sqlite-数据)。模块配置覆盖不会切换框架的存储后端。要验证 MySQL 或 JSON 行为，请在配置了相应后端的服务器上测试。
 
 ### 进程内不支持的功能
@@ -408,7 +420,7 @@ class WelcomeConfigTest {
 - 引导期内容（模块）：MockBukkit 没有用于安装附魔等内容的 Paper 引导上下文。只要模块声明了内容，整个[模块测试类](#模块进程内测试)就会在运行测试前中止；不声明内容的钩子可以运行。用打好的模块在 Paper 上测试这些内容。
 - 未实现的操作（两类项目）：调用 MockBukkit 未实现的 Bukkit 或 Paper 操作时，如果异常传播到 Jupiter，默认中止该测试。命令捕获异常时的行为，以及如何将跳过改为失败，见[跳过的测试与错误诊断](#跳过的测试与错误诊断)。改用受支持的操作，或在 Paper 上验证原有行为。
 
-进程内测试通过，不能证明打好的 JAR 能正常[扫描组件](./ioc-container#自动扫描)：扫描包缺少目录条目，或多个模块 JAR 的基础包相同或互相嵌套，进程内都测不出来。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册；可能与它共用基础包的其他模块 JAR 也要通过 `alsoInstall` 一并安装，参见[无客户端的 Paper 测试](#无客户端的-paper-测试)。
+进程内测试通过，不能验证打好的 JAR 的内容或 Paper 的类加载行为。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册，参见[无客户端的 Paper 测试](#无客户端的-paper-测试)。各版本的规则见[组件扫描](./ioc-container#自动扫描)。
 
 ## 无客户端的 Paper 测试
 
