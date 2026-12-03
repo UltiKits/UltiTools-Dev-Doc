@@ -1,10 +1,12 @@
 # Configuration
 
-This guide targets UltiTools-API 7.0. For 6.x, see the [archived v6.5.0 configuration guide](/v6.5.0/guide/essentials/config-file.html); to move a module forward, see [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7).
+This guide describes configuration in UltiTools-API 7.x. For 6.x, see the [archived v6.5.0 configuration guide](/v6.5.0/guide/essentials/config-file.html); to move a module forward, see [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7).
 
 ## Create a YAML configuration file
 
 Declare the keys, defaults and comments in a Java configuration class. UltiTools reads module configuration under `plugins/UltiTools/pluginConfig/<module>/`, where `<module>` is the `name` in the module's root `plugin.yml`. For example, `@ConfigEntity("config/config.yml")` with a constructor that accepts that path uses `plugins/UltiTools/pluginConfig/<module>/config/config.yml`. On first initialization, the framework generates a missing file from the declared defaults and comments; for an existing file it adds only missing settings when it can do so safely. You do not need a matching YAML resource in the JAR. If the JAR does ship one under `config/` (for example `src/main/resources/config/config.yml`), the framework copies it into the module's configuration directory before configuration entities are initialized, whenever that file does not exist yet. The entity then starts from the shipped file and adds only the settings missing from it, instead of generating the file from the Java defaults and comments.
+
+As of v7.2.0, [external plugins](/guide/advanced/external-plugin-api#typed-configuration) can use the same entity annotations. Their paths are relative to `plugins/<plugin name>/`, and UltiTools does not copy bundled YAML for them. The module paths and resource-copy behavior described above do not apply to external plugins.
 
 ## Operate configuration files
 
@@ -166,7 +168,7 @@ For data your own plugin needs to persist, use [Data Storage](/guide/essentials/
 
 ### Automatically register
 
-Use `@UltiToolsModule` on the module class and put the `@ConfigEntity` class in a scanned package. The `config` flag defaults to `true`, including when `@EnableAutoRegister` is used directly. See [Auto Registration](/guide/advanced/auto-register).
+Use `@UltiToolsModule` on the module class and put the `@ConfigEntity` class in a scanned package. The `config` flag defaults to `true`, including when `@EnableAutoRegister` is used directly. As of v7.2.0, automatic discovery looks for entities and converters only in the module's own JAR or compiled class directory. See [Auto Registration](/guide/advanced/auto-register).
 
 ### Manually register
 
@@ -377,7 +379,7 @@ Reload performs a three-way comparison of the last effective baseline, live fiel
 
 A module reload is not a transaction across files. The first failing file stops the remaining steps for that module. Earlier files keep their reloaded values; the failing file keeps its running values. The module override reload, final token-comment refresh and `onReload()` hook are not reached. A full reload still processes other modules.
 
-As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. `/ul reload <module>` does not reread those global settings. After the module’s config files reload, the framework applies config bindings, rereads that module’s message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
 
 No configuration of an older module copy is saved when a newer copy replaces it. The newer copy reads the files as they are; once it is active, one warning names the old copy's dropped file and keys. Unload releases its registry owners and writes nothing.
 

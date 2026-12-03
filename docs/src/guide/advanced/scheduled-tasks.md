@@ -103,10 +103,10 @@ public class BoundScheduleService {
 
 ### Load-time checks
 
-The framework rejects invalid bindings at module load. For example, it refuses a module when:
+The framework checks bindings at module load and, as of v7.2.0, at [external plugin connection](./external-plugin-api#config-bound-timing). It refuses the load or connection when, for example:
 
 - `config` is missing or neither key is set, or a key is paired with a non-default literal for the same setting;
-- the config class is not registered exactly once for the module. A directory `@ConfigEntity` cannot be bound;
+- the config class is not registered exactly once for the module or external plugin. A directory `@ConfigEntity` cannot be bound;
 - the key matches no `@ConfigEntry` path;
 - the bound field is not an `int`, `long`, `Integer` or `Long`;
 - the value is `null`, below 1 second, or above 107,374,182 seconds (`Integer.MAX_VALUE / 20`). `0` does not mean off;
@@ -121,7 +121,6 @@ For a refused value, the running timing is kept, the framework logs a WARNING, a
 ### Binding restrictions
 
 - Avoid adding `@Range` to a bound field. A custom range can make configuration reload fail before the task binding can handle the value and keep the running timing.
-- Only modules can bind timing. The [External Plugin API](external-plugin-api) supports literal `@Scheduled` tasks on discovered beans but rejects config-bound tasks.
 
 ### Config-bound async execution
 
