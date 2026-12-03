@@ -195,6 +195,10 @@ Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread 
 
 Do not retain a plugin-owned `Messages` view across disconnection. See [External plugin messages](/guide/essentials/messages#external-plugin-messages) for the lifetime of that view.
 
+## Panel and UltiCloud
+
+After connecting, an external plugin can register [panel responders and observe requests](/guide/advanced/panel-integration#external-plugins). As of v7.2.0, UltiTools advertises late responder registrations to UltiCloud without requiring `/ul reload`, and a `JavaPlugin` can [create player links and handle completions](/guide/advanced/panel-integration#external-plugin-player-links).
+
 ## Module-only features
 
 | Feature | External plugin |

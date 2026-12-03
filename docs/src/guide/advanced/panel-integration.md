@@ -1,12 +1,12 @@
 # Panel Integration
 
-This page describes the framework side of UltiPanel integration as of v7.0.0; see the [7.0.0 release notes](/guide/release-notes/7.0.0) for an overview of the changes. For server linking and connection status, see [Cloud Login](/guide/advanced/cloud-login).
+This page describes the framework side of UltiPanel integration from v7.0.0 onward; see the [7.0.0 release notes](/guide/release-notes/7.0.0) for an overview of that release. For server linking and connection status, see [Cloud Login](/guide/advanced/cloud-login).
 
 With the [current device-code login](./cloud-login.md), `/ulticloud login` prints `Requesting a device code from UltiCloud...`. When the code arrives, the console prints the verification address and code, followed by ` Or open this link directly: <uri>` and `The code expires in <minutes> minutes. Waiting for confirmation...`. These messages are in English in both bundled catalogues.
 
 ## UltiCloud protocol 2.1.0 history {#ulticloud-protocol-2-1-0}
 
-UltiTools 6.3.1 introduced the device-code login and protocol 2.1.0. See the [archived 6.3.1 panel guide](/v6.3.1/guide/advanced/panel-integration.html#ulticloud-protocol-2-1-0) for the original protocol changes, including [sensitive commands](/v6.3.1/guide/advanced/panel-integration.html#sensitive-commands) and [responder registration](/v6.3.1/guide/advanced/panel-integration.html#owning-a-request-response-type-panelresponderregistry). The sections below describe what the 7.0 framework handles, not which controls a particular panel deployment exposes.
+UltiTools 6.3.1 introduced the device-code login and protocol 2.1.0. See the [archived 6.3.1 panel guide](/v6.3.1/guide/advanced/panel-integration.html#ulticloud-protocol-2-1-0) for the original protocol changes, including [sensitive commands](/v6.3.1/guide/advanced/panel-integration.html#sensitive-commands) and [responder registration](/v6.3.1/guide/advanced/panel-integration.html#owning-a-request-response-type-panelresponderregistry). The sections below describe what the framework handles, not which controls a particular panel deployment exposes.
 
 ## Capabilities {#capabilities}
 
@@ -105,3 +105,45 @@ This example assumes the module identifier is `example`; `CompletableFuture` is 
 The responder receives a copy of `params`, with `actor` replaced by the request's separate, validated actor object. Return a future of a JSON value; completion with `null` is success with `data: null`, while returning no future, throwing or failing the future is an error. A missing responder yields `module_not_found`; a missed deadline yields `deadline_exceeded`. A result is sent only on the admitting connection, not redirected after reconnect.
 
 Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state. See [7.0 scheduling](/guide/advanced/upgrading-to-7#scheduler-and-screens).
+
+### External plugins {#external-plugins}
+
+After `UltiToolsAPI.connect(this)` succeeds in your `JavaPlugin`, get the registry via `UltiTools.getInstance().getPanelResponderRegistry()`. Use the three-argument `registerResponder` overload. Pass your exact `plugin.yml` name as the third argument, for example via `getName()`. Do not pass the normalized identifier there: disconnect removes registrations by plugin name, so it cannot remove a responder registered under a different name.
+
+<!-- UltiCloudDocSnippetsTest: external-plugin-responders -->
+```java
+private void registerPanelResponders() {
+    UltiTools.getInstance().getPanelResponderRegistry().registerResponder(
+            "example-plugin.status", data -> CompletableFuture.completedFuture(new JsonPrimitive("ready")),
+            getName());
+}
+```
+
+This example assumes `name: Example-Plugin`. UltiTools trims the name and converts it to lowercase to form the identifier used in `<identifier>.<action>`. An identifier is at most 64 characters, starts with an ASCII letter, and consists of lowercase letters and digits in segments separated by single dots or hyphens. `My_Plugin`, `My Plugin` and `2Plugin` cannot form identifiers; UltiTools logs a warning and omits their responders from the handshake. Use a name and identifier distinct from those of UltiTools modules and other external plugins.
+
+As of v7.2.0, the handshake offers `modules:<identifier>@<X.Y.Z>` using the connected plugin's own descriptor version, normalized to `X.Y.Z`. While connected, UltiTools checks the offered capability set every five seconds. Two consecutive checks of the same changed set trigger one reconnect, usually within about ten seconds of the change plus the normal reconnect delay. This covers late registration and disconnect without `/ul reload`. Adding another responder for an already declared capability does not trigger a reconnect.
+
+An external plugin can observe [PanelMessageEvent](#observing-every-message-panelmessageevent) with a `@ModuleEventHandler` method on a managed bean. The panel's Plugins page lists Bukkit plugins, including external plugins. It does not list responders: the module web feature is not available yet.
+
+#### Player links {#external-plugin-player-links}
+
+As of v7.2.0, get `CloudPlayerLinks` from `UltiTools.getInstance().getCloudPlayerLinks()` and pass your `JavaPlugin` instance as the first argument. `create` returns a future for the one-time link request. See [Player Links](/guide/advanced/player-link) for the request inputs, result and handler contract.
+
+<!-- UltiCloudDocSnippetsTest: external-plugin-player-links -->
+```java
+private CompletableFuture<CloudPlayerLinks.LinkCreation> requestPlayerLink(
+        UUID playerUuid, String playerName, CloudPlayerLinks.GameAuth gameAuth,
+        Set<CloudPlayerLinks.LinkProof> offeredProofs) {
+    CloudPlayerLinks links = UltiTools.getInstance().getCloudPlayerLinks();
+    return links.create(this, playerUuid, playerName, gameAuth, offeredProofs);
+}
+
+private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler) {
+    CloudPlayerLinks links = UltiTools.getInstance().getCloudPlayerLinks();
+    links.setHandler(this, handler);
+}
+```
+
+Call `setHandler` after a successful `UltiToolsAPI.connect(this)`. It throws `IllegalStateException` if the plugin is not connected or a different owner already has the handler. There is one handler per server: a module and an external plugin cannot hold it at the same time. Its callbacks run on a dedicated worker, not the server's main thread. Schedule any server API work in the context that owns the state.
+
+Call `links.removeHandler(this)` to give up ownership explicitly. UltiTools also releases the handler when the plugin disconnects from the framework, including automatic disconnect when Paper disables the plugin. Disconnect cannot perform this cleanup if the framework's plugin manager is already unavailable.
