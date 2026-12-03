@@ -208,13 +208,13 @@ public WorldCheckCommand() {
 
 ### 配置项绑定的冷却时间 {#配置项绑定的冷却时间}
 
-模块用 `config` 指定配置实体类，用 `key` 指定 `@ConfigEntry` 路径（路径为空时用字段名）。不设置 `value`，将默认值写在配置字段上：
+模块可以绑定冷却时间，自 v7.2.0 起[已连接的外部插件](/zh/guide/advanced/external-plugin-api#config-bound-timing)也可以。用 `config` 指定配置实体类，用 `key` 指定 `@ConfigEntry` 路径（路径为空时用字段名）。不设置 `value`，将默认值写在配置字段上：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownConfig.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownCommand.java
 
-文件型配置必须恰好注册一次。缺失键、同时指定冲突的字面量、字段不是 `int` 或 `long`（可用装箱类型），或取值不在 `0..Integer.MAX_VALUE` 内（包括 `null`），都会使绑定在加载时被拒绝。目录实体与外部执行器不能使用该绑定。绑定值为 `0` 时不再开始新的冷却；字面量小于或等于零也关闭冷却。
+文件型配置必须为命令所属的模块或插件恰好注册一次。缺失键、同时指定冲突的字面量、字段不是 `int` 或 `long`（可用装箱类型），或取值不在 `0..Integer.MAX_VALUE` 内（包括 `null`），都会使绑定在模块加载或插件连接时被拒绝。目录实体不能使用该绑定。绑定值为 `0` 时不再开始新的冷却；字面量小于或等于零也关闭冷却。
 
 `/ul reload` 后，合法的新值用于后续冷却，不改变已开始的冷却。绑定更新无效时保留运行中的值，记录警告并报告为部分重载。面板拒绝写入超范围值。避免对同一字段加 `@Range`，它的校验可能使配置重载本身失败。相同的绑定方式也适用于[配置绑定的定时任务](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)。
 

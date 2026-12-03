@@ -103,10 +103,10 @@ public class BoundScheduleService {
 
 ### 加载时检查
 
-框架在模块加载时拒绝无效绑定。例如，以下情况会拒绝模块：
+框架在模块加载时检查绑定；自 v7.2.0 起，也在[外部插件连接](./external-plugin-api#config-bound-timing)时检查。以下是会拒绝加载或连接的情况：
 
 - 未指定 `config` 或两个键均未设置，或者同一设置同时指定了键和非默认字面量；
-- 该配置类没有为模块恰好注册一次。指向目录的 `@ConfigEntity` 不能用于绑定；
+- 该配置类没有为所属模块或外部插件恰好注册一次。指向目录的 `@ConfigEntity` 不能用于绑定；
 - 键没有匹配到任何 `@ConfigEntry` 路径；
 - 被绑定字段的类型不是 `int`、`long`、`Integer` 或 `Long`；
 - 值为 `null`、小于 1 秒，或大于 107,374,182 秒（`Integer.MAX_VALUE / 20`）。`0` 不表示关闭；
@@ -121,7 +121,6 @@ public class BoundScheduleService {
 ### 绑定的限制
 
 - 避免给绑定字段加 `@Range`。自定义范围可能让配置重载失败，导致任务绑定来不及处理该值并保留运行中的设置。
-- 仅模块可以绑定时间。[外部插件 API](external-plugin-api) 支持在发现的 Bean 上使用字面量 `@Scheduled`，但会拒绝配置绑定任务。
 
 ### 配置绑定的异步执行
 

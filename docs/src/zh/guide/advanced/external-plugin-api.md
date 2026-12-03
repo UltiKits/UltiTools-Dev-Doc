@@ -88,7 +88,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 | `@Service` | 创建受管 Bean，支持构造器注入和 `@Autowired` 字段注入。自 v7.1.0 起，注入 `Plugin`，或从实际运行类到 `PluginBase`（含两端）的任一类，均得到插件本身，见[插件实例的注入类型](#plugin-injection)。 |
 | `@CmdExecutor` | 除非设置 `manualRegister = true`，否则会把带注解的 `BaseCommandExecutor` Bean 编译成 Brigadier 命令树。框架也会发现受管的 `BrigadierCommand` Bean。 |
 | `@EventListener` | 自动注册实现 Bukkit `Listener` 的 Bean，除非设置 `manualRegister = true`。处理方法使用 Bukkit 的 `@EventHandler`。 |
-| `@Scheduled` | 自 v7.2.0 起，受管 Bean 的定时方法与通过注入的 `Scheduler` 提交的任务使用同一个连接的调度器。断开时，两种来源的排队任务与重复任务都会取消。使用字面量 `delay` 和 `period`；异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
+| `@Scheduled` | 自 v7.2.0 起，受管 Bean 的定时方法与通过注入的 `Scheduler` 提交的任务使用同一个连接的调度器。断开时，两种来源的排队任务与重复任务都会取消。时间可以使用字面量，也可以[绑定到配置项](#config-bound-timing)。异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
 | `@PlayerCache` | 登记玩家缓存字段，在玩家退出时处理，包括已配置的保存回调。断开后停止跟踪这些字段。 |
 | `@ModuleEventHandler` | 受管 Bean 的公开方法只接收一个 `ModuleEvent` 或其子类型参数时，可订阅共享事件总线。发布事件使用 `UltiToolsAPI.getEventBus().publish(event)`。 |
 
@@ -183,7 +183,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入受管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。
 
-UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-` 错误码、文件名和 Java 字段名，例如约束校验失败时的 `ULTI-5004`。本次登记涉及的配置文件均不会被写入。
+UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。配置实体的约束校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-5004`、文件名和 Java 字段名。
 
 在服务器主线程调用 `UltiToolsAPI.disconnect(this)`。框架释放已登记的配置实体，对未保存的改动发出警告，但不会保存这些改动。面板配置编辑器不列出或编辑外部插件的配置文件。
 
@@ -191,9 +191,17 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 `/ul reload` 先重载模块，再重载已连接的外部插件，分别报告两组结果。`/ul reload <名称>` 按名称重载一个已连接的插件，不区分大小写，补全也包含已连接插件。模块与插件同名时，命令优先选择模块；要重载同名的外部插件，可以执行完整重载或调用 `UltiToolsAPI.reload(this)`。
 
-`UltiToolsAPI.reload(JavaPlugin)` 与按名称重载使用相同的步骤。在 `connect` 返回后于服务器主线程调用。对已连接插件从其他线程调用时，返回说明拒绝原因的部分重载报告 `ReloadReport`，不改变运行状态；连接完成前或断开后调用则抛出 `IllegalStateException`。重载先读取类型化配置，再刷新消息和框架写入的注释，最后检查[条件注册结果是否变化](/zh/guide/advanced/conditional-registration)。如果某个文件重载失败，API 抛出 `ConfigurationException`，该插件剩余的步骤（包括消息刷新）不再执行。完整重载仍会处理其他插件。
+`UltiToolsAPI.reload(JavaPlugin)` 与按名称重载使用相同的步骤。在 `connect` 返回后于服务器主线程调用。对已连接插件从其他线程调用时，返回说明拒绝原因的部分重载报告 `ReloadReport`，不改变运行状态；连接完成前或断开后调用则抛出 `IllegalStateException`。重载先读取类型化配置，再应用配置绑定，刷新消息和框架写入的注释，最后检查[条件注册结果是否变化](/zh/guide/advanced/conditional-registration)。如果某个文件重载失败，API 抛出 `ConfigurationException`，该插件剩余的步骤（包括消息刷新）不再执行。完整重载仍会处理其他插件。
 
 每个文件只由 Bukkit 或配置实体中的一方写入。实体保存时会重读文件；如果 Bukkit 的改动与本次保存冲突，框架会跳过有冲突的键并记录警告，仍会写入其他可以保存的改动。Bukkit 的 `saveConfig()` 会用内存中的副本重写整个文件；如果该副本已过时，就可能覆盖实体写入的值和框架注释。
+
+### 配置绑定的时间与冷却 {#config-bound-timing}
+
+自 v7.2.0 起，已连接的外部插件可以将 `@Scheduled` 的周期或初始延迟，以及 `@CmdCD` 的冷却时间，绑定到插件自己登记的配置实体。定时任务用 `config` 指定实体，并设置 `periodKey`、`delayKey` 或两者；冷却用 `config` 和 `key`。注解规则和值的范围见[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)和[命令冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。
+
+`connect` 按与模块相同的规则校验绑定声明和取值范围。最低 `api-version` 检查只适用于模块。绑定声明无效时报告 `ULTI-5000`，绑定值超出范围时报告 `ULTI-5004`；两种情况都会拒绝连接并回滚该连接的登记。框架不会改写被拒绝的值。和模块一样，配置初始化可能已在绑定校验前补写缺失的默认值或刷新框架注释，这些写入不会撤销。修正声明或取值后重新连接。
+
+`/ul reload`、`/ul reload <名称>` 和 `UltiToolsAPI.reload(this)` 都会应用有效的改动。任务重新调度时保持原有的触发相位：UltiTools 先取消旧触发器，再通过插件的调度器安排新触发器。新的冷却值只用于后续调用，不会重置已开始的冷却。绑定更新被拒绝时保留原有的时间设置，并报告为部分重载。断开时，框架会停用该连接的调度器，并取消其中绑定到配置的任务。
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 
@@ -221,7 +229,6 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 |---|---|
 | 模块生命周期 | 没有 `@UltiToolsModule` 生命周期、`registerSelf()` 或模块的 `onReload()` 钩子。使用 `JavaPlugin` 生命周期。 |
 | 模块引导期 | `connect` 是启用阶段 API，不是 UltiTools 模块提前登记附魔、标签和数据包的入口。外部插件无论使用哪种描述文件，都不会获得 `ModuleBootstrapContext`。 |
-| 配置绑定时间 | 被识别到的 Bean 使用配置绑定的 `@Scheduled` 或 `@CmdCD` 会使连接被拒绝。请使用字面量 `delay` / `period` / `value`，或自行管理调度和配置。 |
 | 模块准入与更新 | 模块的 `api-version` 等级和 `/upm` 不适用。将 JAR 作为服务端插件安装。 |
 
 ## 命令测试
