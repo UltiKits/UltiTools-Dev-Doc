@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.1.0</version>
+    <version>7.2.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -237,13 +237,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.1.0 dependency shown above. A 7.1 kit cannot be paired with a 7.0.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.2.0 dependency shown above. A 7.2 kit cannot be paired with a 7.1.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.1.0</version>
+    <version>7.2.0</version>
     <scope>test</scope>
 </dependency>
 ```

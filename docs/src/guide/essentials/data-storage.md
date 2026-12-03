@@ -198,7 +198,7 @@ public class PlayerNoteStore {
 }
 ```
 
-Create `new PlayerNoteStore(this)` from the owning module after the framework has assigned its data scope, not in the module constructor. Pass the ID returned by `addNote` to `findNote`; it returns `null` if no record has that ID. Use the operator within the owning plugin's lifetime; do not pass it from an old module instance to its replacement. See [`UltiToolsPlugin#getDataOperator`](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L583-L598).
+Create `new PlayerNoteStore(this)` from the owning module after the framework has assigned its data scope, not in the module constructor. Pass the ID returned by `addNote` to `findNote`; it returns `null` if no record has that ID. Use the operator within the owning plugin's lifetime; do not pass it from an old module instance to its replacement. See [`UltiToolsPlugin#getDataOperator`](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L729).
 
 ### Entity Registration {#entity-registration}
 
@@ -393,7 +393,7 @@ On MySQL and SQLite, the pattern is bound as a JDBC parameter, but the `column` 
 
 Do not pass `null` for `value` or `likeType`. SQL converts a null `value` to the text `null` when building its pattern (for example, `%null%` for `CONTAINS`); it does not search for SQL `NULL`. A null `likeType` throws `NullPointerException` before executing SQL. On JSON, a null `value` or `likeType` throws `NullPointerException` only when a row has a non-null value at the requested path; otherwise the method returns an empty list. An empty string is not rejected: it becomes a match-all pattern for non-null values on SQL and matches any non-null resolved value on JSON.
 
-For literal prefix, suffix, or substring matching across backends, use `WhereCondition` with `STARTSWITH`, `ENDSWITH`, or `INCLUDE` instead; case and accent handling still depends on the backend. See the [shared SQL implementation](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/interfaces/impl/data/AbstractRelationalDataOperator.java#L842-L863) and the [JSON implementation](https://github.com/UltiKits/UltiTools-Reborn/blob/1953187e750e736e46ed09f980bd4d2e8e4b54d7/src/main/java/com/ultikits/ultitools/interfaces/impl/data/json/SimpleJsonDataOperator.java#L635-L670).
+For literal prefix, suffix, or substring matching across backends, use `WhereCondition` with `STARTSWITH`, `ENDSWITH`, or `INCLUDE` instead; case and accent handling still depends on the backend. See the [shared SQL implementation](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/interfaces/impl/data/AbstractRelationalDataOperator.java#L635-L655) and the [JSON implementation](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/interfaces/impl/data/json/SimpleJsonDataOperator.java#L1320-L1325).
 
 ### Transactions
 
