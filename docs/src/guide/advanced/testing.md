@@ -493,8 +493,6 @@ class WelcomeServerIT {
 
 `RealServer.console` returns synchronous plain-text replies to the console sender, not broadcasts or later async output. `assertNoErrors()` checks console errors and exception traces since startup. Allow-list entries match case-sensitive substrings on the opening line, not a stack frame. Inspect `console.log` and `results.jsonl` in the fresh run directory under `target/ultitools-server/<class>/`; Failsafe also writes its usual report.
 
-For the two positive external catalogue checks in the [framework acceptance checklist](https://github.com/UltiKits/UltiTools-Reborn/blob/296bc6a1d/UAT-CHECKLIST.md), first pass `ultitools.external.connect-entity` on a real Paper 26.3 server with the candidate framework. In `ultitools.language.external-catalogue`, verify that the catalogue fixture itself connects before checking messages or reference files. For `ultitools.language.external-catalogue.reload`, use a fresh successful run of the first catalogue check on the same server. If the connection prerequisite fails, it blocks the catalogue checks rather than demonstrating a catalogue failure.
-
 ### Additional JARs
 
 For either project kind, `alsoInstall` accepts a `groupId:artifactId` coordinate or a JAR path relative to the project directory. To use a coordinate, declare the dependency in `test` or `provided` scope. Exactly one JAR on the test classpath must contain `META-INF/maven/<groupId>/<artifactId>/pom.properties` for that coordinate. Otherwise, use a path. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:

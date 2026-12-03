@@ -190,7 +190,9 @@ fallback-language: "auto"
 
 将覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，不要放到 `messages/reference/`。`/ul reload` 不读取这些覆盖文件；请在插件自己的重载命令中于连接成功后调用 `UltiToolsAPI.reloadMessages(this)`。语言文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
 
-断开连接会撤下已发布的消息目录。仍持有的 `Messages` 视图继续查找该命名空间当前的目录：它不会保留原来的文本，也可能渲染之后在同一命名空间发布的目录。断开时丢弃旧视图，重连后使用新注入的 `Messages`。使用[旧式连接器构造器](../advanced/auto-register)的模块不发布消息目录，可以在同命名空间的外部插件之后加载，但不会替换外部插件的消息目录。
+断开连接会撤下已发布的消息目录。在该命名空间没有已发布目录期间，旧的 `Messages` 视图查不到其中的键：`isDefined` 返回 `false`，渲染时使用带命名空间的键本身。之后若有目录在同一命名空间发布，旧视图可以渲染该目录的消息。断开时丢弃旧视图，重连后使用新注入的 `Messages`。
+
+使用[旧式连接器构造器](../advanced/auto-register)的模块不发布消息目录，可以在同命名空间的外部插件之后加载，但不会替换外部插件的消息目录。
 
 ## 配置注释、命令描述与补全提示 {#module-annotation-text}
 

@@ -493,8 +493,6 @@ class WelcomeServerIT {
 
 `RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项按区分大小写的子串匹配日志首行，不匹配堆栈帧。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
 
-[框架验收清单](https://github.com/UltiKits/UltiTools-Reborn/blob/296bc6a1d/UAT-CHECKLIST.md)中的两项外部消息目录正向检查，都以候选框架在真实 Paper 26.3 服务器上通过 `ultitools.external.connect-entity` 为前提。执行 `ultitools.language.external-catalogue` 时，先确认消息目录测试插件本身连接成功，再检查消息或参考副本。执行 `ultitools.language.external-catalogue.reload` 时，须在同一服务器上刚刚通过第一项消息目录检查。如果连接前置条件未通过，消息目录检查受阻，不能据此认定消息目录有缺陷。
-
 ### 附加 JAR
 
 两类项目都可用 `alsoInstall` 指定`groupId:artifactId` 坐标，或相对于项目目录的 JAR 路径。使用坐标时，以 `test` 或 `provided` 范围声明依赖。测试类路径上必须恰好有一个 JAR 含有该坐标对应的 `META-INF/maven/<groupId>/<artifactId>/pom.properties`。否则使用路径。以下分别是模块项目添加依赖模块、外部插件项目添加配套插件的示例：
