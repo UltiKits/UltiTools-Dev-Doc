@@ -394,6 +394,17 @@ As of v7.1.0, `@UltiToolsTest` loads compiled classes on MockBukkit. Some code t
 - Descriptor dependencies (external plugins): this rule belongs to the whole test kit, not only the in-process layer. Both `@UltiToolsTest` and `@UltiToolsServerTest` reject `softdepend` alone, because both require UltiTools to load first and its classes to be visible. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests).
 - Entry class (external plugins): MockBukkit creates a subclass and calls a public no-argument constructor. Use a non-final entry class with that constructor as in the [external plugin example](#in-process-external-plugin-tests). This loading path does not run a Paper `bootstrapper` or `loader`; test those on the packaged JAR with `projectKind = EXTERNAL_PLUGIN`.
 
+### Additional module class directories
+
+As of v7.2.0, `@UltiToolsTest` does not search sibling compiler output directories by default. If your build combines separate class directories into one module JAR, declare each extra directory for the corresponding module using a class from that directory as its marker:
+
+```java
+@UltiToolsTest(value = MyModule.class, additionalModuleCodeSources =
+    @UltiToolsTest.ModuleCodeSource(module = MyModule.class, marker = SiblingOutputMarker.class))
+```
+
+Keep the module's scan packages: the kit uses them to discover both components and `@Table` entities in the declared directories. Do not list dependency JARs or test classes as module code. If multiple plugins share a compiled directory, avoid overlapping or nested scan packages; use separate outputs to test that discovery stays within each plugin.
+
 ### Differences in behavior
 
 - Resource directories (both): when Gradle outputs resources separately, startup can miss the descriptor or a message can render as its bare key. The kit reads from the entry class's output directory. Put the descriptor and `messages/` beside the classes as in the [module](#in-process-module-tests) or [external plugin](#in-process-external-plugin-tests) setup, or test the packaged JAR.
@@ -402,13 +413,14 @@ As of v7.1.0, `@UltiToolsTest` loads compiled classes on MockBukkit. Some code t
 - Server startup (both): the framework skips bStats, update checks and their operator join notices, UltiCloud login and WebSocket connection, and console mirroring during test boot to avoid network calls and external side effects. Check these on a real server.
 - Command registration (both): MockBukkit fires the registration event only on the first command dispatch, so commands registered later can be absent. List all modules and external plugins up front and avoid dispatch during module startup; see [module setup](#in-process-module-tests).
 - Storage backends (both): each test class uses isolated [SQLite data](#sqlite-data). Module configuration overrides do not switch the framework's backend. To check MySQL or JSON behavior, use a server configured for that backend.
+- Listener test doubles (both): as of v7.2.0, neither load path registers in-process listener stand-ins with Bukkit. Use a real listener bean when testing event dispatch.
 
 ### Features unsupported in process
 
 - Bootstrap content (modules): MockBukkit has no Paper bootstrap context to install content such as enchantments. Declaring content aborts the entire [module test class](#in-process-module-tests) before any test runs; a hook that declares none can run. Test the content on Paper with the packaged module.
 - Unimplemented operations (both): a Bukkit or Paper call that MockBukkit does not implement aborts the test by default if the exception reaches Jupiter. See [skipped tests](#skipped-tests-and-diagnostics) for exceptions caught by commands and how to turn skips into failures. Use a supported operation or check the original behavior on Paper.
 
-A passing in-process test does not prove that [component scanning](./ioc-container#automatic-scanning) works in the packaged JAR: it cannot detect missing package directory entries or shared or nested base packages across module JARs. Use `@UltiToolsServerTest` to check that the packaged component actually registers, and list other module JARs that may share its base package in `alsoInstall`, as in [headless Paper tests](#headless-paper-tests).
+A passing in-process test does not verify the packaged JAR's contents or Paper's class loading. Use `@UltiToolsServerTest` to check that the packaged component actually registers, as in [headless Paper tests](#headless-paper-tests). See [component scanning](./ioc-container#automatic-scanning) for the rules by framework version.
 
 ## Headless Paper tests
 
