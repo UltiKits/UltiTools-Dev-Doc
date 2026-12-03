@@ -420,7 +420,7 @@ class WelcomeConfigTest {
 - 引导期内容（模块）：MockBukkit 没有用于安装附魔等内容的 Paper 引导上下文。只要模块声明了内容，整个[模块测试类](#模块进程内测试)就会在运行测试前中止；不声明内容的钩子可以运行。用打好的模块在 Paper 上测试这些内容。
 - 未实现的操作（两类项目）：调用 MockBukkit 未实现的 Bukkit 或 Paper 操作时，如果异常传播到 Jupiter，默认中止该测试。命令捕获异常时的行为，以及如何将跳过改为失败，见[跳过的测试与错误诊断](#跳过的测试与错误诊断)。改用受支持的操作，或在 Paper 上验证原有行为。
 
-进程内测试通过，不能验证打好的 JAR 的内容或 Paper 的类加载行为。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册；可能与它共用基础包的其他模块 JAR 也要通过 `alsoInstall` 一并安装，参见[无客户端的 Paper 测试](#无客户端的-paper-测试)。各版本的规则见[组件扫描](./ioc-container#自动扫描)。
+进程内测试通过，不能验证打好的 JAR 的内容或 Paper 的类加载行为。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册，参见[无客户端的 Paper 测试](#无客户端的-paper-测试)。各版本的规则见[组件扫描](./ioc-container#自动扫描)。
 
 ## 无客户端的 Paper 测试
 

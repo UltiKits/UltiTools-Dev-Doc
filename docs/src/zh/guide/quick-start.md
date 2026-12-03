@@ -113,7 +113,9 @@ source-language: en
 
 自 v7.2.0 起，UltiTools 在调用 `registerSelf()` 前预留实体归属、组装容器并[校验玩家缓存](./advanced/player-cache)。钩子成功后，框架再登记受管任务、缓存、事件处理器、命令和监听器。如果加载失败，UltiTools 撤销框架自身的登记并保留原始失败，清理失败作为附带异常保留。插件代码产生的副作用需要自行撤销。
 
-自 v7.2.0 起，卸载时 UltiTools 先在[命令等待限额](./essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再结束模块的界面会话、取消任务并移除缓存登记，然后调用 `onUnregister()`。钩子结束后关闭容器并清空模块的数据作用域。如果静态字段 `instance` 仍指向这个模块，框架也会清空它；通过该字段获取实例的 `getInstance()` 在卸载后返回 `null`。同名替代模块保留自己的实例和数据作用域。
+卸载时，UltiTools 先在[命令等待限额](./essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再结束模块的界面会话、取消任务并移除缓存登记，然后调用 `onUnregister()`。钩子结束后关闭容器。
+
+自 v7.2.0 起，卸载时还会清空模块的数据作用域。如果静态字段 `instance` 仍指向这个模块，框架也会清空它；通过该字段获取实例的 `getInstance()` 在卸载后返回 `null`。同名替代模块保留自己的实例和数据作用域。
 
 ```java
 package com.example.hellomodule;

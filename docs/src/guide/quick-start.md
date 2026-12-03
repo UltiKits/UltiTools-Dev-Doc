@@ -113,7 +113,9 @@ Write `src/main/java/com/example/hellomodule/HelloModule.java`. `@UltiToolsModul
 
 As of v7.2.0, UltiTools reserves entity ownership, builds the container and [validates player caches](./advanced/player-cache) before calling `registerSelf()`. Framework-managed tasks, caches, event handlers, commands and listeners are registered after that hook succeeds. If loading fails, UltiTools rolls back its own registrations and retains the original failure, with any cleanup failures attached as suppressed exceptions. Undo side effects created by your own code explicitly.
 
-On unload in v7.2.0, UltiTools waits for in-flight framework async commands within the [command wait allowance](./essentials/cmd-executor#execution-threads-and-unload), stops the module's UI sessions and tasks, and removes cache registrations before `onUnregister()`. It closes the container after the hook and clears the module's data scope. If the static `instance` field still points to this module, UltiTools clears it too: a `getInstance()` accessor backed by that field returns `null` after unload. A same-name replacement keeps its own instance and data scope.
+On unload, UltiTools waits for in-flight framework async commands within the [command wait allowance](./essentials/cmd-executor#execution-threads-and-unload), stops the module's UI sessions and tasks, and removes cache registrations before `onUnregister()`. It closes the container after the hook.
+
+As of v7.2.0, unloading also clears the module's data scope. If the static `instance` field still points to this module, UltiTools clears it too: a `getInstance()` accessor backed by that field returns `null` after unload. A same-name replacement keeps its own instance and data scope.
 
 ```java
 package com.example.hellomodule;

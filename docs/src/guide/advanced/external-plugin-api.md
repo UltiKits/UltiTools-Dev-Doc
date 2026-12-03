@@ -65,7 +65,9 @@ On registration failure, UltiTools rolls back its registrations, including parti
 
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
 
-As of v7.2.0, `disconnect` waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload), then releases registrations and destroys managed beans. A cleanup failure does not skip subsequent cleanup. During framework shutdown, UltiTools attempts external disconnections before unloading its modules and logs failures by plugin or module name without skipping later hosts.
+As of v7.2.0, `disconnect` waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload), then releases registrations and destroys managed beans. A cleanup failure does not skip subsequent cleanup.
+
+During framework shutdown, UltiTools still attempts external disconnections before unloading its modules. As of v7.2.0, it logs each teardown failure by plugin or module name and continues, so a failed disconnect no longer prevents module unload.
 
 ## Component scanning
 

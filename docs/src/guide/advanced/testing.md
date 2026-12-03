@@ -420,7 +420,7 @@ Keep the module's scan packages: the kit uses them to discover both components a
 - Bootstrap content (modules): MockBukkit has no Paper bootstrap context to install content such as enchantments. Declaring content aborts the entire [module test class](#in-process-module-tests) before any test runs; a hook that declares none can run. Test the content on Paper with the packaged module.
 - Unimplemented operations (both): a Bukkit or Paper call that MockBukkit does not implement aborts the test by default if the exception reaches Jupiter. See [skipped tests](#skipped-tests-and-diagnostics) for exceptions caught by commands and how to turn skips into failures. Use a supported operation or check the original behavior on Paper.
 
-A passing in-process test does not verify the packaged JAR's contents or Paper's class loading. Use `@UltiToolsServerTest` to check that the packaged component actually registers, and list other module JARs that may share its base package in `alsoInstall`, as in [headless Paper tests](#headless-paper-tests). See [component scanning](./ioc-container#automatic-scanning) for the rules by framework version.
+A passing in-process test does not verify the packaged JAR's contents or Paper's class loading. Use `@UltiToolsServerTest` to check that the packaged component actually registers, as in [headless Paper tests](#headless-paper-tests). See [component scanning](./ioc-container#automatic-scanning) for the rules by framework version.
 
 ## Headless Paper tests
 
