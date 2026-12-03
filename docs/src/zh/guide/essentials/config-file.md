@@ -1,10 +1,12 @@
 # 配置文件
 
-本页以 UltiTools-API 7.0 为准。使用 6.x 时，请参阅[归档的 v6.5.0 配置指南](/zh/v6.5.0/guide/essentials/config-file.html)；升级时请参阅[从 6.x 升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
+本页介绍 UltiTools-API 7.x 的配置。使用 6.x 时，请参阅[归档的 v6.5.0 配置指南](/zh/v6.5.0/guide/essentials/config-file.html)；升级时请参阅[从 6.x 升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
 
 ## 创建 YAML 配置文件
 
 在 Java 配置类里声明键、默认值和注释。框架读取 `plugins/UltiTools/pluginConfig/<模块名>/` 下的配置，目录名来自模块根 `plugin.yml` 的 `name`。例如，`@ConfigEntity("config/config.yml")` 配合接收路径的构造器，会使用 `plugins/UltiTools/pluginConfig/<模块名>/config/config.yml`。首次初始化时，如果文件不存在，框架按声明的默认值和注释生成文件；已有文件则只在能安全写入时补缺项。这里不需要在 JAR 中放一份同名 YAML。如果 JAR 的 `config/` 下确实带了一份（例如 `src/main/resources/config/config.yml`），只要模块配置目录里还没有这个文件，框架会在初始化配置实体之前把它复制过去；配置实体随后以这份自带文件为起点，只补入其中缺少的设置，而不是按 Java 里的默认值和注释生成文件。
+
+自 v7.2.0 起，[外部插件](/zh/guide/advanced/external-plugin-api#typed-configuration)也能使用相同的实体注解。外部插件的路径相对于 `plugins/<插件名>/`，UltiTools 不为它们复制随包 YAML。上文的模块路径和资源复制规则不适用于外部插件。
 
 ## 操作配置文件
 
@@ -165,7 +167,7 @@ boolean something = someConfig.getSomething();
 
 ### 自动注册
 
-在模块主类启用 `@UltiToolsModule`，并将带 `@ConfigEntity` 的类放在扫描包中。`config` 默认是 `true`；直接使用 `@EnableAutoRegister` 时也是如此。参阅[自动注册](/zh/guide/advanced/auto-register)。
+在模块主类启用 `@UltiToolsModule`，并将带 `@ConfigEntity` 的类放在扫描包中。`config` 默认是 `true`；直接使用 `@EnableAutoRegister` 时也是如此。自 v7.2.0 起，框架只从模块自己的 JAR 或编译输出目录自动发现配置实体和转换器。参阅[自动注册](/zh/guide/advanced/auto-register)。
 
 ### 手动注册
 
@@ -376,7 +378,7 @@ UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 
 模块重载不是跨文件事务。首个失败文件会停止该模块剩余的重载步骤：此前成功的文件保留新值，失败的文件保留旧运行值。此时不会重读模块消息覆盖、执行最后的令牌注释刷新或调用 `onReload()`。完整重载仍会处理其他模块。
 
-自 v7.0.0 起，完整 `/ul reload` 先重读框架配置、后备语言和框架消息覆盖，再重载各模块。`/ul reload <模块名>` 不重读这些全局设置。成功重载模块配置后，框架应用配置绑定，重读该模块消息覆盖，按当前后备语言刷新框架拥有的令牌注释，再调用 `onReload()`。改 JAR 仍须重启；重载不重新注册命令。参阅[消息重载](/zh/guide/essentials/messages#reloading)。
+自 v7.0.0 起，完整 `/ul reload` 先重读框架配置、后备语言和框架消息覆盖，再重载各模块。自 v7.2.0 起，随后还会[重载已连接的外部插件](/zh/guide/advanced/external-plugin-api#typed-configuration)。`/ul reload <名称>` 不重读这些全局设置。成功重载模块配置后，框架应用配置绑定，重读该模块消息覆盖，按当前后备语言刷新框架拥有的令牌注释，再调用 `onReload()`。改 JAR 仍须重启；重载不重新注册命令。参阅[消息重载](/zh/guide/essentials/messages#reloading)。
 
 新版本副本替换旧副本时不保存旧副本的任何配置。新副本按文件现状读取；激活后警告一次，列出旧副本被丢弃的文件和键。卸载释放注册表所有者，不写入任何内容。
 

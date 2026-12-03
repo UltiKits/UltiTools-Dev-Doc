@@ -247,6 +247,12 @@ Move the text into the module's language file. Pass player or operator input as 
 
 In 6.x a negative `datasource.flushRate` made the JSON store flush once in the background shortly after start-up; later changes reached the table files only at a normal server stop. As of v7.0.0 a negative value starts no periodic flush, so that one background flush no longer happens, and UltiTools logs one warning at start-up. A normal server stop still attempts a final checkpoint, as it did in 6.x. To restore periodic flushes, set a positive number of seconds and restart the server. See [Operating JSON Storage](../essentials/data-storage#operating-json-storage).
 
+## Module configuration discovery {#module-config-discovery}
+
+As of v7.2.0, automatic discovery of `@ConfigEntity` and `@ConfigConverterFor` is limited to the module's own JAR or compiled class directory, even when modules share scan packages and a class loader. If your module relied on discovery from another JAR, package the configuration and converter classes in its own JAR under a scanned package. Existing YAML files are not deleted or migrated. `PackageScanUtils` is deprecated without a public replacement; leave discovery to the framework when configuration auto-registration is enabled.
+
+Modules using the legacy connector constructor with configuration auto-registration now discover their own config entities and write their files to the connector's resource folder. Check the newly registered files before upgrading: a validation failure prevents the module from loading.
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with both 7.0 build dependencies. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).
