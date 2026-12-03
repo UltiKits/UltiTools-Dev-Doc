@@ -65,7 +65,9 @@ On registration failure, UltiTools rolls back its registrations, including parti
 
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
 
-As of v7.2.0, `disconnect` waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload), then releases registrations and destroys managed beans. A cleanup failure does not skip subsequent cleanup.
+As of v7.2.0, call `disconnect` on the server thread so that UI sessions can close. On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. A cleanup failure does not skip subsequent cleanup. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
+
+As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `ExternalPluginAdapter` for every attempt. Reusing an adapter throws `IllegalStateException`, even if the previous registration failed. `UltiToolsAPI.connect` already creates a fresh adapter when connecting, so callers of that API need no change.
 
 During framework shutdown, UltiTools still attempts external disconnections before unloading its modules. As of v7.2.0, it logs each teardown failure by plugin or module name and continues, so a failed disconnect no longer prevents module unload.
 
@@ -84,7 +86,7 @@ When sharing a compiled output directory, use disjoint packages. For example, a 
 | `@Service` | Creates a managed bean with constructor or `@Autowired` field injection. As of v7.1.0, requesting `Plugin` or any class from the runtime class through `PluginBase` gives you the plugin itself. See [Plugin injection types](#plugin-injection). |
 | `@CmdExecutor` | An annotated `BaseCommandExecutor` bean is compiled into a Brigadier tree unless `manualRegister = true`. The framework also discovers managed `BrigadierCommand` beans. |
 | `@EventListener` | A bean implementing Bukkit `Listener` is registered unless `manualRegister = true`. Use Bukkit `@EventHandler` on its methods. |
-| `@Scheduled` | Scheduled methods on managed beans use the framework scheduler and are cancelled on disconnect. Use literal `delay` and `period`; an asynchronous literal period is measured in wall-clock time at 50 ms per configured tick. |
+| `@Scheduled` | As of v7.2.0, scheduled methods on managed beans use the same scheduler as work submitted through the connection's injected `Scheduler`. Disconnect cancels pending and repeating work from both sources. Use literal `delay` and `period`; an asynchronous literal period is measured in wall-clock time at 50 ms per configured tick. |
 | `@PlayerCache` | Registers per-player cache fields for quit handling, including any configured save hook; the fields stop being tracked on disconnect. |
 | `@ModuleEventHandler` | A public method on a managed bean with one `ModuleEvent` parameter (or a subtype) subscribes to the shared EventBus. Publish with `UltiToolsAPI.getEventBus().publish(event)`. |
 
@@ -102,9 +104,13 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `JavaPlugin`, the plugin's main class, its runtime class | The same plugin instance. Code already injecting `JavaPlugin` or the main class needs no change. |
 | An author-defined base class between the main class and `JavaPlugin` | The same plugin instance. In v7.0.0 an unbound intermediate class could not be injected. |
 | `CommandExecutor`, `TabExecutor`, `TabCompleter` | As of v7.2.0, resolved only from assignable components in the plugin's own container. If none match, an optional dependency stays absent and a required dependency fails. In v7.1.0, these types could fall back to UltiTools. |
-| `LifecycleEventOwner`, `Namespaced` | These interfaces are not bound to the connected plugin. With no matching local component, the lookup can still return UltiTools through the parent container. |
+| `LifecycleEventOwner`, `Namespaced` | As of v7.2.0, an assignable local component wins; otherwise, injection gives you the connected plugin. In v7.1.0, the fallback could return UltiTools. |
+| `UltiTools` (concrete class) | As of v7.2.0, the framework plugin is no longer a by-type fallback. Without a matching local component, an optional dependency stays absent and a required dependency fails the connection. |
+| `Scheduler`, `UiService` | As of v7.2.0, each connection receives its own [scheduler](./scheduled-tasks#scheduler-api) and [UI service](./ui-service). |
 
-The fallback in the last row remains a [known limitation (#1129)](https://github.com/UltiKits/UltiTools-Reborn/issues/1129). Declare a component implementing the required command callback interface to inject your own handler. To obtain the connected plugin, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so use the plugin rather than implementing it in a component. To obtain UltiTools explicitly, use `Bukkit.getPluginManager().getPlugin("UltiTools")`. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
+As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. Replace `@Autowired UltiTools` used to obtain the framework plugin with `Bukkit.getPluginManager().getPlugin("UltiTools")`.
+
+Declare a component implementing the required command callback interface to inject your own handler. To obtain the connected plugin, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so use the plugin rather than implementing it in a component. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
 
 ### Migration from v7.0.0
 
@@ -181,7 +187,11 @@ A namespace conflict is refused before component scanning and does not create th
 
 `[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 
+Catalogue preparation can also fail with a runtime exception, such as `InvalidPathException` for an invalid path or `SecurityException` when signature verification fails while reading a signed JAR. These errors do not necessarily have a catalogue-specific `ULTI-` code. Check the cause of the `connect` exception, and inspect the packaged JAR and its path.
+
 Call `UltiToolsAPI.reloadMessages(this)` from your own reload command to reread the bundled files and overrides. It can run on any thread, but performs synchronous file I/O under the text engine lock. Call it after `connect` returns successfully, not during bean initialization. Before connection, during registration or after disconnect, it throws `IllegalStateException` with `Plugin <name> is not connected to UltiTools`. A connected plugin without a bundled catalogue gets a no-op. Malformed override files warn in the console and are ignored; bundled text remains the fallback. `/ul reload` does not refresh external catalogues.
+
+Do not retain a plugin-owned `Messages` view across disconnection. See [External plugin messages](/guide/essentials/messages#external-plugin-messages) for the lifetime of that view.
 
 ## Module-only features
 

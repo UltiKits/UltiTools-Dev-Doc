@@ -190,6 +190,8 @@ As of v7.0.0, a `JavaPlugin` connected through `UltiToolsAPI.connect(this)` gets
 
 Put overrides in `plugins/<plugin name>/messages/<locale>.yml`, not in `messages/reference/`. `/ul reload` does not read these overrides; use your plugin's reload command to call `UltiToolsAPI.reloadMessages(this)` after connection. See [External Plugin API](/guide/advanced/external-plugin-api#external-plugin-messages) for locale filenames, source language, and reload restrictions.
 
+Disconnect withdraws the published catalogue. A retained `Messages` view still looks up the current catalogue for the namespace: it does not keep the old text, and can render a later catalogue published under that namespace. Discard the view on disconnect and use the newly injected `Messages` after reconnecting. A module using the [legacy connector constructor](../advanced/auto-register) does not publish a catalogue and can load after an external plugin with the same namespace; it does not replace the external catalogue.
+
 ## Module annotation text {#module-annotation-text}
 
 ::: info Annotation text as of v7.0.0

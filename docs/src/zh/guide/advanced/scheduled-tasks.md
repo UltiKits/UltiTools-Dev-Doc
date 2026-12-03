@@ -139,7 +139,7 @@ public class BoundScheduleService {
 
 ## 调度器 API {#调度器-api}
 
-每个模块实例拥有一个 `Scheduler`，可注入到模块的 Bean 中：
+每个模块实例拥有一个 `Scheduler`。自 v7.2.0 起，每次外部插件连接也拥有自己的 `Scheduler`。可将它注入受管 Bean：
 
 ```java
 @Service
@@ -207,6 +207,8 @@ tick 上下文把延迟和周期向上取整为整数 tick（`Ticks.ceil`），�
 
 卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前停用其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已停用的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会停用该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
 
+自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
+
 ### 框架调度的工作 {#框架调度的工作}
 
 自 v7.0.0 起，框架把自己的后台与主线程工作提交到一个框架自有的 `Scheduler`，其所属者名称为 `UltiTools`，上下文和规则与模块的调度器相同（[#963](https://github.com/UltiKits/UltiTools-Reborn/pull/963)）。模块代码无需改动，可以观察到的差异如下：
@@ -231,7 +233,7 @@ tick 上下文把延迟和周期向上取整为整数 tick（`Ticks.ceil`），�
 
 ## 自动生命周期管理
 
-`registerSelf()` 成功后，UltiTools 调度符合条件的 Bean 方法。模块卸载或停服时，所属调度器取消排队与重复任务，已经运行的方法可以完成。若被注解的方法抛出异常，框架会记录指明方法的 WARNING；重复任务仍会在之后触发。该警告来自注解处理逻辑，不适用上文直接使用 `Scheduler` 时的任务失败约定。
+对于模块，`registerSelf()` 成功后，UltiTools 调度符合条件的 Bean 方法。对于外部插件，UltiTools 在 `connect` 期间调度这些方法。模块卸载或外部插件断开时，所属调度器取消排队与重复任务，已经运行的方法可以完成。若被注解的方法抛出异常，框架会记录指明方法的 WARNING；重复任务仍会在之后触发。该警告来自注解处理逻辑，不适用上文直接使用 `Scheduler` 时的任务失败约定。
 
 ## 使用要求
 
