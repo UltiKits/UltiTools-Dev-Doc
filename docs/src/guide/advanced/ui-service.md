@@ -205,13 +205,15 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
-The framework closes nothing else for you. When another inventory opens and interrupts a dialog, the new inventory stays open.
+As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs.
+
+When another inventory opens and interrupts a dialog, the new inventory stays open.
 
 ### Interrupted dialogs {#interrupted-dialogs}
 
 A shown dialog ends with `Closed(INTERRUPTED)` when its player dies, changes worlds, or another inventory opens for the player. A cancelled death event or inventory-open event does not interrupt it. The result is delivered like every other result, in a task of the viewer's entity context.
 
-Paper sends no signal for other ways a dialog can be displaced, for example another plugin showing its own dialog. The framework cannot tell, so such a session stays open until its timeout. Give a dialog that can sit on screen for a long time a suitable explicit timeout with `ShowOptions` instead of relying on the 10-minute default.
+Paper sends no signal for other ways a dialog can be displaced, for example another plugin showing its own dialog. The framework cannot tell, so such a session stays open until its timeout. The timeout dismisses whichever dialog is then visible, including the other plugin's dialog. Give a dialog that can sit on screen for a long time a suitable explicit timeout with `ShowOptions` instead of relying on the 10-minute default.
 
 ### The close reason does not change storage {#close-reason-and-storage}
 
@@ -246,6 +248,8 @@ ui.show(player, form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build
 ```
 
 `timeout(Duration)` accepts a positive duration of at most 12 hours. `noTimeout()` is honoured only for a grid; other intents keep their default.
+
+Dialog button callbacks expire after 12 hours of wall-clock time. Session timeouts count server ticks, so under sustained lag the callbacks can expire while the session is still open.
 
 ## Threads
 
@@ -306,6 +310,8 @@ A `GridClick` carries `viewer()`, `slot()`, `kind()` (a `ClickKind`) and `sessio
 
 A double click runs the action once: the chest backend ignores the double-click event on an icon and drops a second left click on the same icon within 250 ms.
 
+This throttle cannot be disabled and a repaint does not reset it. As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops.
+
 Icons are rendered for each viewer through the [item renderer](/guide/essentials/items#rendering), so names and lore appear in the viewer's language; the title is rendered for the viewer as well.
 
 ### Redrawing
@@ -345,6 +351,8 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 ```
 
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
+
+As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too. Transfer policies and refusal callbacks must not alter the viewer's inventory or cursor during a gesture: the engine may overwrite those changes when it publishes its own copies.
 
 ## Unload and server stop
 

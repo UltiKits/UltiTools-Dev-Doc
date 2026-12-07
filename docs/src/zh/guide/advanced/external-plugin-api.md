@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.2.0</version>
+    <version>7.3.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -65,9 +65,13 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突与 v7.0.0 相同，仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
 
-自 v7.2.0 起，请在服务器主线程调用 `disconnect`。在其他线程调用无法清理界面会话，也无法释放已登记的配置实体。
+请在服务器主线程调用 `disconnect`。自 v7.3.0 起，从其他线程调用会先抛出 `IllegalStateException`，不释放任何资源，即使插件已断开。插件仍启用时，异步任务可用 `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))` 请求断开。不要在断开流程需要等待退出的异步框架命令里同步等待断开。
 
 显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再停用其 `Scheduler` 调度器、撤销登记，并运行受管 Bean 的 `@PreDestroy`。向已停用的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
+
+自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。命令、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接登记前完成。断开不删除数据目录。
+
+以代码订阅 EventBus 事件时，请传入插件名。断开会释放归该连接所有的处理器，以及仅按该插件名登记的处理器，包括在 `connect` 前或拆除期间登记的订阅。新连接的处理器不受影响。在框架登记作用域之外不传名称的订阅仍需自行调用 `unsubscribe()`。若已有同名模块加载，按名订阅会优先归到该模块，请自行取消这类订阅。通过扫描登记的 `@ModuleEventHandler` 方法已关联到其连接。
 
 自 v7.2.0 起，直接调用 `PluginManager.registerExternal` 时，每次登记都须使用新的 `ExternalPluginAdapter`。复用会抛出 `IllegalStateException`，即使上次登记失败也一样。`UltiToolsAPI.connect` 建立连接时已创建新的适配器，使用此 API 无须修改。
 
@@ -199,7 +203,9 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.2.0 起，已连接的外部插件可以将 `@Scheduled` 的周期或初始延迟，以及 `@CmdCD` 的冷却时间，绑定到插件自己登记的配置实体。定时任务用 `config` 指定实体，并设置 `periodKey`、`delayKey` 或两者；冷却用 `config` 和 `key`。注解规则和值的范围见[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)和[命令冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。
 
-`connect` 按与模块相同的规则校验绑定声明和取值范围。最低 `api-version` 检查只适用于模块。绑定声明无效时报告 `ULTI-5000`，绑定值超出范围时报告 `ULTI-5004`；两种情况都会拒绝连接并回滚该连接的登记。框架不会改写被拒绝的值。和模块一样，配置初始化可能已在绑定校验前补写缺失的默认值或刷新框架注释，这些写入不会撤销。修正声明或取值后重新连接。
+`connect` 按与模块相同的规则校验绑定声明和取值范围。最低 `api-version` 检查只适用于模块。绑定声明无效时报告 `ULTI-5000`，绑定值超出范围时报告 `ULTI-5004`；两种情况都会拒绝连接并回滚该连接的登记。自 v7.3.0 起，框架在校验绑定之后才补写缺失的默认值或刷新注释。绑定校验拒绝时，既有配置文件的字节不变，缺失文件也不会创建。修正声明或取值后重新连接。
+
+如果托管组件在 `connect` 执行期间对该插件自身的类型化配置调用 `save()`（例如在 `@PostConstruct` 中调用），变更会并入启动批次，绑定校验通过后才落盘。`connect` 成功返回后，`save()` 仍与以前一样立即写入。
 
 `/ul reload`、`/ul reload <名称>` 和 `UltiToolsAPI.reload(this)` 都会应用有效的改动。任务重新调度时保持原有的触发相位：UltiTools 先取消旧触发器，再通过插件的调度器安排新触发器。新的冷却值只用于后续调用，不会重置已开始的冷却。绑定更新被拒绝时保留原有的时间设置，并报告为部分重载。断开时，框架会停用该连接的调度器，并取消其中绑定到配置的任务。
 
@@ -237,13 +243,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.2.0 依赖。7.2 测试包不能与 7.1.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.3.0 依赖。7.3 测试包不能与 7.2.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.2.0</version>
+    <version>7.3.0</version>
     <scope>test</scope>
 </dependency>
 ```

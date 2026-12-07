@@ -41,6 +41,12 @@
 
 `/ulticloud reconnect` 的冷却时间为 10 秒，因连接状态被拒绝的调用也计入。`正在重新连接 UltiCloud。` 表示已安排一次尝试，不代表已经连上。已连接、正在连接、需要升级、未绑定或服务器 ID 不一致时，会分别给出对应的回复。在 `language: auto` 下，非玩家发送者的命令反馈使用 `fallback-language`；见[消息与语言](/zh/guide/essentials/messages)。
 
+### 服务器运行期间凭据发生变化
+
+自 v7.3.0 起，如果 UltiCloud 拒绝当前连接所用的凭据，而 `credentials.json` 已保存另一份凭据，控制台会提示重启。框架会保留已保存的凭据，`/ulticloud reconnect` 不会从磁盘重新读取它。重启服务器即可使用它，无需运行 `/ulticloud logout` 将它吊销。
+
+如果此服务器的连接连续三次被另一连接替换，UltiTools 会停止重试，但仍保留凭据，服务器依然处于绑定状态。确保只有一台服务器使用该凭据，然后重启服务器。服务器已绑定时，`/ulticloud login` 不能替换凭据。
+
 ## 面板能力与模块 API
 
 `plugins/UltiTools/config.yml` 中 `ultipanel.capabilities` 的默认值见[面板集成](/zh/guide/advanced/panel-integration#能力开关)。`/ul reload` 可以重新协商声明的能力，但不会应用待生效的模块变更，也不会重载模块 JAR。

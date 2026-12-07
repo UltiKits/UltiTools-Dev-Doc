@@ -70,6 +70,17 @@ The injected instance is bound to the module's namespace. The namespace is the m
 - `render(text, viewer)` and `render(text, locale)` return the `Component` without sending it. Both have a `(key, viewer or locale, args...)` shorthand.
 - `isDefined(key, locale)` reports whether the exact locale or its language defines the key, without fallback.
 
+As of v7.3.0, modules and external plugins connected through `UltiToolsAPI.connect(this)` can use these methods on their injected `Messages`:
+
+| Method | Result |
+| --- | --- |
+| `text(path, args...)` | Builds deferred `Text`, equivalent to `Text.of(key(path), args...)`. Use it when you need to keep or reuse the text before rendering or sending it |
+| `sendPath(audience, path, args...)` | Sends chat text for a path, equivalent to `send(audience, text(path, args...))` |
+| `sendActionBar(audience, key, args...)` | Sends action-bar text for a `MessageKey`, equivalent to `sendActionBar(audience, Text.of(key, args...))` |
+| `sendActionBarPath(audience, path, args...)` | Sends action-bar text for a path, equivalent to `sendActionBar(audience, text(path, args...))` |
+
+The `path` forms use the namespace of the `Messages` view, just like `key(path)`; pass `home.set.success`, not `namespace:home.set.success`. The send helpers use the same per-recipient language selection as `send` and `sendActionBar` with a `Text`.
+
 `Messages` is thread-safe and can be called from any thread. A missing catalogue or key never throws.
 
 ### Per-recipient delivery
@@ -97,6 +108,10 @@ A translation refers to arguments by name, for example `"Welcome, <player>!"`. P
 | `Arg.time(name, value)` | `Instant`, `ZonedDateTime`, `OffsetDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime` | `<t>` the locale's medium style; `<t:'d MMMM yyyy'>` a `DateTimeFormatter` pattern |
 | `Arg.text(name, text)` | `Text` | none; rendered in the enclosing message's locale |
 | `Arg.component(name, component)` | `ComponentLike` | none; shorthand for `Arg.text(name, Text.literal(component))` |
+
+As of v7.3.0, `Arg.of(name, value)` chooses `Arg.text`, `Arg.component`, `Arg.number` or `Arg.time` based on whether the value is a `Text`, `ComponentLike`, `Number` or `TemporalAccessor`, respectively. It rejects `null`. Other values become literal string arguments through `String.valueOf(value)`, which calls `toString()`; MiniMessage does not parse the result.
+
+Use immutable values. For example, pass an `Integer` instead of an `AtomicInteger`, whose later changes would change the rendered number. `Date` and `Calendar` become strings; convert them to an `Instant` for locale-aware formatting. A `MessageKey` likewise renders as the literal `namespace:path`; wrap it in `Text.of(key)` to render the translation instead.
 
 A choice pattern selects text by the number, for example `<n:choice:'0#no items|1#one item|1<<n> items'>`; the selected text is parsed as MiniMessage with the same arguments, so `<n>` inside it prints the formatted number.
 
@@ -169,7 +184,9 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 
 ## Reloading
 
-As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` re-reads only the selected module's or external plugin's message overrides, not the framework's.
+As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` reloads the selected module's or external plugin's messages without reloading the framework's messages.
+
+Reloading a module's messages reads both the overrides and its bundled catalogue from the module JAR on disk. If you replace or remove the running module's JAR, the reload can read another version's messages or find no bundled messages, even though it does not reload the module's classes. Stop the server before replacing or removing a module JAR.
 
 | Change | Takes effect on |
 | --- | --- |

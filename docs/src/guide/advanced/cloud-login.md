@@ -41,6 +41,12 @@ A linked server is not necessarily connected. Both bundled language catalogues p
 
 `/ulticloud reconnect` has a 10-second cooldown, including invocations refused by the connection state. `Reconnecting to UltiCloud now.` means an attempt was queued, not that the server is connected. An active connection or attempt, a required upgrade, an unlinked server or a server-ID mismatch each gets a separate reply. With `language: auto`, command feedback for non-player senders uses `fallback-language`; see [Messages and Languages](/guide/essentials/messages).
 
+### Credentials changed while the server is running
+
+As of v7.3.0, if UltiCloud rejects the credential used by the connection but a different credential is already saved in `credentials.json`, the console tells you to restart. The framework keeps the saved credential; `/ulticloud reconnect` does not reload it from disk. Restart the server to use it without revoking it via `/ulticloud logout`.
+
+If another connection displaces this server three times in a row, UltiTools stops retrying but keeps the credential and the server remains linked. Make sure only one server uses the credential, then restart the server; `/ulticloud login` does not replace a credential while the server is linked.
+
 ## Panel capabilities and module APIs
 
 See [Panel Integration](/guide/advanced/panel-integration#capabilities) for the defaults under `ultipanel.capabilities` in `plugins/UltiTools/config.yml`. `/ul reload` can renegotiate the offered capabilities but does not apply pending module changes or reload module JARs.

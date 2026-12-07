@@ -146,7 +146,9 @@ Class and mapping permissions are both required when set; `requireOp = true` at 
 
 Root requirements hide inaccessible commands, and mapping requirements hide exclusive paths; shared prefixes remain visible. The framework filters usage lines and parameter-provider calls without running stateful validators for completion. If a real suggesting argument shares a parent with a hidden literal, the server dispatcher may still merge that sibling literal into a completion response. Avoid that layout if the name must stay secret. Seeing a name does not grant execution access.
 
-On a usable root, manually typing an unavailable subcommand normally follows the same reply path as an unknown one, including when Brigadier rejects an exact-case hidden literal before invoking a callback. One exception for name secrecy is a root-level catch-all beside a gated literal: typing the hidden name gets unknown-command and gated help, with neither mapping run; other words still reach the catch-all. If the root itself is inaccessible, do not expect the framework's permission or sender-type reply. A live permission change does not refresh the client tree automatically; reconnect or run `/minecraft:reload`. Execution checks access live.
+Through v7.2, typing an unavailable subcommand under a usable root followed the same reply path as an unknown one. As of v7.3.0, if the full input matches a branch blocked only by its `@CmdMapping` permission, the reply names the missing permission. The branch does not execute, nor does the input fall through to a competing catch-all argument. Unmatched input keeps the normal unknown-command or usage reply. If the root itself is inaccessible, do not expect the framework's permission or sender-type reply.
+
+A live permission change does not refresh the client tree automatically; reconnect or run `/minecraft:reload`. Execution checks access live.
 
 ### Framework replies
 

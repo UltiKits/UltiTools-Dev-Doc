@@ -70,6 +70,17 @@ public class HomeNotices {
 - `render(text, viewer)` 与 `render(text, locale)` 返回 `Component` 而不发送。两者都有 `(key, viewer 或 locale, args...)` 的简写形式。
 - `isDefined(key, locale)` 报告该语言（精确匹配或只看语言部分）是否定义了这个键，不经过后备。
 
+自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在注入的 `Messages` 上使用下列方法：
+
+| 方法 | 结果 |
+| --- | --- |
+| `text(path, args...)` | 构造延迟渲染的 `Text`，等同于 `Text.of(key(path), args...)`。可在渲染或发送前保存或复用该文本 |
+| `sendPath(audience, path, args...)` | 按路径发送聊天文本，等同于 `send(audience, text(path, args...))` |
+| `sendActionBar(audience, key, args...)` | 按 `MessageKey` 发送动作栏文本，等同于 `sendActionBar(audience, Text.of(key, args...))` |
+| `sendActionBarPath(audience, path, args...)` | 按路径发送动作栏文本，等同于 `sendActionBar(audience, text(path, args...))` |
+
+接受 `path` 的方法与 `key(path)` 一样使用当前 `Messages` 视图的命名空间；传入 `home.set.success`，不要传入 `namespace:home.set.success`。这些发送方法与直接传入 `Text` 的 `send` 和 `sendActionBar` 一样，按各接收者的语言渲染。
+
 `Messages` 是线程安全的，可以在任何线程调用。缺少语言文件或键时不会抛出异常。
 
 ### 按接收者投递
@@ -97,6 +108,10 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 | `Arg.time(name, value)` | `Instant`、`ZonedDateTime`、`OffsetDateTime`、`LocalDateTime`、`LocalDate`、`LocalTime` | `<t>` 该语言的中等样式；`<t:'d MMMM yyyy'>` `DateTimeFormatter` 模式 |
 | `Arg.text(name, text)` | `Text` | 无，按外层消息的语言渲染 |
 | `Arg.component(name, component)` | `ComponentLike` | 无，是 `Arg.text(name, Text.literal(component))` 的简写 |
+
+自 v7.3.0 起，`Arg.of(name, value)` 根据值的类型选择工厂方法：`Text` 对应 `Arg.text`，`ComponentLike` 对应 `Arg.component`，`Number` 对应 `Arg.number`，`TemporalAccessor` 对应 `Arg.time`。它不接受 `null`。其他值通过 `String.valueOf(value)` 调用 `toString()`，作为普通字符串参数显示，MiniMessage 不解析这个结果。
+
+请传入不可变值。例如，使用 `Integer` 而不是 `AtomicInteger`，后者的值发生变化时，渲染的数字也会变。`Date` 和 `Calendar` 会转为字符串；如果需要按语言格式化，先转换为 `Instant`。`MessageKey` 同样按 `namespace:path` 原样显示；如果要渲染对应的译文，使用 `Text.of(key)` 封装消息键。
 
 选择模式按数字选取文本，例如 `<n:choice:'0#no items|1#one item|1<<n> items'>`；选中的文本会带着同样的参数按 MiniMessage 解析，因此其中的 `<n>` 输出格式化后的数字。
 
@@ -169,7 +184,9 @@ fallback-language: "auto"
 
 ## 重载 {#reloading}
 
-自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 只重读目标模块或外部插件的消息覆盖文件，不重读框架的覆盖文件。
+自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 重载指定模块或外部插件的消息，不重载框架的消息。
+
+重载模块消息时，框架既会读覆盖文件，也会从磁盘上的模块 JAR 读取随包消息目录。如果运行中的模块 JAR 被替换或删除，重载可能读到另一版本的消息，或读不到随包消息，但不会重载模块的类。请先停服，再替换或删除模块 JAR。
 
 | 改动 | 生效时机 |
 | --- | --- |

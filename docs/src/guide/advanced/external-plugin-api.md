@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.2.0</version>
+    <version>7.3.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -65,9 +65,13 @@ On registration failure, UltiTools rolls back its registrations, including parti
 
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
 
-As of v7.2.0, call `disconnect` on the server thread. Off-thread calls cannot tear down UI sessions or release registered configuration entities.
+Call `disconnect` on the server thread. As of v7.3.0, a call from another thread throws `IllegalStateException` before releasing anything, even if the plugin is already disconnected. If an async task needs to request a disconnect while the plugin is enabled, use `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))`. Do not wait for it from an async framework command that the disconnect must drain.
 
 On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
+
+As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Commands, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
+
+For a programmatic EventBus subscription, supply your plugin's name. Disconnect removes both handlers owned by that connection and handlers filed only under its plugin name, including subscriptions made before `connect` or during teardown. A replacement connection's handlers are not affected. An unnamed subscription outside a registration scope still needs manual `unsubscribe()`. If a loaded module already uses the name, name-based registration resolves to the module first; unsubscribe explicitly from those handlers. Scanned `@ModuleEventHandler` methods already belong to their connection.
 
 As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `ExternalPluginAdapter` for every attempt. Reusing an adapter throws `IllegalStateException`, even if the previous registration failed. `UltiToolsAPI.connect` already creates a fresh adapter when connecting, so callers of that API need no change.
 
@@ -199,7 +203,9 @@ Use one writer per file: either Bukkit or a configuration entity. When the entit
 
 As of v7.2.0, a connected external plugin can bind an `@Scheduled` period or initial delay and an `@CmdCD` cooldown to values in its own registered configuration entities. For tasks, use `config` with `periodKey`, `delayKey`, or both. For cooldowns, use `config` and `key`. See [Config-Bound Timing](./scheduled-tasks#config-bound-timing) and [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key) for the annotation rules and value ranges.
 
-`connect` validates bindings using the same declaration and range rules as for modules. The minimum `api-version` check applies only to modules. An invalid binding declaration reports `ULTI-5000`; an out-of-range bound value reports `ULTI-5004`. Either refuses the connection and rolls back its registrations. The rejected value is not rewritten. As with modules, configuration initialization can write missing defaults or refresh framework comments before binding validation, and those writes are not undone. Fix the declaration or value and connect again.
+`connect` validates bindings using the same declaration and range rules as for modules. The minimum `api-version` check applies only to modules. An invalid binding declaration reports `ULTI-5000`; an out-of-range bound value reports `ULTI-5004`. Either refuses the connection and rolls back its registrations. As of v7.3.0, binding validation runs before the framework writes any missing defaults or refreshes comments. A binding refusal leaves existing configuration bytes unchanged and missing files absent. Fix the declaration or value and connect again.
+
+If a managed component calls `save()` on the plugin's own typed configuration during `connect` (for example, in `@PostConstruct`), the change joins the startup batch and reaches disk only if binding validation passes. Once `connect` returns successfully, `save()` writes immediately as before.
 
 `/ul reload`, `/ul reload <name>` and `UltiToolsAPI.reload(this)` apply valid changes. A rescheduled task keeps its place in the schedule: UltiTools cancels the old trigger before scheduling its replacement on the plugin's scheduler. New cooldown values apply to future invocations without resetting cooldowns already in progress. A rejected update keeps the previous timing and is reported as a partial reload. Disconnect retires the scheduler, including its bound tasks.
 
@@ -237,13 +243,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.2.0 dependency shown above. A 7.2 kit cannot be paired with a 7.1.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.3.0 dependency shown above. A 7.3 kit cannot be paired with a 7.2.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.2.0</version>
+    <version>7.3.0</version>
     <scope>test</scope>
 </dependency>
 ```

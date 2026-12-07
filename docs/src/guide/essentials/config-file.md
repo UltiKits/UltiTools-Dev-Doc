@@ -93,7 +93,7 @@ A comment such as `{config.lock.timeout}` is resolved through the module's `mess
 
 A literal `comment` is written when its key is inserted. A comment that is exactly one token after trimming is rendered as plain text under the [annotation text rules](/guide/essentials/messages#module-annotation-text), with fallback to the module's source language. If the key cannot be resolved, the token stays and the framework warns at most once per field per configuration load. As of v7.1.0, the first line reads, for example: `[ULTI-5023] What happened: Module 'MyModule', file 'config/config.yml', key 'lock.timeout': missing comment catalogue key 'config.lock.timeout'`. Line breaks and control characters are sanitized before writing YAML comments.
 
-Startup and `/ul reload` refresh only token comments that the framework recognizes as its own. The entire comment or its trailing lines must match a shipped rendering, the current rendering, the bare token or a rendering listed in `previousComments`. Other comments stay as written. A hand-written comment that happens to match is treated as framework-owned. Saves, operator writes and panel edits do not refresh comments.
+Startup and `/ul reload` refresh only token comments that the framework recognizes as its own. As of v7.3.0, any contiguous lines in the key's comment block can match a shipped rendering, the current rendering, the bare token or a rendering listed in `previousComments`. All exact matches are refreshed, even when a blank line separates them from the key. Other lines stay as written. A hand-written comment that happens to match is treated as framework-owned. Saves, operator writes and panel edits do not refresh comments.
 
 As of v7.0.0, translations are no longer read from `lang/`. Move old comment keys to `messages/<locale>.yml`. If the shipped wording already on disk differs from the new wording, list the old text in `previousComments`:
 
@@ -150,6 +150,10 @@ Nothing is saved when the server stops. Call `save()` when your code makes a cha
 :::
 
 Nothing writes configuration at server stop, module unload or module replacement. A module change that was never saved is named in one warning (`ULTI-5025` as of v7.1.0), listing the file and the keys but never values, and is dropped; `ConfigManager#saveAll()` writes nothing and is deprecated. An edit an operator makes to the file while the server runs is never touched by a stop. A file that could not be read or parsed at its last load is named once instead. Panel edits acknowledge only touched fields, so unrelated unsaved fields stay unsaved.
+
+As of v7.3.0, the framework reads configuration and bundled module defaults before validating configuration bindings, but writes only after validation passes. If binding validation refuses a module load, existing configuration files are unchanged and missing ones are not created. This also applies in the in-process test kit; directly constructing a module outside framework loading still initializes its files immediately.
+
+A module's `save()` calls on its own configuration during loading (for example, in `@PostConstruct`) also wait for binding validation. They are discarded if validation refuses the load. After loading, `save()` still writes immediately. Defaults are published before `registerSelf()` runs, so returning `false` or throwing there does not undo files already written.
 
 Initialization, reload and ConfigManager registry operations are server-thread confined while a server runs. As of v7.1.0, off-thread calls report `ULTI-5014`. Off-thread void operations warn and do nothing; registry getters, JSON readers/writers warn and throw `IllegalStateException`. Panel update/upload/reconnect callbacks queue their complete operation on the server thread and reply after it runs. Entity monitors serialize persistence, but your own asynchronous field mutation is not protected by those monitors. Schedule module mutations/reloads on the server thread.
 
@@ -386,5 +390,7 @@ No configuration of an older module copy is saved when a newer copy replaces it.
 On a module reload failure, the shipped console messages are `Module '<module>' failed to reload: <error>` in English and `模块 '<module>' 重载失败：<error>` in Chinese. The underlying reason can still be in English.
 
 ## Known limits
+
+As of v7.3.0, if you create or edit a file after the framework's startup write check, or a later I/O error prevents the write, startup still uses the prepared configuration and does not revisit which components were registered. This applies to modules and to external plugins using `UltiToolsAPI.connect(this)`. The framework does not overwrite a newer operator file. Check the warning, resolve the write problem or confirm the settings on disk, and restart to use those settings.
 
 Neither ordinary config writes nor the opt-in crash-safe helper provides a crash-safe multi-file transaction. Do not edit the same files through uncoordinated writers at the same time. For historical YAML parser limitations on 6.x, see the archived guide linked at the top.

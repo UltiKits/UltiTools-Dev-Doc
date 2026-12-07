@@ -71,6 +71,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 �
 
 模块命令如果接受敏感参数，应注册命令名及其所有别名。重复注册无副作用，注册持续到服务器重启；框架的注册表已包含 `ulticloud`。
 
+<!-- UltiCloudDocSnippetsTest: sensitive-commands -->
 ```java
 // In registerSelf(): names and aliases, not full command lines.
 UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", "paction");
@@ -88,8 +89,11 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 
 ### 响应器注册：`PanelResponderRegistry` {#拥有一个请求-响应类型-panelresponderregistry}
 
-在 `registerSelf()` 中调用 `UltiTools.getInstance().getPanelResponderRegistry()`。将类型注册为 `<identifier>.<action>`，其中标识符是模块的 UltiCloud 标识符，不是显示名称。框架只会把请求交给目标模块拥有的响应器。模块能力以 `modules:<identifier>@<X.Y.Z>` 声明，版本后缀不用于补足版本号的分段。若握手没有接受该能力，框架会直接拒绝请求，不执行模块代码。
+在 `registerSelf()` 中调用 `UltiTools.getInstance().getPanelResponderRegistry()`。将类型注册为 `<identifier>.<action>`，其中标识符是模块的 UltiCloud 标识符。框架去掉 `identify-string` 首尾的空白并转为小写。自 v6.5.0 起，如果该值缺失或无效，框架会对 `plugin.yml` 的名称做同样的处理，并在结果有效时用作标识符。两者都有效但不同时，使用 `identify-string`。
 
+框架只会把请求交给目标模块拥有的响应器。模块能力以 `modules:<identifier>@<X.Y.Z>` 声明，版本后缀不用于补足版本号的分段。若握手没有接受该能力，框架会直接拒绝请求，不执行模块代码。
+
+<!-- UltiCloudDocSnippetsTest: module-responders -->
 ```java
 @Override
 public boolean registerSelf() {
