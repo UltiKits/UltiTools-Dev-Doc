@@ -88,7 +88,9 @@ Subscribe with `@ModuleEventHandler`. As of v7.0.0, the framework publishes thro
 
 ### Responder registration: `PanelResponderRegistry` {#owning-a-request-response-type-panelresponderregistry}
 
-Use `UltiTools.getInstance().getPanelResponderRegistry()` in `registerSelf()`. Register the type as `<identifier>.<action>` using the module's UltiCloud identifier, not its display name. The framework routes only to a responder owned by the requested module. The module capability is offered as `modules:<identifier>@<X.Y.Z>`; version suffixes do not provide version components. If that capability was not accepted at handshake, the framework refuses the request before invoking module code.
+Use `UltiTools.getInstance().getPanelResponderRegistry()` in `registerSelf()`. Register the type as `<identifier>.<action>` using the module's UltiCloud identifier. The identifier comes from `identify-string`, trimmed and lowercased. As of v6.5.0, if that is missing or invalid, the framework uses the `plugin.yml` name after the same normalization, provided it forms a valid identifier. Use `identify-string` when both values are valid and differ.
+
+The framework routes only to a responder owned by the requested module. The module capability is offered as `modules:<identifier>@<X.Y.Z>`; version suffixes do not provide version components. If that capability was not accepted at handshake, the framework refuses the request before invoking module code.
 
 ```java
 @Override
