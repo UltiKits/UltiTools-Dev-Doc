@@ -126,6 +126,8 @@ TextButton.builder()
     .build();
 ```
 
+As of v7.4.0, call `repeatable()` on the builder to [allow rapid left clicks on this button](./ui-service.md).
+
 ### 4.3 ItemDisplay
 
 Displays an item described by an `ItemSpec`. Set the name and lore on the item description, and the slot and click action on the widget.
@@ -140,6 +142,8 @@ ItemDisplay.builder(sword)
     .onClick(click -> click.viewer().sendMessage("Sword selected"))
     .build();
 ```
+
+As of v7.4.0, call `repeatable()` on the builder to [allow rapid left clicks on this icon](./ui-service.md).
 
 ### 4.4 GridView
 

@@ -116,6 +116,8 @@ TextButton.builder()
     .build();
 ```
 
+自 v7.4.0 起，在构建器上调用 `repeatable()` 可[让该按钮响应快速左键连点](./ui-service.md)。
+
 ### 4.3 ItemDisplay (物品展示)
 使用 `ItemSpec` 描述要展示的物品。在物品描述上设置名称与说明，并在组件上设置槽位与点击操作。
 
@@ -129,6 +131,8 @@ ItemDisplay.builder(sword)
     .onClick(click -> click.viewer().sendMessage("Sword selected"))
     .build();
 ```
+
+自 v7.4.0 起，在构建器上调用 `repeatable()` 可[让该图标响应快速左键连点](./ui-service.md)。
 
 ### 4.4 GridView (网格布局)
 ::: tip 任意 widget 类型都能正确定位 <Badge type="tip" text="v6.3.0+" />
