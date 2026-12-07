@@ -253,6 +253,8 @@ Or get a single entity by ID:
 UserData entity = dataOperator.getById("some-id");
 ```
 
+As of v7.3.0, `DataOperator.findById(id)` returns `Optional.ofNullable(getById(id))`: the same record when found, or `Optional.empty()` when no record matches. Lookup errors still propagate. Both modules and external plugins connected through `UltiToolsAPI.connect(this)` can use it on their own data operators.
+
 Get all entities:
 
 ```java
@@ -363,6 +365,19 @@ WhereCondition.builder().column("somecol").value(someval).build();
 ```
 
 `column` is the mapped column name and `value` is the value to compare. `comparison` defaults to `Comparison.EQUAL`. Multiple conditions are combined with AND.
+
+As of v7.3.0, modules and connected external plugins can use these factories in place of the builder. They use the same comparison and validation rules:
+
+| Factory | Comparison |
+| --- | --- |
+| `WhereCondition.eq(column, value)` | `EQUAL` |
+| `WhereCondition.gt(column, value)` | `GREATER` |
+| `WhereCondition.lt(column, value)` | `LESS` |
+| `WhereCondition.contains(column, value)` | `INCLUDE` |
+| `WhereCondition.startsWith(column, value)` | `STARTSWITH` |
+| `WhereCondition.endsWith(column, value)` | `ENDSWITH` |
+
+For `gt` and `lt` on a numeric field, pass a number of the field's type, not numeric-looking text. For example, in a default MySQL text column, `"10"` is compared as text and sorts before `"2"`. The three text factories match literally, not as `getLike` patterns.
 
 #### Comparisons
 

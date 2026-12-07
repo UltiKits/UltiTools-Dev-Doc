@@ -253,6 +253,8 @@ List<UserData> list = dataOperator.getAll(
 UserData entity = dataOperator.getById("some-id");
 ```
 
+自 v7.3.0 起，`DataOperator.findById(id)` 返回 `Optional.ofNullable(getById(id))`：查到时返回包含同一记录的 `Optional`，没有匹配记录时返回 `Optional.empty()`。查询抛出的异常仍会传播。模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在各自的数据操作器上调用此方法。
+
 获取所有实体：
 
 ```java
@@ -363,6 +365,19 @@ WhereCondition.builder().column("somecol").value(someval).build();
 ```
 
 `column` 是映射列名，`value` 是用于比较的值。`comparison` 的默认值是 `Comparison.EQUAL`；多个条件之间取逻辑与。
+
+自 v7.3.0 起，模块和已接入的外部插件可以用下列工厂方法代替 `builder()`。这些方法沿用相同的比较与参数检查规则：
+
+| 工厂方法 | 比较方式 |
+| --- | --- |
+| `WhereCondition.eq(column, value)` | `EQUAL` |
+| `WhereCondition.gt(column, value)` | `GREATER` |
+| `WhereCondition.lt(column, value)` | `LESS` |
+| `WhereCondition.contains(column, value)` | `INCLUDE` |
+| `WhereCondition.startsWith(column, value)` | `STARTSWITH` |
+| `WhereCondition.endsWith(column, value)` | `ENDSWITH` |
+
+对数值字段使用 `gt` 和 `lt` 时，请传入该字段类型的数字，不要传入数字形式的字符串。例如，在 MySQL 的默认文本列中，`"10"` 按文本比较，排在 `"2"` 前面。三个文本工厂方法按字面匹配，不使用 `getLike` 的匹配模式。
 
 #### 比较方式
 

@@ -177,7 +177,19 @@ A `TaskContext` offers these methods, which also make it a `java.util.concurrent
 | `supply(Supplier<? extends T>)` | Runs once and completes the returned `CompletableFuture` with the result or the exception |
 | `isCurrentThread()` | Whether the calling thread owns this context. The async context always answers `false` |
 
-Tick contexts round delays and periods up to whole ticks (`Ticks.ceil`), at a nominal 50 ms per tick, so they stretch when the server lags. A period must be at least one tick on a tick context and positive on the async context. `Ticks.of(long)` converts a tick count to a `Duration`.
+Tick contexts round durations up to whole ticks with `Ticks.ceil(Duration)`; for example, 51 ms rounds up to two ticks. One tick is nominally 50 ms, so a tick-based delay can take longer when the server lags. A period must be at least one tick on a tick context and positive on the async context. `Ticks.of(long)` converts a tick count to a `Duration` at 50 ms per tick.
+
+As of v7.3.0, both modules and external plugins connected through `UltiToolsAPI.connect(this)` can use these `TaskContext` overloads:
+
+| Method | Equivalent call |
+|--------|-----------------|
+| `runLater(long ticks, Runnable task)` | `runLater(Ticks.of(ticks), task)` |
+| `runRepeating(Duration period, Consumer<? super TaskHandle> task)` | `runRepeating(Duration.ZERO, period, task)` |
+| `runRepeating(long delayTicks, long periodTicks, Consumer<? super TaskHandle> task)` | `runRepeating(Ticks.of(delayTicks), Ticks.of(periodTicks), task)` |
+
+Tick counts must be non-negative, and a period passed as ticks must be at least one tick. A zero initial delay on a tick context starts on the next tick. On `async()`, tick counts use exactly 50 ms per tick of wall-clock time, regardless of server tick rate; this sets the delay, not a deadline for the task to start.
+
+Also as of v7.3.0, `Ticks.seconds(long)` and `Ticks.minutes(long)` return a `Duration` for a non-negative count of seconds or minutes. For example, `Ticks.seconds(5)` returns five seconds, not five ticks.
 
 A failure thrown by one execution of a repeating task is logged with the owner's name and does not stop repetition. A one-shot task that throws ends `FAILED`. Failure to submit a subsequent delivery can also end a repeating task; this is distinct from a failure in the current body.
 
@@ -197,7 +209,7 @@ As documented in v7.3.0, those body-failure rules also apply to an `Error` throw
 ### Behaviour to plan for
 
 ::: warning Fixed-rate repeating tasks
-As documented in v7.3.0, `TaskContext.runRepeating` uses a fixed rate, not a fixed delay: it schedules the next delivery before invoking the current body. There is no guaranteed full period after the body finishes, and late async runs can leave less than a full period between starts.
+As documented in v7.3.0, every `TaskContext.runRepeating` overload uses a fixed rate, not a fixed delay: it schedules the next delivery before invoking the current body. There is no guaranteed full period after the body finishes, and late async runs can leave less than a full period between starts.
 :::
 
 The current implementation serializes the runs of a task, but the contract does not specify whether they overlap.

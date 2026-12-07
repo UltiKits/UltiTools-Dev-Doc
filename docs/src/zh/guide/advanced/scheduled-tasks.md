@@ -177,7 +177,19 @@ public class RewardService {
 | `supply(Supplier<? extends T>)` | 执行一次，并用结果或抛出的异常完成返回的 `CompletableFuture` |
 | `isCurrentThread()` | 调用线程当前是否拥有该上下文。异步上下文始终返回 `false` |
 
-tick 上下文把延迟和周期向上取整为整数 tick（`Ticks.ceil`），名义上每 tick 50 毫秒，服务器卡顿时会被拉长。tick 上下文的周期至少为一个 tick，异步上下文的周期必须为正。`Ticks.of(long)` 把 tick 数转换为 `Duration`。
+tick 上下文使用 `Ticks.ceil(Duration)` 将时长向上取整为整数 tick，例如 51 毫秒向上取整为两个 tick。一个 tick 名义上是 50 毫秒，服务器卡顿时，按 tick 计算的延迟可能变长。tick 上下文的周期至少为一个 tick，异步上下文的周期必须为正。`Ticks.of(long)` 按每 tick 50 毫秒将 tick 数转换为 `Duration`。
+
+自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以使用下列 `TaskContext` 重载：
+
+| 方法 | 等效调用 |
+|------|----------|
+| `runLater(long ticks, Runnable task)` | `runLater(Ticks.of(ticks), task)` |
+| `runRepeating(Duration period, Consumer<? super TaskHandle> task)` | `runRepeating(Duration.ZERO, period, task)` |
+| `runRepeating(long delayTicks, long periodTicks, Consumer<? super TaskHandle> task)` | `runRepeating(Ticks.of(delayTicks), Ticks.of(periodTicks), task)` |
+
+tick 数不能为负，按 tick 传入的周期至少为一个 tick。在 tick 上下文中，初始延迟为零时在下一个 tick 开始。在 `async()` 上下文中，tick 数固定按每 tick 50 毫秒的实际经过时间换算，不随服务器 tick 速率变化；换算结果只设定延迟，不保证任务最迟何时开始。
+
+自 v7.3.0 起，`Ticks.seconds(long)` 和 `Ticks.minutes(long)` 按非负的秒数或分钟数返回 `Duration`。例如，`Ticks.seconds(5)` 返回五秒，而不是五个 tick。
 
 重复任务的某次执行抛出错误时，会连同所属者名称记录日志，不会中断重复。一次性任务抛出错误则以 `FAILED` 结束。无法提交下一次执行也可能结束重复任务，这不同于当前任务体抛出错误。
 
@@ -197,7 +209,7 @@ v7.3.0 明确了任务体抛出 `Error` 时也按上述规则处理，不会向�
 ### 需要提前考虑的行为
 
 ::: warning 重复任务的固定频率
-v7.3.0 明确了 `TaskContext.runRepeating` 使用固定频率而非固定延迟：调用当前任务体前就调度下一次执行。任务体结束后不保证等待完整的一个周期，异步执行推迟也可能缩短相邻两次开始之间的间隔。
+v7.3.0 明确了 `TaskContext.runRepeating` 的所有重载都使用固定频率而非固定延迟：调用当前任务体前就调度下一次执行。任务体结束后不保证等待完整的一个周期，异步执行推迟也可能缩短相邻两次开始之间的间隔。
 :::
 
 当前实现会串行执行同一重复任务，但契约不规定执行是否重叠。

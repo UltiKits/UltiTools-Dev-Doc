@@ -47,6 +47,10 @@ As of v6.3.0, the six-parameter constructor is removed. Use the no-argument cons
 
 ## 方法概要
 
+As of v7.3.0, `UltiToolsPlugin` provides a default implementation of the existing `registerSelf()` hook that returns `true`. A module with no custom startup work can omit the override. Override it when the module needs to acquire resources, perform manual registration, or refuse startup by returning `false` or throwing an exception. An external `JavaPlugin` connected through `UltiToolsAPI.connect(this)` does not use this hook.
+
+A module that uses APIs introduced in v7.3.0 or relies on this default implementation must declare `api-version: 730` in its module `plugin.yml`. UltiTools v7.0–v7.2 rejects that API level at the module compatibility check. Avoid calling the new methods from a constructor or field initializer: on those versions the call can fail with `NoSuchMethodError` before the check.
+
 The tables below list only part of the public API. The class also has `getConfigs(Class)`, `reloadWithReport()`, `isNewerVersionThan(...)`, the protected hooks `onUnregister()`, `onReload()` and `onReload(ReloadReport)`, and getters such as `getPluginName()`, `getVersion()` and `getContext()`. See the [Javadoc](/api/) for the full list.
 
 ::: tip Messages as of v7.0.0
@@ -107,7 +111,7 @@ equals, getClass, hashCode, notify, notifyAll, toString, wait, wait, wait
 
 ### 从接口继承的方法
 ::: info com.ultikits.ultitools.interfaces.IPlugin
-registerSelf, reloadSelf, unregisterSelf
+reloadSelf, unregisterSelf
 :::
 
 ::: info com.ultikits.ultitools.interfaces.Configurable
