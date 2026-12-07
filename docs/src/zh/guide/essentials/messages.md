@@ -182,6 +182,8 @@ fallback-language: "auto"
 # Copy keys to the same-named override file in the parent directory instead.
 ```
 
+自 v7.4.0 起，模块成功启用后才写入参考副本。如果模块未通过校验或未能启用，UltiTools 不会改动已有副本，也不会创建 `messages/reference/`。外部插件原本就在连接成功后才写入副本。
+
 ## 重载 {#reloading}
 
 自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 重载指定模块或外部插件的消息，不重载框架的消息。

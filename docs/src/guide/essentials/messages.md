@@ -182,6 +182,8 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 # Copy keys to the same-named override file in the parent directory instead.
 ```
 
+As of v7.4.0, a module's reference copies are written only after the module activates successfully. If validation or activation refuses the module, UltiTools leaves any existing copies untouched and does not create `messages/reference/`. External plugins already write their copies only after a successful connection.
+
 ## Reloading
 
 As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` reloads the selected module's or external plugin's messages without reloading the framework's messages.
