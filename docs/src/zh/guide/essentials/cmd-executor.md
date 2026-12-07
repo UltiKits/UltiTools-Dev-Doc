@@ -224,6 +224,12 @@ public WorldCheckCommand() {
 
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
+### 命令失败处理 {#command-failure-handling}
+
+自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为附加异常保留，不会取代原异常。
+
+与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
+
 ### 配置项绑定的冷却时间 {#配置项绑定的冷却时间}
 
 模块可以绑定冷却时间，自 v7.2.0 起[已连接的外部插件](/zh/guide/advanced/external-plugin-api#config-bound-timing)也可以。用 `config` 指定配置实体类，用 `key` 指定 `@ConfigEntry` 路径（路径为空时用字段名）。不设置 `value`，将默认值写在配置字段上：

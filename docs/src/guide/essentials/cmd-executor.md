@@ -224,6 +224,12 @@ Here the class is `WorldCheckCommand`. To supply your own chain, build it with `
 
 `@UsageLimit(UsageLimit.LimitType.SENDER)` locks a mapping per player. `ALL` uses one lock per mapping across players; with `ContainConsole = true`, non-player senders are blocked while a player holds it, but cannot acquire it. Non-player senders never acquire a `SENDER` lock either. `NONE` disables the limit; `ContainConsole = false` exempts non-player senders. A method-level annotation overrides the class default. The lock is acquired without waiting, released when the body finishes (even if it throws), and released if a later validation step refuses the invocation. A nested dispatch of the same mapping can therefore be refused while the outer invocation still holds the lock. On unload, shared built-in validator state is retained until its last executor releases it.
 
+### Command failure handling {#command-failure-handling}
+
+As of v7.4.0, module and connected external-plugin commands run the refusal or completion hooks for all validators that passed, even if validation, parameter binding, scheduling or another hook throws an `Error`. This lets `@UsageLimit` release its lock. If a failure is already propagating, later hook failures are attached to it as suppressed exceptions rather than replacing it.
+
+As in v7.3.0, a failure thrown by the command body, including an `Error`, is handled within dispatch. As of v7.4.0, the framework reports that failure once when error reporting is enabled, attributing it to the executor's module when available. Its `SEVERE` entry still appears in the console and in the [panel log stream](../advanced/panel-integration#live-log-stream) when forwarding is enabled, but that entry does not generate a duplicate report.
+
 ### Binding the cooldown to a config key {#binding-the-cooldown-to-a-config-key}
 
 Modules and, as of v7.2.0, [connected external plugins](/guide/advanced/external-plugin-api#config-bound-timing) can bind cooldowns. Set `config` to the config entity class and `key` to its `@ConfigEntry` path (or the field name if the path is empty). Leave `value` unset and put the default on the config field:

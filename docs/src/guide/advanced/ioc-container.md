@@ -110,6 +110,8 @@ Initialization runs when the bean is assembled, not on every lookup. An exceptio
 Registering an instance already managed by the same container binds another name to that exact object, including when a `@Bean` method returns it. The alias does not change an existing type binding or rerun bean post-processors, field injection, or `@PostConstruct`.
 :::
 
+An instance produced by a named singleton supplier is already managed once the container makes it available for lookup. Passing that instance to `registerSingleton` also creates only an alias. If you relied on re-registration to initialize the bean again, call your initialization logic explicitly. To replace an exact type binding, use `registerType`.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
 ### @PreDestroy
