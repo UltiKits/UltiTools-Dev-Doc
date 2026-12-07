@@ -65,9 +65,13 @@ On registration failure, UltiTools rolls back its registrations, including parti
 
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
 
-As of v7.2.0, call `disconnect` on the server thread. Off-thread calls cannot tear down UI sessions or release registered configuration entities.
+Call `disconnect` on the server thread. As of v7.3.0, a call from another thread throws `IllegalStateException` before releasing anything, even if the plugin is already disconnected. If an async task needs to request a disconnect while the plugin is enabled, use `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))`. Do not wait for it from an async framework command that the disconnect must drain.
 
 On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
+
+As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Commands, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
+
+For a programmatic EventBus subscription made after `connect`, supply your plugin's name to associate the handler with the connection. If there is no matching connection, or a loaded module already uses that name, keep the returned `Subscription` and call `unsubscribe()` yourself. Scanned `@ModuleEventHandler` methods already belong to their connection.
 
 As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `ExternalPluginAdapter` for every attempt. Reusing an adapter throws `IllegalStateException`, even if the previous registration failed. `UltiToolsAPI.connect` already creates a fresh adapter when connecting, so callers of that API need no change.
 
