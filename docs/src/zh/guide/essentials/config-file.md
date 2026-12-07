@@ -156,6 +156,8 @@ boolean something = someConfig.getSomething();
 
 自 v7.3.0 起，框架先读取既有配置和模块自带的默认配置，再校验配置绑定，通过校验后才写入文件。如果绑定校验拒绝加载模块，既有配置文件保持原样，缺失文件不会创建。进程内测试包采用同样的加载流程；在框架加载流程之外直接构造模块，仍会立即初始化配置文件。
 
+模块在加载期间对自身配置调用 `save()`（例如在 `@PostConstruct` 中调用）时，也要等到绑定校验通过后才写入；校验拒绝时丢弃这些变更。加载完成后，`save()` 仍立即写入。默认值在 `registerSelf()` 执行前写入，因此该方法返回 `false` 或抛出异常不会撤销已写入的文件。
+
 服务器运行时，初始化、重载和 ConfigManager 注册表操作限主线程。自 v7.1.0 起，非主线程调用会报告 `ULTI-5014`。异步 void 操作警告且不执行；注册表 getter、JSON 读写警告并抛 `IllegalStateException`。面板更新、上传、重连回调整体排到主线程，执行后回复。实体监视器串行化持久化，但不保护模块自己异步修改字段；请安排在主线程修改和重载。
 
 `UltiToolsPlugin#getConfig(Class<T>)` 返回配置实体；它不是 Bukkit 的可变 YAML 对象。`isPresentInFile("entry.path")` 查上次加载读到的键而非字段当前值，显式 `null` 和未声明的键也算存在。遇到无法读取或解析的文件时，不能用它认定键存在。修改声明字段后，用实体的 `save()` 或模块的 `saveConfig(String path, Class<T> type)` 显式保存；两者都声明 `throws IOException`。

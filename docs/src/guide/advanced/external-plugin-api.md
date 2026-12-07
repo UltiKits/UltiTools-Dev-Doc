@@ -201,6 +201,8 @@ As of v7.2.0, a connected external plugin can bind an `@Scheduled` period or ini
 
 `connect` validates bindings using the same declaration and range rules as for modules. The minimum `api-version` check applies only to modules. An invalid binding declaration reports `ULTI-5000`; an out-of-range bound value reports `ULTI-5004`. Either refuses the connection and rolls back its registrations. As of v7.3.0, binding validation runs before the framework writes any missing defaults or refreshes comments. A binding refusal leaves existing configuration bytes unchanged and missing files absent. Fix the declaration or value and connect again.
 
+If a managed component calls `save()` on the plugin's own typed configuration during `connect` (for example, in `@PostConstruct`), the change joins the startup batch and reaches disk only if binding validation passes. Once `connect` returns successfully, `save()` writes immediately as before.
+
 `/ul reload`, `/ul reload <name>` and `UltiToolsAPI.reload(this)` apply valid changes. A rescheduled task keeps its place in the schedule: UltiTools cancels the old trigger before scheduling its replacement on the plugin's scheduler. New cooldown values apply to future invocations without resetting cooldowns already in progress. A rejected update keeps the previous timing and is reported as a partial reload. Disconnect retires the scheduler, including its bound tasks.
 
 ## External plugin messages {#external-plugin-messages}
