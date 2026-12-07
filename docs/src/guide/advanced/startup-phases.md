@@ -80,7 +80,7 @@ and in Chinese `[UltiTools-API] 模块 'MyModule-1.0.0.jar' 在本次启动的�
 
 The failure lasts only for this start. The next start calls the hook again.
 
-As of v7.3.0, if a module is refused during discovery after its early hook was called, the refusal names the JAR and warns that anything it registered remains until the next server restart. Declaring `bootstrapper:` alone does not trigger the warning: a hook that never reached `bootstrap(...)` did not run.
+As of v7.3.0, if discovery refuses a module after the framework accepted its early hook's contributions, the refusal names the JAR and warns that anything it registered remains until the next server restart. Declaring `bootstrapper:` alone, throwing from `bootstrap(...)`, or declaring a conflicting key that prevents acceptance does not trigger this warning. If Paper fails while registering entries, its own failure message explains that entries already registered remain until restart.
 
 ## Declaring custom content {#bootstrap-content}
 
