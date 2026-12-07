@@ -125,6 +125,8 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 模块和外部插件的命令都可以使用此选项。参数绑定到已注册的 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
 
+已知限制：玩家发送的原样词元可包含不换行空格（`U+00A0`）。Paper 控制台分派（`normalizeSpace`）和面板远程命令（`canonicalCommandLine`）会在解析前将它换成普通分隔符，因此从控制台或面板发送同一段输入时，可能被拆成两个词元。
+
 ### 自定义类型解析器
 
 实现 `TypeParser<T>`，并在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`）。用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。

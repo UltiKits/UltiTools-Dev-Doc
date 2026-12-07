@@ -125,6 +125,8 @@ The client treats a `raw` parameter without any following command nodes as greed
 
 This applies to both module and external-plugin commands. For a parameter backed by a registered `TypeParser`, the parser receives the original token and still controls how it is converted. Mappings that share a parameter node must agree on its parsing mode. The option has no effect on other types or on `<name...>` tails. It changes parsing, not logging or redaction.
 
+Known limitation: A player's raw token can contain a no-break space (`U+00A0`). Paper's console dispatch (`normalizeSpace`) and the panel's remote-command normalizer (`canonicalCommandLine`) convert it to a regular separator before parsing, so the same input can split into two tokens when sent from the console or panel.
+
 ### Custom type parsers
 
 Implement `TypeParser<T>` and call `TypeParserRegistry.getInstance().register(new ColorParser())` before compiling commands that use it (for automatic module registration, `registerSelf()` runs first). Use `@CmdParam("color") Color color` with a `<color>` placeholder. Use `<colors...>` with `Color[]` to parse a tail element by element; the tree does not call your `parseArray` override.
