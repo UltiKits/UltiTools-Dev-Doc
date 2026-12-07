@@ -105,14 +105,13 @@ A sound passed to a chat or title notification is played on the calling thread. 
 
 A player has at most one notification boss bar per service instance. A second boss-bar notification while one is showing reuses that bar: it replaces the text, colour and overlay, fills the bar again and restarts the countdown for the new duration. Only one countdown runs per bar, so repeated notifications do not make the bar disappear early.
 
-The countdown advances in 250 ms steps. When the player leaves, the countdown ends and the entry is forgotten; after reconnecting, the next notification shows a new bar. A boss-bar notification for a player who is no longer online does nothing.
+The countdown advances in 250 ms steps. As of v7.3.0, the duration is rounded up to a whole number of steps, and the default bar disappears after exactly 100 steps from being shown (500 ticks, or 25 seconds at 20 TPS). When the player leaves, the countdown ends and the entry is forgotten; after reconnecting, the next notification shows a new bar. A boss-bar notification for a player who is no longer online does nothing.
 
 ## Known limitations
 
 These are tracked in [UltiTools-Reborn#971](https://github.com/UltiKits/UltiTools-Reborn/issues/971):
 
-- Some durations last one extra 250 ms step, the 25-second default among them (25.25 s).
 - Disabling the framework while players stay online, through a plugin manager or `/reload`, leaves visible boss bars until the player reconnects. Restart the server instead.
-- A call after the framework has shut down is rejected with `RejectedExecutionException`.
+- A boss-bar call after the framework scheduler has shut down is rejected with `RejectedExecutionException`.
 - A sound sent from an asynchronous thread is delivered, but it uses a server-side random generator that is not thread-safe. Prefer sending sounds from the player's entity context, for example inside `scheduler.entity(player).run(...)`.
 - Modules compiled against 6.x are not binary compatible with this service. Migrate the calls and rebuild against 7.0.

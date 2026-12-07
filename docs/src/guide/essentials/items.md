@@ -47,7 +47,9 @@ A built `ItemSpec` is immutable and safe to share between threads, and two descr
 
 Names and lore are `Text` values: a key from the module's language files with its arguments, or fixed text such as `Text.literal(component)`. Write the language-file values in MiniMessage, as for any other message; `&` colour codes are not interpreted.
 
-The renderer writes the name to the `ITEM_NAME` component, not to the italic custom-name component, and adds no style of its own. A lore line that does not set italic is shown upright, unlike vanilla's italic lore. Explicit styling is kept as written, including `<i>` on a whole line or on part of it, and colours are never changed. Give colours in the text; the framework does not pick one.
+The renderer normally writes the name to `ITEM_NAME` without adding a style. As of v7.3.0, a `PLAYER_HEAD` with a `PROFILE` instead uses `CUSTOM_NAME` with italic disabled so the title takes precedence over the profile owner's name. If you give this item to a player, it behaves like a custom-named item. An explicit `CUSTOM_NAME` data patch still takes precedence.
+
+A lore line that does not set italic is shown upright, unlike vanilla's italic lore. Explicit lore styling is kept as written, including `<i>` on a whole line or on part of it, and colours are never changed. Give colours in the text; the framework does not pick one.
 
 ## Rendering
 
