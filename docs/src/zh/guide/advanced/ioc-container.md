@@ -51,7 +51,7 @@ getContext().registerBean(MyService.class);
 ```
 
 - `registerType(Class, instance)` 将现有实例绑定到指定类型，不注入字段，也不执行生命周期钩子。
-- `registerSingleton(name, instance)` 注入字段并执行 `@PostConstruct`。它不能给已有对象补建 AOP 代理，因此会拒绝需要 `@Transactional` 或 `@ExceptionCatch` 拦截却未代理的实例。
+- `registerSingleton(name, instance)` 在容器首次组装该实例时注入字段并执行 `@PostConstruct`。它不能给已有对象补建 AOP 代理，因此组装时会拒绝需要 `@Transactional` 或 `@ExceptionCatch` 拦截却未代理的实例。
 - `registerBean(Class, Object...)` 和组件扫描一样登记 Bean 定义，由容器构造实例。需要由容器创建代理时，使用这两种方式。要在依赖方首次使用前登记；`registerSelf()` 执行时，容器已完成初次组装。
 
 扫描所得的 Bean 定义默认是单例，同一容器内的查找会复用实例。对于手动登记的定义，可用 `BeanDefinition#setScope(SimpleContainer.BeanScope.PROTOTYPE)` 设置原型作用域，再按名称调用 `getBean(name)`，每次都会创建新实例。容器关闭时不会销毁它未跟踪的原型实例。
@@ -105,6 +105,10 @@ private MyPlugin plugin;
 ### @PostConstruct
 
 初始化在 Bean 组装时执行，而不是每次查找都执行。`@PostConstruct` 抛出异常会导致本次组装失败。
+
+::: info 自 v7.4.0 起的单例别名
+同一容器再次注册已托管的实例时，只会给该对象绑定另一个名称；`@Bean` 方法返回该对象时也是如此。注册别名不会改变已有的类型绑定，也不会重新运行 Bean 后处理器、字段注入或 `@PostConstruct`。
+:::
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 

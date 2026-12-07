@@ -51,7 +51,7 @@ getContext().registerBean(MyService.class);
 ```
 
 - `registerType(Class, instance)` binds an existing instance for exact type lookup. It does not inject fields or run lifecycle hooks.
-- `registerSingleton(name, instance)` injects fields and runs `@PostConstruct`. It cannot attach an AOP proxy to an existing object and rejects unproxied instances that require `@Transactional` or `@ExceptionCatch` interception.
+- `registerSingleton(name, instance)` injects fields and runs `@PostConstruct` when the container first assembles the instance. It cannot attach an AOP proxy to an existing object and rejects unproxied instances that require `@Transactional` or `@ExceptionCatch` interception at assembly time.
 - `registerBean(Class, Object...)` registers a definition for the container to construct, just as component scanning registers definitions. Use these paths for classes that need container-created proxies. Register before consumers first need the dependency; `registerSelf()` runs after the initial assembly.
 
 Scanned definitions are singleton by default, so lookups reuse the instance in that container. For a manual definition, `BeanDefinition#setScope(SimpleContainer.BeanScope.PROTOTYPE)` selects a fresh instance on each `getBean(name)` lookup. Prototype instances are not tracked for destruction on container close.
@@ -105,6 +105,10 @@ Use `@PostConstruct` to initialize a managed bean after field injection and `@Pr
 ### @PostConstruct
 
 Initialization runs when the bean is assembled, not on every lookup. An exception from `@PostConstruct` fails that assembly.
+
+::: info Singleton aliases as of v7.4.0
+Registering an instance already managed by the same container binds another name to that exact object, including when a `@Bean` method returns it. The alias does not change an existing type binding or rerun bean post-processors, field injection, or `@PostConstruct`.
+:::
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
