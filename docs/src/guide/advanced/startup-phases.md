@@ -80,6 +80,8 @@ and in Chinese `[UltiTools-API] 模块 'MyModule-1.0.0.jar' 在本次启动的�
 
 The failure lasts only for this start. The next start calls the hook again.
 
+As of v7.3.0, if a module is refused during discovery after its early hook was called, the refusal names the JAR and warns that anything it registered remains until the next server restart. Declaring `bootstrapper:` alone does not trigger the warning: a hook that never reached `bootstrap(...)` did not run.
+
 ## Declaring custom content {#bootstrap-content}
 
 As of v7.0.0, use the three content channels inside `ModuleBootstrap#bootstrap(ModuleBootstrapContext)` in the class named by your module's `bootstrapper:`. They let you add new custom enchantments, change tags, and declare data packs bundled in your module JAR. The tag channel only supports `RegistryKey.ITEM` and `RegistryKey.ENCHANTMENT`. The framework does not expose other registries for direct writes or let you replace existing enchantments through the enchantment channel.

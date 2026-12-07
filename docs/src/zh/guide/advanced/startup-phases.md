@@ -80,6 +80,8 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 失败只影响本次启动，下次启动会再次调用该钩子。
 
+自 v7.3.0 起，如果模块的早期钩子已被调用，而模块随后在发现阶段被拒载，拒载信息会列出该 JAR，并提示它注册的内容会保留到下次服务器重启。仅声明 `bootstrapper:` 不会触发提示：未调用 `bootstrap(...)` 的钩子没有运行。
+
 ## 声明自定义内容 {#bootstrap-content}
 
 自 v7.0.0 起，模块在 `bootstrapper:` 指定的类中实现 `ModuleBootstrap#bootstrap(ModuleBootstrapContext)`，并在该方法内通过下列通道添加自定义附魔、改动标签或声明模块 JAR 自带的数据包。标签通道只支持 `RegistryKey.ITEM` 和 `RegistryKey.ENCHANTMENT`。框架不开放其他注册表供模块直接写入，附魔通道也不允许替换已有附魔。
