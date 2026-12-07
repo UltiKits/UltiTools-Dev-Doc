@@ -112,6 +112,10 @@ Initialization runs when the bean is assembled, not on every lookup. An exceptio
 
 On container close, each managed singleton instance is destroyed once, even if it has aliases. The container logs exceptions from `@PreDestroy` and continues cleanup.
 
+::: info Destruction order as of v7.3.0
+Within each container, `@PreDestroy` runs in the reverse order in which singleton instances finished initialization and became available for lookup. Registering an alias does not change the instance's position.
+:::
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/ResourceManager.java
 
 ## Factory Method Beans <Badge type="tip" text="v6.2.0+" />

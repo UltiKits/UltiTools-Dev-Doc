@@ -112,6 +112,10 @@ private MyPlugin plugin;
 
 容器关闭时，每个托管的单例实例只销毁一次，即使它有多个别名。容器记录 `@PreDestroy` 抛出的异常并继续清理。
 
+::: info 自 v7.3.0 起的销毁顺序
+在同一容器中，`@PreDestroy` 按单例实例完成初始化并可供查找的顺序逆序执行。注册别名不会改变该实例的销毁顺序。
+:::
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/ResourceManager.java
 
 ## 工厂方法 Bean <Badge type="tip" text="v6.2.0+" />
