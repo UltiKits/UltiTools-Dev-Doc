@@ -99,7 +99,7 @@ The methods may be called from any thread:
 | Chat, title, subtitle, action bar | Rendered and sent on the calling thread |
 | Boss bar | Rendered on the calling thread; creating, replacing, the sound and the countdown run in the player's entity context (`Scheduler#entity`), so the bar appears on a later tick, not during the call |
 
-As of v7.4.0, sounds for chat, title and subtitle notifications play on the player's next tick in the player's entity context (`Scheduler#entity`), even when sent from an asynchronous thread. The text is still sent on the calling thread. If the player leaves before the sound runs, it is skipped. Before v7.4.0, these sounds played on the calling thread and could access the server's random generator from the wrong thread.
+As of v7.4.0, sounds for chat, title and subtitle notifications play immediately for an online player if the caller is on the player's owning thread. From another thread, they play on the player's next tick in the entity context (`Scheduler#entity`). Text still sends on the calling thread. If the player leaves before playback or the framework stops accepting or running scheduled work during shutdown, only the deferred sound is skipped; submission rejection is not thrown to the caller. Before v7.4.0, these sounds always played on the calling thread and could access the server's random generator from the wrong thread.
 
 ## Boss-bar replacement
 
@@ -112,5 +112,5 @@ The countdown advances in 250 ms steps. As of v7.3.0, the duration is rounded up
 These are tracked in [UltiTools-Reborn#971](https://github.com/UltiKits/UltiTools-Reborn/issues/971):
 
 - Disabling the framework while players stay online, through a plugin manager or `/reload`, leaves visible boss bars until the player reconnects. Restart the server instead.
-- Calls that submit a boss bar or, as of v7.4.0, a notification sound after the framework scheduler has shut down are rejected with `RejectedExecutionException`.
+- Boss-bar calls after the framework scheduler has shut down are rejected with `RejectedExecutionException`.
 - Modules compiled against 6.x are not binary compatible with this service. Migrate the calls and rebuild against 7.0.
