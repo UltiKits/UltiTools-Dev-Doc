@@ -117,6 +117,16 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
 
+### Verbatim arguments
+
+As of v7.4.0, `@CmdParam(value = "name", raw = true) String name` reads one whitespace-delimited token verbatim. For example, `"abc` keeps the opening quote and `a\b` keeps the backslash. Quotes no longer group spaces for that parameter; other parameters retain their own parsing rules.
+
+The client treats a `raw` parameter without any following command nodes as greedy to avoid marking special characters red. The server still reads one token and rejects extra text. When a node has a continuation, the client treats it as a word and can offer further completions after a word it can parse. It may mark quotes, `@`, `!`, or backslashes red, but the vanilla client still submits the command and the server parses it verbatim.
+
+This applies to both module and external-plugin commands. For a parameter backed by a registered `TypeParser`, the parser receives the original token and still controls how it is converted. Mappings that share a parameter node must agree on its parsing mode. The option has no effect on other types or on `<name...>` tails. It changes parsing, not logging or redaction.
+
+Known limitation: A player's raw token can contain a no-break space (`U+00A0`). Paper's console dispatch (`normalizeSpace`) and the panel's remote-command normalizer (`canonicalCommandLine`) convert it to a regular separator before parsing, so the same input can split into two tokens when sent from the console or panel.
+
 ### Custom type parsers
 
 Implement `TypeParser<T>` and call `TypeParserRegistry.getInstance().register(new ColorParser())` before compiling commands that use it (for automatic module registration, `registerSelf()` runs first). Use `@CmdParam("color") Color color` with a `<color>` placeholder. Use `<colors...>` with `Color[]` to parse a tail element by element; the tree does not call your `parseArray` override.
@@ -147,6 +157,12 @@ Class and mapping permissions are both required when set; `requireOp = true` at 
 Root requirements hide inaccessible commands, and mapping requirements hide exclusive paths; shared prefixes remain visible. The framework filters usage lines and parameter-provider calls without running stateful validators for completion. If a real suggesting argument shares a parent with a hidden literal, the server dispatcher may still merge that sibling literal into a completion response. Avoid that layout if the name must stay secret. Seeing a name does not grant execution access.
 
 Through v7.2, typing an unavailable subcommand under a usable root followed the same reply path as an unknown one. As of v7.3.0, if the full input matches a branch blocked only by its `@CmdMapping` permission, the reply names the missing permission. The branch does not execute, nor does the input fall through to a competing catch-all argument. Unmatched input keeps the normal unknown-command or usage reply. If the root itself is inaccessible, do not expect the framework's permission or sender-type reply.
+
+::: warning Restricted branch names (as of v7.3.0)
+A sender who can use the root can confirm that a guessed subcommand exists and learn its permission from this reply. Do not rely on a mapping permission to keep a name secret.
+:::
+
+As of v7.4.0, missing-permission diagnosis checks only the token structure of parameters backed by a `TypeParser`; it does not call the parser or validate the token's meaning. A permission reply therefore does not prove the value would be accepted during execution.
 
 A live permission change does not refresh the client tree automatically; reconnect or run `/minecraft:reload`. Execution checks access live.
 
