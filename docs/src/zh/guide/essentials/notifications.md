@@ -99,7 +99,7 @@ Boss 栏从满格开始，在给定的 `Duration` 内减少到空后消失。较
 | 聊天、标题、副标题、动作栏 | 在调用线程渲染并发送 |
 | Boss 栏 | 在调用线程渲染；创建、替换、声音和倒计时在玩家的实体上下文（`Scheduler#entity`）中运行，因此 Boss 栏在之后的 tick 出现，而不是在调用期间出现 |
 
-聊天和标题通知附带的声音在调用线程播放。从异步线程发送声音之前，请先阅读[已知限制](#known-limitations)。
+自 v7.4.0 起，聊天、标题和副标题通知附带的声音在玩家的下一个 tick 播放，通过 `Scheduler#entity` 在玩家的实体上下文中执行，从异步线程发送时也一样。文字仍在调用线程发送。播放前如果玩家退出，就不会播放。v7.4.0 之前，这些声音在调用线程播放，可能在不属于玩家的线程上访问服务端的随机数生成器。
 
 ## Boss 栏的替换 {#boss-bar-replacement}
 
@@ -112,6 +112,5 @@ Boss 栏从满格开始，在给定的 `Duration` 内减少到空后消失。较
 以下问题记录在 [UltiTools-Reborn#971](https://github.com/UltiKits/UltiTools-Reborn/issues/971)：
 
 - 玩家仍在线时通过插件管理器或 `/reload` 禁用框架，已显示的 Boss 栏会一直保留到玩家重新连接。请改为重启服务器。
-- 框架调度器关闭后再提交 Boss 栏，会以 `RejectedExecutionException` 被拒绝。
-- 从异步线程发送的声音可以送达，但会使用一个非线程安全的服务端随机数生成器。请尽量在玩家的实体上下文中发送声音，例如放进 `scheduler.entity(player).run(...)`。
+- 框架调度器关闭后再提交 Boss 栏，或从 v7.4.0 起再提交通知声音，会以 `RejectedExecutionException` 被拒绝。
 - 针对 6.x 编译的模块与本服务不保持二进制兼容。请迁移调用并针对 7.0 重新构建。
