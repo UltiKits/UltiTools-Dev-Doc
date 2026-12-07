@@ -340,6 +340,8 @@ As of v7.0.0, when uninstalling a module that added custom content, before the q
 
 The pending list shows at most one entry per module. A successfully staged different version replaces a pending install or update; requesting the same pending version changes nothing. Requesting an install of the running version cancels its pending update or uninstall, or changes nothing if neither is pending.
 
+To cancel a pending uninstall before restarting, run `/upm revoke <module>`. If the running version is available in the catalogue and compatible with the server, `/upm install <identify-string> <version>` with that exact version also cancels the uninstall and reports that the module stays installed.
+
 Uninstall replaces a pending update. If a module is only waiting to be installed, uninstall cancels the install without queuing a deletion. Uninstall also cancels an in-progress download for the module, even if an uninstall is already queued. An ordinary update does not override a pending uninstall: revoke it first, or use `install` to specify the version to keep.
 
 When changes are pending, each OP gets one reminder on joining per server run. Adding or replacing a change can trigger another reminder the next time that OP joins; it does not notify OPs who stay online. At each OP's first join after a restart, they also get a summary if changes were handled at that start. Run `/upm pending` for the individual results.
@@ -349,6 +351,8 @@ When changes are pending, each OP gets one reminder on joining per server run. A
 As of v7.0.0, install and update stage downloads in `.ultikits/upm-transactions/` under the server root and check the JAR's module identity, version and API level without modifying the modules directory. A new install in 6.x could overwrite a file of the same name. In 7.0, if that file already exists, a new install is refused before downloading or queuing anything, and the file is left untouched. Move or delete it before retrying. If a conflicting file appears after queuing, start-up leaves it in place and records the failed install.
 
 On restart, the framework processes removals before applying installs and updates in the [bootstrap phase](/guide/advanced/startup-phases), before building the module class loader. If a JAR queued for deletion no longer matches the recorded file, the framework leaves it in place, drops its deletion and asks you in the start-up log to run `/upm uninstall` again if needed. The JAR can still load.
+
+As of v7.3.0, the restart check compares the JAR's byte size and SHA-256. Queuing the uninstall reads the JAR without changing its modification time. Changing only the timestamp, for example with `touch` or by restoring a byte-identical copy, does not cancel the uninstall. If the framework cannot read the metadata or contents needed to check the JAR, it leaves the file in place and retries on the next start.
 
 An install or update is kept only if the module loads from the target JAR at the expected version. Otherwise the framework rolls back the change: it removes a newly installed JAR from the modules directory or restores the previous JAR for an update, and reports the result in the start-up log. A failed bootstrap hook also triggers rollback for a new install. If a JAR is held open and cannot be removed, the log warns you and recovery continues at the next start.
 
