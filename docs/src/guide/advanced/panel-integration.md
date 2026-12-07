@@ -67,7 +67,7 @@ The `logs` capability controls forwarding of live console lines. Forwarded lines
 
 The stream is not redacted in general. It forwards console lines as the server printed them, including player command lines with their arguments, such as `<player> issued server command: /login <password>`. Only a command registered as sensitive has its arguments replaced with `***` (see [Sensitive commands](#sensitive-commands)). The bundled `config.yml` sets `ultipanel.capabilities.logs: true`; set it to `false` if the panel must not receive console lines.
 
-If the framework's message service is unavailable, for example after a dependency fails to start or a background task logs late in shutdown, some panel and UltiCloud diagnostics in the server log can show only the message key (`namespace:path`), without its arguments. `FrameworkMessages.plain` falls back to the key if service lookup or rendering throws a `RuntimeException`; it does not catch `Error`.
+If the framework's message service is unavailable, for example after a dependency fails to start or a background task logs late in shutdown, some panel and UltiCloud diagnostics in the server log can show only the message key (`namespace:path`), without its arguments. This fallback applies when service lookup or rendering throws a `RuntimeException`. An `Error`, such as a class-loading failure, still propagates.
 
 Error reports are separate from live console lines. As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
 

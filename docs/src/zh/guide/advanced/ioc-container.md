@@ -110,7 +110,7 @@ private MyPlugin plugin;
 同一容器再次注册已托管的实例时，只会给该对象绑定另一个名称；`@Bean` 方法返回该对象时也是如此。注册别名不会改变已有的类型绑定，也不会重新运行 Bean 后处理器、字段注入或 `@PostConstruct`。
 :::
 
-按名称注册的单例 supplier 生成实例后，容器一旦将该实例开放给查询，就已将其纳入管理。把该实例传给 `registerSingleton` 也只会添加别名。如果原本依赖重复注册来再次初始化 Bean，请显式调用自己的初始化逻辑。要替换按确切类型的绑定，请使用 `registerType`。
+自 v7.4.0 起，按名称注册的单例 supplier 生成实例后，容器一旦将该实例开放给查询，就已将其纳入管理。把该实例传给 `registerSingleton` 也只会添加别名。如果原本依赖重复注册来再次初始化 Bean，请显式调用自己的初始化逻辑。要替换按确切类型的绑定，请使用 `registerType`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
