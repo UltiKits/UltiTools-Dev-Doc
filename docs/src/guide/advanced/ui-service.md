@@ -312,7 +312,7 @@ The chest backend never dispatches a double-click event on an icon. By default, 
 
 As of v7.4.0, set an icon to `GridItem.of(icon, action).repeatable()` for inputs such as keypad digits or quantity buttons. This bypasses the 250 ms check for that icon only. Pass the resulting item to `Grid.Builder.set(GridSlot, GridItem)`. In a declarative GUI, use `repeatable()` on the `ItemDisplay` or `TextButton` builder. One vanilla double click can now invoke the action twice if the client sends two ordinary left clicks. The `DOUBLE_CLICK` event itself is still cancelled and does not invoke the action.
 
-As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops. Closing a storage grid is different: vanilla still returns the cursor item to the player's inventory, or drops it at their feet if the inventory is full.
+As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops. Closing a grid follows the [normal cursor cleanup](#cursor-on-close) instead.
 
 Icons are rendered for each viewer through the [item renderer](/guide/essentials/items#rendering), so names and lore appear in the viewer's language; the title is rendered for the viewer as well.
 
@@ -326,7 +326,7 @@ A click is applied to the snapshot the backend had when the click was reported. 
 
 As of v7.0.0, before it shows a chest screen or a dialog, the framework checks the menu the player has open. If it is the player's own backpack (survival or creative) and the cursor or the 2x2 crafting grid holds items, the framework closes that menu the way vanilla does: the items go back into the backpack, and what does not fit drops at the player's feet. Those items are not carried into the new screen. An empty backpack gets no extra close, and a container the player already has open is left to Paper's normal opening rules.
 
-When a chest screen closes, the framework closes the inventory through Paper and does not move the cursor item itself; Paper handles it as for any closed inventory. The items in the chest inventory are display copies, never real items.
+Players can pick up items from their own inventory in any chest grid, even one with no bindings. When the grid closes with an item on the cursor, vanilla returns it to the player's inventory and drops any overflow at their feet. The items in the chest inventory are display copies, never real items.
 
 ### Bound containers and storage
 
