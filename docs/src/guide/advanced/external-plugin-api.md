@@ -67,6 +67,10 @@ As of v7.1.0, `connect` rejects conflicting entity ownership or data folders bef
 
 Call `disconnect` on the server thread. As of v7.3.0, a call from another thread throws `IllegalStateException` before releasing anything, even if the plugin is already disconnected. If an async task needs to request a disconnect while the plugin is enabled, use `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))`. Do not wait for it from an async framework command that the disconnect must drain.
 
+Paper normally fires `PluginDisableEvent` on the server thread. If a custom plugin manager fires it off-thread, automatic disconnect fails before clearing the connection. A later `connect` under the same name is ignored as a duplicate until the old connection is cleared. Do not disable plugins off-thread.
+
+Do not call `disconnect` from your own registration code. While `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
+
 On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
 
 As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Commands, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.

@@ -86,6 +86,8 @@
 
 拦截器从该 Bean 的容器按名称查找 `loggingExceptionHandler`。仅注册处理器 Bean 不会将其设为全局处理器。如果按名称查找时抛出异常，或查到的值未实现 `ExceptionHandler`，拦截器会发出警告，并使用 `defaultValue` 或类型默认值。成功调用处理器时，以其返回值为准，即使返回值是 `null`；该值必须与方法的返回类型相容。处理器抛出的异常会继续传播，不会改用后备值，包括受检异常或处理器自身故障。
 
+方法返回基本类型时，按名称指定的处理器或全局处理器必须返回非空值，也不要设置 `defaultValue = "null"`。代理尝试拆箱 `null` 时会抛出 `NullPointerException`。
+
 ::: tip 处理器接口
 `handleException(Throwable, Object, Method, Object[])` 返回 `Object`，并声明 `throws Throwable`。
 `supports(Class<? extends Throwable>)` 默认返回 `true`，`getOrder()` 默认返回 `0`；按名称指定处理器时不调用这两个方法，由注解的 `value` 决定哪些异常交给处理器。

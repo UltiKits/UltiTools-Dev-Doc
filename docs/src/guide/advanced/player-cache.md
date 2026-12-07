@@ -100,7 +100,9 @@ public interface PlayerCacheSaver {
 }
 ```
 
-The interface is in `com.ultikits.ultitools.annotations`. It is required only for beans with a field that sets `saveBeforeRemove = true`.
+The interface is in `com.ultikits.ultitools.annotations`. It is required only for beans with a field that sets `saveBeforeRemove = true`, and registration has enforced that requirement since v6.5.0.
+
+Direct calls to `PlayerCacheManager.tryRegister(instance)` do nothing if the framework manager is unavailable. If the manager is live, an unsupported cache field or a missing required saver throws `PluginModuleException` to the caller.
 
 ::: warning Cache validation failure
 As of v7.2.0, UltiTools rejects an unsupported field shape or a missing `PlayerCacheSaver` before a module's `registerSelf()` or an external plugin's automatic registration. Implement `PlayerCacheSaver` on the bean if you set `saveBeforeRemove = true`.

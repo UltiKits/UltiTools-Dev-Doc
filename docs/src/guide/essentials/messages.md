@@ -186,7 +186,7 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 
 As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` reloads the selected module's or external plugin's messages without reloading the framework's messages.
 
-Reloading a module's messages reads both the overrides and its bundled catalogue from the module JAR on disk. If you replace or remove the running module's JAR, the reload can read another version's messages or find no bundled messages, even though it does not reload the module's classes. Stop the server before replacing or removing a module JAR.
+Reloading messages reads the overrides and re-reads the bundled catalogue from the module or external plugin JAR on disk. If you replace or remove the running module's or plugin's JAR, the reload can read another version's messages or find no bundled messages, even though it does not reload classes. Stop the server before replacing or removing the JAR.
 
 | Change | Takes effect on |
 | --- | --- |
@@ -204,7 +204,7 @@ As of v7.0.0, the full `/ul reload` also re-reads the bundled message catalogue 
 
 ## External plugin messages {#external-plugin-messages}
 
-As of v7.0.0, a `JavaPlugin` connected through `UltiToolsAPI.connect(this)` gets its own namespace-bound `Messages` when its JAR includes a recognized `messages/<locale>.yml`. The same file format and [language selection](#language-selection) apply. Without a bundled locale file, the plugin inherits the framework `Messages` instance and does not get its own catalogue or messages directory.
+As of v7.0.0, a `JavaPlugin` connected through `UltiToolsAPI.connect(this)` gets its own namespace-bound `Messages` when its JAR includes a recognized `messages/<locale>.yml`. The same file format and [language selection](#language-selection) apply. Without a bundled locale file, the plugin inherits the framework `Messages` instance and does not get its own catalogue or messages directory. The inherited view currently resolves under `ultitools`, but that namespace is not guaranteed.
 
 Put overrides in `plugins/<plugin name>/messages/<locale>.yml`, not in `messages/reference/`. As of v7.2.0, full and named reloads and `UltiToolsAPI.reload(this)` refresh these overrides after the plugin's typed configuration reloads successfully. After connection, `UltiToolsAPI.reloadMessages(this)` can still refresh only messages, including when the typed configuration cannot be reloaded. Before v7.2.0, `/ul reload` did not refresh external overrides. See [External Plugin API](/guide/advanced/external-plugin-api#external-plugin-messages) for locale filenames, source language and reload restrictions.
 

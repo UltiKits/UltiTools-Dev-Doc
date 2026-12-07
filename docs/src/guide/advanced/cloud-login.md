@@ -43,7 +43,7 @@ A linked server is not necessarily connected. Both bundled language catalogues p
 
 ### Credentials changed while the server is running
 
-As of v7.3.0, if UltiCloud rejects the credential used by the connection but a different credential is already saved in `credentials.json`, the console tells you to restart. The framework keeps the saved credential; `/ulticloud reconnect` does not reload it from disk. Restart the server to use it without revoking it via `/ulticloud logout`.
+As of v7.3.0, if UltiCloud rejects the credential used by the connection but a different credential is already saved in `credentials.json`, the console tells you to restart. The framework keeps the saved credential; `/ulticloud reconnect` does not reload it from disk. Restart the server to use the saved credential. Do not run `/ulticloud logout`, which would revoke it.
 
 If another connection displaces this server three times in a row, UltiTools stops retrying but keeps the credential and the server remains linked. Make sure only one server uses the credential, then restart the server; `/ulticloud login` does not replace a credential while the server is linked.
 

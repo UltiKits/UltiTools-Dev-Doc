@@ -86,6 +86,8 @@ Register the handler and reference it by name:
 
 The advice looks up `loggingExceptionHandler` by name from the bean’s container. Merely registering a handler bean does not make it global. If name lookup fails with an exception or resolves to a value that does not implement `ExceptionHandler`, the advice warns and uses `defaultValue` or the type default. A resolved handler’s return value wins, even if it is `null`; its result must be compatible with the method’s return type. Anything the handler throws, including a checked exception or a failure in the handler itself, propagates instead of using the fallback.
 
+For a primitive-returning method, return a non-null value from a named or global handler and do not set `defaultValue = "null"`. The proxy throws `NullPointerException` if it tries to unbox a null result.
+
 ::: tip Handler Interface
 `handleException(Throwable, Object, Method, Object[])` returns `Object` and declares `throws Throwable`.
 `supports(Class<? extends Throwable>)` defaults to `true` and `getOrder()` to `0`; neither is consulted for a named handler. The annotation’s `value` controls which failures reach it.

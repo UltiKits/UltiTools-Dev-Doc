@@ -67,6 +67,8 @@ The `logs` capability controls forwarding of live console lines. Forwarded lines
 
 The stream is not redacted in general. It forwards console lines as the server printed them, including player command lines with their arguments, such as `<player> issued server command: /login <password>`. Only a command registered as sensitive has its arguments replaced with `***` (see [Sensitive commands](#sensitive-commands)). The bundled `config.yml` sets `ultipanel.capabilities.logs: true`; set it to `false` if the panel must not receive console lines.
 
+If the framework's message service is unavailable, for example after a dependency fails to start or a background task logs late in shutdown, some panel and UltiCloud diagnostics in the server log can show only the message key (`namespace:path`), without its arguments.
+
 ## Sensitive commands {#sensitive-commands}
 
 Register the name and every alias of any module command that takes sensitive arguments. Registration is idempotent and persists until restart; the framework's registry already includes `ulticloud`.
@@ -89,7 +91,7 @@ Subscribe with `@ModuleEventHandler`. As of v7.0.0, the framework publishes thro
 
 ### Responder registration: `PanelResponderRegistry` {#owning-a-request-response-type-panelresponderregistry}
 
-Use `UltiTools.getInstance().getPanelResponderRegistry()` in `registerSelf()`. Register the type as `<identifier>.<action>` using the module's UltiCloud identifier. The identifier comes from `identify-string`, trimmed and lowercased. As of v6.5.0, if that is missing or invalid, the framework uses the `plugin.yml` name after the same normalization, provided it forms a valid identifier. Use `identify-string` when both values are valid and differ.
+Use `UltiTools.getInstance().getPanelResponderRegistry()` in `registerSelf()`. Register the type as `<identifier>.<action>` using the module's UltiCloud identifier. The identifier comes from `identify-string`, trimmed and lowercased. As of v6.5.0, if that is missing or invalid, the framework uses the `plugin.yml` name after the same normalization, provided it forms a valid identifier. The framework uses `identify-string` when both values are valid and differ.
 
 The framework routes only to a responder owned by the requested module. The module capability is offered as `modules:<identifier>@<X.Y.Z>`; version suffixes do not provide version components. If that capability was not accepted at handshake, the framework refuses the request before invoking module code.
 
