@@ -366,6 +366,8 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 框架仍会取消原版事件，展示副本不会被移动。绑定格的每一步转移都由 `TransferPolicy` 决定。如果策略拒绝或只批准部分数量，整个手势取消，容器、玩家背包和光标均不变。光标与玩家背包之间的转移不会调用容器的策略。
 
+策略判断这些手势时，可以从容器的 `contents()` 和 `changes()` 读到之前已获批准的步骤。例如，副手交换的放入步骤能读到先前取出的结果，而玩家的实际物品还没有变化。所有绑定格的转移全部获准后才提交贡献账本并发送 `onChange` 通知；拒绝时恢复原本的内容和贡献记录。
+
 ## 卸载与停服 {#unload-and-server-stop}
 
 自 v7.0.0 起，`/upm uninstall <模块>` 将卸载排到下次重启，不会卸载正在运行的模块或关闭它的界面。见[服务器上的模块变更](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。模块真正卸载时，例如服务器停止或取得界面服务后加载失败时，框架先结束它的界面，然后才取消模块的 `@Scheduled` 任务、运行 `onUnregister()`。在卸载线程上，框架依次执行待处理的发放，开始写入每个有改动的 `COMMIT` 容器，以 `Closed(OWNER_UNLOADED)`（或已经选定的结果）结束每个打开的会话，然后等待存储的回答。卸载期间或之后调用 `show`，返回的会话已经是 `Closed(OWNER_UNLOADED)`，不会打开任何界面。
