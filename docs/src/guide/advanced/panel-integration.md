@@ -71,6 +71,7 @@ The stream is not redacted in general. It forwards console lines as the server p
 
 Register the name and every alias of any module command that takes sensitive arguments. Registration is idempotent and persists until restart; the framework's registry already includes `ulticloud`.
 
+<!-- UltiCloudDocSnippetsTest: sensitive-commands -->
 ```java
 // In registerSelf(): names and aliases, not full command lines.
 UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", "paction");
@@ -90,6 +91,7 @@ Subscribe with `@ModuleEventHandler`. As of v7.0.0, the framework publishes thro
 
 Use `UltiTools.getInstance().getPanelResponderRegistry()` in `registerSelf()`. Register the type as `<identifier>.<action>` using the module's UltiCloud identifier, not its display name. The framework routes only to a responder owned by the requested module. The module capability is offered as `modules:<identifier>@<X.Y.Z>`; version suffixes do not provide version components. If that capability was not accepted at handshake, the framework refuses the request before invoking module code.
 
+<!-- UltiCloudDocSnippetsTest: module-responders -->
 ```java
 @Override
 public boolean registerSelf() {
