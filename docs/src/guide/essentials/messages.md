@@ -169,7 +169,9 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 
 ## Reloading
 
-As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` re-reads only the selected module's or external plugin's message overrides, not the framework's.
+As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` reloads the selected module's or external plugin's messages without reloading the framework's messages.
+
+Reloading a module's messages reads both the overrides and its bundled catalogue from the module JAR on disk. If you replace or remove the running module's JAR, the reload can read another version's messages or find no bundled messages, even though it does not reload the module's classes. Stop the server before replacing or removing a module JAR.
 
 | Change | Takes effect on |
 | --- | --- |
