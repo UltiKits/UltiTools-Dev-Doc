@@ -250,6 +250,8 @@ public void report(Player player, @CmdParam("name") String name) {
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background
 ```
 
+模块卸载后，超时监视器仍可能持有命令上下文，直到方法体结束、触发超时或调度器使任务退役。这可能延迟回收模块的类加载器，但不会让模块继续处于启用状态。
+
 卸载在 tick 线程上等待时，不要让异步方法体阻塞等待全局或实体回调。卸载后仍在运行的工作不得依赖已释放的资源；调度器退役后提交工作可能被拒绝。命令等待与界面存储等待的额度相互独立。详见[运行中卸载等待与 Paper 看门狗警告](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#live-unload-waits-and-paper-watchdog-warnings)。
 
 ## 命令测试

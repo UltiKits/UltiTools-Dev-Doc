@@ -41,7 +41,7 @@ If an instance exists and is now disabled, restart to remove it. If no instance 
 | `path` | `String` | Required | Dot-separated path to a boolean setting; nested, flat dotted and mixed forms are supported |
 | `negate` | `boolean` | `false` | Invert the boolean result before applying it |
 
-Only the YAML boolean `true` counts as true. A missing path, a non-boolean value (including `"true"`) or an unreadable or unparseable file counts as false in the condition reader. Defining the same path in two forms in one file refuses the component scan, even if the values agree. Remove one definition and restart. See [Configuration Files](../essentials/config-file) for the shared path rules.
+Only the YAML boolean `true` counts as true. A missing path, a non-boolean value (including `"true"`) or an unreadable or unparseable file counts as false in the condition reader. If one file defines the same path in two forms, the component scan fails and the framework refuses the module load or external plugin connection, even if the values agree. Remove one definition and restart. See [Configuration Files](../essentials/config-file) for the shared path rules.
 
 ## Examples
 

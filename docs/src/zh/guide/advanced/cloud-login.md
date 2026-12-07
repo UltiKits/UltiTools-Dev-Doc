@@ -43,7 +43,7 @@
 
 ### 服务器运行期间凭据发生变化
 
-自 v7.3.0 起，如果 UltiCloud 拒绝当前连接所用的凭据，而 `credentials.json` 已保存另一份凭据，控制台会提示重启。框架会保留已保存的凭据，`/ulticloud reconnect` 不会从磁盘重新读取它。重启服务器即可使用它，无需运行 `/ulticloud logout` 将它吊销。
+自 v7.3.0 起，如果 UltiCloud 拒绝当前连接所用的凭据，而 `credentials.json` 已保存另一份凭据，控制台会提示重启。框架会保留已保存的凭据，`/ulticloud reconnect` 不会从磁盘重新读取它。请重启服务器以使用已保存的凭据。不要运行 `/ulticloud logout`，该命令会吊销这份凭据。
 
 如果此服务器的连接连续三次被另一连接替换，UltiTools 会停止重试，但仍保留凭据，服务器依然处于绑定状态。确保只有一台服务器使用该凭据，然后重启服务器。服务器已绑定时，`/ulticloud login` 不能替换凭据。
 

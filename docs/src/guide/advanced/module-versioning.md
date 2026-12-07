@@ -340,7 +340,7 @@ As of v7.0.0, when uninstalling a module that added custom content, before the q
 
 The pending list shows at most one entry per module. A successfully staged different version replaces a pending install or update; requesting the same pending version changes nothing. Requesting an install of the running version cancels its pending update or uninstall, or changes nothing if neither is pending.
 
-To cancel a pending uninstall before restarting, run `/upm revoke <module>`. If the running version is available in the catalogue and compatible with the server, `/upm install <identify-string> <version>` with that exact version also cancels the uninstall and reports that the module stays installed.
+To cancel a pending uninstall before restarting, run `/upm revoke <module>`. If the running version is available in the cloud catalogue and compatible with the server, `/upm install <identify-string> <version>` with that exact version also cancels the uninstall and reports that the module stays installed.
 
 Uninstall replaces a pending update. If a module is only waiting to be installed, uninstall cancels the install without queuing a deletion. Uninstall also cancels an in-progress download for the module, even if an uninstall is already queued. An ordinary update does not override a pending uninstall: revoke it first, or use `install` to specify the version to keep.
 

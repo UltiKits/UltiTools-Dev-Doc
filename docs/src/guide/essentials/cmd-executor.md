@@ -250,6 +250,8 @@ A non-positive `timeout` disables the watcher. Otherwise it reports once, via `e
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background
 ```
 
+A timeout watcher can still hold the command context after a module unload until the body finishes, the timeout fires, or the scheduler retires it. This can delay reclamation of the module's class loader. It does not keep the module active.
+
 Do not wait from the body for a global or entity callback while unload waits on the tick thread. Work still running after unload must not depend on resources that have been released; submitting work after scheduler retirement may be refused. The command allowance is independent of the UI storage allowance. See [live-unload waits and Paper watchdog warnings](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#live-unload-waits-and-paper-watchdog-warnings).
 
 ## Command tests

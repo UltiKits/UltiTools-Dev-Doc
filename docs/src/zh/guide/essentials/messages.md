@@ -186,7 +186,7 @@ fallback-language: "auto"
 
 自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 重载指定模块或外部插件的消息，不重载框架的消息。
 
-重载模块消息时，框架既会读覆盖文件，也会从磁盘上的模块 JAR 读取随包消息目录。如果运行中的模块 JAR 被替换或删除，重载可能读到另一版本的消息，或读不到随包消息，但不会重载模块的类。请先停服，再替换或删除模块 JAR。
+重载消息时，框架读取覆盖文件，也会从磁盘上的模块或外部插件 JAR 重读随包消息目录。如果运行中的模块或插件 JAR 被替换或删除，重载可能读到另一版本的消息，或读不到随包消息，但不会重载类。请先停服，再替换或删除 JAR。
 
 | 改动 | 生效时机 |
 | --- | --- |
@@ -204,7 +204,7 @@ fallback-language: "auto"
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 
-自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 接入时，如果自己的 JAR 包含合规的 `messages/<语言>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包语言文件时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会生成消息文件夹。
+自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 接入时，如果自己的 JAR 包含合规的 `messages/<语言>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包语言文件时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会生成消息文件夹。继承的实例目前在 `ultitools` 命名空间解析消息路径，但不保证该命名空间不变。
 
 将覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载、按名称重载和 `UltiToolsAPI.reload(this)` 都会在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。语言文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
 
