@@ -356,6 +356,20 @@ The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)
 
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too. Transfer policies and refusal callbacks must not alter the viewer's inventory or cursor during a gesture: the engine may overwrite those changes when it publishes its own copies.
 
+#### Optional storage gestures {#optional-storage-gestures}
+
+As of v7.4.0, module authors and connected external plugins can enable extra chest gestures per storage container. Add `allowGestures(...)` to the `ContainerSpec.storage(...)` builder with one or more `ContainerSpec.StorageGesture` values. By default, all three gestures stay disabled. Template containers cannot enable them.
+
+| Opt-in | Behavior |
+| --- | --- |
+| `COLLECT_TO_CURSOR` | Double-click an enabled editable binding, or double-click in player storage while such a binding is visible. Collects matching items from enabled editable bindings and player storage up to the cursor stack limit. |
+| `OFFHAND_SWAP` | Swap the item in an enabled editable binding with the viewer's offhand item. The cursor and other player slots are not involved. |
+| `CROSS_DRAG` | Drag into both editable storage bindings and player storage. Every targeted binding must enable this gesture. Left drag divides the cursor stack across targets; right drag places one item per target. Stack limits apply, and any remainder stays on the cursor. |
+
+The framework still cancels the native event, so display copies cannot move. It asks `TransferPolicy` for each proposed transfer at a bound slot. If a policy refuses or allows less than the proposed amount, the whole gesture leaves the container, player inventory and cursor unchanged. Transfers between the cursor and player storage do not invoke a container policy.
+
+While deciding one of these gestures, the policy can read earlier approved steps through the container's `contents()` and `changes()`. For example, an offhand swap's put-in policy sees the preceding take-out. The player's items are still unchanged. The contribution ledger and `onChange` notifications are only committed after all bound steps are allowed; a refusal restores the original contents and contribution records.
+
 ## Unload and server stop
 
 As of v7.0.0, `/upm uninstall <module>` queues removal for the next restart; it does not unload the running module or close its UI. See [module changes on a server](/guide/advanced/module-versioning#updating-and-uninstalling-on-a-server). When a module actually unloads, for example at server stop or after a load failure once the service was issued, the framework ends its UI before it cancels the module's `@Scheduled` tasks and before `onUnregister()` runs. On the unloading thread it runs pending deliveries, starts the write of every `COMMIT` container with changes, ends every open session with `Closed(OWNER_UNLOADED)` (or the outcome already chosen), and then waits for the store answers. `show` during or after the unload returns a session that is already `Closed(OWNER_UNLOADED)` and opens nothing.
