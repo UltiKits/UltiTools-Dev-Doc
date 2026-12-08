@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -253,7 +253,7 @@ Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on 
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>test</scope>
 </dependency>
 ```

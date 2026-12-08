@@ -1,0 +1,557 @@
+# 模块与插件测试
+
+自 v7.1.0 起，`com.ultikits:ultitools-testkit` 提供两种不需要 Minecraft 客户端的测试方式。在 MockBukkit 上，可以在测试 JVM 内用真实框架执行代码；在无客户端的 Paper 上，可以检查打包后的 JAR 在服务器中注册了什么。两者都不能验证玩家在真实客户端看到的效果。测试包是可选的实验性工具，没有承诺的转正时间。你可以使用其他工具，也可以不使用测试包。
+
+| 能力 | UltiTools 模块 | 普通 `JavaPlugin` |
+| --- | --- | --- |
+| 进程内启动与注解命令 | 在 `value` 中列出模块入口类 | 在 `externalPlugins` 中列出插件入口类，由插件自行连接 |
+| 向测试字段注入 bean | 可以，来自列出的模块 | 不可以，扩展只查询模块容器 |
+| 比较聊天消息、推进 tick | 可以 | 可以，使用已连接插件自己的消息目录 |
+| 注入前替换 bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
+| 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
+| 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
+| 在 Paper 上检查打包的 JAR、安装依赖 | `MODULE`（默认） | `EXTERNAL_PLUGIN` |
+
+## 项目依赖
+
+使用 JDK 25，分别指定框架和测试包版本。X.Y.n 测试包支持同一 X.Y 线上不低于 X.Y.0 的框架。框架某个补丁版没有同号测试包时，选用该 X.Y 线上最新的测试包。测试包以 `provided` 作用域声明框架，不替项目选择运行时版本。
+
+```xml
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <ultitools.version>7.3.0</ultitools.version>
+    <ultitools.testkit.version>7.3.0</ultitools.testkit.version>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>papermc</id>
+      <url>https://repo.papermc.io/repository/maven-public/</url>
+      <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.ultikits</groupId>
+      <artifactId>UltiTools-API</artifactId>
+      <version>${ultitools.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.papermc.paper</groupId>
+      <artifactId>paper-api</artifactId>
+      <version>26.3.build.258-stable</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.ultikits</groupId>
+      <artifactId>ultitools-testkit</artifactId>
+      <version>${ultitools.testkit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>6.1.3</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
+      <version>6.1.3</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.6.1</version>
+        <configuration>
+          <failIfNoTests>true</failIfNoTests>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+```
+
+把这些配置合并到现有 POM，固定编译插件和 Surefire 的版本，不要依赖 Maven 的默认值。较旧的 Surefire（如 2.12.4）不运行 Jupiter 测试。设置 `failIfNoTests` 后，没有测试运行时构建会失败。
+
+框架和测试包均来自 Maven Central。显式声明 Paper API，测试包不会传递该依赖。Gradle 项目在 `compileOnly` 和 `testImplementation` 中添加同一 Paper API 坐标。Maven 项目若直接依赖 MockBukkit，将测试包写在它之前，使测试包的注册表映射优先；也可以移除直接依赖。缺少 Paper 时，带 `ServerMock` 参数的测试可能无法编译，或在 Jupiter 发现测试时先报 `NoClassDefFoundError: org/bukkit/Server`，扩展来不及报告 `ULTI-TEST-INPROC-018`。两种情况都通过补全依赖解决。
+
+使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
+
+## 模块进程内测试
+
+把生产类和资源放在同一个编译输出目录（通常是 `target/classes`），根目录要有 `plugin.yml`。Gradle 的默认布局将资源单独输出，测试包无法从类目录取得这些资源。测试类可与模块放在同一个 Java 包，编译后仍位于 `target/test-classes`。用 `mvn test` 运行 Jupiter 测试。
+
+```java
+package org.example.welcome;
+
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.ServerMock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsTest(WelcomeModule.class)
+class WelcomeCommandTest {
+    @Autowired
+    private GreetingService greetings;
+
+    @Test
+    void dispatchesTheModuleCommandAndChecksItsReply(ServerMock server) {
+        assertEquals("Hello, traveler!", greetings.greeting());
+
+        var player = server.addPlayer("Alex");
+        while (player.nextComponentMessage() != null) {
+            // Discard messages sent before the command.
+        }
+        assertTrue(player.performCommand("demowelcome greet"));
+        var reply = player.nextComponentMessage();
+        assertNotNull(reply);
+        assertEquals("Hello, traveler!", PlainTextComponentSerializer.plainText().serialize(reply));
+    }
+}
+```
+
+每个带注解的测试类有一台 MockBukkit 服务器和独立的临时根目录。让扩展启动和关闭服务器。关闭时会尝试清理临时文件，但不保证删除成功。`ServerMock` 可作为测试方法或生命周期方法的参数，不能作为构造函数参数。模块按依赖顺序列出。必需模块只有依赖 JAR 时，改用真服务器测试，并通过 `alsoInstall` 安装。
+
+不要在测试中注册模块，也不要在模块启动期间执行命令。MockBukkit 只在第一次分派命令时触发一次 Paper 命令注册事件。引导钩子可以执行，但实际声明了引导期内容的模块需要在真 Paper 上测试，其进程内测试类会中止。
+
+## 外部插件进程内测试
+
+保留普通 `JavaPlugin` 入口。主类不能是 `final`，须有 public 无参构造函数。把测试类放在测试源码目录。本例的测试类与入口类同包是为了访问包内可见成员，测试包没有这项要求。编译后的类旁边须有匹配的 `plugin.yml`，声明 `depend: [UltiTools]`；也可使用 `paper-plugin.yml`，声明必需的 UltiTools 服务端依赖、`load: BEFORE` 和类路径访问。Gradle 默认将资源单独输出，请把描述符和 `messages/` 输出到编译后的类所在的目录。测试包依次启用 UltiTools、列出的模块和外部插件。插件自己在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，在 `onDisable()` 中调用 `UltiToolsAPI.disconnect(this)`。
+
+测试包不直接提供外部插件的 bean。本例的服务在构造时把自己交给插件，测试在插件启用后通过插件读取该服务。测试还需要一个处理 `/welcomeguide hello` 并回复 `Hello from WelcomePlugin!` 的命令。
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.api.UltiToolsAPI;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public class WelcomePlugin extends JavaPlugin {
+    private WelcomeService welcomeService;
+
+    public WelcomePlugin() {}
+
+    @Override
+    public void onEnable() {
+        UltiToolsAPI.connect(this);
+    }
+
+    @Override
+    public void onDisable() {
+        UltiToolsAPI.disconnect(this);
+    }
+
+    void setWelcomeService(WelcomeService welcomeService) {
+        this.welcomeService = welcomeService;
+    }
+
+    WelcomeService welcomeService() {
+        return welcomeService;
+    }
+}
+```
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.text.Messages;
+import org.bukkit.plugin.java.JavaPlugin;
+
+@Service
+public class WelcomeService {
+    final JavaPlugin owner;
+    final WelcomePlugin main;
+
+    @Autowired
+    Messages messages;
+
+    // ...
+
+    public WelcomeService(JavaPlugin owner, WelcomePlugin main) {
+        this.owner = owner;
+        this.main = main;
+        main.setWelcomeService(this);
+    }
+
+    // ...
+}
+```
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import net.kyori.adventure.text.Component;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.ServerMock;
+
+import static com.ultikits.ultitools.testkit.UltiToolsTestAssertions.assertExternalPluginConnected;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@UltiToolsTest(externalPlugins = WelcomePlugin.class)
+class WelcomeCommandTest {
+    @Test
+    void connectedPluginRunsItsAnnotatedCommand(ServerMock server) {
+        var plugin = (WelcomePlugin) server.getPluginManager().getPlugin("WelcomePlugin");
+        assertExternalPluginConnected(plugin);
+
+        var player = server.addPlayer();
+        assertTrue(player.performCommand("welcomeguide hello"));
+        assertEquals(Component.text("Hello from WelcomePlugin!"), player.nextComponentMessage());
+    }
+
+    @Test
+    void injectsTheSamePluginAsJavaPluginAndAsTheMainClass(ServerMock server) {
+        var plugin = (WelcomePlugin) server.getPluginManager().getPlugin("WelcomePlugin");
+        assertExternalPluginConnected(plugin);
+        var service = plugin.welcomeService();
+        assertNotNull(service);
+        assertSame(plugin, service.owner);
+        assertSame(plugin, service.main);
+        assertThrows(IllegalArgumentException.class, () -> JavaPlugin.getPlugin(WelcomePlugin.class));
+    }
+}
+```
+
+连接断言检查插件实例；另行分派插件自己的命令，才会检查注册和回复。测试类的字段不能注入外部插件的 bean。插件组件可以通过构造函数注入 `JavaPlugin` 或自己的主类类型。随包消息的位置和 `@Table` 实体的扫描范围见[外部插件 API](./external-plugin-api#命令测试)。
+
+## 消息与定时任务
+
+`MessageAssertions` 用同一玩家、语言和参数渲染预期消息，与收到的下一条聊天组件比较，包含样式。它检查渲染结果，不检查发送者用了哪个键。只列出一个模块时，测试可以注入 `Messages`。列出多个模块时，每个模块都有自己的 `Messages`，注入该类型的测试字段会报 `ULTI-TEST-INPROC-006`。改为注入目标模块的具体服务类，再从该服务取得 `Messages`。外部插件则把 `Messages` 注入扫描到的服务，再像上面的 `WelcomeService` 那样通过插件提供该服务。测试在插件启用后读取服务，把其中的 `Messages` 传给 `MessageAssertions.forExternalPlugin`。按语言回退后若仍只渲染出带命名空间的键，断言以 `ULTI-TEST-INPROC-014` 失败，不消耗收件箱里的消息。
+
+模块测试先注入 `Messages`，清空玩家之前收到的消息，再执行 `demowelcome greet`。下面的 `assertMessage` 只检查下一条消息。
+
+```java
+// ...
+        new MessageAssertions(messages).assertMessage(player, messages.key("welcome.greeting"),
+                Arg.string("greeting", "Hello, traveler!"));
+// ...
+```
+
+```java
+// ...
+        var plugin = (WelcomePlugin) server.getPluginManager().getPlugin("WelcomePlugin");
+        assertExternalPluginConnected(plugin);
+        var messages = plugin.welcomeService().messages;
+        var key = messages.key("welcome.greeting");
+        var player = server.addPlayer();
+        player.setLocale(Locale.ENGLISH);
+
+        assertEquals(Component.text("Welcome from the bundled catalogue!", NamedTextColor.GREEN),
+                messages.render(key, Locale.ENGLISH));
+        assertTrue(player.performCommand("welcomeguide greet"));
+        MessageAssertions.forExternalPlugin(plugin, messages).assertMessage(player, key);
+// ...
+```
+
+外部插件的 `/welcomeguide greet` 子命令发送 `welcome.greeting`，英文消息定义在插件的 `messages/en.yml` 中。
+
+下一个模块测试中的 `heartbeat` 是注入的 `WelcomeHeartbeat` 服务。它的 `markReady` 方法标有 `@Scheduled(delay = 2)`，每次执行都会增加 `runs()` 返回的次数。这个测试类只有一个测试方法。
+
+```java
+// ...
+        var time = new TestTime(server);
+        var schedule = WelcomeHeartbeat.class.getMethod("markReady").getAnnotation(Scheduled.class);
+        time.advanceTicksFor(1, schedule);
+        assertEquals(0, heartbeat.runs());
+        time.advanceTicksFor(1, schedule);
+        assertEquals(1, heartbeat.runs());
+// ...
+```
+
+两类项目都可以用 `TestTime.advanceTicks` 在服务器线程推进模拟调度器；`advance(Duration)` 只接受 50 毫秒的非负整数倍，两者都不改变系统时钟。测试同步注解任务用 `advanceTicksFor`；测试由 tick 触发的异步工作用带注解参数的 `advanceTicksAndAwait`，每次传入新的完成信号。异步配置绑定任务需要推进到触发 tick 后再多一个 tick，让 MockBukkit 分派任务体。被测工作完成后再发出信号，等待期间不会额外推进 tick。带注解参数的两个方法遇到使用字面量的异步计划时会在推进前报 `ULTI-TEST-INPROC-013`。不带注解的方法不校验计划，也不能证明 Paper 上按实际时间执行的频率。
+
+时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
+
+## 模块 bean 替换
+
+```java
+package org.example.welcome;
+
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.beans.BeanOverrides;
+import com.ultikits.ultitools.testkit.beans.ConfigureTestBeans;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.ServerMock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsTest(WelcomeModule.class)
+class GreetingReplacementTest {
+    @ConfigureTestBeans
+    static void replaceGreetingService(BeanOverrides beans) {
+        beans.replace(WelcomeModule.class, GreetingService.class, () -> "Hello from the stand-in!");
+    }
+
+    @Test
+    void theProductionCommandUsesTheReplacement(ServerMock server) {
+        var player = server.addPlayer("Alex");
+        while (player.nextComponentMessage() != null) {
+            // Discard messages sent before the command.
+        }
+        assertTrue(player.performCommand("demowelcome greet"));
+        var reply = player.nextComponentMessage();
+        assertNotNull(reply);
+        assertEquals("Hello from the stand-in!", PlainTextComponentSerializer.plainText().serialize(reply));
+    }
+}
+```
+
+在带注解的测试类中声明静态 `@ConfigureTestBeans` 方法，每个类在模块正常注入前调用一次。`BeanOverrides` 只在该方法中使用；嵌套测试共用已有配置。替身由测试负责：框架不向它注入依赖，不代理它，不调用生命周期方法，也不把它注册为命令、监听器或定时任务。其他模块保留自己的绑定。替换只针对列出的模块，不适用于外部插件或真服务器。
+
+要替换的类型必须能唯一匹配一个扫描组件或 bean 工厂。已由框架或配置登记的类型（如配置实体和 `UiService`）不能替换。要覆盖配置实体的值，使用 `@ConfigOverride`。原组件以多个类型登记时，替换其中一个类型也会移除其他类型对原组件的绑定，不能依赖替身没有实现的类型。选择依据是原始 `Class`，无法区分仅泛型参数不同的两个 bean。`ULTI-TEST-INPROC-019` 至 `022` 分别对应缺失或有歧义的定义、重复请求、无效替身和未列出的模块。
+
+## 模块配置覆盖
+
+```java
+package org.example.welcome;
+
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.config.ConfigOverride;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@UltiToolsTest(value = WelcomeModule.class, config = {
+    @ConfigOverride(module = WelcomeModule.class, file = "config/welcome.yml",
+                    key = "salutation", value = "'Hello, friend'"),
+    @ConfigOverride(module = WelcomeModule.class, entity = WelcomeSettings.class,
+                    key = "recipient", value = "Casey")
+})
+class WelcomeConfigTest {
+    @Autowired
+    private WelcomeModule module;
+
+    @Test
+    void bindsTheQuotedYamlStringIncludingItsComma() {
+        assertEquals("Hello, friend", module.getConfig(WelcomeSettings.class).salutation());
+    }
+
+    @Test
+    void overridesASettingWhoseDefaultIsOnlyInJava() {
+        assertEquals("Casey", module.getConfig(WelcomeSettings.class).recipient());
+    }
+}
+```
+
+`file` 选择随包 YAML 中已有的键；`entity` 选择用 `@ConfigEntry` 声明的字段，包括只有 Java 字段初始值的键。后者检查字段类型，写入 `@ConfigEntity` 指定的路径，而不是模块手动登记的其他路径。`value` 接受一个 YAML 流式值。未加 YAML 引号的逗号可能分隔出多个值，花括号可能表示映射。如上例 `"'Hello, friend'"`，在 Java 字符串内保留 YAML 引号即可保留逗号。字符串看起来像数字或布尔值，或含有 `[`、`]`、`#`、冒号加空格时，也要加 YAML 引号。例如，`"'Use #1'"` 保留井号，`"'true'"` 读作字符串。
+
+测试包在指定模块加载前创建新的 YAML，启动条件也能读到覆盖值。它不覆盖随包默认配置、已有配置文件、外部插件配置或真服务器设置，也不改变更早执行的引导钩子。读取随包默认值时，可能清理资源旁名称匹配的过期临时文件和符合清理条件的框架备份；单独保留的副本请放在编译资源目录之外。`ULTI-TEST-INPROC-015` 至 `017` 分别与键或目标、值和文件准备有关。
+
+## SQLite 数据
+
+```java
+// ...
+        var entries = module.getDataOperator(WelcomeEntry.class);
+        assertTrue(entries.getAll().isEmpty());
+        entries.insert(new WelcomeEntry("first-greeting", "Casey"));
+
+        var stored = entries.getById("first-greeting");
+        assertNotNull(stored);
+        assertEquals("Casey", stored.getRecipient());
+// ...
+```
+
+模块通过公开的 `getDataOperator` 访问真实的 SQLite 文件。文件位于临时服务器根目录下，每个模块各用一份。已连接的外部插件使用 `UltiToolsAPI.getDataOperator`，传入连接时的插件实例和归它所有的实体。模块打成 JAR 后，框架扫描整个 JAR 中的 `@Table` 实体。v7.0.0 不扫描类目录中的实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内自动发现实体。扫描包由 `scanBasePackages` 等扫描设置指定，默认是主类所在包及其子包。在主类所在的输出目录中访问未登记、没有已知归属的 `@Table` 实体时，如果它在所有扫描包及其子包之外，`ULTI-3010` 会列出扫描包，并说明模块 JAR 会被全量扫描。把自己的实体移入列出的任一扫描包，或将它追加到 `@UltiToolsModule(additionalEntities = {MyEntity.class})`，保留已有条目。如果实体在其他输出目录（如 `target/test-classes`）中且没有已知归属，报错只建议使用所属模块公开的服务或 EventBus，不给扫描包建议。同一测试类的各方法共用数据；需要独立状态时，使用不同记录或通过数据 API 清理。另一个测试类从空数据开始。这样的测试验证的是 SQLite，不是 MySQL 或 JSON 后端。
+
+## 与真服务器的差异
+
+自 v7.1.0 起，`@UltiToolsTest` 在 MockBukkit 上加载编译后的类。有些写法在 Paper 上能运行，进程内测试却不接受；有些可以运行，但执行时机不同，或缺少所需的服务器功能。
+
+### 更严格的检查
+
+- 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。提供编译后的模块类，或在 Paper 上测试打好的模块，通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
+- 实体扫描（两类项目）：JAR 能区分实体归属，多个项目却可能共用一个输出目录。从类目录加载时，模块只在扫描包及其子包中发现 `@Table` 实体，外部插件只扫描入口包及其子包。把实体移到相应包下，或显式声明：模块用 [`additionalEntities`](#sqlite-数据)，外部插件在 [`connect` 调用](./external-plugin-api#命令测试)中列出实体类。
+- 描述符依赖（外部插件）：这是整个测试包的规则，不只限于进程内。`@UltiToolsTest` 和 `@UltiToolsServerTest` 都不接受只写 `softdepend`，因为两层都要求 UltiTools 先加载，且插件能访问框架类。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。
+- 入口类（外部插件）：MockBukkit 创建主类的子类并调用 public 无参构造函数。按[外部插件示例](#外部插件进程内测试)使用非 `final` 主类并提供该构造函数。这种加载方式不执行 Paper 的 `bootstrapper` 或 `loader`；要验证它们，用 `projectKind = EXTERNAL_PLUGIN` 测试打好的 JAR。
+
+### 模块的附加类目录
+
+自 v7.2.0 起，`@UltiToolsTest` 默认不搜索同级编译输出目录。如果构建时将多个类目录打包进同一个模块 JAR，请为该模块声明每个附加目录，并用该目录中的一个类作为标记：
+
+```java
+@UltiToolsTest(value = MyModule.class, additionalModuleCodeSources =
+    @UltiToolsTest.ModuleCodeSource(module = MyModule.class, marker = SiblingOutputMarker.class))
+```
+
+保留模块的扫描包设置：测试包按这些包在已声明的目录中发现组件和 `@Table` 实体。不要把依赖 JAR 或测试类声明成模块代码。如果多个插件共用编译目录，不要用重叠或互相嵌套的扫描包；要验证各插件只扫描自己的代码，请使用各自独立的输出目录。
+
+### 行为差异
+
+- 资源目录（两类项目）：Gradle 将资源单独输出时，启动时可能找不到描述符，消息也可能只显示键名。测试包从入口类的输出目录读取资源。按[模块](#模块进程内测试)或[外部插件](#外部插件进程内测试)的布局，把描述符和 `messages/` 放在类的输出目录中，或测试打好的 JAR。
+- 注册顺序（模块）：测试包按 `@UltiToolsTest` 中列出的顺序注册模块，不会发现未列出的依赖，也不像真服务器那样按依赖排序。按[模块进程内测试](#模块进程内测试)列全所需模块，把依赖放在使用它的模块之前。
+- 异步定时任务（两类项目）：在 Paper 上，异步 `@Scheduled` 的字面量延迟或周期按实际经过的时间计算，推进模拟 tick 不能验证其执行频率。[推进 tick 的辅助方法](#消息与定时任务)适用于按 tick 触发的任务；要验证实际时间间隔，请在 Paper 上测。
+- 服务器启动（两类项目）：为避免联网和改变外部状态，框架在测试启动时跳过 bStats、更新检查及管理员加入时的更新提示、UltiCloud 登录与 WebSocket 连接，以及控制台日志镜像。这些行为要在真服务器上检查。
+- 命令注册（两类项目）：MockBukkit 只在首次分派命令时触发注册事件，之后注册的命令可能不可用。按[模块进程内测试](#模块进程内测试)的说明，预先列出所有模块和外部插件，不要在模块启动时分派命令。
+- 监听器测试替身（两类项目）：自 v7.2.0 起，两种加载方式都不会向 Bukkit 注册进程内测试的监听器替身。需要验证事件分派时，请使用真实的监听器 Bean。
+- 存储后端（两类项目）：每个测试类使用独立的 [SQLite 数据](#sqlite-数据)。模块配置覆盖不会切换框架的存储后端。要验证 MySQL 或 JSON 行为，请在配置了相应后端的服务器上测试。
+
+### 进程内不支持的功能
+
+- 引导期内容（模块）：MockBukkit 没有用于安装附魔等内容的 Paper 引导上下文。只要模块声明了内容，整个[模块测试类](#模块进程内测试)就会在运行测试前中止；不声明内容的钩子可以运行。用打好的模块在 Paper 上测试这些内容。
+- 未实现的操作（两类项目）：调用 MockBukkit 未实现的 Bukkit 或 Paper 操作时，如果异常传播到 Jupiter，默认中止该测试。命令捕获异常时的行为，以及如何将跳过改为失败，见[跳过的测试与错误诊断](#跳过的测试与错误诊断)。改用受支持的操作，或在 Paper 上验证原有行为。
+
+进程内测试通过，不能验证打好的 JAR 的内容或 Paper 的类加载行为。用 `@UltiToolsServerTest` 检查打包后的组件是否实际注册，参见[无客户端的 Paper 测试](#无客户端的-paper-测试)。各版本的规则见[组件扫描](./ioc-container#自动扫描)。
+
+## 无客户端的 Paper 测试
+
+集成测试以 `IT` 结尾，并将 Maven Failsafe 加入同一个 `<plugins>`。`mvn test` 编译这些类但不运行；`mvn verify` 在 JAR 打包后运行。测试包使用项目解析到的框架 JAR。若项目 JAR 不在标准位置，用 `ultitools.test.moduleJar` 指定构建出来的文件。
+
+```xml
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+```
+
+真服务器测试默认跳过。请自行阅读 [Mojang EULA](https://aka.ms/MinecraftEULA)。只有你本人同意后，才可以自行设置系统属性 `ultitools.test.acceptMojangEula=true` 或环境变量 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`。协议存在于你与 Mojang 之间，测试包不能替你同意。即使已经同意，仍可用 `ultitools.test.skipServerTests=true` 跳过。
+
+模块安装到 `plugins/UltiTools/plugins/`。以下断言按描述符中的名称检查运行中的模块及其命令：
+
+```java
+package org.example.welcome;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@UltiToolsServerTest
+class WelcomeServerIT {
+    @Test
+    void runsThePackagedModuleOnPaper(RealServer server) {
+        server.assertModuleLoaded("WelcomeModule");
+        server.assertCommandRegistered("demowelcome");
+        assertEquals("Hello, traveler!", server.console("demowelcome greet"));
+        server.assertNoErrors();
+    }
+}
+```
+
+外部插件安装到 Paper 的 `plugins/`。连接断言检查 Paper 已启用打包的插件，而且 UltiTools 当前仍将它列为已连接，并非只看启动日志：
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static com.ultikits.ultitools.testkit.server.UltiToolsServerTest.ProjectKind.EXTERNAL_PLUGIN;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@UltiToolsServerTest(projectKind = EXTERNAL_PLUGIN)
+class WelcomeServerIT {
+    @Test
+    void packagedPluginConnectsAndReplies(RealServer server) {
+        server.assertExternalPluginConnected();
+        server.assertCommandRegistered("welcomeguide");
+        assertEquals("Hello from WelcomePlugin!", server.console("welcomeguide hello"));
+        server.assertNoErrors();
+    }
+}
+```
+
+`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项按区分大小写的子串匹配日志首行，不匹配堆栈帧。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+
+### 附加 JAR
+
+两类项目都可用 `alsoInstall` 指定`groupId:artifactId` 坐标，或相对于项目目录的 JAR 路径。使用坐标时，以 `test` 或 `provided` 范围声明依赖。测试类路径上必须恰好有一个 JAR 含有该坐标对应的 `META-INF/maven/<groupId>/<artifactId>/pom.properties`。否则使用路径。以下分别是模块项目添加依赖模块、外部插件项目添加配套插件的示例：
+
+```java
+package org.example.welcome;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+// Supply this additional module JAR before running this example.
+@UltiToolsServerTest(alsoInstall = "test-dependencies/companion-module.jar")
+class AlsoInstallExampleIT {
+    @Test
+    void loadsBothModules(RealServer server) {
+        server.assertModuleLoaded("WelcomeModule");
+        server.assertModuleLoaded("CompanionModule");
+    }
+}
+```
+
+```java
+package example.guide.welcome;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static com.ultikits.ultitools.testkit.server.UltiToolsServerTest.ProjectKind.EXTERNAL_PLUGIN;
+
+// Before running this example, place a Paper plugin that registers companionping at this path.
+@UltiToolsServerTest(projectKind = EXTERNAL_PLUGIN, alsoInstall = "fixtures/companion.jar")
+class WelcomeWithCompanionIT {
+    @Test
+    void startsWithTheCompanionPlugin(RealServer server) {
+        server.assertExternalPluginConnected();
+        server.assertCommandRegistered("companionping");
+        server.assertNoErrors();
+    }
+}
+```
+
+运行前须提供示例列出的依赖。附加 JAR 的安装位置由它自己的描述符决定，不取决于被测项目的类型、文件名或数组位置。加载顺序仍由 Paper 和 UltiTools 决定。
+
+### 网络访问与超时
+
+首次准备缓存需要访问 `fill.papermc.io`、Fill 返回的构件主机（目前是 `fill-data.papermc.io`）和 `piston-data.mojang.com`。缓存可用时不再需要这几处下载，但每个新的运行目录仍需访问 Paper 配置的 Maven Central 镜像，以取得框架运行库（默认主机 `maven-central.storage-download.googleapis.com`）。
+
+| 限制 | 设置 | 默认值（秒） |
+| --- | --- | ---: |
+| 缓存准备完成后等待 Paper 就绪 | 注解 `startupTimeoutSeconds` | 180 |
+| 发出 `stop` 后等待退出 | 注解 `shutdownTimeoutSeconds` | 30 |
+| HTTP 等待响应头或后续数据的空闲时间，非整个传输时长 | `ultitools.test.paperDownloadIdleTimeoutSeconds` | 30 |
+| 等待缓存锁的总时长 | `ultitools.test.paperCacheLockTimeoutSeconds` | 600 |
+| Paperclip 首次准备服务端包 | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
+
+## 跳过的测试与错误诊断
+
+MockBukkit 不支持的操作若传播到 Jupiter，会中止该测试。同一类的全部测试都因此中止时，测试包会给出提示。若框架命令代码捕获并记录了不支持的操作，它只计入提示，不计为中止。设置 `-Dultitools.test.failOnSkip=true` 后，每个因不支持的操作而中止的测试都会失败；测试结束前，框架命令代码记录到不支持的操作时也会失败。测试返回前须等待异步命令完成。命令日志检查不覆盖定时任务的方法体，请断言任务结果。
+
+进程内错误的前缀是 `ULTI-TEST-INPROC-`，真服务器错误的前缀是 `ULTI-TEST-SERVER-`。解析到测试包依赖后，运行 [Maven 插件的 `docs` 目标](./maven-plugin#docs-and-migration)，在 `target/ultitools-docs/testkit/errors/` 中按编号查找。该目录的其他内容见[编程助手的项目指南](./ai-agents)。
