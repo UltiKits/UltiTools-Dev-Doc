@@ -83,7 +83,9 @@ public class MyService {
 
 自 v7.5.0 起，模块和已连接的外部插件可以用 `com.ultikits.ultitools.context.BeanInstantiationExtension` 提供已有实例，或排除不应参与选择的构造器。扩展适用于容器创建的 Bean，不适用于模块或插件入口、`@Configuration`、`@ConfigEntity`、`@ContextEntry` 或 `@Bean` 工厂方法。
 
-用带公共无参构造器的公共类实现此接口。在模块 JAR 中，或在调用 `UltiToolsAPI.connect(this)` 的外部插件 JAR 中，添加 `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension`。每行写一个实现类的全限定名，下面示例对应 `example.plugin.ExistingClockProvider`。发现时仅会读取正在注册的宿主自己的声明。加载失败的实现会记录告警并被忽略。未提供实现的宿主保持默认行为；框架自己的容器不发现扩展。
+用带公共无参构造器的公共类实现此接口。在模块 JAR 中，或在调用 `UltiToolsAPI.connect(this)` 的外部插件 JAR 中，添加 `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension`。每行写一个实现类的全限定名，下面示例对应 `example.plugin.ExistingClockProvider`。
+
+在 `@UltiToolsTest` 进程内测试中，将声明放在包含模块或插件入口类的编译输出目录中，相对路径与 JAR 中相同。发现时只读取正在注册的宿主自己的声明，不读取类路径上的其他声明。发现失败只记录告警并忽略。未提供实现的宿主保持默认行为；框架自己的容器不发现扩展。
 
 ```java
 package example.plugin;
@@ -106,11 +108,13 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 }
 ```
 
-`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。若该实例已经是本容器管理的单例，另一个单例名称只是别名，不会重复初始化或销毁。
+`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。若该实例已经是本容器管理的单例，另一个单例名称只是别名，不会重复初始化或销毁。
 
 没有实现返回实例时，`constructorCandidates` 接收 Bean 声明类型、实际要实例化的类（可能是 AOP 子类）和剩余构造器。实现只能返回列表的非空子集。返回 `null`、空列表或输入中没有的构造器时，Bean 创建失败，错误会标明实现类与 Bean。容器保留原候选顺序与选择规则：无参优先，否则按参数最多选择。实现不能重排候选项或改变注入规则。
 
-模块共用一个类加载器。如果多个模块声明同名的扩展实现类，各模块都会启用扩展，但都使用共享加载器最先解析到的那一份。适配库版本不同时，后加载的模块可能用到较先加载的版本。建议各模块使用同一个适配库版本，或在打包时重定位它的包名。已连接的外部插件使用自己的插件类加载器解析实现，不受此限制。
+`existingInstance` 或 `constructorCandidates` 抛出异常时，对应的 Bean 创建失败。只有在发现实现时，才会记录告警并忽略失败。
+
+模块共用一个类加载器。如果多个模块声明同名的扩展实现类，各模块都会启用扩展，但都使用包含该类、按文件名排序最靠前的模块 JAR 中的那一份，与模块初始化顺序无关。即使各模块打包的适配库版本不同，也使用同一份实现。建议各模块使用同一个适配库版本，或在打包时重定位它的包名。已连接的外部插件使用自己的插件类加载器解析实现，不受此限制。
 
 ### 手动获取
 
