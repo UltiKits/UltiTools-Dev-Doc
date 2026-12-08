@@ -83,6 +83,8 @@ As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `
 
 During framework shutdown, UltiTools still attempts external disconnections before unloading its modules. As of v7.2.0, it logs each teardown failure by plugin or module name and continues, so a failed disconnect no longer prevents module unload.
 
+As of v7.5.0, if a `VirtualMachineError` escapes a framework shutdown step, UltiTools still attempts the remaining steps in order, then rethrows the first such error to Paper. Paper logs it at `SEVERE` and continues its own plugin cleanup. Other teardown failures still log without interrupting or escaping framework shutdown.
+
 ## Component scanning
 
 The default scan starts at the package of `main` and includes its subpackages. It does not start at the JAR root or include sibling packages. If `main` is in the default package, UltiTools skips component scanning. If you move the example main class, put the example components in the same package or below it. The separate `@Table` scan looks in the plugin's own JAR, not just that component package.
