@@ -71,6 +71,8 @@ If the framework's message service is unavailable, for example after a dependenc
 
 Error reports are separate from live console lines. As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
 
+As of v7.5.0, when the 200-report queue fills, the collector logs the number of reports dropped because of the limit on the next drain. This count includes reports that could not be put back after selecting a batch. An unresolved command cooldown still logs its failure, but produces only one error report with module attribution when the executor belongs to a loaded module.
+
 ## Sensitive commands {#sensitive-commands}
 
 Register the name and every alias of any module command that takes sensitive arguments. Registration is idempotent and persists until restart; the framework's registry already includes `ulticloud`.
