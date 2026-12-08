@@ -112,6 +112,8 @@ private MyPlugin plugin;
 
 自 v7.4.0 起，按名称注册的单例 supplier 生成实例后，容器一旦将该实例开放给查询，就已将其纳入管理。把该实例传给 `registerSingleton` 也只会添加别名。如果原本依赖重复注册来再次初始化 Bean，请显式调用自己的初始化逻辑。要替换按确切类型的绑定，请使用 `registerType`。
 
+自 v7.5.0 起，在同一容器中并发调用 `registerSingleton` 注册同一个新对象时，只要首次组装成功，就不会重复组装。如果 Bean 后处理器替换了单例，注册原对象或替换实例都会给已发布的替换实例添加别名。这适用于模块容器和 `UltiToolsAPI.connect` 创建的外部插件容器，`@Bean` 方法返回原对象时也适用。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
 ### @PreDestroy
