@@ -189,6 +189,8 @@ The server administrator selects the [storage backend](/guide/essentials/data-st
 
 After a successful connection with a bundled catalogue, UltiTools writes reference copies such as `plugins/<plugin name>/messages/reference/en.yml`. These copies show the bundled messages and are not read as overrides. On each successful connection, UltiTools rewrites them and deletes other message `.yml` files in `messages/reference/` (names containing only letters, digits, underscores or hyphens before `.yml`). Put overrides directly in `messages/`, not in `messages/reference/`. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting its files.
 
+As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTools logs a warning without disconnecting the plugin or withdrawing its catalogue.
+
 ## Typed configuration {#typed-configuration}
 
 As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages).
