@@ -75,6 +75,8 @@ public class MyService {
 
 For field injection, import `com.ultikits.ultitools.annotations.Autowired`. The container injects annotated fields by type after construction, including inherited fields. `required` defaults to `true`; with `required = false`, a missing bean leaves the field unchanged. A lookup exception, such as ambiguity or a supplier failure, still propagates. The annotation is not used to select a constructor or invoke an injection method.
 
+As of v7.5.0, bean registration during component scanning logs a `WARNING` for each method or constructor annotated with `@Autowired`, naming the class, member and owning module or connected external plugin. The warning does not change constructor selection or field injection. For automatic constructor selection, the container uses the no-argument constructor if present, otherwise the constructor with the most parameters. Move `@Autowired` to a field for field injection, or remove the annotation and keep only the intended parameterized constructor for constructor injection.
+
 The singleton cache can expose an already constructed instance while its fields are being injected, which can resolve some singleton cycles. It does not resolve a cycle where constructors must build each other first, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls. Do not rely on accessing a fully initialized bean through a circular reference.
 
 ### Manual acquisition
