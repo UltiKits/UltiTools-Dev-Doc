@@ -6,6 +6,8 @@ This page describes command behavior as of v7.0.0. For the old Bukkit wrappers, 
 
 Extend `BaseCommandExecutor`, declare the command with `@CmdExecutor`, and implement `handleHelp(CommandSender)`. A `@CmdMapping` method receives arguments already converted to the declared types; it does not implement Bukkit's `onCommand`.
 
+As of v7.5.0, scanning a class annotated with `@CmdExecutor` that neither extends `BaseCommandExecutor` nor implements `BrigadierCommand` logs a `WARNING` naming the class and the owning module or connected external plugin. The class still registers as a bean, not as a command. Extend `BaseCommandExecutor` to use annotation-driven commands.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/ExampleCommand.java
 
 For example, the following mapping inside a `@CmdExecutor(alias = {"point"})` class implements `/point add <name>`. The method-level target ensures that the `Player` parameter is available even if the class allows non-player senders:
@@ -124,6 +126,8 @@ As of v7.4.0, `@CmdParam(value = "name", raw = true) String name` reads one whit
 The client treats a `raw` parameter without any following command nodes as greedy to avoid marking special characters red. The server still reads one token and rejects extra text. When a node has a continuation, the client treats it as a word and can offer further completions after a word it can parse. It may mark quotes, `@`, `!`, or backslashes red, but the vanilla client still submits the command and the server parses it verbatim.
 
 This applies to both module and external-plugin commands. For a parameter backed by a registered `TypeParser`, the parser receives the original token and still controls how it is converted. Mappings that share a parameter node must agree on its parsing mode. The option has no effect on other types or on `<name...>` tails. It changes parsing, not logging or redaction.
+
+As of v7.5.0, command registration logs a `WARNING` naming the owner, mapping method and parameter if `raw = true` is ignored. This includes numeric and boolean arguments, platform types such as `Player` and `GameMode`, and greedy `<name...>` arguments. Remove `raw = true` for those parameters; their parsing is unchanged.
 
 Known limitation: A player's raw token can contain a no-break space (`U+00A0`). Paper's console dispatch (`normalizeSpace`) and the panel's remote-command normalizer (`canonicalCommandLine`) convert it to a regular separator before parsing, so the same input can split into two tokens when sent from the console or panel.
 
