@@ -117,6 +117,16 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
 
+### 原样参数
+
+自 v7.4.0 起，`@CmdParam(value = "name", raw = true) String name` 原样读取由空白分隔的一个参数。例如，`"abc` 保留开头的引号，`a\b` 保留反斜杠。引号不能再把空格包进此参数，其他参数仍按各自的规则解析。
+
+对于没有后续命令节点的 `raw` 参数，客户端按贪婪参数显示，避免把特殊字符标红；服务端仍只读一个词元，多余文本会报错。有后续节点时，客户端按单词处理，并能在可解析的单词后提供后续补全。引号、`@`、`!` 或反斜杠可能标红，但原版客户端仍会发送命令，服务端也仍按原样解析。
+
+模块和外部插件的命令都可以使用此选项。参数绑定到已注册的 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
+
+已知限制：玩家发送的原样词元可包含不换行空格（`U+00A0`）。Paper 控制台分派（`normalizeSpace`）和面板远程命令（`canonicalCommandLine`）会在解析前将它换成普通分隔符，因此从控制台或面板发送同一段输入时，可能被拆成两个词元。
+
 ### 自定义类型解析器
 
 实现 `TypeParser<T>`，并在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`）。用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。
@@ -147,6 +157,12 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 根节点的条件隐藏不可用的命令，映射的条件隐藏专属路径，共用的前缀仍然可见。框架会过滤用法和参数补全提供者，补全时不运行会改变状态的校验器。如果真实的补全参数与隐藏字面量同级，服务端分派器仍可能把同级字面量合并进补全结果。需要保密命令名时请避免这种结构。看到名称不代表能执行。
 
 截至 v7.2，在可用的根节点下输入不可用的子命令，与输入未知子命令走同一回复路径。自 v7.3.0 起，如果完整输入匹配的分支仅因缺少 `@CmdMapping` 权限而被拒绝，回复会指出缺少的权限。分支不会执行，输入也不会转而执行同级任意文字参数的映射。未匹配的输入仍收到原有的未知指令或用法提示。如果根命令本身不可用，不应期待框架的权限或发送者类型提示。
+
+::: warning 受限分支的名称（自 v7.3.0 起）
+能使用根命令的发送者可以从此回复确认猜测的子命令存在，并得知它需要的权限。不要依赖映射权限来隐藏名称。
+:::
+
+自 v7.4.0 起，缺权限诊断只检查 `TypeParser` 参数的输入格式，不调用解析器，也不检查值的含义。收到缺权限提示不代表该值在执行时会通过解析。
 
 在线修改权限不会自动刷新客户端命令树，可重新登录或执行 `/minecraft:reload`；执行时始终检查当前权限。
 
@@ -208,6 +224,12 @@ public WorldCheckCommand() {
 
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
+### 命令失败处理 {#command-failure-handling}
+
+自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为附加异常保留，不会取代原异常。
+
+与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
+
 ### 配置项绑定的冷却时间 {#配置项绑定的冷却时间}
 
 模块可以绑定冷却时间，自 v7.2.0 起[已连接的外部插件](/zh/guide/advanced/external-plugin-api#config-bound-timing)也可以。用 `config` 指定配置实体类，用 `key` 指定 `@ConfigEntry` 路径（路径为空时用字段名）。不设置 `value`，将默认值写在配置字段上：
@@ -249,6 +271,8 @@ public void report(Player player, @CmdParam("name") String name) {
 ```text
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background
 ```
+
+模块卸载后，超时监视器仍可能持有命令上下文，直到方法体结束、触发超时或调度器使任务退役。这可能延迟回收模块的类加载器，但不会让模块继续处于启用状态。
 
 卸载在 tick 线程上等待时，不要让异步方法体阻塞等待全局或实体回调。卸载后仍在运行的工作不得依赖已释放的资源；调度器退役后提交工作可能被拒绝。命令等待与界面存储等待的额度相互独立。详见[运行中卸载等待与 Paper 看门狗警告](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#live-unload-waits-and-paper-watchdog-warnings)。
 

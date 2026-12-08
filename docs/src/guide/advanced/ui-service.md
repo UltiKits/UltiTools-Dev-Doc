@@ -205,7 +205,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
-As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs.
+As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread.
 
 When another inventory opens and interrupts a dialog, the new inventory stays open.
 
@@ -308,9 +308,11 @@ public final class ArenaMenuExample {
 
 A `GridClick` carries `viewer()`, `slot()`, `kind()` (a `ClickKind`) and `session()`. The action runs only if the session is still open when its task runs. It may call `update`, `close()` or show another intent. An exception from the action is logged with the owner and swallowed.
 
-A double click runs the action once: the chest backend ignores the double-click event on an icon and drops a second left click on the same icon within 250 ms.
+The chest backend never dispatches a double-click event on an icon. By default, it also ignores a left click less than 250 ms after the last accepted left click on the same slot. A repaint does not reset this timer.
 
-This throttle cannot be disabled and a repaint does not reset it. As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops.
+As of v7.4.0, set an icon to `GridItem.of(icon, action).repeatable()` for inputs such as keypad digits or quantity buttons. This bypasses the 250 ms check for that icon only. Pass the resulting item to `Grid.Builder.set(GridSlot, GridItem)`. In a declarative GUI, use `repeatable()` on the `ItemDisplay` or `TextButton` builder. One vanilla double click can now invoke the action twice if the client sends two ordinary left clicks. The `DOUBLE_CLICK` event itself is still cancelled and does not invoke the action.
+
+As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops. Closing a grid follows the [normal cursor cleanup](#cursor-on-close) instead.
 
 Icons are rendered for each viewer through the [item renderer](/guide/essentials/items#rendering), so names and lore appear in the viewer's language; the title is rendered for the viewer as well.
 
@@ -324,7 +326,7 @@ A click is applied to the snapshot the backend had when the click was reported. 
 
 As of v7.0.0, before it shows a chest screen or a dialog, the framework checks the menu the player has open. If it is the player's own backpack (survival or creative) and the cursor or the 2x2 crafting grid holds items, the framework closes that menu the way vanilla does: the items go back into the backpack, and what does not fit drops at the player's feet. Those items are not carried into the new screen. An empty backpack gets no extra close, and a container the player already has open is left to Paper's normal opening rules.
 
-When a chest screen closes, the framework closes the inventory through Paper and does not move the cursor item itself; Paper handles it as for any closed inventory. The items in the chest inventory are display copies, never real items.
+Players can pick up items from their own inventory in any chest grid, even one with no bindings. When the grid closes with an item on the cursor, vanilla returns it to the player's inventory and drops any overflow at their feet. The items in the chest inventory are display copies, never real items.
 
 ### Bound containers and storage
 
@@ -353,6 +355,20 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
 
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too. Transfer policies and refusal callbacks must not alter the viewer's inventory or cursor during a gesture: the engine may overwrite those changes when it publishes its own copies.
+
+#### Optional storage gestures {#optional-storage-gestures}
+
+As of v7.4.0, module authors and connected external plugins can enable extra chest gestures per storage container. Add `allowGestures(...)` to the `ContainerSpec.storage(...)` builder with one or more `ContainerSpec.StorageGesture` values. By default, all three gestures stay disabled. Template containers cannot enable them.
+
+| Opt-in | Behavior |
+| --- | --- |
+| `COLLECT_TO_CURSOR` | Double-click an enabled editable binding, or double-click in player storage while such a binding is visible. Collects matching items from enabled editable bindings and player storage up to the cursor stack limit. |
+| `OFFHAND_SWAP` | Swap the item in an enabled editable binding with the viewer's offhand item. The cursor and other player slots are not involved. |
+| `CROSS_DRAG` | Drag into both editable storage bindings and player storage. Every targeted binding must enable this gesture. Left drag divides the cursor stack across targets; right drag places one item per target. Stack limits apply, and any remainder stays on the cursor. |
+
+The framework still cancels the native event, so display copies cannot move. It asks `TransferPolicy` for each proposed transfer at a bound slot. If a policy refuses or allows less than the proposed amount, the whole gesture leaves the container, player inventory and cursor unchanged. Transfers between the cursor and player storage do not invoke a container policy.
+
+While deciding one of these gestures, the policy can read earlier approved steps through the container's `contents()` and `changes()`. For example, an offhand swap's put-in policy sees the preceding take-out. The player's items are still unchanged. The contribution ledger and `onChange` notifications are only committed after all bound steps are allowed; a refusal restores the original contents and contribution records.
 
 ## Unload and server stop
 

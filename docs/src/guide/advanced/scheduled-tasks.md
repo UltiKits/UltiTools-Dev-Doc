@@ -218,6 +218,8 @@ The current implementation serializes the runs of a task, but the contract does 
 A task bound to an entity is retired (`RETIRED`) when a non-player entity dies, despawns or is discarded, or when a player disconnects. As of v7.3.0, repeating tasks keep the same handle across player death and respawn or an entity's dimension change. They skip unavailable runs and try again at the next period without replaying missed runs.
 :::
 
+On Paper 26.3 a repeating task can still run during a player's death animation because Paper has not yet retired the entity. If the task must skip dead players, check `player.isDead()` in the task body.
+
 A one-shot delivery that Paper skips because the entity is unavailable ends `RETIRED`. For a permanently removed entity, `run`, `runLater` and `runRepeating` return an already `RETIRED` handle, `supply` returns a future failed with `TaskRetiredException`, and `execute` throws `RejectedExecutionException`.
 
 An async delay is not a deadline: the actual start depends on the server’s async pool. Do not call thread-unsafe Bukkit API from it.

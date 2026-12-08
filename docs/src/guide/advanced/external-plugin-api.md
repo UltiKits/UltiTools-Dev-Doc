@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -66,6 +66,10 @@ On registration failure, UltiTools rolls back its registrations, including parti
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning, as in v7.0.0: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
 
 Call `disconnect` on the server thread. As of v7.3.0, a call from another thread throws `IllegalStateException` before releasing anything, even if the plugin is already disconnected. If an async task needs to request a disconnect while the plugin is enabled, use `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))`. Do not wait for it from an async framework command that the disconnect must drain.
+
+Paper normally fires `PluginDisableEvent` on the server thread. If a custom plugin manager fires it off-thread, automatic disconnect fails before clearing the connection. A later `connect` under the same name is ignored as a duplicate until the old connection is cleared. Do not disable plugins off-thread.
+
+Do not call `disconnect` from your own registration code. While `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
 
 On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
 
@@ -249,7 +253,7 @@ Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on 
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>test</scope>
 </dependency>
 ```

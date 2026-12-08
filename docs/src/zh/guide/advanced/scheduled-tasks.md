@@ -218,6 +218,8 @@ v7.3.0 明确了 `TaskContext.runRepeating` 的所有重载都使用固定频率
 非玩家实体死亡、消失或被丢弃，或玩家断开连接时，绑定到实体的任务会退役（`RETIRED`）。自 v7.3.0 起，玩家死亡重生或实体切换维度时，重复任务保留原句柄。实体暂不可用时跳过该次执行，在下一个周期重试，不补跑。
 :::
 
+在 Paper 26.3 上，玩家死亡动画期间，Paper 尚未将实体标记为退役，所以重复任务仍可能执行。如果任务需要跳过死亡玩家，请在任务体内检查 `player.isDead()`。
+
 Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结束。对已被永久移除的实体，`run`、`runLater`、`runRepeating` 返回已处于 `RETIRED` 的句柄，`supply` 返回以 `TaskRetiredException` 失败的 future，`execute` 抛出 `RejectedExecutionException`。
 
 异步延迟不是开始期限，实际何时开始由服务器的异步线程池决定。不要在其中调用非线程安全的 Bukkit API。

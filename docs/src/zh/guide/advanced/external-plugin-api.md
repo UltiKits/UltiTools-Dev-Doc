@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -66,6 +66,10 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突与 v7.0.0 相同，仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
 
 请在服务器主线程调用 `disconnect`。自 v7.3.0 起，从其他线程调用会先抛出 `IllegalStateException`，不释放任何资源，即使插件已断开。插件仍启用时，异步任务可用 `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))` 请求断开。不要在断开流程需要等待退出的异步框架命令里同步等待断开。
+
+Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义插件管理器在其他线程触发该事件，自动断开会在清除连接前失败。旧连接清除前，后续同名的 `connect` 请求会被视为重复请求而忽略。不要在其他线程禁用插件。
+
+不要在插件自己的登记代码中调用 `disconnect`。`connect` 仍在登记插件时，`disconnect` 不执行任何操作，也不会取消登记。请在 `connect` 成功返回后再调用 `disconnect`。
 
 显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再停用其 `Scheduler` 调度器、撤销登记，并运行受管 Bean 的 `@PreDestroy`。向已停用的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
 
@@ -249,7 +253,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>test</scope>
 </dependency>
 ```
