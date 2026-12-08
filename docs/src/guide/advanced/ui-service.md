@@ -312,6 +312,8 @@ The chest backend never dispatches a double-click event on an icon. By default, 
 
 As of v7.4.0, set an icon to `GridItem.of(icon, action).repeatable()` for inputs such as keypad digits or quantity buttons. This bypasses the 250 ms check for that icon only. Pass the resulting item to `Grid.Builder.set(GridSlot, GridItem)`. In a declarative GUI, use `repeatable()` on the `ItemDisplay` or `TextButton` builder. One vanilla double click can now invoke the action twice if the client sends two ordinary left clicks. The `DOUBLE_CLICK` event itself is still cancelled and does not invoke the action.
 
+As of v7.5.0, both widget builders support `repeatable(boolean)`. Pass `false` to restore the default throttle on a reused builder. `GridItem.toString()` includes the repeatability flag.
+
 As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops. Closing a grid follows the [normal cursor cleanup](#cursor-on-close) instead.
 
 Icons are rendered for each viewer through the [item renderer](/guide/essentials/items#rendering), so names and lore appear in the viewer's language; the title is rendered for the viewer as well.
@@ -369,6 +371,10 @@ As of v7.4.0, module authors and connected external plugins can enable extra che
 The framework still cancels the native event, so display copies cannot move. It asks `TransferPolicy` for each proposed transfer at a bound slot. If a policy refuses or allows less than the proposed amount, the whole gesture leaves the container, player inventory and cursor unchanged. Transfers between the cursor and player storage do not invoke a container policy.
 
 While deciding one of these gestures, the policy can read earlier approved steps through the container's `contents()` and `changes()`. For example, an offhand swap's put-in policy sees the preceding take-out. The player's items are still unchanged. The contribution ledger and `onChange` notifications are only committed after all bound steps are allowed; a refusal restores the original contents and contribution records.
+
+As of v7.5.0, a policy can request `GridSession.close()` or `SlotContainer.end()`. The framework closes the session or runs the container's disposition after the current gesture commits or rolls back. Do not wait for the result inside the policy. Other container mutators, including `drain()`, remain unsupported in a policy.
+
+Use `GridSession.close()` rather than Bukkit's `Player.closeInventory()` in a transfer policy. Bukkit closes the view immediately; the framework cannot defer that close. If the view has already closed or been replaced, the framework rolls back the current gesture before cleaning up the container. It does not overwrite the cursor or items Paper returned from it.
 
 ## Unload and server stop
 
