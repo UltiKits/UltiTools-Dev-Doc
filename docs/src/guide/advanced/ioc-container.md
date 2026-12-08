@@ -181,6 +181,8 @@ The name defaults to the method name. In `@Bean(name = {"client", "httpClient"})
 
 As of v7.5.0, when a module or an external plugin using `UltiToolsAPI.connect(this)` returns an injected ancestor-owned singleton from `@Bean`, its container only adds local names. The names resolve to the instance the ancestor published, including a replacement for the original object. The child does not rerun bean post-processors, field injection, or `@PostConstruct`. Return a new instance if your bean needs a lifecycle owned by the child container.
 
+Unlike in v7.4, the child container's resource registration view (`getSingletonValues()`) omits borrowed singletons registered as local aliases, so the child does not register their `@Scheduled` tasks, `@PlayerCache` caches, or `@ModuleEventHandler` handlers or validate their configuration bindings through that view; unloading a module no longer calls `unregisterBean` for such a root service.
+
 ## Plugin Instance Injection <Badge type="tip" text="v6.2.0+" />
 
 The framework registers each module's `UltiToolsPlugin` instance in that module's container.

@@ -181,6 +181,8 @@ private MyPlugin plugin;
 
 自 v7.5.0 起，如果模块或通过 `UltiToolsAPI.connect(this)` 接入的外部插件在 `@Bean` 方法中返回一个注入进来的上级容器单例，当前容器只添加本地名称。这些名称指向上级容器实际发布的实例；如果原对象已被替换，则指向替换后的实例。子容器不再执行 Bean 后处理器、字段注入或 `@PostConstruct`。如果 Bean 需要由子容器管理生命周期，请返回新实例。
 
+与 v7.4 相比，子容器的资源登记视图（`getSingletonValues()`）不再包含只通过本地别名引用的上级容器单例，因此子容器不会通过该视图为这些实例注册 `@Scheduled` 任务、`@PlayerCache` 缓存或 `@ModuleEventHandler` 处理器，也不会校验它们的配置绑定；卸载模块时也不再为这类根容器服务调用 `unregisterBean`。
+
 ## 插件实例注入 <Badge type="tip" text="v6.2.0+" />
 
 框架将每个模块的 `UltiToolsPlugin` 实例注册到该模块的容器。
