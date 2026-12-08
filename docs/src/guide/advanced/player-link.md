@@ -170,11 +170,11 @@ plugin works and refused this player, the second means there is no login plugin 
   other completion `NOT_REQUESTED`.
 - The handler stays registered across reconnects until the module removes it or unloads.
 
-As of v7.4.0, the worker thread selects the registered handler just before calling it, for both completions
-and expiries. This applies to modules and external plugins: a handler removed while an event waits in the
-queue is not called, and a handler registered after arrival can receive the event if it is registered before
-delivery. If no handler is registered at delivery, a completion gets the result above; an expiry is dropped
-with a warning and no reply.
+As of v7.4.0, delivery begins when the worker thread selects the registered handler, for both completions
+and expiries. This applies to modules and external plugins. A handler registered after arrival can receive
+the event if it is registered before delivery. Removing a handler before delivery prevents the call.
+Removing it once delivery has begun does not prevent the call or cancel its work. If no handler is registered
+at delivery, a completion gets the result above; an expiry is dropped with a warning and no reply.
 
 ## Results across restarts
 
@@ -184,8 +184,15 @@ to `<server root>/.ultikits/cloud-outbox.json`, and only then answers the gatewa
 again, also after a restart, is answered from that record without calling the module. A module therefore
 needs no persistence of its own for link results.
 
+As of v7.5.0, the framework uses the current open connection for a new completion result, including
+when no handler is registered. If the connection was replaced while the completion was queued, the
+replacement receives the result. If no connection is open at send time, the result is kept for redelivery.
+
 While the server shuts down, the framework leaves a completion unanswered, so the gateway delivers it again
 after the next start and the account is created then.
+
+As of v7.5.0, if the player-link worker rejects an event because cloud features are stopping, the
+framework leaves a completion unanswered for redelivery and drops an expiry with a warning and no reply.
 
 As of v6.5.0 a completion or expiry that the framework holds while the connection drops is delivered once after the reconnect, after the future returned by `create(...)` has run its callbacks.
 
