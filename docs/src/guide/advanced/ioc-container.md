@@ -79,6 +79,43 @@ As of v7.5.0, bean registration during component scanning logs a `WARNING` for e
 
 The singleton cache can expose an already constructed instance while its fields are being injected, which can resolve some singleton cycles. It does not resolve a cycle where constructors must build each other first, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls. Do not rely on accessing a fully initialized bean through a circular reference.
 
+### Bean instantiation extensions
+
+As of v7.5.0, `com.ultikits.ultitools.context.BeanInstantiationExtension` lets a module or a connected external plugin supply an existing instance or hide constructors that the container should not consider. It applies to container-created beans, not module or plugin entry points, `@Configuration`, `@ConfigEntity`, `@ContextEntry`, or `@Bean` factory methods.
+
+Implement the interface in a public class with a public no-argument constructor. In your module JAR, or in the JAR of the external plugin that calls `UltiToolsAPI.connect(this)`, add `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension`. List the provider's fully qualified class name on its own line. For the example below, that line is `example.plugin.ExistingClockProvider`.
+
+In `@UltiToolsTest` in-process tests, include the descriptor at the same relative path in the compiled class directory containing the module or plugin entry point. Discovery reads only the registering host's own descriptor, not other resources on the classpath. Discovery failures are logged as warnings and ignored. A host without a provider keeps the default behavior; the framework's own container does not discover providers.
+
+```java
+package example.plugin;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.context.BeanInstantiationExtension;
+
+public final class ExistingClockProvider implements BeanInstantiationExtension {
+    @Override
+    public Object existingInstance(Class<?> declaredType) {
+        return declaredType == Clock.class ? Clock.INSTANCE : null;
+    }
+
+    @Service
+    public static final class Clock {
+        public static final Clock INSTANCE = new Clock();
+
+        private Clock() {}
+    }
+}
+```
+
+The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance. If that instance is already a managed singleton in the container, another singleton name is an alias, with no second initialization or destruction.
+
+If no provider supplies an instance, `constructorCandidates` receives the declared bean type, the actual class to instantiate (possibly an AOP subclass), and the remaining constructors. A provider may only return a non-empty subset of that list. A null or empty result, or a constructor outside the input, fails bean creation and names the provider and bean. The container keeps its original candidate order and selection rule: no-argument first, otherwise most parameters. A provider cannot reorder candidates or change injection rules.
+
+An exception thrown by `existingInstance` or `constructorCandidates` fails creation of that bean. The warning-and-skip behavior applies only during provider discovery.
+
+Modules share a class loader. When more than one module declares the same provider class name, each opts in but all use the copy from the first module JAR containing that class in filename order, regardless of module initialization order. This still applies when the bundled adapter versions differ. Use the same adapter version across modules or relocate its package when bundling it. Connected external plugins resolve providers with their own plugin class loader and are not affected by this rule.
+
 ### Manual acquisition
 
 Use `context.getBean(MyBean.class)` for type lookup or `context.getBean("myBean", MyBean.class)` for a named bean with a type check. A lookup returns `null` if the bean is missing (or, for the named overload, has the wrong type). An ambiguous type lookup throws instead.
