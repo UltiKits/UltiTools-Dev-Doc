@@ -73,7 +73,9 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再停用其 `Scheduler` 调度器、撤销登记，并运行受管 Bean 的 `@PreDestroy`。向已停用的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
 
-自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。命令、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接登记前完成。断开不删除数据目录。
+自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。当前生效的命令绑定、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接登记前完成。断开不删除数据目录。
+
+v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` 仍可能返回一个包装对象，但无法通过它执行已断开插件的命令。请用 `UltiToolsAPI.isConnected(this)` 检查连接状态。Paper 每次查询都从当前 Brigadier 命令树的节点创建包装对象，UltiTools 只在 Paper 的命令生命周期事件中登记节点。带着相同的命令签名重连时，会复用保留的节点。
 
 以代码订阅 EventBus 事件时，请传入插件名。断开会释放归该连接所有的处理器，以及仅按该插件名登记的处理器，包括在 `connect` 前或拆除期间登记的订阅。新连接的处理器不受影响。在框架登记作用域之外不传名称的订阅仍需自行调用 `unsubscribe()`。若已有同名模块加载，按名订阅会优先归到该模块，请自行取消这类订阅。通过扫描登记的 `@ModuleEventHandler` 方法已关联到其连接。
 
