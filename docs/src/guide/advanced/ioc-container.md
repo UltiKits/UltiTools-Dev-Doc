@@ -112,6 +112,8 @@ Registering an instance already managed by the same container binds another name
 
 As of v7.4.0, an instance produced by a named singleton supplier is already managed once the container makes it available for lookup. Passing that instance to `registerSingleton` also creates only an alias. If you relied on re-registration to initialize the bean again, call your initialization logic explicitly. To replace an exact type binding, use `registerType`.
 
+As of v7.5.0, concurrent `registerSingleton` calls with the same new object in one container assemble it only once if the first assembly succeeds. If a bean post-processor replaces a singleton, registering either the original object or the replacement adds an alias for the published replacement. This applies to module containers and to external plugin containers created by `UltiToolsAPI.connect`, including when an `@Bean` method returns the original object.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
 ### @PreDestroy
