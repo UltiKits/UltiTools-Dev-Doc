@@ -20,8 +20,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.4.0</ultitools.version>
-    <ultitools.testkit.version>7.4.0</ultitools.testkit.version>
+    <ultitools.version>7.5.0</ultitools.version>
+    <ultitools.testkit.version>7.5.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -92,7 +92,7 @@
 
 ## 模块进程内测试
 
-把生产类和资源放在同一个编译输出目录（通常是 `target/classes`），根目录要有 `plugin.yml`。Gradle 的默认布局将资源单独输出，测试包无法从类目录取得这些资源。测试类可与模块放在同一个 Java 包，编译后仍位于 `target/test-classes`。用 `mvn test` 运行 Jupiter 测试。
+把生产类和资源放在同一个编译输出目录（通常是 `target/classes`），根目录要有 `plugin.yml`。自 v7.5.0 起，模块描述符和随包 YAML 默认值也可放在单独的资源目录中，例如 Gradle 的默认布局。将两个目录都加入测试类路径，并且只在一份目录中的 `plugin.yml` 里用 `main:` 声明模块入口类的全限定名。配置覆盖从该描述符所在的目录读取默认值。`messages/` 仍要放在编译类旁。测试类可与模块放在同一个 Java 包，编译后仍位于 `target/test-classes`。用 `mvn test` 运行 Jupiter 测试。
 
 ```java
 package org.example.welcome;
@@ -128,7 +128,7 @@ class WelcomeCommandTest {
 }
 ```
 
-每个带注解的测试类有一台 MockBukkit 服务器和独立的临时根目录。让扩展启动和关闭服务器。关闭时会尝试清理临时文件，但不保证删除成功。`ServerMock` 可作为测试方法或生命周期方法的参数，不能作为构造函数参数。模块按依赖顺序列出。必需模块只有依赖 JAR 时，改用真服务器测试，并通过 `alsoInstall` 安装。
+每个带注解的测试类有一台 MockBukkit 服务器和独立的临时根目录。让扩展启动和关闭服务器。关闭时会尝试清理临时文件，但不保证删除成功。自 v7.5.0 起，无法确认已删除时，警告 `ULTI-TEST-INPROC-008` 会指出临时根目录，不会因此让测试失败。`ServerMock` 可作为测试方法或生命周期方法的参数，不能作为构造函数参数。模块按依赖顺序列出。必需模块只有依赖 JAR 时，改用真服务器测试，并通过 `alsoInstall` 安装。
 
 不要在测试中注册模块，也不要在模块启动期间执行命令。MockBukkit 只在第一次分派命令时触发一次 Paper 命令注册事件。引导钩子可以执行，但实际声明了引导期内容的模块需要在真 Paper 上测试，其进程内测试类会中止。
 
@@ -365,7 +365,7 @@ class WelcomeConfigTest {
 
 `file` 选择随包 YAML 中已有的键；`entity` 选择用 `@ConfigEntry` 声明的字段，包括只有 Java 字段初始值的键。后者检查字段类型，写入 `@ConfigEntity` 指定的路径，而不是模块手动登记的其他路径。`value` 接受一个 YAML 流式值。未加 YAML 引号的逗号可能分隔出多个值，花括号可能表示映射。如上例 `"'Hello, friend'"`，在 Java 字符串内保留 YAML 引号即可保留逗号。字符串看起来像数字或布尔值，或含有 `[`、`]`、`#`、冒号加空格时，也要加 YAML 引号。例如，`"'Use #1'"` 保留井号，`"'true'"` 读作字符串。
 
-测试包在指定模块加载前创建新的 YAML，启动条件也能读到覆盖值。它不覆盖随包默认配置、已有配置文件、外部插件配置或真服务器设置，也不改变更早执行的引导钩子。读取随包默认值时，可能清理资源旁名称匹配的过期临时文件和符合清理条件的框架备份；单独保留的副本请放在编译资源目录之外。`ULTI-TEST-INPROC-015` 至 `017` 分别与键或目标、值和文件准备有关。
+测试包在指定模块加载前创建新的 YAML，启动条件也能读到覆盖值。它不覆盖随包默认配置、已有配置文件、外部插件配置或真服务器设置，也不改变更早执行的引导钩子。自 v7.5.0 起，读取随包默认值不再清理资源旁的临时文件或备份。`ULTI-TEST-INPROC-015` 至 `017` 分别与键或目标、值和文件准备有关。指定未列入测试的模块时，配置覆盖报告 `015`，bean 替换报告 `022`。
 
 ## SQLite 数据
 
@@ -391,7 +391,7 @@ class WelcomeConfigTest {
 
 - 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。提供编译后的模块类，或在 Paper 上测试打好的模块，通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
 - 实体扫描（两类项目）：JAR 能区分实体归属，多个项目却可能共用一个输出目录。从类目录加载时，模块只在扫描包及其子包中发现 `@Table` 实体，外部插件只扫描入口包及其子包。把实体移到相应包下，或显式声明：模块用 [`additionalEntities`](#sqlite-数据)，外部插件在 [`connect` 调用](./external-plugin-api#命令测试)中列出实体类。
-- 描述符依赖（外部插件）：这是整个测试包的规则，不只限于进程内。`@UltiToolsTest` 和 `@UltiToolsServerTest` 都不接受只写 `softdepend`，因为两层都要求 UltiTools 先加载，且插件能访问框架类。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。
+- 描述符依赖（外部插件）：`@UltiToolsTest` 和 `@UltiToolsServerTest` 都要求 UltiTools 先加载，且插件能访问框架类，仅声明 `softdepend` 不够。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。自 v7.5.0 起，打包 JAR 的测试也接受等价的旧式 Paper 声明。
 - 入口类（外部插件）：MockBukkit 创建主类的子类并调用 public 无参构造函数。按[外部插件示例](#外部插件进程内测试)使用非 `final` 主类并提供该构造函数。这种加载方式不执行 Paper 的 `bootstrapper` 或 `loader`；要验证它们，用 `projectKind = EXTERNAL_PLUGIN` 测试打好的 JAR。
 
 ### 模块的附加类目录
@@ -492,6 +492,21 @@ class WelcomeServerIT {
 ```
 
 `RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项按区分大小写的子串匹配日志首行，不匹配堆栈帧。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+
+自 v7.5.0 起，打包的外部插件可在 `paper-plugin.yml` 中用以下两种方式声明必需的 UltiTools 服务端依赖。新项目请使用当前格式：
+
+```yaml
+dependencies: {server: {UltiTools: {load: BEFORE, required: true, join-classpath: true}}}
+```
+
+如果描述符使用 Paper 的旧式依赖列表，请另行声明加载顺序：
+
+```yaml
+dependencies: [{name: UltiTools, required: true}]
+load-after: [{name: UltiTools}]
+```
+
+Paper 不会单凭旧式依赖列表推断加载顺序。可选依赖、仅引导阶段的依赖、缺少 `load-after` 或服务端 `load-before` 冲突都会收到 `ULTI-TEST-SERVER-018`。外部插件的进程内测试仍须使用当前格式。YAML 键不得重复，`name` 须为字符串；布尔值不加引号，也不要显式写空值。外部插件的 JAR 不得命名为 `UltiTools-API.jar` 或 `UltiTools-TestProbe.jar`，这两个名称由测试包保留。
 
 ### 附加 JAR
 

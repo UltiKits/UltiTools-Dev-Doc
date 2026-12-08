@@ -75,7 +75,48 @@ public class MyService {
 
 For field injection, import `com.ultikits.ultitools.annotations.Autowired`. The container injects annotated fields by type after construction, including inherited fields. `required` defaults to `true`; with `required = false`, a missing bean leaves the field unchanged. A lookup exception, such as ambiguity or a supplier failure, still propagates. The annotation is not used to select a constructor or invoke an injection method.
 
+As of v7.5.0, bean registration during component scanning logs a `WARNING` for each method or constructor annotated with `@Autowired`, naming the class, member and owning module or connected external plugin. The warning does not change constructor selection or field injection. For automatic constructor selection, the container uses the no-argument constructor if present, otherwise the constructor with the most parameters. Move `@Autowired` to a field for field injection, or remove the annotation and keep only the intended parameterized constructor for constructor injection.
+
 The singleton cache can expose an already constructed instance while its fields are being injected, which can resolve some singleton cycles. It does not resolve a cycle where constructors must build each other first, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls. Do not rely on accessing a fully initialized bean through a circular reference.
+
+### Bean instantiation extensions
+
+As of v7.5.0, `com.ultikits.ultitools.context.BeanInstantiationExtension` lets a module or a connected external plugin supply an existing instance or hide constructors that the container should not consider. It applies to container-created beans, not module or plugin entry points, `@Configuration`, `@ConfigEntity`, `@ContextEntry`, or `@Bean` factory methods.
+
+Implement the interface in a public class with a public no-argument constructor. In your module JAR, or in the JAR of the external plugin that calls `UltiToolsAPI.connect(this)`, add `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension`. List the provider's fully qualified class name on its own line. For the example below, that line is `example.plugin.ExistingClockProvider`.
+
+In `@UltiToolsTest` in-process tests, include the descriptor at the same relative path in the compiled class directory containing the module or plugin entry point. Discovery reads only the registering host's own descriptor, not other resources on the classpath. Discovery failures are logged as warnings and ignored. A host without a provider keeps the default behavior; the framework's own container does not discover providers.
+
+```java
+package example.plugin;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.context.BeanInstantiationExtension;
+
+public final class ExistingClockProvider implements BeanInstantiationExtension {
+    @Override
+    public Object existingInstance(Class<?> declaredType) {
+        return declaredType == Clock.class ? Clock.INSTANCE : null;
+    }
+
+    @Service
+    public static final class Clock {
+        public static final Clock INSTANCE = new Clock();
+
+        private Clock() {}
+    }
+}
+```
+
+The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance.
+
+As of v7.5.0, if the supplied object is a singleton already managed by this container or an ancestor, the new singleton name is an alias for the instance its owner published. The alias does not trigger another lifecycle pass.
+
+If no provider supplies an instance, `constructorCandidates` receives the declared bean type, the actual class to instantiate (possibly an AOP subclass), and the remaining constructors. A provider may only return a non-empty subset of that list. A null or empty result, or a constructor outside the input, fails bean creation and names the provider and bean. The container keeps its original candidate order and selection rule: no-argument first, otherwise most parameters. A provider cannot reorder candidates or change injection rules.
+
+An exception thrown by `existingInstance` or `constructorCandidates` fails creation of that bean. The warning-and-skip behavior applies only during provider discovery.
+
+Modules share a class loader. When more than one module declares the same provider class name, each opts in but all use the copy from the first module JAR containing that class in filename order, regardless of module initialization order. This still applies when the bundled adapter versions differ. Use the same adapter version across modules or relocate its package when bundling it. Connected external plugins resolve providers with their own plugin class loader and are not affected by this rule.
 
 ### Manual acquisition
 
@@ -112,11 +153,15 @@ Registering an instance already managed by the same container binds another name
 
 As of v7.4.0, an instance produced by a named singleton supplier is already managed once the container makes it available for lookup. Passing that instance to `registerSingleton` also creates only an alias. If you relied on re-registration to initialize the bean again, call your initialization logic explicitly. To replace an exact type binding, use `registerType`.
 
+As of v7.5.0, concurrent `registerSingleton` calls with the same new object in one container assemble it only once if the first assembly succeeds. If a bean post-processor replaces a singleton, registering either the original object or the replacement adds an alias for the published replacement. This applies to module containers and to external plugin containers created by `UltiToolsAPI.connect`, including when an `@Bean` method returns the original object.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
 ### @PreDestroy
 
 On container close, each managed singleton instance is destroyed once, even if it has aliases. The container logs exceptions from `@PreDestroy` and continues cleanup.
+
+As of v7.5.0, unloading a module or disconnecting an external plugin removes its local aliases without destroying singletons owned by an ancestor container. The owner invokes `@PreDestroy` once when its own container closes.
 
 ::: info Destruction order as of v7.3.0
 Within each container, `@PreDestroy` runs in the reverse order in which singleton instances finished initialization and became available for lookup. Registering an alias does not change the instance's position.
@@ -133,6 +178,10 @@ Use `@Configuration` and `@Bean` (both from `com.ultikits.ultitools.annotations`
 The scanner discovers component definitions before calling the factories. Give the configuration class an accessible no-argument constructor and declare the `@Bean` methods without parameters. The returned object is registered as a singleton; type lookup uses the stored object's actual class, not just the factory signature. Do not rely on the order of separate `@Bean` methods to inject one factory product into another.
 
 The name defaults to the method name. In `@Bean(name = {"client", "httpClient"})`, `client` is the registered name and `httpClient` is an alias for the same instance. `value` is an alias for `name`; if you set both, their arrays must agree.
+
+As of v7.5.0, when a module or an external plugin using `UltiToolsAPI.connect(this)` returns an injected ancestor-owned singleton from `@Bean`, its container only adds local names. The names resolve to the instance the ancestor published, including a replacement for the original object. The child does not rerun bean post-processors, field injection, or `@PostConstruct`. Return a new instance if your bean needs a lifecycle owned by the child container.
+
+Unlike in v7.4, the child container's resource registration view (`getSingletonValues()`) omits borrowed singletons registered as local aliases, so the child does not register their `@Scheduled` tasks, `@PlayerCache` caches, or `@ModuleEventHandler` handlers or validate their configuration bindings through that view; unloading a module no longer calls `unregisterBean` for such a root service.
 
 ## Plugin Instance Injection <Badge type="tip" text="v6.2.0+" />
 

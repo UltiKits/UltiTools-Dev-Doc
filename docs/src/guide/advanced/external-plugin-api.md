@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.4.0</version>
+    <version>7.5.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -69,17 +69,21 @@ Call `disconnect` on the server thread. As of v7.3.0, a call from another thread
 
 Paper normally fires `PluginDisableEvent` on the server thread. If a custom plugin manager fires it off-thread, automatic disconnect fails before clearing the connection. A later `connect` under the same name is ignored as a duplicate until the old connection is cleared. Do not disable plugins off-thread.
 
-Do not call `disconnect` from your own registration code. While `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
+Do not call `disconnect` from your own registration code. As of v7.3.0, while `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
 
 On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
 
-As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Commands, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
+As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Active command bindings, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
+
+Known limitation as of v7.5.0: After disconnect, `Bukkit.getCommandMap().getCommand(name)` may still return a wrapper that cannot execute the disconnected plugin's command. Use `UltiToolsAPI.isConnected(this)` to check the connection instead. Paper creates the wrapper on each lookup from the current Brigadier node, and UltiTools registers command nodes only during Paper's command lifecycle event. Reconnecting with the same command signature reuses the retained node.
 
 For a programmatic EventBus subscription, supply your plugin's name. Disconnect removes both handlers owned by that connection and handlers filed only under its plugin name, including subscriptions made before `connect` or during teardown. A replacement connection's handlers are not affected. An unnamed subscription outside a registration scope still needs manual `unsubscribe()`. If a loaded module already uses the name, name-based registration resolves to the module first; unsubscribe explicitly from those handlers. Scanned `@ModuleEventHandler` methods already belong to their connection.
 
 As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `ExternalPluginAdapter` for every attempt. Reusing an adapter throws `IllegalStateException`, even if the previous registration failed. `UltiToolsAPI.connect` already creates a fresh adapter when connecting, so callers of that API need no change.
 
 During framework shutdown, UltiTools still attempts external disconnections before unloading its modules. As of v7.2.0, it logs each teardown failure by plugin or module name and continues, so a failed disconnect no longer prevents module unload.
+
+As of v7.5.0, if a `VirtualMachineError` escapes a framework shutdown step, UltiTools still attempts the remaining steps in order, then rethrows the first such error to Paper. Paper logs it at `SEVERE` and continues its own plugin cleanup. Other teardown failures still log without interrupting or escaping framework shutdown.
 
 ## Component scanning
 
@@ -187,6 +191,8 @@ The server administrator selects the [storage backend](/guide/essentials/data-st
 
 After a successful connection with a bundled catalogue, UltiTools writes reference copies such as `plugins/<plugin name>/messages/reference/en.yml`. These copies show the bundled messages and are not read as overrides. On each successful connection, UltiTools rewrites them and deletes other message `.yml` files in `messages/reference/` (names containing only letters, digits, underscores or hyphens before `.yml`). Put overrides directly in `messages/`, not in `messages/reference/`. A refused connection does not write reference copies. Disconnect removes the in-memory catalogue without deleting its files.
 
+As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTools logs a warning without disconnecting the plugin or withdrawing its catalogue.
+
 ## Typed configuration {#typed-configuration}
 
 As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages).
@@ -247,13 +253,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.3.0 dependency shown above. A 7.3 kit cannot be paired with a 7.2.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.5.0 dependency shown above. A 7.5 kit cannot be paired with a 7.4.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.4.0</version>
+    <version>7.5.0</version>
     <scope>test</scope>
 </dependency>
 ```

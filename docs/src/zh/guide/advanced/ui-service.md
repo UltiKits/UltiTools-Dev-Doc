@@ -312,6 +312,8 @@ public final class ArenaMenuExample {
 
 自 v7.4.0 起，数字键盘和数量按钮等需要连点的图标可用 `GridItem.of(icon, action).repeatable()` 跳过 250 毫秒检查，不影响其他图标。把返回的图标传给 `Grid.Builder.set(GridSlot, GridItem)`。在声明式 GUI 中，可在 `ItemDisplay` 或 `TextButton` 的构建器上调用 `repeatable()`。开启后，如果原版客户端在一次双击中发出两次普通左键点击，动作就会执行两次。`DOUBLE_CLICK` 事件本身仍会被取消，不执行动作。
 
+自 v7.5.0 起，两个组件的构建器都支持 `repeatable(boolean)`。复用构建器时，传入 `false` 可恢复默认的连点间隔限制。`GridItem.toString()` 包含是否允许连点的标志。
+
 自 v7.3.0 起，当前显示的网格绑定了存储容器时，箱子后端取消从绑定格丢弃物品以及把光标上的物品丢到窗外。从玩家背包格丢弃仍然有效。只有模板绑定或没有绑定的网格仍允许把光标上的物品丢到窗外。关闭网格时则按[正常的光标清理规则](#cursor-on-close)处理。
 
 图标通过[物品渲染器](/zh/guide/essentials/items#渲染)为每个查看者分别渲染，名字与说明行（lore）按查看者的语言显示；标题同样按查看者渲染。
@@ -369,6 +371,10 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 框架仍会取消原版事件，展示副本不会被移动。绑定格的每一步转移都由 `TransferPolicy` 决定。如果策略拒绝或只批准部分数量，整个手势取消，容器、玩家背包和光标均不变。光标与玩家背包之间的转移不会调用容器的策略。
 
 策略判断这些手势时，可以从容器的 `contents()` 和 `changes()` 读到之前已获批准的步骤。例如，副手交换的放入步骤能读到先前取出的结果，而玩家的实际物品还没有变化。所有绑定格的转移全部获准后才提交贡献账本并发送 `onChange` 通知；拒绝时恢复原本的内容和贡献记录。
+
+自 v7.5.0 起，策略可以调用 `GridSession.close()` 或 `SlotContainer.end()`。当前手势提交或回滚后，框架才会关闭会话或执行容器的结束处理。不要在策略内等待结果。策略仍不支持调用 `drain()` 等其他修改容器的方法。
+
+在转移策略中，请用 `GridSession.close()`，不要调用 Bukkit 的 `Player.closeInventory()`。Bukkit 会立即关闭界面，框架无法推迟。若界面已关闭或被替换，框架会先回滚当前手势，再清理容器，不会覆盖光标或 Paper 从光标归还的物品。
 
 ## 卸载与停服 {#unload-and-server-stop}
 

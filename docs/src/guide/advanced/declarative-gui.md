@@ -127,6 +127,7 @@ TextButton.builder()
 ```
 
 As of v7.4.0, call `repeatable()` on the builder to [allow rapid left clicks on this button](./ui-service.md).
+As of v7.5.0, `repeatable(boolean)` sets the option from a value. Use `repeatable(false)` to restore the default throttle when reusing a builder.
 
 ### 4.3 ItemDisplay
 
@@ -144,6 +145,7 @@ ItemDisplay.builder(sword)
 ```
 
 As of v7.4.0, call `repeatable()` on the builder to [allow rapid left clicks on this icon](./ui-service.md).
+As of v7.5.0, `repeatable(boolean)` sets the option from a value. `repeatable(true)` is equivalent to `repeatable()`.
 
 ### 4.4 GridView
 

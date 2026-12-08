@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.4.0</version>
+    <version>7.5.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -69,17 +69,21 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义插件管理器在其他线程触发该事件，自动断开会在清除连接前失败。旧连接清除前，后续同名的 `connect` 请求会被视为重复请求而忽略。不要在其他线程禁用插件。
 
-不要在插件自己的登记代码中调用 `disconnect`。`connect` 仍在登记插件时，`disconnect` 不执行任何操作，也不会取消登记。请在 `connect` 成功返回后再调用 `disconnect`。
+不要在插件自己的登记代码中调用 `disconnect`。自 v7.3.0 起，`connect` 仍在登记插件时，`disconnect` 不执行任何操作，也不会取消登记。请在 `connect` 成功返回后再调用 `disconnect`。
 
 显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再停用其 `Scheduler` 调度器、撤销登记，并运行受管 Bean 的 `@PreDestroy`。向已停用的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
 
-自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。命令、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接登记前完成。断开不删除数据目录。
+自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。当前生效的命令绑定、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接登记前完成。断开不删除数据目录。
+
+v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` 仍可能返回一个包装对象，但无法通过它执行已断开插件的命令。请用 `UltiToolsAPI.isConnected(this)` 检查连接状态。Paper 每次查询都从当前 Brigadier 命令树的节点创建包装对象，UltiTools 只在 Paper 的命令生命周期事件中登记节点。带着相同的命令签名重连时，会复用保留的节点。
 
 以代码订阅 EventBus 事件时，请传入插件名。断开会释放归该连接所有的处理器，以及仅按该插件名登记的处理器，包括在 `connect` 前或拆除期间登记的订阅。新连接的处理器不受影响。在框架登记作用域之外不传名称的订阅仍需自行调用 `unsubscribe()`。若已有同名模块加载，按名订阅会优先归到该模块，请自行取消这类订阅。通过扫描登记的 `@ModuleEventHandler` 方法已关联到其连接。
 
 自 v7.2.0 起，直接调用 `PluginManager.registerExternal` 时，每次登记都须使用新的 `ExternalPluginAdapter`。复用会抛出 `IllegalStateException`，即使上次登记失败也一样。`UltiToolsAPI.connect` 建立连接时已创建新的适配器，使用此 API 无须修改。
 
 框架关停时，仍先尝试断开外部插件，再卸载模块。自 v7.2.0 起，框架按插件或模块名记录每次清理失败，并继续处理其余插件或模块。断开失败不再阻止模块卸载。
+
+自 v7.5.0 起，如果某个框架关停步骤抛出未被该步骤处理的 `VirtualMachineError`，UltiTools 仍按顺序尝试其余步骤，随后将第一个此类错误抛给 Paper。Paper 以 `SEVERE` 记录该错误，并继续自己的插件清理。其他清理失败仍只记录，不会中断框架关停，也不会抛给 Paper。
 
 ## 组件扫描
 
@@ -187,6 +191,8 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 带有随包消息目录的插件连接成功后，UltiTools 会写出 `plugins/<插件名>/messages/reference/en.yml` 这样的参考副本。副本展示随包消息，不会被读作覆盖文件。每次连接成功，UltiTools 都会重写这些副本，并删除 `messages/reference/` 中其他符合命名规则的 `.yml` 文件（扩展名前只包含英文字母、数字、下划线或连字符）。请将覆盖文件直接放在 `messages/` 下，不要放进 `messages/reference/`。连接被拒绝时不写参考副本；断开只撤下内存中的消息目录，不删除文件。
 
+自 v7.5.0 起，如果写入参考副本时抛出运行时异常，UltiTools 会记录警告，不会断开插件连接或撤下消息目录。
+
 ## 类型化配置 {#typed-configuration}
 
 自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入受管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。
@@ -247,13 +253,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.3.0 依赖。7.3 测试包不能与 7.2.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.5.0 依赖。7.5 测试包不能与 7.4.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.4.0</version>
+    <version>7.5.0</version>
     <scope>test</scope>
 </dependency>
 ```

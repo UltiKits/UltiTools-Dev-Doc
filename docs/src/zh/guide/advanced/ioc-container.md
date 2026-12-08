@@ -75,7 +75,48 @@ public class MyService {
 
 字段注入使用 `com.ultikits.ultitools.annotations.Autowired`。容器在构造后按类型注入字段，也会处理继承的字段。`required` 默认是 `true`；设为 `false` 时，找不到 Bean 就保留字段原值。查找出现歧义或供应器抛出异常时，异常仍会传播。该注解不用于选择构造器，也不会触发方法注入。
 
+自 v7.5.0 起，组件扫描期间注册 Bean 时，每个标有 `@Autowired` 的方法或构造器都会产生一条 `WARNING`，标明类、成员和所属模块或已连接的外部插件。告警不改变构造器选择或字段注入。容器自动选择构造器时，有无参构造器就用无参构造器，否则使用参数最多的构造器。要使用字段注入，把 `@Autowired` 移到字段上；要使用构造器注入，移除注解，并只保留要用的有参构造器。
+
 单例缓存可以在字段注入完成前提供已构造的实例，因而能处理部分单例循环。它不能解决构造器必须先构造彼此的循环、原型循环，也不能解决两个已有对象分别调用 `registerSingleton` 时形成的循环。不要通过循环引用假定依赖已完成初始化。
+
+### Bean 实例化扩展
+
+自 v7.5.0 起，模块和已连接的外部插件可以用 `com.ultikits.ultitools.context.BeanInstantiationExtension` 提供已有实例，或排除不应参与选择的构造器。扩展适用于容器创建的 Bean，不适用于模块或插件入口、`@Configuration`、`@ConfigEntity`、`@ContextEntry` 或 `@Bean` 工厂方法。
+
+用带公共无参构造器的公共类实现此接口。在模块 JAR 中，或在调用 `UltiToolsAPI.connect(this)` 的外部插件 JAR 中，添加 `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension`。每行写一个实现类的全限定名，下面示例对应 `example.plugin.ExistingClockProvider`。
+
+在 `@UltiToolsTest` 进程内测试中，将声明放在包含模块或插件入口类的编译输出目录中，相对路径与 JAR 中相同。发现时只读取正在注册的宿主自己的声明，不读取类路径上的其他声明。发现失败只记录告警并忽略。未提供实现的宿主保持默认行为；框架自己的容器不发现扩展。
+
+```java
+package example.plugin;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.context.BeanInstantiationExtension;
+
+public final class ExistingClockProvider implements BeanInstantiationExtension {
+    @Override
+    public Object existingInstance(Class<?> declaredType) {
+        return declaredType == Clock.class ? Clock.INSTANCE : null;
+    }
+
+    @Service
+    public static final class Clock {
+        public static final Clock INSTANCE = new Clock();
+
+        private Clock() {}
+    }
+}
+```
+
+`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
+
+自 v7.5.0 起，如果提供的对象已经是本容器或上级容器管理的单例，新的单例名称只是所属容器发布的实例的别名。注册别名不会再次执行生命周期回调。
+
+没有实现返回实例时，`constructorCandidates` 接收 Bean 声明类型、实际要实例化的类（可能是 AOP 子类）和剩余构造器。实现只能返回列表的非空子集。返回 `null`、空列表或输入中没有的构造器时，Bean 创建失败，错误会标明实现类与 Bean。容器保留原候选顺序与选择规则：无参优先，否则按参数最多选择。实现不能重排候选项或改变注入规则。
+
+`existingInstance` 或 `constructorCandidates` 抛出异常时，对应的 Bean 创建失败。只有在发现实现时，才会记录告警并忽略失败。
+
+模块共用一个类加载器。如果多个模块声明同名的扩展实现类，各模块都会启用扩展，但都使用包含该类、按文件名排序最靠前的模块 JAR 中的那一份，与模块初始化顺序无关。即使各模块打包的适配库版本不同，也使用同一份实现。建议各模块使用同一个适配库版本，或在打包时重定位它的包名。已连接的外部插件使用自己的插件类加载器解析实现，不受此限制。
 
 ### 手动获取
 
@@ -112,11 +153,15 @@ private MyPlugin plugin;
 
 自 v7.4.0 起，按名称注册的单例 supplier 生成实例后，容器一旦将该实例开放给查询，就已将其纳入管理。把该实例传给 `registerSingleton` 也只会添加别名。如果原本依赖重复注册来再次初始化 Bean，请显式调用自己的初始化逻辑。要替换按确切类型的绑定，请使用 `registerType`。
 
+自 v7.5.0 起，在同一容器中并发调用 `registerSingleton` 注册同一个新对象时，只要首次组装成功，就不会重复组装。如果 Bean 后处理器替换了单例，注册原对象或替换实例都会给已发布的替换实例添加别名。这适用于模块容器和 `UltiToolsAPI.connect` 创建的外部插件容器，`@Bean` 方法返回原对象时也适用。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
 ### @PreDestroy
 
 容器关闭时，每个托管的单例实例只销毁一次，即使它有多个别名。容器记录 `@PreDestroy` 抛出的异常并继续清理。
+
+自 v7.5.0 起，卸载模块或断开外部插件时，会移除该子容器中的别名，但不会销毁上级容器管理的单例。该单例的所属容器在关闭时执行一次 `@PreDestroy`。
 
 ::: info 自 v7.3.0 起的销毁顺序
 在同一容器中，`@PreDestroy` 按单例实例完成初始化并可供查找的顺序逆序执行。注册别名不会改变该实例的销毁顺序。
@@ -133,6 +178,10 @@ private MyPlugin plugin;
 扫描器先发现组件定义，再调用工厂方法。配置类应有可访问的无参构造器；`@Bean` 方法也不能带参数。返回的对象注册为单例；类型查找依据保存的对象的实际类型，而不只看工厂方法的签名。不要依赖各个 `@Bean` 方法的执行顺序，在一个工厂产物中注入另一个。
 
 默认使用方法名作为 Bean 名。`@Bean(name = {"client", "httpClient"})` 将 `client` 用作注册名，`httpClient` 是同一实例的别名。`value` 是 `name` 的别名；同时设置时，两个数组必须一致。
+
+自 v7.5.0 起，如果模块或通过 `UltiToolsAPI.connect(this)` 接入的外部插件在 `@Bean` 方法中返回一个注入进来的上级容器单例，当前容器只添加本地名称。这些名称指向上级容器实际发布的实例；如果原对象已被替换，则指向替换后的实例。子容器不再执行 Bean 后处理器、字段注入或 `@PostConstruct`。如果 Bean 需要由子容器管理生命周期，请返回新实例。
+
+与 v7.4 相比，子容器的资源登记视图（`getSingletonValues()`）不再包含只通过本地别名引用的上级容器单例，因此子容器不会通过该视图为这些实例注册 `@Scheduled` 任务、`@PlayerCache` 缓存或 `@ModuleEventHandler` 处理器，也不会校验它们的配置绑定；卸载模块时也不再为这类根容器服务调用 `unregisterBean`。
 
 ## 插件实例注入 <Badge type="tip" text="v6.2.0+" />
 

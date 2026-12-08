@@ -20,8 +20,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.4.0</ultitools.version>
-    <ultitools.testkit.version>7.4.0</ultitools.testkit.version>
+    <ultitools.version>7.5.0</ultitools.version>
+    <ultitools.testkit.version>7.5.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -92,7 +92,7 @@ Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) t
 
 ## In-process module tests
 
-Put production classes and their resources, including the root `plugin.yml`, in the same class directory (normally `target/classes`). The standard Gradle layout puts resources in a separate output root; that layout does not provide the resources where the kit looks. Test classes can share the module’s Java package and remain in `target/test-classes`. Run Jupiter tests with `mvn test`.
+Put production classes and their resources, including the root `plugin.yml`, in the same class directory (normally `target/classes`). As of v7.5.0, the module descriptor and bundled YAML defaults may instead be in a separate resource directory, as in Gradle. Put both directories on the test classpath and set `main:` in exactly one file-based `plugin.yml` to the module's fully qualified entry class. Config overrides read defaults from that descriptor's directory. Keep `messages/` beside the compiled classes. Test classes can share the module’s Java package and remain in `target/test-classes`. Run Jupiter tests with `mvn test`.
 
 ```java
 package org.example.welcome;
@@ -128,7 +128,7 @@ class WelcomeCommandTest {
 }
 ```
 
-Each annotated class gets one MockBukkit server and its own temporary root. Let the extension start and stop it. It attempts to remove temporary files at shutdown; deletion is not guaranteed. Request `ServerMock` in a test or lifecycle method, not the constructor. List modules in dependency order. If a required module is available only as a dependency JAR, use the real-server layer with `alsoInstall` instead.
+Each annotated class gets one MockBukkit server and its own temporary root. Let the extension start and stop it. It attempts to remove temporary files at shutdown; deletion is not guaranteed. As of v7.5.0, if removal cannot be confirmed, warning `ULTI-TEST-INPROC-008` names the root without failing the test. Request `ServerMock` in a test or lifecycle method, not the constructor. List modules in dependency order. If a required module is available only as a dependency JAR, use the real-server layer with `alsoInstall` instead.
 
 Do not register modules during the test or dispatch commands from module startup. MockBukkit fires Paper’s command registration event only once, on the first dispatch. A bootstrap hook can run, but a module declaring bootstrap content needs real Paper; its in-process test class aborts.
 
@@ -365,7 +365,7 @@ class WelcomeConfigTest {
 
 `file` selects an existing key in bundled YAML; `entity` selects a declared `@ConfigEntry`, including a default supplied only by a Java field. The latter checks the field type and writes to the path in `@ConfigEntity`, not a different path chosen during manual registration. Supply one YAML flow value. An unquoted comma can separate values, and braces can denote a map. To keep the comma as text, include the YAML quotes inside the Java string, as in `"'Hello, friend'"` above. Also quote strings that look like numbers or booleans, or contain `[`, `]`, `#`, or a colon followed by a space. For example, `"'Use #1'"` preserves the hash and `"'true'"` reads as a string.
 
-The kit stages new YAML for the listed module before loading it, so startup conditions see the override. It does not overwrite bundled defaults, existing configuration files, external plugin configuration or real-server settings, and does not change the earlier bootstrap hook. Reading bundled defaults can clean up matching stale temporary files and eligible framework backups beside the resource; keep independent copies outside the compiled resource directory. Errors `ULTI-TEST-INPROC-015` to `017` cover the key or target, the value, and file preparation respectively.
+The kit stages new YAML for the listed module before loading it, so startup conditions see the override. It does not overwrite bundled defaults, existing configuration files, external plugin configuration or real-server settings, and does not change the earlier bootstrap hook. As of v7.5.0, reading bundled defaults no longer performs temporary file or backup cleanup beside the resource. Errors `ULTI-TEST-INPROC-015` to `017` cover the key or target, the value, and file preparation respectively. For a module not listed in the test, config overrides report `015`, while bean overrides report `022`.
 
 ## SQLite data
 
@@ -391,7 +391,7 @@ As of v7.1.0, `@UltiToolsTest` loads compiled classes on MockBukkit. Some code t
 
 - Module JARs (modules): the in-process loader accepts only class directories, even for dependency modules. Supply compiled module classes or test the packaged module on Paper with [additional JARs](#additional-jars) in `alsoInstall`.
 - Entity discovery (both): a JAR identifies its owner, but several projects can share an output directory. In a class directory, a module discovers `@Table` entities only under its scan packages; an external plugin scans under its entry package. Move the entity under the appropriate package or declare it explicitly: see [`additionalEntities` for modules](#sqlite-data) and [`connect` for external plugins](./external-plugin-api#command-tests).
-- Descriptor dependencies (external plugins): this rule belongs to the whole test kit, not only the in-process layer. Both `@UltiToolsTest` and `@UltiToolsServerTest` reject `softdepend` alone, because both require UltiTools to load first and its classes to be visible. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests).
+- Descriptor dependencies (external plugins): both `@UltiToolsTest` and `@UltiToolsServerTest` require UltiTools to load first and its classes to be visible. A `softdepend` alone is not enough. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests). The packaged-JAR layer also accepts equivalent legacy Paper declarations as of v7.5.0.
 - Entry class (external plugins): MockBukkit creates a subclass and calls a public no-argument constructor. Use a non-final entry class with that constructor as in the [external plugin example](#in-process-external-plugin-tests). This loading path does not run a Paper `bootstrapper` or `loader`; test those on the packaged JAR with `projectKind = EXTERNAL_PLUGIN`.
 
 ### Additional module class directories
@@ -492,6 +492,21 @@ class WelcomeServerIT {
 ```
 
 `RealServer.console` returns synchronous plain-text replies to the console sender, not broadcasts or later async output. `assertNoErrors()` checks console errors and exception traces since startup. Allow-list entries match case-sensitive substrings on the opening line, not a stack frame. Inspect `console.log` and `results.jsonl` in the fresh run directory under `target/ultitools-server/<class>/`; Failsafe also writes its usual report.
+
+As of v7.5.0, a packaged external plugin with `paper-plugin.yml` can declare the required UltiTools server dependency in either form. Use the current form for new projects:
+
+```yaml
+dependencies: {server: {UltiTools: {load: BEFORE, required: true, join-classpath: true}}}
+```
+
+For a descriptor using Paper's legacy dependency list, declare the load order separately:
+
+```yaml
+dependencies: [{name: UltiTools, required: true}]
+load-after: [{name: UltiTools}]
+```
+
+Paper does not infer load order from a bare legacy dependency list. An optional dependency, a bootstrap-only declaration, a missing `load-after`, or a conflicting server `load-before` receives `ULTI-TEST-SERVER-018`. The in-process external plugin layer still requires the current form. Use unique YAML keys and a string `name`; write booleans unquoted rather than as strings or explicit nulls. The packaged external plugin JAR cannot be named `UltiTools-API.jar` or `UltiTools-TestProbe.jar`, which the kit reserves for its own JARs.
 
 ### Additional JARs
 
