@@ -184,7 +184,7 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 
 As of v7.4.0, a module's reference copies are written only after the module activates successfully. If validation or activation refuses the module, UltiTools leaves any existing copies untouched and does not create `messages/reference/`. External plugins already write their copies only after a successful connection.
 
-As of v7.5.0, if writing the reference copies throws a runtime exception after a module activates, UltiTools logs a warning and keeps the module and its catalogue active. This change does not affect external plugin connections.
+As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTools logs a warning. The module stays active or the external plugin stays connected, and its bundled catalogue remains available.
 
 ## Reloading
 

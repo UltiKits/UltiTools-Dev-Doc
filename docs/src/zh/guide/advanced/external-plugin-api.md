@@ -187,6 +187,8 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 带有随包消息目录的插件连接成功后，UltiTools 会写出 `plugins/<插件名>/messages/reference/en.yml` 这样的参考副本。副本展示随包消息，不会被读作覆盖文件。每次连接成功，UltiTools 都会重写这些副本，并删除 `messages/reference/` 中其他符合命名规则的 `.yml` 文件（扩展名前只包含英文字母、数字、下划线或连字符）。请将覆盖文件直接放在 `messages/` 下，不要放进 `messages/reference/`。连接被拒绝时不写参考副本；断开只撤下内存中的消息目录，不删除文件。
 
+自 v7.5.0 起，如果写入参考副本时抛出运行时异常，UltiTools 会记录警告，不会断开插件连接或撤下消息目录。
+
 ## 类型化配置 {#typed-configuration}
 
 自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入受管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。
