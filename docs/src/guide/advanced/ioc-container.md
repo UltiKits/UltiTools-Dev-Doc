@@ -108,7 +108,9 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 }
 ```
 
-The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance. If that instance is already a managed singleton in the container, another singleton name is an alias, with no second initialization or destruction.
+The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance.
+
+As of v7.5.0, if the supplied object is a singleton already managed by this container or an ancestor, the new singleton name is an alias for the instance its owner published. The alias does not trigger another lifecycle pass.
 
 If no provider supplies an instance, `constructorCandidates` receives the declared bean type, the actual class to instantiate (possibly an AOP subclass), and the remaining constructors. A provider may only return a non-empty subset of that list. A null or empty result, or a constructor outside the input, fails bean creation and names the provider and bean. The container keeps its original candidate order and selection rule: no-argument first, otherwise most parameters. A provider cannot reorder candidates or change injection rules.
 
@@ -159,6 +161,8 @@ As of v7.5.0, concurrent `registerSingleton` calls with the same new object in o
 
 On container close, each managed singleton instance is destroyed once, even if it has aliases. The container logs exceptions from `@PreDestroy` and continues cleanup.
 
+As of v7.5.0, unloading a module or disconnecting an external plugin removes its local aliases without destroying singletons owned by an ancestor container. The owner invokes `@PreDestroy` once when its own container closes.
+
 ::: info Destruction order as of v7.3.0
 Within each container, `@PreDestroy` runs in the reverse order in which singleton instances finished initialization and became available for lookup. Registering an alias does not change the instance's position.
 :::
@@ -174,6 +178,8 @@ Use `@Configuration` and `@Bean` (both from `com.ultikits.ultitools.annotations`
 The scanner discovers component definitions before calling the factories. Give the configuration class an accessible no-argument constructor and declare the `@Bean` methods without parameters. The returned object is registered as a singleton; type lookup uses the stored object's actual class, not just the factory signature. Do not rely on the order of separate `@Bean` methods to inject one factory product into another.
 
 The name defaults to the method name. In `@Bean(name = {"client", "httpClient"})`, `client` is the registered name and `httpClient` is an alias for the same instance. `value` is an alias for `name`; if you set both, their arrays must agree.
+
+As of v7.5.0, when a module or an external plugin using `UltiToolsAPI.connect(this)` returns an injected ancestor-owned singleton from `@Bean`, its container only adds local names. The names resolve to the instance the ancestor published, including a replacement for the original object. The child does not rerun bean post-processors, field injection, or `@PostConstruct`. Return a new instance if your bean needs a lifecycle owned by the child container.
 
 ## Plugin Instance Injection <Badge type="tip" text="v6.2.0+" />
 
