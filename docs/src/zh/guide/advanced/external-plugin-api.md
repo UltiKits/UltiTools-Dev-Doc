@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -253,7 +253,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.3.0</version>
+    <version>7.4.0</version>
     <scope>test</scope>
 </dependency>
 ```
