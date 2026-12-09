@@ -3,7 +3,7 @@
 As of v7.0.0, the framework's `NotificationService` (package `com.ultikits.ultitools.services`) sends short notifications to one player: a chat message, a title, an action bar or a boss bar that empties and disappears by itself. Every text is a `Text` from the [text engine](/guide/essentials/messages) and is rendered in the recipient's language.
 
 ::: warning As of v7.0.0
-This page describes the framework as of v7.0.0. 6.x takes `String` text, `int` seconds and ticks and Bukkit sounds, and its methods return `boolean`; see [Notification service in 7.0](/guide/advanced/upgrading-to-7#notifications-migration).
+The notification methods below use the API introduced in v7.0.0. 6.x takes `String` text, `int` seconds and ticks and Bukkit sounds, and its methods return `boolean`; see [Notification service in 7.0](/guide/advanced/upgrading-to-7#notifications-migration).
 :::
 
 ## Obtaining the service
@@ -25,7 +25,9 @@ public class ArenaNotices {
 }
 ```
 
-Outside injection, use `getContext().getBean(NotificationService.class)`. Always look the service up by `NotificationService`. The implementation class `InMemoryNotificationService` is created on the first lookup by the interface, and a lookup by the implementation class or a scan by type does not find it. The 6.x bean names `inMemoryNotificationService` and the interface's class-name string no longer exist.
+As of v7.6.0, modules that do not use injection can call `getBeanRegistry().getBean(NotificationService.class)`. External plugins can call `UltiToolsAPI.getBeanRegistry(this).getBean(NotificationService.class)` after `UltiToolsAPI.connect(this)` succeeds.
+
+Always look the service up by `NotificationService`. The implementation class `InMemoryNotificationService` is created on the first lookup by the interface, and a lookup by the implementation class or a scan by type does not find it. The 6.x bean names `inMemoryNotificationService` and the interface's class-name string no longer exist.
 
 ## Methods
 

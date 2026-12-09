@@ -1,12 +1,14 @@
 # IOC 容器
 
-本页介绍 UltiTools-API 7.0 的 IoC（控制反转）。容器负责创建对象并注入依赖，由容器管理的对象称为 Bean。变更概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
+本页介绍 UltiTools-API 7.x 的 IoC（控制反转）。容器负责创建对象并注入依赖，由容器管理的对象称为 Bean。变更概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
 
 自 v7.0.0 起，模块容器在插件启用阶段组装，而不是在[引导阶段](./startup-phases)组装。引导钩子不能查找 IoC 服务。
 
 ## 模块容器
 
-每个模块有独立的 `SimpleContainer`，通过模块实例的 `getContext()` 获取。父容器是框架的共享容器。查找单个 Bean 时，只有模块容器没有匹配项才查父容器；本地存在歧义时直接报错。仅在某个模块容器注册的 Bean 对其他模块容器不可见。
+每个模块和已连接的外部插件都有独立的容器。父容器是框架的共享容器。查找单个 Bean 时，只有当前容器没有匹配项才查父容器；当前容器存在歧义时直接报错。仅在一个子容器中注册的 Bean 对其他同级容器不可见。
+
+自 v7.6.0 起，`com.ultikits.ultitools.context.BeanRegistry` 是手动注册和查找的公开接口。模块可在 `registerSelf()` 执行时或之后调用 `getBeanRegistry()`。外部插件在 `UltiToolsAPI.connect(this)` 成功后调用 `UltiToolsAPI.getBeanRegistry(this)`；未连接时查找会抛出 `IllegalStateException`。模块原有的 `getContext()` 已弃用，签名保持不变。
 
 自 v7.0.0 起，按接口 `com.ultikits.ultitools.services.NotificationService` 注入通知服务，或调用 `getBean(NotificationService.class)` 获取。旧的名称别名已移除。框架在首次按类型查找时创建并缓存该服务。
 
@@ -42,19 +44,27 @@ Module '<module or package>' skipped <count> class(es) that failed to load durin
 
 ### 手动注册
 
-按对象的创建方选择注册方法：
+在模块中，先获取注册接口，再按对象的创建方选择注册方法：
 
 ```java
-getContext().registerType(MyApi.class, existingInstance);
-getContext().registerSingleton("myHelper", new MyHelper());
-getContext().registerBean(MyService.class);
+BeanRegistry registry = getBeanRegistry();
+registry.registerType(MyApi.class, existingInstance);
+registry.registerSingleton("myHelper", new MyHelper());
+registry.registerBean(MyService.class);
+```
+
+外部插件在 `onEnable()` 中获取自己的注册接口，然后调用相同的注册方法：
+
+```java
+UltiToolsAPI.connect(this);
+BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 ```
 
 - `registerType(Class, instance)` 将现有实例绑定到指定类型，不注入字段，也不执行生命周期钩子。
 - `registerSingleton(name, instance)` 在容器首次组装该实例时注入字段并执行 `@PostConstruct`。它不能给已有对象补建 AOP 代理，因此组装时会拒绝需要 `@Transactional` 或 `@ExceptionCatch` 拦截却未代理的实例。
 - `registerBean(Class, Object...)` 和组件扫描一样登记 Bean 定义，由容器构造实例。需要由容器创建代理时，使用这两种方式。要在依赖方首次使用前登记；`registerSelf()` 执行时，容器已完成初次组装。
 
-扫描所得的 Bean 定义默认是单例，同一容器内的查找会复用实例。对于手动登记的定义，可用 `BeanDefinition#setScope(SimpleContainer.BeanScope.PROTOTYPE)` 设置原型作用域，再按名称调用 `getBean(name)`，每次都会创建新实例。容器关闭时不会销毁它未跟踪的原型实例。
+扫描所得和通过 `registerBean` 注册的 Bean 定义默认是单例，同一容器内的查找会复用实例。`BeanRegistry` 不支持配置原型作用域（每次查找都创建新实例）。
 
 ## 依赖获取
 
@@ -120,7 +130,9 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 ### 手动获取
 
-用 `context.getBean(MyBean.class)` 按类型获取，或用 `context.getBean("myBean", MyBean.class)` 按名称获取并校验类型。未找到时返回 `null`，按名称获取时类型不符也返回 `null`。按类型查找出现歧义时抛出异常。
+用 `registry.getBean(MyBean.class)` 按类型获取，或用 `registry.getBean("myBean", MyBean.class)` 按名称获取并校验类型。只按名称获取、不校验类型时，用 `registry.getBean("myBean")`。未找到 Bean 或具名 Bean 未通过类型校验时，返回 `null`。
+
+如果通过 `registerSingleton` 用不同名称注册同一具体类的两个不同实例，按该具体类查找会返回最后注册的实例，按名称仍可分别获取两个实例。如果按类型查找进入可赋值候选的选择步骤，且最高优先级相同，仍会抛出异常。
 
 ### 插件主类
 
@@ -137,7 +149,7 @@ private MyPlugin plugin;
 
 #### 手动获取
 
-如果已有模块容器，可在组装后调用 `context.getBean(MyPlugin.class)`。否则，将正在运行的模块实例传给容器外的代码，而不是另建实例。
+如果已取得模块的 `BeanRegistry`，可在容器组装后调用 `registry.getBean(MyPlugin.class)`。否则，将正在运行的模块实例传给容器外的代码，而不是另建实例。
 
 ## Bean 生命周期钩子 <Badge type="tip" text="v6.2.0+" />
 
@@ -226,11 +238,10 @@ class DirectBankProcessor implements PaymentProcessor { /* ... */ }
 @Autowired
 private PaymentProcessor processor;
 
-// 所有具名候选，按优先级降序排列：
-List<PaymentProcessor> processors = context.getOrderedBeansOfType(PaymentProcessor.class);
+List<PaymentProcessor> processors = registry.getOrderedBeansOfType(PaymentProcessor.class);
 ```
 
-`getBeansOfType()` 返回 Bean 名到实例的映射，不按优先级排序。
+两种集合查找都只查当前容器的具名 Bean，不包含仅通过 `registerType` 建立的类型绑定和父容器中的 Bean。`getOrderedBeansOfType()` 按 `@Service` 优先级降序返回实例，不保证同优先级实例的顺序。同一实例有多个名称时，列表只包含该实例一次。`getBeansOfType()` 返回无序映射，每个匹配的名称（包括别名）各有一项。
 
 ## 条件注册 <Badge type="tip" text="v6.2.0+" />
 

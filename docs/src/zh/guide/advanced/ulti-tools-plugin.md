@@ -51,7 +51,9 @@ public abstract class **UltiToolsPlugin** extends java.lang.Object implements IP
 
 如果模块使用 v7.3.0 新增的 API，或依赖这个默认实现，模块的 `plugin.yml` 必须声明 `api-version: 730`。UltiTools v7.0–v7.2 会在模块兼容性检查时拒绝该 API 级别。不要在构造函数或字段初始化器中调用新方法：在这些版本上，调用可能在检查前就因 `NoSuchMethodError` 失败。
 
-下表只列出部分公开 API。该类还提供 `getConfigs(Class)`、`reloadWithReport()`、`isNewerVersionThan(...)`，受保护的钩子 `onUnregister()`、`onReload()` 与 `onReload(ReloadReport)`，以及 `getPluginName()`、`getVersion()`、`getContext()` 等 getter。完整列表见 [Javadoc](/api/)。
+下表只列出部分公开 API。该类还提供 `getConfigs(Class)`、`reloadWithReport()`、`isNewerVersionThan(...)`，受保护的钩子 `onUnregister()`、`onReload()` 与 `onReload(ReloadReport)`，以及 `getPluginName()`、`getVersion()` 等 getter。完整列表见 [Javadoc](/api/)。
+
+自 v7.6.0 起，模块使用 `getBeanRegistry()` [手动注册和查找 Bean](/zh/guide/advanced/ioc-container)。
 
 ::: tip 消息服务（自 v7.0.0 起）
 模块通过注入的 `Messages` 服务渲染文本，见[消息与语言](/zh/guide/essentials/messages)。
