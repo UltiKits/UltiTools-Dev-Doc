@@ -20,7 +20,7 @@ A zero radius matches the exact position for players and entities, or just the c
 
 ## Thread Ownership and Snapshots
 
-Operations that query live selections or access the objects resolved by a handle must be called on the thread that owns the queried worlds and entities; on Paper this is the server thread. UltiTools does not currently declare Folia support.
+Operations that query live selections or access the objects resolved by a handle must be called on the thread that owns the queried worlds and entities; on Paper this is the server thread. UltiTools does not currently declare Folia support. If Folia support is declared later, only the implementation will be relaxed; this ownership contract stays.
 
 Call `snapshot()` on that thread to capture the current membership. `first()` instead captures at most one result. An empty result from `first()` can be handled with `toOptional()` or `orElse(fallback)`; the fallback may be `null`. Unlike a snapshot or a single selection, a handle from `Players.of(uuid)` or `Entities.of(uuid)` resolves the current object on every access.
 
