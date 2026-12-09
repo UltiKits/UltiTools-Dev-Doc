@@ -127,6 +127,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/scheduled-tasks'
             },
             {
+                text: '玩家、实体与区块选择',
+                link: 'advanced/selections'
+            },
+            {
                 text: '玩家缓存',
                 link: 'advanced/player-cache'
             },
