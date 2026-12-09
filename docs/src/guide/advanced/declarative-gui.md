@@ -5,17 +5,17 @@ The repaint, click-dispatch and `GridView` positioning seams tracked in [issue #
 `@ApiStatus.Experimental` stays on the package for at least one more release, pending feedback from real servers running these rewritten mechanisms.
 :::
 
-## What changes in 7.0 <Badge type="tip" text="v7.0.0+" />
+## What changes in 7.0 {#what-changes-in-7-0}
 
 ::: info As of v7.0.0
-The declarative engine no longer inherits obliviate's `Gui` or writes to an inventory. Each build produces an immutable `Grid` snapshot of the whole screen and hands it to the module's `UiService`, which owns display, click dispatch and the close result. The package is still `@ApiStatus.Experimental`.
+Each build produces an immutable `Grid` snapshot of the whole screen and hands it to the module's `UiService`, which owns display, click dispatch and the close result. The package is still `@ApiStatus.Experimental`.
 :::
 
-As of v7.0.0 the framework supplies only one chest page base class, `DeclarativeGui`: `BaseInventoryPage`, `BasePaginationPage` and `BaseConfirmationPage` are removed. Paging is done with a `State` that holds the page number and a `GridView` that shows the current slice; confirmations use `Confirm` of the [UI service](/guide/advanced/ui-service#notice-and-confirm). For those pages, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/gui.html).
+`DeclarativeGui` is the chest page base class. Paging is done with a `State` that holds the page number and a `GridView` that shows the current slice; confirmations use `Confirm` of the [UI service](/guide/advanced/ui-service#notice-and-confirm).
 
 The engine has so far been verified only against an in-memory UI service, not a real server.
 
-**Construction.** Pass the module's own injected `UiService` and [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api) and a `Text` title; the row count is fixed at 1 to 6, and `InventoryType` constructors are gone:
+**Construction.** Pass the module's own injected `UiService` and [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api) and a `Text` title; the row count is fixed at 1 to 6:
 
 ```java
 public class ShopPage extends DeclarativeGui {
@@ -39,7 +39,7 @@ public class ShopPage extends DeclarativeGui {
 
 **Opening.** `open()` builds the first frame synchronously, shows it through the `UiService` and returns a `GridSession`. It must run on the viewer's owning thread, otherwise it throws `IllegalStateException`. Calling it while the page is open returns the same session. The title and row count cannot change after construction; open a new page instance to change the title. As of v7.3.0, calling `open()` again after a close outcome is chosen but before the previous session's result arrives throws `IllegalStateException` instead of returning the ended session. Reopen on the viewer's owning thread after the result arrives.
 
-**Widgets.** `ItemDisplay.builder` takes an `ItemSpec` (see [Items and Item Storage](/guide/essentials/items)); `TextButton` names and lore take `Text`. `onClick(GridAction)` receives a `GridClick` (viewer, slot, click kind and session), and `onClick(Runnable)` remains. `IconWrapper`, `RenderNodeDiffer` and `DiffResult` are removed, and `getPlayer()` becomes `viewer()`. The old open, click and inventory-close hooks are replaced by describing content in `build`, putting actions on widgets, and `onGuiClose(UiResult<Ack>)`. The new `ItemSlotArea` binds indexes of an existing container into the grid: read-only (`VIEW`) by default, and moving items needs an explicit `.mode(BindingMode.EDITABLE)`.
+**Widgets.** `ItemDisplay.builder` takes an `ItemSpec` (see [Items and Item Storage](/guide/essentials/items)); `TextButton` names and lore take `Text`. `onClick(GridAction)` receives a `GridClick` (viewer, slot, click kind and session), and `onClick(Runnable)` remains. Describe content in `build`, put actions on widgets, and implement `onGuiClose(UiResult<Ack>)` when you need the close result; the viewer is available through `viewer()`. `ItemSlotArea` binds indexes of an existing container into the grid: read-only (`VIEW`) by default, and moving items needs an explicit `.mode(BindingMode.EDITABLE)`.
 
 **Re-rendering.** `setState(Runnable)` runs your action immediately on the calling thread and then requests a rebuild. The rebuild always runs on a later tick, in the viewer's entity context; requests that arrive before it runs are coalesced into one frame, and a request made during a build is replayed after it, never re-entrantly. Work queued during a frame runs on the next frame. When the build succeeds the engine sends the full grid to the session, and the backend decides which slots to rewrite. Hand results from background threads to the viewer with `scheduler.entity(player).run(...)` before you change state.
 
@@ -57,7 +57,7 @@ The UltiTools declarative GUI framework adopts the UI = f(State) idea:
 
 ### Key benefits
 
-- Automatic updates: you never write slots yourself. Up to 6.x the framework diffs the widget tree and updates only the changed slots. As of v7.0.0 the engine sends a complete grid snapshot and the UI backend decides which slots to rewrite.
+- Automatic updates: you never write slots yourself. As of v7.0.0 the engine sends a complete grid snapshot and the UI backend decides which slots to rewrite.
 - State management: built-in state handling (similar to React/Flutter) makes pagination, selection and dynamic refresh easy to implement.
 - No manual listeners: click handlers attach to widgets directly — no global slot-based listener logic required.
 

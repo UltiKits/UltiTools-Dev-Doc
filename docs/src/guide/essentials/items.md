@@ -1,10 +1,6 @@
 # Items and Item Storage
 
-As of v7.0.0, a module describes an item with `ItemSpec` and turns it into an `ItemStack` with the framework's `ItemRenderer`, in the viewer's language. Both are in the package `com.ultikits.ultitools.item` and build on Paper's data components. `ItemStackUtils` still stores item arrays as strings; it writes a new format and keeps reading strings saved by 6.x.
-
-::: warning As of v7.0.0
-This page describes the framework as of v7.0.0. 6.x has no `ItemSpec` or `ItemRenderer` and builds items with `ItemStackBuilder`, which 7.0 removes.
-:::
+As of v7.0.0, a module describes an item with `ItemSpec` and turns it into an `ItemStack` with the framework's `ItemRenderer`, in the viewer's language. Both are in the package `com.ultikits.ultitools.item` and build on Paper's data components. `ItemStackUtils` still stores item arrays as strings; it writes Base64-encoded Paper item bytes and keeps reading the legacy Bukkit object streams.
 
 ## Describing an item
 
@@ -102,18 +98,11 @@ The renderer is thread-safe and needs a running Paper server.
 | `deserializeItem(String)` | The first slot of the array; `null` for a failure, an empty array or an empty first slot |
 | `isValidSerialized(String)` | Whether `deserializeItems` can read the string |
 
-As of v7.0.0, writing uses Paper's item byte format (`ItemStack.serializeItemsAsBytes`) encoded with Base64. Reading accepts line-wrapped Base64. Arrays may contain `null` slots; on reading, an empty item comes back as a `null` slot, so the array keeps its length and its empty positions. 6.x returned empty items as they were stored, for example as an air item.
+As of v7.0.0, writing uses Paper's item byte format (`ItemStack.serializeItemsAsBytes`) encoded with Base64. Reading accepts line-wrapped Base64. Arrays may contain `null` slots; on reading, an empty item comes back as a `null` slot, so the array keeps its length and its empty positions.
 
-Reading also accepts strings saved by 6.x `ItemStackUtils`: when the decoded bytes start with `0xAC 0xED`, they are read as the old Bukkit object stream. 7.0 never writes that format. Item formats that a module defined itself are not read.
-
-A module that stores items through `ItemStackUtils` needs no migration step. Old strings stay readable, and each value is written in the new format the next time the module saves it.
-
-::: warning New strings are not readable by 6.x
-Strings written by 7.0 cannot be read by a 6.x framework. Back up stored inventories and item strings before upgrading.
-:::
+Reading also accepts the legacy Bukkit object streams written by old `ItemStackUtils`: when the decoded bytes start with `0xAC 0xED`, they are read as an object stream. This writer never produces that format. Item formats that a module defined itself are not read.
 
 ## Stored-item limitations
 
 - `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. Check the log, or use the array from `deserializeItems`, when the difference matters.
-- An older game version cannot read item data written by a newer one. If a module then saves its current or empty inventory as usual, it can overwrite the unreadable original. When rolling back, restore a matching backup, and do not save automatically over item data that failed to load.
-- `ItemStackUtils` is for trusted data your own server saved earlier. Do not pass player uploads, chat input or Java object streams from outside to it. Its readers are not a security boundary: corrupt or hostile input can exhaust memory, and the reader for the 6.x format has no class allowlist.
+- `ItemStackUtils` is for trusted data your own server saved earlier. Do not pass player uploads, chat input or Java object streams from outside to it. Its readers are not a security boundary: corrupt or hostile input can exhaust memory, and the legacy-format reader has no class allowlist.

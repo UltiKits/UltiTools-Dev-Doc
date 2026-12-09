@@ -1,10 +1,6 @@
 # 物品与物品存储
 
-自 v7.0.0 起，模块用 `ItemSpec` 描述物品，再由框架的 `ItemRenderer` 按观看者的语言生成 `ItemStack`。两者都在 `com.ultikits.ultitools.item` 包中，基于 Paper 的数据组件（data component）。`ItemStackUtils` 仍把物品数组存成字符串；它改用新格式写入，并继续读取 6.x 保存的字符串。
-
-::: warning 自 v7.0.0 起
-本页描述自 v7.0.0 起的框架行为。6.x 没有 `ItemSpec` 和 `ItemRenderer`，用 `ItemStackBuilder` 构建物品，而 7.0 删除了它。
-:::
+自 v7.0.0 起，模块用 `ItemSpec` 描述物品，再由框架的 `ItemRenderer` 按观看者的语言生成 `ItemStack`。两者都在 `com.ultikits.ultitools.item` 包中，基于 Paper 的数据组件（data component）。`ItemStackUtils` 仍把物品数组存成字符串；它写入 Base64 编码的 Paper 物品字节，并继续读取旧版 Bukkit 对象流。
 
 ## 描述物品
 
@@ -102,18 +98,11 @@ public class ShopItems {
 | `deserializeItem(String)` | 数组的第一个槽位；失败、空数组或第一个槽位为空时返回 `null` |
 | `isValidSerialized(String)` | `deserializeItems` 能否读出该字符串 |
 
-自 v7.0.0 起，写入使用 Paper 的物品字节格式（`ItemStack.serializeItemsAsBytes`），再以 Base64 编码。读取接受带换行的 Base64。数组可以包含 `null` 槽位；读取时空物品还原为 `null` 槽位，数组长度和空位位置不变。6.x 按存储时的样子返回空物品，例如空气物品。
+自 v7.0.0 起，写入使用 Paper 的物品字节格式（`ItemStack.serializeItemsAsBytes`），再以 Base64 编码。读取接受带换行的 Base64。数组可以包含 `null` 槽位；读取时空物品还原为 `null` 槽位，数组长度和空位位置不变。
 
-读取同样接受 6.x `ItemStackUtils` 保存的字符串：解码后的字节以 `0xAC 0xED` 开头时，按旧的 Bukkit 对象流读取。7.0 不再写出这种格式。模块自己定义的物品格式不在读取范围内。
-
-通过 `ItemStackUtils` 存储物品的模块不需要迁移步骤。旧字符串仍可读取，每个值在模块下次保存时改为新格式写入。
-
-::: warning 新字符串无法被 6.x 读取
-7.0 写入的字符串无法被 6.x 框架读取。升级前请备份存储的背包和物品字符串。
-:::
+读取同样接受旧版 `ItemStackUtils` 写出的 Bukkit 对象流：解码后的字节以 `0xAC 0xED` 开头时，按对象流读取。当前写入端不再产生这种格式。模块自己定义的物品格式不在读取范围内。
 
 ## 物品存储的限制
 
 - 正常读出的空物品和读取失败，`deserializeItem` 都返回 `null`。需要区分时，查看日志，或使用 `deserializeItems` 返回的数组。
-- 旧的游戏版本读不了新版本写入的物品数据。模块若随后照常保存当前背包或空背包，可能覆盖读不出的原数据。回退时恢复匹配的备份，不要在读取失败后自动保存覆盖。
-- `ItemStackUtils` 只用于服务器自己先前保存的可信数据。不要把玩家上传、聊天输入或外部 Java 对象流交给它。它的读取器不是安全边界：损坏或恶意的输入可能耗尽内存，6.x 格式的读取器没有类白名单。
+- `ItemStackUtils` 只用于服务器自己先前保存的可信数据。不要把玩家上传、聊天输入或外部 Java 对象流交给它。它的读取器不是安全边界：损坏或恶意的输入可能耗尽内存，旧格式读取器没有类白名单。

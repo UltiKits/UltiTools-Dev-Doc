@@ -49,10 +49,6 @@ public class PluginMain extends UltiToolsPlugin {
 }
 ```
 
-::: warning 语言声明已移除（自 v7.0.0 起）
-删除旧语言注解及 `@UltiToolsModule` 的语言属性，随模块打包 `messages/<locale>.yml`。见[旧文本体系迁移](/zh/guide/essentials/i18n)。
-:::
-
 ## @EnableAutoRegister 注解
 
 ::: info 自 v6.3.0 起的连接器构造器

@@ -134,9 +134,9 @@ A build-time check fails the framework's own CI if the member is still declared 
 See [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md) for every currently `ANNOUNCED` removal and its deadline in one place.
 :::
 
-### Modules from 6.x to 7.0 {#modules-6x-to-7}
+### 7.0 API baseline {#modules-6x-to-7}
 
-For migration and rebuild steps, see [Upgrading from 6.x to 7.0](./upgrading-to-7).
+For migration and rebuild steps, see [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 ### Native item and sound APIs in 7.0
 

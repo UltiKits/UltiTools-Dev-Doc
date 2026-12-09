@@ -1,6 +1,6 @@
 # 定时任务
 
-本页介绍自 v7.0.0 起的调度行为。6.x 示例见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/scheduled-tasks.html)。现有代码的改动见[升级指南中的调度与声明式 GUI](upgrading-to-7#scheduler-and-screens)。
+本页介绍自 v7.0.0 起的调度行为。6.x 示例见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/scheduled-tasks.html)。
 
 用 `@Scheduled` 声明受管理 Bean 的定时任务。需要直接提交任务时，注入 `com.ultikits.ultitools.scheduling.Scheduler`。
 
@@ -132,7 +132,7 @@ public class BoundScheduleService {
 
 ### 必需的 `api-version`
 
-无论是否使用绑定，7.0 的模块描述文件都必须声明整数 `api-version`，不低于 `700` 且不高于运行中的框架 API 级别。见[升级指南](upgrading-to-7)。
+无论是否使用绑定，7.0 的模块描述文件都必须声明整数 `api-version`，不低于 `700` 且不高于运行中的框架 API 级别。
 
 ::: tip 绑定命令冷却
 `@CmdCD` 也支持同样的绑定方式，见[命令冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。
@@ -195,7 +195,7 @@ tick 数不能为负，按 tick 传入的周期至少为一个 tick。在 tick �
 
 重复任务的某次执行抛出错误时，会连同所属者名称记录日志，不会中断重复。一次性任务抛出错误则以 `FAILED` 结束。无法提交下一次执行也可能结束重复任务，这不同于当前任务体抛出错误。
 
-自 v7.0.0 起，通过 `run`、`runLater` 或 `execute` 提交的一次性任务抛出异常时，还会恰好记录一条 WARNING（`[UltiTools-API] Error executing scheduled task of <owner>`），附带原始异常及其堆栈，与 6.x 的 Bukkit 调度器一致；其 `completion()` 仍以该异常失败。`supply` 失败只交给返回的 future，不记录日志；只有 future 在任务开始后被取消、异常已无法被观察时，才记录一次。
+自 v7.0.0 起，通过 `run`、`runLater` 或 `execute` 提交的一次性任务抛出异常时，还会恰好记录一条 WARNING（`[UltiTools-API] Error executing scheduled task of <owner>`），附带原始异常及其堆栈；其 `completion()` 仍以该异常失败。`supply` 失败只交给返回的 future，不记录日志；只有 future 在任务开始后被取消、异常已无法被观察时，才记录一次。
 
 v7.3.0 明确了任务体抛出 `Error` 时也按上述规则处理，不会向投递任务的回调外抛出。在提交首次执行时抛出的 `Error` 则交给提交方。
 
@@ -249,7 +249,7 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 - **回调线程。** `PanelMessageEvent` 的处理器通过框架的 `global()` 上下文在主线程上运行。面板 responder 仍在框架的工作线程上运行，见[面板集成](/zh/guide/advanced/panel-integration)。
 
 ::: warning 已知限制
-`datasource.flushRate` 为正数时按实际时间设置 JSON 落盘周期（单位为秒）；缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘，并在启动时记录一条警告（6.x 会落盘一次）。正常停服仍尝试最后一次落盘。对同一玩家调用两次 `delayTeleport` 会启动两个倒计时，与 6.x 相同。
+`datasource.flushRate` 为正数时按实际时间设置 JSON 落盘周期（单位为秒）；缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘，并在启动时记录一条警告。正常停服仍尝试最后一次落盘。对同一玩家调用两次 `delayTeleport` 会启动两个倒计时。
 :::
 
 自 v7.0.0 起，异步命令方法体（`@RunAsync`、`@AsyncCommand`）与命令超时监视器运行在框架调度器上；卸载时框架会等待仍在运行的方法体，详见[命令执行器](../essentials/cmd-executor)。框架的启动消息也由框架调度器通过 `global()` 提交。

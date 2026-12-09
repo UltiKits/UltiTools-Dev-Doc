@@ -120,7 +120,3 @@ public class TokenConverter implements ConfigConverter<Token> {
     }
 }
 ```
-
-## Legacy parser migration
-
-7.0 does not provide `@ConfigEntry(parser = ...)`. Remove the attribute; register custom conversion with `@ConfigConverterFor` in a scanned package and use built-in conversion for basic types and plain maps. See [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7) for other migration steps and [Configuration](/guide/essentials/config-file) for write protection and reload behavior.

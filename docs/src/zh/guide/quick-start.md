@@ -159,7 +159,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## 玩家可见文本
 
-自 v7.0.0 起，`Messages` 和 `messages/<locale>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)和[旧文本迁移](/zh/guide/essentials/i18n)。
+自 v7.0.0 起，`Messages` 和 `messages/<locale>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
 
 ```yaml
 # src/main/resources/messages/en.yml
@@ -195,4 +195,4 @@ Maven 生成 `target/HelloModule-1.0.0.jar`。安装本地构建时，先停止�
 
 ## 6.x 文档
 
-面向 6.x 的项目请参阅[归档的 v6.5.0 快速开始](/zh/v6.5.0/guide/quick-start.html)和[旧服务器指南](/zh/guide/advanced/older-servers)。如果要将已有模块迁到 7.0，请参阅[升级指南](/zh/guide/advanced/upgrading-to-7)。
+面向 6.x 的项目请参阅[归档的 v6.5.0 快速开始](/zh/v6.5.0/guide/quick-start.html)和[旧服务器指南](/zh/guide/advanced/older-servers)。

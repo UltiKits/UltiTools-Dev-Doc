@@ -1,6 +1,6 @@
 # Configuration
 
-This guide describes configuration in UltiTools-API 7.x. For 6.x, see the [archived v6.5.0 configuration guide](/v6.5.0/guide/essentials/config-file.html); to move a module forward, see [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7).
+This guide describes configuration in UltiTools-API 7.x. For 6.x, see the [archived v6.5.0 configuration guide](/v6.5.0/guide/essentials/config-file.html).
 
 ## Create a YAML configuration file
 
@@ -220,7 +220,7 @@ As of v7.0.0, texts in the new `messages/<locale>.yml` catalogues are not custom
 
 ### `save()`
 
-`saveConfig(path, type)` saves only a configuration entity registered for that path in the current module. As of v7.0.0, if the path has never been registered, `saveConfig` throws `IllegalStateException` naming the module and path, even if the file exists on disk. It does not create, register or write any file. If the registered entity is not an instance of the requested type, `saveConfig` throws `ClassCastException` naming the module, path, requested type and registered entity type. As of v7.1.0, the missing registration reports `ULTI-5018` and the type mismatch reports `ULTI-5019`. Register the entity before saving, or call `save()` directly on the registered entity you already hold. If your 6.x code caught `NullPointerException` for a missing registration, register the entity first, or check that `getConfig(path, type)` returns non-null before saving. Do not catch `IllegalStateException` to test for a registration: `saveConfig` throws the same type when it is called off the server thread.
+`saveConfig(path, type)` saves only a configuration entity registered for that path in the current module. As of v7.0.0, if the path has never been registered, `saveConfig` throws `IllegalStateException` naming the module and path, even if the file exists on disk. It does not create, register or write any file. If the registered entity is not an instance of the requested type, `saveConfig` throws `ClassCastException` naming the module, path, requested type and registered entity type. As of v7.1.0, the missing registration reports `ULTI-5018` and the type mismatch reports `ULTI-5019`. Register the entity before saving, or call `save()` directly on the registered entity you already hold. Do not catch `IllegalStateException` to test for a registration: `saveConfig` throws the same type when it is called off the server thread.
 
 `save()` writes only the settings the module changed since the last load or save, and only where the file still holds the value it was read with. A setting declared as a `Map` is written entry by entry; a list, or a Bukkit value such as a `Location` or `Vector`, is written whole or not at all. A save never inserts a key the file lacks, never rewrites a comment and never removes a map entry the module did not remove.
 
@@ -393,4 +393,4 @@ On a module reload failure, the shipped console messages are `Module '<module>' 
 
 As of v7.3.0, if you create or edit a file after the framework's startup write check, or a later I/O error prevents the write, startup still uses the prepared configuration and does not revisit which components were registered. This applies to modules and to external plugins using `UltiToolsAPI.connect(this)`. The framework does not overwrite a newer operator file. Check the warning, resolve the write problem or confirm the settings on disk, and restart to use those settings.
 
-Neither ordinary config writes nor the opt-in crash-safe helper provides a crash-safe multi-file transaction. Do not edit the same files through uncoordinated writers at the same time. For historical YAML parser limitations on 6.x, see the archived guide linked at the top.
+Neither ordinary config writes nor the opt-in crash-safe helper provides a crash-safe multi-file transaction. Do not edit the same files through uncoordinated writers at the same time.

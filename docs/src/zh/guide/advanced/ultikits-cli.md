@@ -81,8 +81,6 @@ ultikits logout     # 删除已保存的凭据
 
 `ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
-要升级已有的 6.x 模块，见[从 6.x 升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
-
 ```bash
 ultikits create
 ```
@@ -617,9 +615,9 @@ CLI 从多个来源解析元数据，优先级如下：
 api-version: 700
 ```
 
-从 6.3.0 起，6.x 服务器查询的级别范围为 630 到框架自身的 API 级别；更早的框架只查询低于 630 的版本。自 v7.0.0 起，服务器请求使用 `minApiLevel=700`，`/upm install` 和 `/upm update` 也只接受从 700 到框架自身级别的整数声明。
+服务器请求使用 `minApiLevel=700`，`/upm install` 和 `/upm update` 只接受从 700 到框架自身级别的整数声明。
 
-脚手架按你选的 UltiTools-API 版本写入对应的整数：`7.0.0` 和 `7.0.0-SNAPSHOT` 对应 `700`，`7.0.1` 对应 `701`。服务器上的框架 API 级别低于模块声明的级别时，框架会拒绝加载该模块。只改 `api-version` 不能让 6.x 模块在 7.0 上运行，必须针对 UltiTools-API 7.0 重新构建。见[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)。
+脚手架按你选的 UltiTools-API 版本写入对应的整数：`7.0.0` 和 `7.0.0-SNAPSHOT` 对应 `700`，`7.0.1` 对应 `701`。服务器上的框架 API 级别低于模块声明的级别时，框架会拒绝加载该模块。见[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)。
 
 根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 会在上传时被拒绝：版本不会发布，仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
 

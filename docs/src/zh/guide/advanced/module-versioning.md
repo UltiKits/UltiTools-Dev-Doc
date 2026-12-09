@@ -134,9 +134,9 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 完整列表见框架仓库的 [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)，一次性查看所有 `ANNOUNCED` 状态的移除项及其期限。
 :::
 
-### 6.x 模块升到 7.0 {#modules-6x-to-7}
+### 7.0 的 API 基线 {#modules-6x-to-7}
 
-迁移与重新构建的步骤见[从 6.x 升级到 7.0](./upgrading-to-7)。
+迁移与重新构建的步骤见[UltiTools 6.x 迁移](./upgrading-to-7)。
 
 ### 7.0 原生物品与音效 API
 

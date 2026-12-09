@@ -2,10 +2,6 @@
 
 自 v7.0.0 起，模块通过框架的 `UiService`（包 `com.ultikits.ultitools.ui`）向玩家显示界面。自 v7.2.0 起，已连接的外部插件也可使用此服务。你把要显示或要询问的内容描述为一个意图（intent），服务选择能够显示它的后端，即 Paper 对话框或箱子物品栏，并返回一个 `UiSession`，其结果说明界面如何结束。[声明式 GUI](/zh/guide/advanced/declarative-gui) 的页面也建立在同一个服务之上。
 
-::: info 自 v7.0.0 起
-6.x 没有 `UiService`。旧版界面类见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/gui.html)。
-:::
-
 ## 获取服务 {#obtaining-the-service}
 
 按接口类型注入服务：
@@ -64,7 +60,7 @@ ui.show(player, leave).result().thenAcceptAsync(result -> {
 
 ### 聊天确认 {#chat-confirmation}
 
-自 v7.0.0 起，上面的 `Confirm` 是框架提供的唯一确认方式。6.x 的聊天确认（`Confirm.chat(...)`、`ChatConfirm`）和箱子确认（`BaseConfirmationPage`、`Confirm.gui(...)`）已删除。需要“在聊天里点一下”的模块，用 Adventure 的 `ClickEvent.callback` 自己编写。需要导入 `java.util.UUID`、`org.bukkit.entity.Player`、`net.kyori.adventure.text.Component`、`net.kyori.adventure.text.format.NamedTextColor`，以及 `net.kyori.adventure.text.event.ClickCallback` / `ClickEvent`。给定目标 `Player player` 和 `Runnable onConfirm` / `onCancel`：
+自 v7.0.0 起，上面的 `Confirm` 是框架提供的唯一确认方式。需要“在聊天里点一下”的模块，用 Adventure 的 `ClickEvent.callback` 自己编写。需要导入 `java.util.UUID`、`org.bukkit.entity.Player`、`net.kyori.adventure.text.Component`、`net.kyori.adventure.text.format.NamedTextColor`，以及 `net.kyori.adventure.text.event.ClickCallback` / `ClickEvent`。给定目标 `Player player` 和 `Runnable onConfirm` / `onCancel`：
 
 ```java
 UUID target = player.getUniqueId();
@@ -414,4 +410,3 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 - 不要为同一个存储键同时打开两个界面。某个键的界面仍开着、还有未保存的改动时，再为同一个键打开另一个界面，新界面读到的是旧数据；框架不会合并两份副本。请先结束旧界面、等它提交完成，再读取该键并重新显示。
 - 框架拒绝某次点击时，客户端会先画出自己的预测，随后被服务器纠正，画面可能闪一下。这是游戏协议本身的特性。同一个容器的其他观看者比操作的玩家晚一个 tick 看到变化。
 - 在运行中的服务器上实际卸载或重载模块，或断开外部插件时，框架在服务器线程上等待未保存的存储界面，最多约 10 秒。这与 Paper 默认的 `watchdog.early-warning-delay`（10000 毫秒）相同，等满时 Paper 可能打印 `The server has not responded for 10 seconds! Creating thread dump` 和一段线程转储。这条预警并不表示服务器崩溃，请检查没有答复的存储。停服过程中 Paper 不打印这种预警。
-- 声明式引擎现在向 `UiService` 提交 `Grid` 快照，不再继承 obliviate 的 `Gui`。使用 6.x 界面的模块需要迁移并针对 7.0 重新构建；参见[声明式 GUI](/zh/guide/advanced/declarative-gui)。旧箱子页面和两个旧确认组件（箱子式与聊天式）也已删除，见[聊天确认](#chat-confirmation)和[7.0 中的旧箱子页面与确认组件](/zh/guide/advanced/upgrading-to-7#chest-and-confirmation)。

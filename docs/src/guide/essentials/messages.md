@@ -144,7 +144,7 @@ fallback-language: "auto"
 `language` decides what players see:
 
 - `auto` follows each player's current client locale. The player locale is read on every delivery and never cached, so a client language change applies to the next message.
-- A concrete locale such as `en` or `zh` forces that language for all players. A 6.x custom name such as `zh-myserver` forces its official prefix language (`zh`); a safe name with no matching prefix uses `en`.
+- A concrete locale such as `en` or `zh` forces that language for all players. A custom name such as `zh-myserver` forces its official prefix language (`zh`); a safe name with no matching prefix uses `en`.
 
 `fallback-language` is the console language and the language used when a player's language has no translation. Console, command blocks and other non-player audiences always use it. It is chosen in this order:
 
@@ -156,9 +156,9 @@ The fallback is resolved at startup and on a successful full `/ul reload`, which
 
 As of v7.0.0, catalogue-backed framework logs, such as the message that a module finished reloading, use the server's fallback language. The full `/ul reload` summary uses that language even when a player runs the command. Some diagnostics, such as the warning for a missing configuration comment key, are fixed English text.
 
-Cloud hosts and containers commonly use UTC, so a new installation there uses English, unlike the Chinese default that 6.x shipped. Chinese clients still see Chinese wherever the catalogue has it. To choose Chinese, set `fallback-language: zh` and run a full `/ul reload`.
+Cloud hosts and containers commonly use UTC, so a new installation there uses English. Chinese clients still see Chinese wherever the catalogue has it. To choose Chinese, set `fallback-language: zh` and run a full `/ul reload`.
 
-Existing configuration files are never rewritten. An existing concrete `language: zh` or `en` without a fallback key keeps that language as its fallback. A configuration without a `language` key is treated as `auto`, not as the former 6.x default `zh`, and the key is not written back.
+Existing configuration files are never rewritten. An existing concrete `language: zh` or `en` without a fallback key keeps that language as its fallback. A configuration without a `language` key is treated as `auto`, not as `zh`, and the key is not written back.
 
 ### Lookup order
 
@@ -230,9 +230,9 @@ The token in `@ConfigEntry(comment = "{path}")`, `@CmdExecutor(description = …
 
 The lookup tries the server fallback locale and its base language, then the module's source locale and its base language, including operator overrides. A matching MiniMessage value is rendered as plain text. If the path is invalid or no translation is available, a comment keeps the original token and warns at most once per field per load; descriptions and hints keep the original text.
 
-When moving 6.x configuration comment translations from `lang/` to `messages/<locale>.yml`, list the exact old wording in `@ConfigEntry(previousComments = …)` if you change it. This lets the framework recognize the existing `config.yml` comment as its own and replace it. Unrecognized comments, including those that only match a custom 6.x `lang/` file, are preserved as operator content.
+When you change a configuration comment translation, list the exact old wording in `@ConfigEntry(previousComments = …)`. This lets the framework recognize the existing `config.yml` comment as its own and replace it. Unrecognized comments are preserved as operator content.
 
-For example, if the 6.x English comment was `Lock timeout`, keep it in the annotation when you change the translation:
+For example, if the existing comment was `Lock timeout`, keep it in the annotation when you change the translation:
 
 ```java
 @ConfigEntry(comment = "{config.lock.timeout}", previousComments = {"Lock timeout"})
@@ -246,12 +246,7 @@ config.lock.timeout: "How long to wait for the lock"
 
 After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. Command descriptions are resolved only when the command is registered, so restart to refresh them after a change.
 
-## Legacy text system
-
-As of v7.0.0, the 6.x language system is removed. See [Legacy Text Migration](/guide/essentials/i18n) for the replacements for old APIs and texts.
-
 ## Known limitations
 
 - The time-zone rule uses the zone ID, not the UTC offset, and is resolved only at startup and on a full `/ul reload`.
-- Legacy files and operator edits are not imported. Move the translations you need by following [Legacy Text Migration](/guide/essentials/i18n).
-- A configuration without a `language` key is treated as `auto`, not as the 6.x default `zh`.
+- A configuration without a `language` key is treated as `auto`, not as `zh`.

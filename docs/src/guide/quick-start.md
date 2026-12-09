@@ -159,7 +159,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## Player-Facing Text
 
-As of v7.0.0, `Messages` and `messages/<locale>.yml` are the only text system. Put these UTF-8 catalogues under `src/main/resources/`. `messages.key("command.hello")` refers to the module's own key; the catalogue value uses MiniMessage to colour the greeting. By default (`language: auto`), a player sees the greeting in their client language if the module has a matching catalogue; otherwise UltiTools tries the fallback language. See [Messages and Languages](/guide/essentials/messages) and [Legacy Text Migration](/guide/essentials/i18n).
+As of v7.0.0, `Messages` and `messages/<locale>.yml` are the only text system. Put these UTF-8 catalogues under `src/main/resources/`. `messages.key("command.hello")` refers to the module's own key; the catalogue value uses MiniMessage to colour the greeting. By default (`language: auto`), a player sees the greeting in their client language if the module has a matching catalogue; otherwise UltiTools tries the fallback language. See [Messages and Languages](/guide/essentials/messages).
 
 ```yaml
 # src/main/resources/messages/en.yml
@@ -195,4 +195,4 @@ After startup, run `ul list` in the server console (or `/ul list` as an operator
 
 ## 6.x Documentation
 
-For a project targeting 6.x, use the [archived v6.5.0 quick start](/v6.5.0/guide/quick-start.html) and the [older-server guide](/guide/advanced/older-servers). To move an existing module to 7.0, see the [upgrade guide](/guide/advanced/upgrading-to-7).
+For a project targeting 6.x, use the [archived v6.5.0 quick start](/v6.5.0/guide/quick-start.html) and the [older-server guide](/guide/advanced/older-servers).

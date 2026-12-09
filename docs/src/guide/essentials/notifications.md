@@ -2,10 +2,6 @@
 
 As of v7.0.0, the framework's `NotificationService` (package `com.ultikits.ultitools.services`) sends short notifications to one player: a chat message, a title, an action bar or a boss bar that empties and disappears by itself. Every text is a `Text` from the [text engine](/guide/essentials/messages) and is rendered in the recipient's language.
 
-::: warning As of v7.0.0
-The notification methods below use the API introduced in v7.0.0. 6.x takes `String` text, `int` seconds and ticks and Bukkit sounds, and its methods return `boolean`; see [Notification service in 7.0](/guide/advanced/upgrading-to-7#notifications-migration).
-:::
-
 ## Obtaining the service
 
 The framework registers one shared instance under the interface type. Inject it by that type:
@@ -27,7 +23,7 @@ public class ArenaNotices {
 
 As of v7.6.0, modules that do not use injection can call `getBeanRegistry().getBean(NotificationService.class)`. External plugins can call `UltiToolsAPI.getBeanRegistry(this).getBean(NotificationService.class)` after `UltiToolsAPI.connect(this)` succeeds.
 
-Always look the service up by `NotificationService`. The implementation class `InMemoryNotificationService` is created on the first lookup by the interface, and a lookup by the implementation class or a scan by type does not find it. The 6.x bean names `inMemoryNotificationService` and the interface's class-name string no longer exist.
+Always look the service up by `NotificationService`. The implementation class `InMemoryNotificationService` is created on the first lookup by the interface, and a lookup by the implementation class or a scan by type does not find it.
 
 ## Methods
 
@@ -115,4 +111,3 @@ These are tracked in [UltiTools-Reborn#971](https://github.com/UltiKits/UltiTool
 
 - Disabling the framework while players stay online, through a plugin manager or `/reload`, leaves visible boss bars until the player reconnects. Restart the server instead.
 - Boss-bar calls after the framework scheduler has shut down are rejected with `RejectedExecutionException`.
-- Modules compiled against 6.x are not binary compatible with this service. Migrate the calls and rebuild against 7.0.
