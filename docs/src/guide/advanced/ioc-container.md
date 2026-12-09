@@ -66,7 +66,7 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 Scanned definitions and definitions registered through `registerBean` are singleton by default, so lookups reuse the instance in that container. `BeanRegistry` does not support configuring prototype scope (a new instance on each lookup).
 
-As of v7.6.0, `registerSingleton` runs bean post-processors and `@PostConstruct` on the calling thread, without holding a container lock. The same rule applies to both kinds of host. Other threads can look up independent beans while the new bean is being initialized. The new binding is not visible until initialization succeeds.
+`registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, it no longer holds a container lock while running those callbacks. The same rule applies to both kinds of host. Other threads can look up independent beans while the new bean is being initialized. The new binding is not visible until initialization succeeds.
 
 Callbacks are not moved to the Paper main thread. Schedule any work that requires that thread yourself. If a callback waits for another thread, that thread must not need the same unfinished bean: a lookup that would create that singleton or another registration of the same instance can wait for the current initialization. If closing the container wins the race with publication, registration fails rather than making the instance available after shutdown.
 

@@ -66,7 +66,7 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 扫描所得和通过 `registerBean` 注册的 Bean 定义默认是单例，同一容器内的查找会复用实例。`BeanRegistry` 不支持配置原型作用域（每次查找都创建新实例）。
 
-自 v7.6.0 起，`registerSingleton` 在调用线程上执行 Bean 后处理器和 `@PostConstruct`，执行期间不持有容器锁。模块和外部插件均适用此规则。在新 Bean 初始化期间，其他线程仍可查找不依赖它的 Bean。初始化成功后，才能查到新绑定。
+`registerSingleton` 一直在调用线程上同步执行 Bean 后处理器和 `@PostConstruct`。自 v7.6.0 起，执行这些回调时不再持有容器锁。模块和外部插件均适用此规则。在新 Bean 初始化期间，其他线程仍可查找不依赖它的 Bean。初始化成功后，才能查到新绑定。
 
 框架不会把回调切换到 Paper 主线程。需要在主线程上执行的操作应由你自行调度。如果回调需要等待另一个线程，该线程不能依赖同一个尚未初始化完成的 Bean：触发该单例创建的查找或再次注册同一实例都可能等待当前初始化。如果容器在发布前关闭，注册失败，不会在关闭后发布该实例。
 
