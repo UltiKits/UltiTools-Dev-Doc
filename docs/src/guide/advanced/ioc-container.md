@@ -66,9 +66,9 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 Scanned definitions and definitions registered through `registerBean` are singleton by default, so lookups reuse the instance in that container. `BeanRegistry` does not support configuring prototype scope (a new instance on each lookup).
 
-`registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, it no longer holds a container lock while running those callbacks. The same rule applies to both kinds of host. Other threads can look up independent beans while the new bean is being initialized. The new binding is not visible until initialization succeeds.
+`registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, each container serializes first-time singleton creation and its callbacks without holding the lock that protects its published bindings. This applies to module and external plugin registries alike. Other threads can look up already published beans during initialization. The new binding is not visible until initialization succeeds.
 
-Callbacks are not moved to the Paper main thread. Schedule any work that requires that thread yourself. If a callback waits for another thread, that thread must not need the same unfinished bean: a lookup that would create that singleton or another registration of the same instance can wait for the current initialization. If closing the container wins the race with publication, registration fails rather than making the instance available after shutdown.
+Callbacks are not moved to the Paper main thread. Schedule any work that requires that thread yourself. If a creation callback waits for another thread, that thread must not need to create an unpublished singleton in the same container. The two threads can wait for each other even when they need different beans. Looking up an already published bean does not wait for creation. If closing the container wins the race with publication, registration fails rather than making the instance available after shutdown.
 
 ## Dependency acquisition
 
@@ -91,7 +91,7 @@ For field injection, import `com.ultikits.ultitools.annotations.Autowired`. The 
 
 As of v7.5.0, bean registration during component scanning logs a `WARNING` for each method or constructor annotated with `@Autowired`, naming the class, member and owning module or connected external plugin. The warning does not change constructor selection or field injection. For automatic constructor selection, the container uses the no-argument constructor if present, otherwise the constructor with the most parameters. Move `@Autowired` to a field for field injection, or remove the annotation and keep only the intended parameterized constructor for constructor injection.
 
-The singleton cache can expose an already constructed instance on its creating thread while its fields are being injected, which can resolve some singleton cycles. As of v7.6.0, other threads do not receive that early instance. A cycle between threads waiting for each other's beans fails as a circular dependency. The cache also cannot resolve a cycle where constructors must build each other first, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
+The singleton cache can expose an already constructed instance on its creating thread while its fields are being injected, which can resolve some singleton cycles. As of v7.6.0, other threads do not receive that early instance. With creation serialized, concurrent first lookups of a resolvable field-injection cycle get the same singleton instances. The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
 
 ### Bean instantiation extensions
 
@@ -132,7 +132,7 @@ If no provider supplies an instance, `constructorCandidates` receives the declar
 
 An exception thrown by `existingInstance` or `constructorCandidates` fails creation of that bean. The warning-and-skip behavior applies only during provider discovery.
 
-As of v7.6.0, both callbacks run synchronously on the thread creating the bean, without holding a container lock. That may be the thread doing startup assembly or the thread that triggers lazy creation, not necessarily the Paper main thread. Creation of different beans can call the same extension concurrently. Protect any mutable state your extension shares between callbacks.
+Both callbacks run synchronously on the thread creating the bean. That may be the thread doing startup assembly or the thread that triggers lazy creation, not necessarily the Paper main thread. As of v7.6.0, callbacks for singleton creation in one container are serialized. Prototype creation and creation in different containers can still call extensions concurrently. Protect any mutable state your extension shares between callbacks.
 
 Modules share a class loader. When more than one module declares the same provider class name, each opts in but all use the copy from the first module JAR containing that class in filename order, regardless of module initialization order. This still applies when the bundled adapter versions differ. Use the same adapter version across modules or relocate its package when bundling it. Connected external plugins resolve providers with their own plugin class loader and are not affected by this rule.
 
