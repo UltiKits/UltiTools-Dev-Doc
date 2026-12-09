@@ -1,12 +1,14 @@
 # IOC Container
 
-This guide describes IoC (inversion of control) in UltiTools-API 7.0. The container creates and wires objects called beans. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the changes.
+This guide describes IoC (inversion of control) in UltiTools-API 7.x. The container creates and wires objects called beans. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the changes.
 
 As of v7.0.0, the module container is assembled during plugin enable, not during [bootstrap](./startup-phases). Bootstrap hooks cannot look up IoC services.
 
 ## Module container
 
-Every module has its own `SimpleContainer`, available from the module instance's `getContext()`. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the module container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one module's container are not visible to sibling containers.
+Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers.
+
+As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later. External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds; a request without a connection throws `IllegalStateException`. The module's old `getContext()` is deprecated but keeps its signature.
 
 As of v7.0.0, obtain the framework `NotificationService` by its interface (`com.ultikits.ultitools.services.NotificationService`), through injection or `getBean(NotificationService.class)`. The old name aliases are gone. The framework creates and caches the service on first type lookup.
 
@@ -42,19 +44,27 @@ As of v7.0.0, the old class-name filter audit and startup audit summaries are go
 
 ### Manual registration
 
-Use the registration method that matches who creates the object:
+In a module, obtain the registry and use the registration method that matches who creates the object:
 
 ```java
-getContext().registerType(MyApi.class, existingInstance);
-getContext().registerSingleton("myHelper", new MyHelper());
-getContext().registerBean(MyService.class);
+BeanRegistry registry = getBeanRegistry();
+registry.registerType(MyApi.class, existingInstance);
+registry.registerSingleton("myHelper", new MyHelper());
+registry.registerBean(MyService.class);
+```
+
+In an external plugin, obtain its registry in `onEnable()` before calling the same registration methods:
+
+```java
+UltiToolsAPI.connect(this);
+BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 ```
 
 - `registerType(Class, instance)` binds an existing instance for exact type lookup. It does not inject fields or run lifecycle hooks.
 - `registerSingleton(name, instance)` injects fields and runs `@PostConstruct` when the container first assembles the instance. It cannot attach an AOP proxy to an existing object and rejects unproxied instances that require `@Transactional` or `@ExceptionCatch` interception at assembly time.
 - `registerBean(Class, Object...)` registers a definition for the container to construct, just as component scanning registers definitions. Use these paths for classes that need container-created proxies. Register before consumers first need the dependency; `registerSelf()` runs after the initial assembly.
 
-Scanned definitions are singleton by default, so lookups reuse the instance in that container. For a manual definition, `BeanDefinition#setScope(SimpleContainer.BeanScope.PROTOTYPE)` selects a fresh instance on each `getBean(name)` lookup. Prototype instances are not tracked for destruction on container close.
+Scanned definitions and definitions registered through `registerBean` are singleton by default, so lookups reuse the instance in that container. `BeanRegistry` does not support configuring prototype scope (a new instance on each lookup).
 
 ## Dependency acquisition
 
@@ -120,7 +130,9 @@ Modules share a class loader. When more than one module declares the same provid
 
 ### Manual acquisition
 
-Use `context.getBean(MyBean.class)` for type lookup or `context.getBean("myBean", MyBean.class)` for a named bean with a type check. A lookup returns `null` if the bean is missing (or, for the named overload, has the wrong type). An ambiguous type lookup throws instead.
+Use `registry.getBean(MyBean.class)` for type lookup or `registry.getBean("myBean", MyBean.class)` for a named bean with a type check. Use `registry.getBean("myBean")` for name lookup without a type check. A lookup returns `null` if the bean is missing or the named bean fails the requested type check.
+
+When two distinct instances of the same concrete class are registered under different names with `registerSingleton`, looking up that exact class returns the last registered instance. Both names still resolve to their own instances. A type lookup can still throw if it reaches the assignable-candidate step and the highest priorities tie.
 
 ### Module main class
 
@@ -137,7 +149,7 @@ private MyPlugin plugin;
 
 #### Manual acquisition
 
-If you already have the module context, use `context.getBean(MyPlugin.class)` after assembly. Otherwise, pass the running module instance to code outside the container instead of creating another instance.
+If you have the module's `BeanRegistry`, use `registry.getBean(MyPlugin.class)` after assembly. Otherwise, pass the running module instance to code outside the container instead of creating another instance.
 
 ## Bean Lifecycle Hooks <Badge type="tip" text="v6.2.0+" />
 
@@ -226,11 +238,10 @@ class DirectBankProcessor implements PaymentProcessor { /* ... */ }
 @Autowired
 private PaymentProcessor processor;
 
-// All named candidates, sorted by descending priority:
-List<PaymentProcessor> processors = context.getOrderedBeansOfType(PaymentProcessor.class);
+List<PaymentProcessor> processors = registry.getOrderedBeansOfType(PaymentProcessor.class);
 ```
 
-`getBeansOfType()` returns a name-to-bean map without priority ordering.
+Both collection lookups consider named beans in the current container only, not bindings made solely through `registerType` or beans in the parent. `getOrderedBeansOfType()` returns instances in descending `@Service` priority, without specifying the order for tied priorities. An instance registered under several names appears only once in the list. `getBeansOfType()` returns an unordered map with an entry for each matching name, including aliases.
 
 ## Conditional Registration <Badge type="tip" text="v6.2.0+" />
 
