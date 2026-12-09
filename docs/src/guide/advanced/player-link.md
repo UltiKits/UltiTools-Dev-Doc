@@ -178,31 +178,38 @@ at delivery, a completion gets the result above; an expiry is dropped with a war
 
 ## Results across restarts
 
-The gateway delivers each completion at least once: until it has the result, it sends the same completion
-again after every new connection, for up to 24 hours. The framework records the module's result, writes it
-to `<server root>/.ultikits/cloud-outbox.json`, and only then answers the gateway. A completion that arrives
-again, also after a restart, is answered from that record without calling the module. A module therefore
-needs no persistence of its own for link results.
+As of v7.6.0, this guide clarifies the existing at-least-once delivery contract. Delivery behavior is unchanged.
+Until the gateway has a result, it can send the same completion after reconnecting for up to 24 hours.
+The framework tries to write the result to `<server root>/.ultikits/cloud-outbox.json` before replying.
+Redelivery replays a retained receipt without calling the handler. Replay after a restart requires the receipt
+to have reached disk.
 
 As of v7.5.0, the framework uses the current open connection for a new completion result, including
 when no handler is registered. If the connection was replaced while the completion was queued, the
-replacement receives the result. If no connection is open at send time, the result is kept for redelivery.
+replacement receives the result. If no connection is open at send time, a retained receipt can answer a redelivery.
 
-While the server shuts down, the framework leaves a completion unanswered, so the gateway delivers it again
-after the next start and the account is created then.
+During shutdown, a completion that has not reached the handler can be left unanswered and redelivered after
+the next start.
 
 As of v7.5.0, if the player-link worker rejects an event because cloud features are stopping, the
 framework leaves a completion unanswered for redelivery and drops an expiry with a warning and no reply.
 
-As of v6.5.0 a completion or expiry that the framework holds while the connection drops is delivered once after the reconnect, after the future returned by `create(...)` has run its callbacks.
+As of v6.5.0, the framework processes held events after the synchronous callbacks of `create(...)` return.
+If the create fails because the connection closes, the framework releases held completions for redelivery
+after reconnecting. Held expiries do not wait for a retry.
 
 ## Known limitations
 
-::: warning A crash can ask the handler twice
-If the server crashes after the handler decided but before the framework wrote the result to disk, the redelivered completion calls the handler again. Make account creation idempotent, as the example does with `ACCOUNT_EXISTS`.
+::: warning Duplicate calls after shutdown or a crash
+After the handler has completed, shutdown can cause the deadline timer or the result submission to be rejected, or the receipt write to fail or remain incomplete.
+If the receipt did not reach disk, redelivery after restart can call the handler again. A crash before the write completes has the same risk.
 :::
 
-- A result larger than 4 KiB is not stored, so a redelivery asks the module again. The framework's own
+Use `LinkCompletion#completionId()` as the stable key for deduplicating side effects. Keep the deduplication
+state across restarts, for example by recording the ID together with the account change. The same rule applies
+to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
+
+- A result larger than 4 KiB is not stored, so a redelivery can call the handler again. The framework's own
   result texts are far below that.
 - When the framework cannot resolve its state directory, results are not kept and redeliveries are not
   recognised.
