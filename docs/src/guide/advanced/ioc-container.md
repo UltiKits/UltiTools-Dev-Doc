@@ -77,6 +77,8 @@ For field injection, import `com.ultikits.ultitools.annotations.Autowired`. The 
 
 As of v7.5.0, bean registration during component scanning logs a `WARNING` for each method or constructor annotated with `@Autowired`, naming the class, member and owning module or connected external plugin. The warning does not change constructor selection or field injection. For automatic constructor selection, the container uses the no-argument constructor if present, otherwise the constructor with the most parameters. Move `@Autowired` to a field for field injection, or remove the annotation and keep only the intended parameterized constructor for constructor injection.
 
+As of v7.6.0, constructors of instances returned by `@Bean` factory methods do not warn, since the factory provides the instance. This also covers test doubles returned by a factory and components replaced with a test double in an in-process test. Method warnings still apply.
+
 The singleton cache can expose an already constructed instance while its fields are being injected, which can resolve some singleton cycles. It does not resolve a cycle where constructors must build each other first, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls. Do not rely on accessing a fully initialized bean through a circular reference.
 
 ### Bean instantiation extensions

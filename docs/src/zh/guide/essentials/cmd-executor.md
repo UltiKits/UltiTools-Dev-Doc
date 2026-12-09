@@ -8,6 +8,8 @@
 
 自 v7.5.0 起，扫描到标有 `@CmdExecutor` 的类时，如果它既不继承 `BaseCommandExecutor` 也不实现 `BrigadierCommand`，框架会记录一条 `WARNING`，标明类名和所属模块或已连接的外部插件。该类仍注册为 Bean，不会注册为命令。要使用注解声明命令，请继承 `BaseCommandExecutor`。
 
+自 v7.6.0 起，如果类上的注解带有 `@CmdExecutor`，该类也会接受这项检查。注解声明本身不产生告警。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/ExampleCommand.java
 
 例如，在标注 `@CmdExecutor(alias = {"point"})` 的类中，下面的映射实现 `/point add <name>`。即使类允许非玩家调用，方法级的发送者限制也能保证这里取得 `Player`：

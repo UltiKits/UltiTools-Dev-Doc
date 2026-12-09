@@ -8,6 +8,8 @@ Extend `BaseCommandExecutor`, declare the command with `@CmdExecutor`, and imple
 
 As of v7.5.0, scanning a class annotated with `@CmdExecutor` that neither extends `BaseCommandExecutor` nor implements `BrigadierCommand` logs a `WARNING` naming the class and the owning module or connected external plugin. The class still registers as a bean, not as a command. Extend `BaseCommandExecutor` to use annotation-driven commands.
 
+As of v7.6.0, the warning also applies to a class using an annotation that carries `@CmdExecutor`. The annotation declaration itself does not warn.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/ExampleCommand.java
 
 For example, the following mapping inside a `@CmdExecutor(alias = {"point"})` class implements `/point add <name>`. The method-level target ensures that the `Player` parameter is available even if the class allows non-player senders:
