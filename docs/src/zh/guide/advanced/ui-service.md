@@ -372,9 +372,13 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 策略判断这些手势时，可以从容器的 `contents()` 和 `changes()` 读到之前已获批准的步骤。例如，副手交换的放入步骤能读到先前取出的结果，而玩家的实际物品还没有变化。所有绑定格的转移全部获准后才提交贡献账本并发送 `onChange` 通知；拒绝时恢复原本的内容和贡献记录。
 
-自 v7.5.0 起，策略可以调用 `GridSession.close()` 或 `SlotContainer.end()`。当前手势提交或回滚后，框架才会关闭会话或执行容器的结束处理。不要在策略内等待结果。策略仍不支持调用 `drain()` 等其他修改容器的方法。
+自 v7.6.0 起，框架开始写入玩家物品后，即使写入方法抛出异常，也不会恢复原有的容器内容或贡献记录。写入方法可能在抛出异常前已写入物品。
 
-在转移策略中，请用 `GridSession.close()`，不要调用 Bukkit 的 `Player.closeInventory()`。Bukkit 会立即关闭界面，框架无法推迟。若界面已关闭或被替换，框架会先回滚当前手势，再清理容器，不会覆盖光标或 Paper 从光标归还的物品。
+自 v7.5.0 起，策略可以调用 `GridSession.close()` 或 `SlotContainer.end()`。当前手势提交或回滚后，框架才会关闭会话或执行容器的结束处理。不要在策略内等待结果。策略仍不支持调用 `drain()` 等其他修改容器的方法。策略同步触发的代码也不支持调用 `drain()`，例如 `InventoryCloseEvent` 监听器。
+
+自 v7.6.0 起，如果 `onChange` 监听器在手势提交后、延迟的 `end()` 执行前清空了容器，原先的 `end()` 将返回 `EndOutcome.DRAINED`。取出的物品归 `drain()` 的调用方，框架不再执行结束处理。
+
+在转移策略中，请通过 `GridSession.close()` 请求关闭界面。策略内不支持调用 Bukkit 的 `Player.closeInventory()`：Bukkit 会立即关闭界面。如果 Bukkit 仍在策略执行期间关闭或替换了界面，框架会先回滚当前手势，再清理容器，不会覆盖光标或 Paper 从光标归还的物品。
 
 ## 卸载与停服 {#unload-and-server-stop}
 
