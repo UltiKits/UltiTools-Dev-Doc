@@ -372,7 +372,7 @@ The framework still cancels the native event, so display copies cannot move. It 
 
 While deciding one of these gestures, the policy can read earlier approved steps through the container's `contents()` and `changes()`. For example, an offhand swap's put-in policy sees the preceding take-out. The player's items are still unchanged. The contribution ledger and `onChange` notifications are only committed after all bound steps are allowed; a refusal restores the original contents and contribution records.
 
-As of v7.6.0, once the framework starts writing the viewer's items, a setter exception does not restore the original container contents or contribution records. The setter may already have written the item before throwing.
+Known limitation: writes to the viewer's cursor, inventory slots, and offhand are not atomic. Paper's setters for these locations do not throw during normal play. If one throws, the framework cannot guarantee item conservation; items may be lost or duplicated.
 
 As of v7.5.0, a policy can request `GridSession.close()` or `SlotContainer.end()`. The framework closes the session or runs the container's disposition after the current gesture commits or rolls back. Do not wait for the result inside the policy. Other container mutators, including `drain()`, remain unsupported in a policy. This also applies to `drain()` in code invoked synchronously by the policy, such as an `InventoryCloseEvent` listener.
 
