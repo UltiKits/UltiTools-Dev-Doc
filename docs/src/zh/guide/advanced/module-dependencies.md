@@ -51,6 +51,8 @@ loadAfter:
 
 自 v7.5.0 起，从类目录注册模块时，依赖预检与随包资源提取使用同一份 `plugin.yml`。编译类旁的描述符优先；若没有，类路径中须有且仅有一份位于资源目录、其 `main:` 指向该模块类的描述符。每个资源输出目录只放一个模块，因为提取器会从选定的整个目录复制符合条件的默认文件。它跳过符号链接，遇到无法读取的条目时可能停止复制。此注册方式适用于模块，不适用于普通 Paper 插件。
 
+截至 v7.6.0，即使模块的 `plugin.yml` 选自单独的资源目录，UltiTools 仍只从编译类目录读取随包提供的 `messages/`。
+
 v6.3.0 起，如果模块的 `plugin.yml` 在 `depend:` 中列出的某个服务器插件没有安装，该模块会在构造之前被拒载，控制台只输出一行、不打印堆栈——例如 `[UltiTools-API] Module 'UltiTools-Economy' requires Vault, which is not installed or not enabled; the module is not loaded.`（中文环境下为对应的中文译文）。模块的任何部分都不会运行：不构造、不释放资源、不扫描类。这也会拒载那些在 `depend:` 中列出了未安装插件、但加载时从未用到该插件的类的模块，它们以前照常加载；Bukkit 自己也会拒绝 `depend:` 缺失的插件。
 
 所需插件已安装但尚未启用时不会被提前拒载，因为它仍可能在 UltiTools 之后启用。这种情况下，只有当加载因该插件的类缺失而失败时，模块才会被拒载，输出同样的一行。其他任何加载失败，包括 `depend:` 中的插件都在时发生的失败，仍然输出 `Cannot initialize plugin for …` 那一行及其堆栈（[issue #554](https://github.com/UltiKits/UltiTools-Reborn/issues/554)）。
