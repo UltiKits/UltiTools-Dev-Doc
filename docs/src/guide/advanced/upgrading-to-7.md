@@ -1,19 +1,41 @@
-# Upgrading from 6.x to 7.0
+# Migrating from UltiTools 6.x
 
-This guide describes changes as of v7.0.0; see the [7.0.0 release notes](../release-notes/7.0.0) for the overview.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.5.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.5.0 that can affect existing code.
 
-Use this guide to migrate an UltiTools module from source to a rebuilt JAR. If you maintain a separate Paper plugin that calls UltiTools, also read [Standalone Paper plugins](#external-paper-plugins).
+A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
+
+## Scope {#scope}
+
+- Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
+- Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
+- Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.5.0 stay binary compatible, so no further API changes are required after migrating; the one exception is the `raw()` element added to `@CmdParam` in 7.4.0, which requires a recompile for classes that implement the interface directly.
+- An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
+
+## Migration steps {#steps}
+
+| Step | What to do | Details |
+| --- | --- | --- |
+| 1 | Back up the server, old JARs, configuration, worlds and module data | [Before you upgrade](#before-upgrade) |
+| 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
+| 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
+| 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
+| 5 | Check the behavior changes in 7.1 through 7.5 | [Behavior changes in 7.1 through 7.5](#later-changes) |
+| 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
 
 1. Back up the server before changing versions. Keep a matching set of the old framework and module JARs, configuration, worlds and module data. Include inventories and serialized item strings in files or databases: [7.0 item writes](#item-migration) cannot be read by 6.x.
-2. Let every pending `/upm update` finish one confirming start on the **6.x framework**, before installing 7.0. This applies when an update has been staged but has not yet been confirmed by a start on 6.x. If you carry it across, 7.0 may refuse the staged JAR and the update may roll back to the previous 6.x JAR, which is also below the new API floor. Check the old start-up log before you proceed. See the [pending-update limitation in the compatibility policy][module admission].
+2. Let every pending `/upm update` finish one confirming start on the **6.x framework**, before installing 7.x. This applies when an update has been staged but has not yet been confirmed by a start on 6.x. If you carry it across, the new framework may refuse the staged JAR and the update may roll back to the previous 6.x JAR, which is also below the new API floor. Check the old start-up log before you proceed. See the [pending-update limitation in the compatibility policy][module admission].
+3. Install Java 25 and Paper 26.3 build 258. Paper resolves the framework's runtime libraries during start-up; the server needs access to Maven Central, or to the mirror named by Paper's `PAPER_DEFAULT_CENTRAL_REPOSITORY` environment variable, unless those libraries are already cached. A resolution failure can appear as `Error resolving libraries` alone.
+4. Prepare a 7.x build of every module still in use. Operator edits in old `lang/` files are not carried over; move them to override files as described in [Legacy language files and configuration comments](#legacy-language-files).
+5. Check whether a module wrote data into the framework folder or relied on third-party libraries supplied by the framework. Neither is migrated automatically in 7.x; see [Standalone Paper plugins](#external-paper-plugins) and [Legacy chest pages and confirmation widgets](#chest-and-confirmation).
 
 If you do not want a staged 6.x update, read [Updates and uninstalls in 6.x](./module-versioning#updates-and-uninstalls-in-6-x) first. The 6.x `/upm uninstall` cancels the update **and** unloads the module and deletes its JARs; it is not a revoke-only command.
 
 ## Build target and module admission {#build-target}
 
-As of v7.0.0, target **Paper 26.3 build 258 with Java 25**. Use a Java 25 toolchain and compile for Java 25 against `com.ultikits:UltiTools-API` 7.0 and `io.papermc.paper:paper-api:26.3.build.258-stable`. Use Maven `provided` (Gradle `compileOnly`) for the framework and Paper APIs supplied by the server; do not bundle those APIs. Review any other dependency that you previously expected UltiTools to supply. See [Older Servers](./older-servers) if you need to stay on an older target.
+As of v7.0.0, target Paper 26.3 build 258 with Java 25. Use a Java 25 toolchain and compile for Java 25 against `com.ultikits:UltiTools-API` 7.x and `io.papermc.paper:paper-api:26.3.build.258-stable`. Use Maven `provided` (Gradle `compileOnly`) for the framework and Paper APIs supplied by the server; do not bundle those APIs. Review any other dependency that you previously expected UltiTools to supply. See [Older Servers](./older-servers) if you need to stay on an older target.
 
 Set the UltiTools API level in the module JAR's root `plugin.yml`:
 
@@ -21,7 +43,7 @@ Set the UltiTools API level in the module JAR's root `plugin.yml`:
 api-version: 700
 ```
 
-As of v7.0.0, admission requires an integer from `700` through the running framework's API level, inclusive. This is not Paper's `api-version: '26.3'`. Changing the old JAR's declaration cannot repair references to removed APIs. UltiTools loads the rebuilt JAR unchanged through its shared parent-first `URLClassLoader`: it no longer adapts bytecode, probes the server API or performs start-up and offline linkage audits. A skipped-container diagnostic reports a missing symbol the framework actually encountered; it does not recover missing capabilities.
+As of v7.0.0, admission requires an integer from `700` through the running framework's API level, inclusive. This is not Paper's `api-version: '26.3'`. Changing the old JAR's declaration cannot repair references to removed APIs. UltiTools loads the rebuilt JAR unchanged through its shared parent-first `URLClassLoader`: it no longer adapts bytecode, probes the server API or performs start-up and offline linkage audits, and the internal classes behind those audits are gone. A skipped-container diagnostic reports a missing symbol the framework actually encountered; it does not recover missing capabilities.
 
 With readable metadata and a `main:` entry, the floor and integer checks run before main-class resolution. If `plugin.yml` is unreadable or has no `main:`, fix that first. For API refusals, the start-up log distinguishes these cases:
 
@@ -39,7 +61,7 @@ For dependencies on other server plugins, declare the provider under `depend` or
 
 Use this table to find 6.x calls and types to replace before you rebuild. The left column lists APIs that are no longer available as of v7.0.0, not APIs that are merely deprecated.
 
-| 6.x API removed in 7.0 | 7.0 replacement |
+| 6.x API removed in 7.0 | 7.x replacement |
 | --- | --- |
 | `AbstractCommand`, `AbstractTabExecutor`, `AbstractPlayerCommandExecutor`, `AbstractConsoleCommandExecutor` | Extend `BaseCommandExecutor` and use `@CmdTarget` where needed; see [Commands](#command-migration). |
 | `i18n(...)`, `MessageUtils`, `Localized`, `Language`, `FrameworkText`, `OfficialLanguageFiles`, and the old language getters | Inject `Messages`; use `LocaleResolver#fallback()` if you specifically need the server fallback locale. |
@@ -47,44 +69,131 @@ Use this table to find 6.x calls and types to replace before you rebuild. The le
 | `XVersionUtils`, `Sounds`, `Colors#getCode()` | Use Paper and Adventure APIs; `Colors#getGlassPaneMaterial()` supplies the pane `Material`. See [Native items and sounds](#items-and-sounds). |
 | `ItemStackBuilder` | Build an `ItemSpec`, then call `ItemRenderer#render(ItemSpec, Audience)` or build and edit a native `ItemStack` directly. |
 | `BaseInventoryPage`, `BasePaginationPage`, `IconWrapper`, `RenderNodeDiffer`, `DiffResult` | Use `DeclarativeGui` with `ItemSpec`; for paging use `State` and `GridView`. The UI service renders the grid snapshots. |
-| `BaseConfirmationPage`, `widgets.Confirm`, `InventoryConfirm`, `ChatConfirm`, `Buttons`, `ViewType`, `DependenceManagers#initInventoryAPI` | Use `ui.Confirm` for a confirmation screen, a module-owned clickable prompt for chat confirmation and `TextButton` for a labelled button. No inventory API initialiser or `ViewType` replacement is needed. |
+| `BaseConfirmationPage`, `widgets.Confirm`, `InventoryConfirm`, `ChatConfirm`, `Buttons`, `ViewType`, `DependenceManagers#initInventoryAPI` | Use `ui.Confirm` for a confirmation screen, a module-owned clickable prompt for chat confirmation and `TextButton` for a labelled button. No inventory API initializer or `ViewType` replacement is needed. |
 | `Toast`, `NotificationService#sendToastNotification` | No drop-in toast helper. Use a title, action-bar or chat notification. |
 | `Hologram` | Spawn and manage a Paper `TextDisplay`. |
 | Old `NotificationService` sending method signatures and the no-argument `InMemoryNotificationService` constructor | Inject `NotificationService` and migrate to [its `void` methods](#notifications-migration). |
 | Class-name filter methods and audit bridges on `SecurityPolicy` and `ClassLoaderUtils` | Remove these calls. There is no replacement filter or audit. JAR structure checks still exist; they are not a sandbox. |
+| `ChatCallbackManager` and the hidden `/ultitools_callback` command | Send a clickable prompt yourself with Adventure's `ClickEvent.callback`; see [Confirmation and chat callbacks](#confirm-migration). |
+| Internal loader-audit classes such as `LinkageAudit`, `ServerApiProbe` and `ClassRewriteRule` | Remove calls to them. There is no replacement audit or probe. |
+
+### Other removed members {#other-removed-members}
+
+The table below lists public members that are not in the migration table but still break source or binary compatibility. Most are framework internals; members marked "no module-facing replacement" have no equivalent to look for in new code.
+
+| 6.x member | 7.x note |
+| --- | --- |
+| `BaseCommandExecutor#onCommand(...)`, `#onTabComplete(...)` | The Bukkit entry points are gone. Keep extending `BaseCommandExecutor` and register commands through annotation mappings or `BrigadierCommand`. |
+| `CommandContext#withParsedParams(Map<String, String[]>)` | The parameter is `Map<String, Object>`; `getParsedParams()`, `getParam()` and `getParamValue()` return typed values too. |
+| `CommandContext#getCommand()` | Use `getCommandName()`. |
+| `TabCompletionContext.of(CommandSender, Command, String[])`, `of(Player, Command, String[])`, `getCommand()` | Use `of(CommandSender, String, String[])` and `getCommandName()`. |
+| `ItemDisplay#builder(ItemStack)`, `getDisplayName()`, `getLore()`, `getItemStack()` | Use `builder(ItemSpec)`; `getIcon()` returns an `ItemSpec`. |
+| `TextButton#getText()`, `#getLore()`, `#getClickHandler()` | The return types are now `Text`, `List<Text>` and `GridAction`. |
+| `RenderNode(SlotKey, int, Icon)`, `getIcon`/`setIcon`, `getClickHandler`/`setClickHandler` | Use `GridItem`, `SlotBinding` and `GridAction`. |
+| `GuiRenderer(Gui, Player, ...)`, `getGui()`, `handleClick(...)` | Use `GuiRenderer(Text, int, GuiScheduler, Consumer<Grid>)`; the UI backend dispatches clicks. |
+| `GuiScheduler()`, `GuiScheduler(Plugin)`, `GuiScheduler(Plugin, long)` | Use `GuiScheduler(Scheduler, Player)`. |
+| `StatefulDeclarativeGui(Player, String, String, int)` | The constructor matches `DeclarativeGui` and takes the module's `UiService`, `Scheduler` and `Text`. |
+| `UltiTools#getServerJar()`, the public `UltiTools()` constructor | Both are removed; Paper constructs the framework instance. To locate the server JAR, read the `ProtectionDomain` of `Bukkit.class`. |
+| `UltiToolsPlugin#commitLanguageProvenance()` | Internal method; use `publishMessageCatalogue()`. |
+| `PluginManager#setModuleScanObserver(...)` | Framework-internal observer; no module-facing replacement. |
+| `PluginInstallUtils#uninstallPlugin(...)`, `uninstallPluginReporting(...)` | Use `requestUninstall(String, CommandSender)`; uninstalls queue for the next start. |
+| `PluginInstallUtils#installReporting(...)` returning `InstallResult` | It returns `PendingResult`; recompile and handle the new type. |
+| `ModuleFileTransactions#cancelStagedUpdates`, `forgetDeferredRemoval`, `recordDeferredRemoval`, `flushReports(Logger, Function)` | Framework-internal install transactions; no module-facing replacement. `flushReports` now takes `Messages`. |
+| `PluginInitiationUtils#scheduleUnlessDisabling(...)` | Framework-internal scheduling helper; no module-facing replacement. |
 
 ## Migration Table {#migration-table}
 
-This table lists the previous name, its status, and the replacement as recorded by the framework.
+This table lists the previous name, its removal release, the replacement and the framework version that recorded it.
 
 <!-- @include: ../../.framework-bundle/migration.en.inc -->
 
 ## Commands {#command-migration}
 
-As of v7.0.0, UltiTools compiles annotation-based commands into Brigadier trees and registers them through Paper's command lifecycle. Update the old executors and check argument parsing and completion against [Migrating from 6.x](../essentials/cmd-executor#migrating-from-6-x). Also check [Rejected formats](../essentials/cmd-executor#rejected-formats); a format accepted by 6.x can now prevent that module from loading.
+As of v7.0.0, UltiTools compiles annotation-based commands into Brigadier trees and registers them through Paper's command lifecycle. A format accepted by 6.x can now prevent that module from loading; see [Rejected formats](../essentials/cmd-executor#rejected-formats) for the current rules.
+
+| 6.x API | 7.x replacement |
+| --- | --- |
+| Bukkit `TabExecutor`, `onCommand`, `onTabComplete`; `matchMethod`, `parseParameters`, `validateParameterCount`, `parseParameterValue` | Typed mappings on `BaseCommandExecutor`; no replacement string matcher. |
+| `AbstractCommand`, `AbstractTabExecutor`, `AbstractPlayerCommandExecutor`, `AbstractConsoleCommandExecutor` | `BaseCommandExecutor` with `@CmdTarget`, or `BrigadierCommand`. |
+| `suggest(Player, Command, String[])`, `suggest(CommandSender, Command, String[])` | `suggest(CommandSender, String, String[])`. |
+| `CommandContext.getCommand()` and builder `command(...)` | `getCommandName()` and `commandName(String)`; `getParsedParams()` returns `Map<String, Object>`, and `getParam` and `getParamValue` return `Object`. |
+| `CommandManager.register` taking `Class<? extends CommandExecutor>`; `registerCoreCommand(CommandExecutor)` | `Class<? extends BaseCommandExecutor>`; `registerCoreCommand(BaseCommandExecutor)`. |
+| `unregister(String)`; `getPluginByCommand(Command)` | Release commands with the owning module or external plugin; `getPluginByLabel(String)` queries module ownership by primary, alias or namespaced spelling. |
+| `CommandTabCompletionDispatch`; `TabCompletionManager.suggest(Player, Command, String[])`, `createContext(Player, Command, String[])`, `suggestFirstArgs` | Brigadier supplies literals; use context-based provider calls. `TabCompletionContext.getCommand()` becomes `getCommandName()`. No candidates means an empty result, including for console or RCON. |
+| `WorldParser`, `GameModeParser`, `LocationParser`, `EnchantmentParser`, implicit built-in registry entries | Native argument mappings; register a custom `TypeParser` explicitly only for otherwise unmapped types. |
+
+`getMappings`, `handleHelp`, `getHelpCommand`, `createDefaultValidatorChain`, `executeCommand` and `buildMethodParams` remain. See the framework's [compatibility policy](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#command-engine-as-of-700).
+
+Argument input also differs from 6.x in these ways:
+
+| 6.x behavior | 7.x behavior |
+| --- | --- |
+| Booleans go through `Boolean.parseBoolean`, so input such as `yes` silently becomes `false` | Only `true` and `false` are accepted. |
+| A missing player is passed to the parameter as `null` | The invocation is refused; players are resolved by a Paper selector. |
+| `Location` is written as `world,x,y,z` | Written as `x y z` in the command source's world, with relative coordinates. |
+| `Material` accepts enum spellings such as `DIAMOND` | Accepts a lowercase resource key such as `minecraft:diamond`. |
+| An array parameter may be non-greedy | Arrays must use the terminal `<name...>` form; otherwise compilation fails. |
+| No candidates falls back to online players or `null` under the Bukkit convention | No candidates means an empty result for every sender. |
+
+`@AsyncCommand(processingMessageKey = ...)` uses a `<namespace>:<path>` message key; an invalid value logs a warning and falls back to the default processing message. Async bodies run on the framework scheduler and unloading waits up to about ten seconds for them; see [Execution threads and unload](../essentials/cmd-executor#execution-threads-and-unload).
 
 ## Text and languages {#messages-migration}
 
-As of v7.0.0, `Messages` is the only text system. Ship new catalogues with the module and migrate any operator edits by hand.
+As of v7.0.0, `Messages` is the only text system and `messages/<locale>.yml` is the only message catalogue. Ship new catalogues with the module and migrate operator edits by hand.
 
-- **Language files.** Move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` colour codes or import legacy files. Convert operator edits into [override files](/guide/essentials/messages#operator-overrides); do not edit the generated defaults.
-- **Source language.** Declare `source-language` in the module's `plugin.yml` if the module's own texts are not English; it defaults to `en`.
-- **Sending text.** Inject `com.ultikits.ultitools.text.Messages` with `@Autowired`, build keys with `messages.key(path)` and send with `messages.send(...)`, to resolve the recipient’s language. This follows the client language by default, subject to the operator’s language settings and the fallback rules. Pass player or operator input as `Arg.string`, never as part of a template. Use `messages.shared(Text)` for entity names, text displays and shared boss bars.
-- **Defaults.** New installations ship `language: auto` and `fallback-language: auto`; on a host whose time zone is not a China zone, the console and the fallback are English. See [Language selection](/guide/essentials/messages#language-selection).
-- **Legacy text APIs.** Replace `i18n(...)` with `Messages`. If you need the server fallback language, inject `LocaleResolver` and call `fallback()` instead of using `getLanguageCode()` or `getConfiguredLanguage()`.
-- **Language declarations.** Remove `supported()` overrides and old language declarations. Ship the supported locales with the module instead.
+- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files.
+- Source language: declare `source-language` in the module's `plugin.yml` if the module's own texts are not English; it defaults to `en`.
+- Sending text: inject `com.ultikits.ultitools.text.Messages` with `@Autowired`, build keys with `messages.key(path)` and send with `messages.send(...)`, to resolve the recipient's language. This follows the client language by default, subject to the operator's language settings and the fallback rules. Pass player or operator input as `Arg.string`, never as part of a template. Use `messages.shared(Text)` for entity names, text displays and shared boss bars.
+- Defaults: new installations ship `language: auto` and `fallback-language: auto`; on a host whose time zone is not a China zone, the console and the fallback are English. See [Language selection](../essentials/messages#language-selection).
+- Legacy text APIs: replace `i18n(...)` with `Messages`. If you need the server fallback language, inject `LocaleResolver` and call `fallback()` instead of using `getLanguageCode()` or `getConfiguredLanguage()`.
+- Language declarations: remove `supported()` overrides and old language declarations. Ship the supported locales with the module instead.
 
-Check your code against the [complete list of removed legacy text types and entry points](/guide/essentials/i18n#removed-text-apis). The [migration table](/guide/essentials/i18n) also covers configuration comments and language files.
+### Removed text types and entry points {#removed-text-apis}
+
+| 6.x | 7.x |
+| --- | --- |
+| `i18n("original sentence")` | Inject `Messages` and call `messages.send(sender, messages.key("a.b"), args…)`. |
+| `String.format(i18n(k), x)` | Use a named tag such as `<name>` in the template and pass `Arg.string("name", x)`, or `Arg.number` for a number. |
+| `getLanguageCode()` | Inject `LocaleResolver` and call `fallback()` for the server's fallback `Locale`. Use `Messages` directly for per-recipient text. |
+| `supported()`, `@I18n`, `@UltiToolsModule(i18n = …)` | Remove the override or declaration and ship `messages/<locale>.yml`. |
+| `lang/<code>.json`, `.yml` or `.yaml` | Ship `messages/<code>.yml` and replace sentence keys with dotted keys. |
+| `MessageUtils.sendMessage(...)` | Use `Messages.send(...)`; use `Text.literal(component)` for an existing Adventure component. |
+| `@ConfigEntry(comment = "{k}")` | Define `k` in the module's `messages/<locale>.yml`. If the wording changed, list the old 6.x text in `@ConfigEntry(previousComments = …)` so the framework can replace the old comment. |
+
+- Message calls: `UltiToolsPlugin#i18n(String)`, `UltiToolsPlugin#i18n(String, String)`, `UltiTools#i18n(String)`, `UltiTools#i18n(String, String)`, and `MessageUtils` are removed. Use `Messages` as shown above.
+- Language access: `UltiToolsPlugin#getLanguageCode()`, `UltiToolsPlugin#getConfiguredLanguage()`, `UltiToolsPlugin#getLanguage()`, `UltiTools#getLanguage()`, and `Language` are removed. Use `LocaleResolver#fallback()` when you need the server fallback locale, or `Messages` for per-recipient text.
+- Language declarations: `Localized` (including `Localized#supported()`), `UltiToolsPlugin#supported()`, `UltiTools#supported()`, `@I18n`, and the `i18n` attribute of `@UltiToolsModule` are removed. Remove the overrides and declarations; ship message catalogues instead.
+- Legacy helpers: `UltiToolsPlugin#overrideLostPlaceholders(...)`, `FrameworkText`, and `OfficialLanguageFiles` are removed. Use named template arguments instead of repairing old placeholders, and message catalogues and overrides instead of managing legacy language files.
+
+### Legacy language files and configuration comments {#legacy-language-files}
+
+7.x no longer loads or extracts legacy `lang/` resources from module JARs. A setting such as `language: zh-myserver` still selects the base language `zh`; it does not load the old custom file.
+
+If legacy directories are found at startup, the framework logs one INFO line. It checks `plugins/UltiTools/lang` and `plugins/UltiTools/pluginConfig/<module>/lang` without recursing, lists up to 20 paths and counts the rest. Copy any revised translations into [override files](../essentials/messages#operator-overrides).
+
+When moving 6.x configuration comment translations from `lang/` to `messages/<locale>.yml`, list the exact old wording in `@ConfigEntry(previousComments = …)` if you change it. This lets the framework recognize the existing `config.yml` comment as its own and replace it. Unrecognized comments, including those that only match a custom 6.x `lang/` file, are preserved as operator content. For example:
+
+```java
+@ConfigEntry(comment = "{config.lock.timeout}", previousComments = {"Lock timeout"})
+private int lockTimeout = 30;
+```
+
+```yaml
+# messages/en.yml
+config.lock.timeout: "Maximum time to wait for the lock"
+```
+
+`previousComments` is current API: it lists comment text the framework wrote before, and matches are replaced with the current translation.
 
 ## Native items and sounds {#items-and-sounds}
 
-As of v7.0.0, the framework no longer supplies XSeries or the cross-version material and sound layer. `Colors` remains and gains `getGlassPaneMaterial()`. If you maintain source for both 6.x and 7.0, use native constants such as `Material.CYAN_STAINED_GLASS_PANE` directly.
+As of v7.0.0, the framework no longer supplies XSeries or the cross-version material and sound layer. `Colors` remains and gains `getGlassPaneMaterial()`. If you maintain source for both 6.x and 7.x, use native constants such as `Material.CYAN_STAINED_GLASS_PANE` directly.
 
-To turn a material name into an item in 7.0, use `Material.matchMaterial`. It accepts current material names such as `DIAMOND` and namespaced keys such as `minecraft:stone`; there is no legacy-name lookup or fallback item. Reject `null`, block-only and air results before passing the material to `ItemSpec.builder`, as shown in [Item construction and storage](#item-migration).
+To turn a material name into an item in 7.x, use `Material.matchMaterial`. It accepts current material names such as `DIAMOND` and namespaced keys such as `minecraft:stone`; there is no legacy-name lookup or fallback item. Reject `null`, block-only and air results before passing the material to `ItemSpec.builder`, as shown in [Item construction and storage](#item-migration).
 
 The following native replacements apply as of v7.0.0. Use `org.bukkit.Material`, `org.bukkit.Sound`, `org.bukkit.enchantments.Enchantment`, `org.bukkit.inventory.ItemFlag` and Adventure's `net.kyori.adventure.text.Component`:
 
-| 6.x approach | Native replacement for 7.0 |
+| 6.x approach | Native replacement for 7.x |
 | --- | --- |
 | XSeries material / `XVersionUtils` item factory | `new ItemStack(Material.STONE)`, or `itemRenderer.render(ItemSpec.builder(Material.STONE).build(), player)` |
 | `XVersionUtils.getSound(Sounds.ENTITY_ENDERMAN_TELEPORT)` passed to `playSound` | `player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, volume, pitch)` (keep the caller's existing volume and pitch) |
@@ -95,9 +204,9 @@ Call sound and enchantment APIs during gameplay, not in static initializers or e
 
 ### `XVersionUtils` replacement table {#xversionutils-replacements}
 
-As of v7.0.0, replace all 15 public methods on the old class as follows on Paper 26.3. Here `color` is a retained `Colors` value, and item constructors are `org.bukkit.inventory.ItemStack`. “No direct equivalent” means no single Paper call preserves the whole helper's behaviour; keep the stated checks in your own code.
+As of v7.0.0, replace all 15 public methods on the old class as follows on Paper 26.3. Here `color` is a retained `Colors` value, and item constructors are `org.bukkit.inventory.ItemStack`. "No direct equivalent" means no single Paper call preserves the whole helper's behavior; keep the stated checks in your own code.
 
-| Removed 6.x method | Paper 26.3 replacement and behaviour to retain |
+| Removed 6.x method | Paper 26.3 replacement and behavior to retain |
 | --- | --- |
 | `getColoredPlaneGlass(Colors color)` | `new ItemStack(color.getGlassPaneMaterial())`; for a fixed color use e.g. `Material.CYAN_STAINED_GLASS_PANE` |
 | `getColoredWool(Colors color)` | `new ItemStack(Material.valueOf(color.name() + "_WOOL"))` |
@@ -115,11 +224,11 @@ As of v7.0.0, replace all 15 public methods on the old class as follows on Paper
 | `sendPlayerList(Player player, String header, String footer)` | `player.setPlayerListHeaderFooter(header, footer)` preserves the string call; for literal Adventure text use `player.sendPlayerListHeaderAndFooter(Component.text(header), Component.text(footer))` |
 | `getBlockFace(Block placedBlock)` | No direct equivalent: read `placedBlock.getBlockData()`; if it is `org.bukkit.block.data.Directional`, return `directional.getFacing()`, otherwise return `org.bukkit.block.BlockFace.NORTH` |
 
-A module retaining XSeries must bundle its own dependency and relocate its packages with Maven Shade or Gradle Shadow (shade + relocate). Do not rely on the framework to supply it or declare it only as `provided`/`compileOnly`: Paper's `plugin.yml` `libraries:` mechanism is not available to UltiTools modules loaded by the framework. The [6.x runtime-library instructions](/guide/introduction) are not a supply guarantee for 7.0.
+A module retaining XSeries must bundle its own dependency and relocate its packages with Maven Shade or Gradle Shadow (shade + relocate). Do not rely on the framework to supply it or declare it only as `provided`/`compileOnly`: Paper's `plugin.yml` `libraries:` mechanism is not available to UltiTools modules loaded by the framework. The [runtime-library instructions in the archived 6.5.0 guide](/v6.5.0/guide/introduction.html) are not a supply guarantee for 7.x.
 
 ## Item construction and storage {#item-migration}
 
-As of v7.0.0, `ItemStackBuilder` is removed. Describe the item with `ItemSpec` and use an injected `ItemRenderer` to render it in the viewer’s language.
+As of v7.0.0, `ItemStackBuilder` is removed. Describe the item with `ItemSpec` and use an injected `ItemRenderer` to render it in the viewer's language.
 
 Names and lore move into the module's language files as MiniMessage. A 6.x builder call such as
 
@@ -139,78 +248,86 @@ ItemSpec spec = ItemSpec.builder(Material.DIAMOND)
 ItemStack item = itemRenderer.render(spec, player);
 ```
 
+`render(spec, player)` renders in the player's language; when the locale is already known, `render(spec, locale)` renders text directly for that locale. Each call creates a new independent `ItemStack`; the renderer is a framework singleton.
+
 The remaining builder methods map as follows. Here `builder` is an `ItemSpec.Builder`, `stack` is a rendered or existing `ItemStack`, and `key2` and `key3` are `MessageKey`s from the module's language files:
 
-| 6.x call | 7.0 replacement |
+| 6.x call | 7.x replacement |
 | --- | --- |
 | `.amount(n)` | `builder.amount(n)`; values outside 1 to 99 throw `IllegalArgumentException` instead of being clamped |
 | `.lore(...)` / `.addLore(...)` | `builder.lore(List.of(Text.of(key2), Text.of(key3)))` replaces all lines; `builder.addLore(key2)` appends one; fixed components use `Text.literal(component)` |
 | `.glow()` | `builder.glint(true)`; no enchantment is added |
 | `.enchant(e, lvl)` | `builder.data(DataComponentTypes.ENCHANTMENTS, ItemEnchantments.itemEnchantments().add(e, lvl).build())` |
-| `.removeEnchant(e)` | `stack.removeEnchantment(e)` after rendering |
+| `.removeEnchant(e)` | `stack.removeEnchantment(e)` after rendering; to remove the whole component, use `builder.remove(DataComponentTypes.ENCHANTMENTS)` |
 | `.hideAttributes()` | `builder.hiddenInTooltip(Set.of(DataComponentTypes.ATTRIBUTE_MODIFIERS))` |
 | `.flags(flags)` | `stack.editMeta(meta -> meta.addItemFlags(flags))` after rendering |
 | `.hideAll()` | `stack.editMeta(meta -> meta.addItemFlags(ItemFlag.values()))`; like 6.x, the name and lore stay visible. `builder.tooltipHidden(true)` hides the whole tooltip, name and lore included |
 | `.unbreakable()` | `builder.data(DataComponentTypes.UNBREAKABLE)` |
 | `.customModelData(n)` | `builder.data(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData().addFloat(n).build())` |
 | `.leatherColor(c)` | `builder.data(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(c))` |
+| `.leatherColor(r, g, b)` | `builder.data(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(r, g, b)))` |
 | `.skullOwner(player)` | `builder.data(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile(player.getPlayerProfile()))` |
+| `.skullOwner(name)` | `builder.data(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().name(name).build())` |
+| `.skullOwner(uuid)` | `builder.data(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().uuid(uuid).build())` |
 | `.meta(consumer)` / `.item(consumer)` | `stack.editMeta(consumer)` / `consumer.accept(stack)` after rendering |
 | `ItemStackBuilder.of(existingStack)` | `existingStack.clone()`, then Paper's `setData` and `unsetData` |
 | `.build()` / `.buildClone()` | `itemRenderer.render(spec, player)` creates a new stack on every call; `stack.clone()` copies an existing one |
-| `ItemStackBuilder.of(String)` | `Material m = Material.matchMaterial(name);` then `m != null && m.isItem() && !m.isAir() ? ItemSpec.builder(m) : null` |
+| `ItemStackBuilder.of(String)` | `Material m = Material.matchMaterial(name);` then `m != null && m.isItem() && !m.isAir() ? ItemSpec.builder(m) : null`. For an already valid lowercase namespaced key, `Registry.ITEM.get(Key.key(name))` also works, but an invalid key throws `InvalidKeyException` |
 
-`ItemStackUtils` keeps its five methods and can read the Bukkit object streams it wrote in 6.x, so those stored values need no advance conversion. This does not cover module-specific formats. In 7.0 it writes Paper item bytes encoded as Base64, which 6.x cannot read. Back up items and inventories before upgrading, and do not automatically overwrite a failed read with an empty inventory. Restore a backup from the matching version if you roll back. See [Items and Item Storage](/guide/essentials/items).
+Item names use the `ITEM_NAME` component, not an italic custom name; lore renders in the same locale as the name. Put colors and italics in the text itself rather than relying on a framework default. Lore stays non-italic when italic is unset, and explicit styling is preserved.
 
-## Scheduling and declarative GUI {#scheduler-and-screens}
+`ItemStackUtils` keeps its five methods and can read the Bukkit object streams it wrote in 6.x, so those stored values need no advance conversion. This does not cover module-specific formats. In 7.0 it writes Paper item bytes encoded as Base64, which 6.x cannot read. Back up items and inventories before upgrading, and do not automatically overwrite a failed read with an empty inventory. Restore a backup from the matching version if you roll back. See [Items and Item Storage](../essentials/items).
 
-As of v7.0.0, scheduling and declarative screens use services owned by the module instance.
+## Scheduling {#scheduler-and-screens}
 
-- **Scheduling.** Inject `com.ultikits.ultitools.scheduling.Scheduler` with `@Autowired`; each module instance owns one, and unloading the module cancels its tasks. `@Scheduled` runs on it. Async repeating tasks run at a fixed rate, and tasks bound to an entity end when the entity is removed (for a player, on disconnect). See [Scheduler API](/guide/advanced/scheduled-tasks#scheduler-api). The framework's own work moving onto its scheduler requires no change in module code; its visible effects are listed under [Framework-scheduled work](/guide/advanced/scheduled-tasks#framework-scheduled-work).
-- **Declarative GUI.** `DeclarativeGui` no longer inherits obliviate's `Gui`. The constructor takes `UiService ui`, `Scheduler scheduler`, `Player viewer`, `String id`, `Text title` and `int rows` (a fixed count from 1 to 6); `InventoryType` constructors, `IconWrapper`, `RenderNodeDiffer`, `DiffResult` and `getPlayer()` (now `viewer()`) are gone; `ItemDisplay` takes an `ItemSpec`, and clicks use `onClick(GridAction)`. See [What changes in 7.0](/guide/advanced/declarative-gui#what-changes-in-7-0).
+As of v7.0.0, scheduling uses a service owned by the module instance. Inject `com.ultikits.ultitools.scheduling.Scheduler` with `@Autowired`; each module instance owns one, and unloading the module cancels its tasks. `@Scheduled` runs on it. See [Scheduler API](./scheduled-tasks#scheduler-api).
 
-## Legacy chest pages and confirmation widgets {#chest-and-confirmation}
+- Tasks submitted directly to the Bukkit scheduler in 6.x must go through the injected `Scheduler` so unloading the module cancels them. A failed load also retires the instance's scheduler.
+- Literal `@Scheduled(async = true)` periods use wall-clock time (50 ms per configured tick). A lagging server no longer stretches those periods. Config-bound async tasks still use a server-tick trigger.
+- A negative literal `@Scheduled(delay = ...)` now refuses the module load; 6.x treated it as zero. Use `delay = 0` for no initial wait.
+- Do not submit tasks from `onUnregister()` or `@PreDestroy`: the module scheduler has already retired and rejects submissions with `RejectedExecutionException`. Perform unload cleanup directly.
+- As of v7.3.0, repeating entity tasks retain their handle across player death and respawn or dimension changes and skip unavailable runs; a one-shot task Paper skips ends `RETIRED`.
+
+The framework's own work moving onto its scheduler requires no change in module code; its visible effects are listed under [Framework-scheduled work](./scheduled-tasks#framework-scheduled-work).
+
+## Screens {#gui-migration}
+
+As of v7.0.0, modules show screens through the injected `UiService`. It opens notifications, confirmations, selections and forms as Paper dialogs, and chest grids as inventory screens. [Declarative GUI](./declarative-gui) is built on the same service.
+
+### Legacy chest pages and confirmation widgets {#chest-and-confirmation}
 
 As of v7.0.0, there is no compatibility bridge for the old chest pages or confirmation widgets, and `DependenceManagers#initInventoryAPI` is removed. The framework JAR no longer bundles obliviate-invs or UniversalScheduler. If you depended on the framework to supply `mc.obliviate.*` or `com.github.Anon8281.*`, package the libraries yourself or rewrite the code. Packaging them does not bring back removed framework APIs. `Colors` remains.
 
-| 6.x | 7.0 |
-|---|---|
-| `BaseInventoryPage` | `DeclarativeGui`, see [Declarative GUI](/guide/advanced/declarative-gui) |
-| `BasePaginationPage` | A `State` that holds the page number and a `GridView` that shows the slice, see [Declarative GUI](/guide/advanced/declarative-gui) |
-| `BaseConfirmationPage`, `InventoryConfirm`, `Confirm.gui(...)` | `Confirm` of the UI service, see [UI: Intents and Sessions](/guide/advanced/ui-service#notice-and-confirm) |
-| `ChatConfirm`, `Confirm.chat(...)` | The module sends its own clickable chat prompt, see [UI: Intents and Sessions](/guide/advanced/ui-service#chat-confirmation) |
+| 6.x | 7.x |
+| --- | --- |
+| Extend `BaseInventoryPage`, implement `setupContent`, use `createActionButton` / `addToBottomRow` | Extend `DeclarativeGui`, return a tree of `Container`, `TextButton` and `ItemDisplay` from `build(BuildContext)`, then call `open()` |
+| Extend `BasePaginationPage`, implement `provideItems`, call `goToPage(n)` | Keep the current page in a `StatefulWidget`'s `State`, build its data slice with `GridView` and rebuild through `setState` |
+| `BaseConfirmationPage`, `InventoryConfirm`, `Confirm.gui(...)` | The UI service's `Confirm` (`com.ultikits.ultitools.ui.Confirm`), shown through `UiService#show`; see [UI: Intents and Sessions](./ui-service#notice-and-confirm) |
+| `ChatConfirm`, `Confirm.chat(...)` | The module sends its own clickable chat prompt; see [UI: Intents and Sessions](./ui-service#chat-confirmation) |
 | `Buttons`, `ViewType` | No replacement type; use a `TextButton` label or the framework label keys |
+| obliviate-invs, UniversalScheduler | No longer bundled. Bundle and relocate them yourself if needed. |
 
 For the 6.x screens, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/gui.html).
 
-## Toasts and holograms {#display-and-toast}
+### Declarative GUI constructors and widgets
 
-As of v7.0.0, `Toast`, `NotificationService#sendToastNotification` and `Hologram` are removed.
+`DeclarativeGui` no longer inherits obliviate's `Gui`. The constructor takes `UiService ui`, `Scheduler scheduler`, `Player viewer`, `String id`, `Text title` and `int rows` (a fixed count from 1 to 6). `InventoryType` constructors, `getPlayer()` (now `viewer()`) and the Bukkit inventory-event entry points are gone. `ItemDisplay` takes an `ItemSpec`, and clicks use `onClick(GridAction)`. `open()` returns a `GridSession` and must run on the viewer's thread. See [Declarative GUI](./declarative-gui).
 
-**Toasts.** The advancement-based popup depended on deprecated, version-unstable server internals, and message text containing quotes could break its generated JSON. There is no replacement helper. `NotificationService` offers `sendTitleNotification`, `sendSubTitleNotification`, `sendActionBarNotification`, `sendBossBarNotification` and `sendMessageNotification` (a chat message); some overloads also take a `Sound`. Use one of these, or chat, instead. In 7.0 these methods take `Text` and Adventure types; see [Notification service](#notifications-migration).
+`onGuiOpen`, `onGuiClick` and the inventory-event `onClose`/`onGuiClose` are no longer entry points: describe content in `build`, put actions on widgets, and implement `onGuiClose(UiResult<Ack>)` when you need the close result. `ItemDisplay.builder` now takes an `ItemSpec`; `TextButton` text and lore take `Text` and `List<Text>`. `IconWrapper`, `RenderNodeDiffer` and `DiffResult` are removed. Constructor changes for `RenderNode`, `GuiRenderer`, `GuiScheduler` and `StatefulDeclarativeGui` are listed under [Other removed members](#other-removed-members).
 
-**Holograms.** `Hologram` spawned an invisible armour stand for each text line. Use Paper's native `TextDisplay` entity instead; a single display can contain multiple lines. The following example disables entity persistence:
+### Confirmation and chat callbacks {#confirm-migration}
 
-```java
-World world = location.getWorld();
-if (world == null) {
-    throw new IllegalArgumentException("The display location must have a world");
-}
-TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
-    d.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
-    d.setBillboard(Display.Billboard.CENTER);
-    d.setPersistent(false);
-});
-// later: display.remove();
-```
+`Confirm` is the only confirmation screen the framework provides. For a chest confirmation, call `ui.show(player, Confirm.builder(...).build()).result()`; the result is `UiResult.Completed(true/false)` or `UiResult.Closed(reason)`. Chat confirmation is module-owned: `ChatCallbackManager` and its hidden `/ultitools_callback` command are removed. Use Adventure's `ClickEvent.callback`; see [UI: Intents and Sessions](./ui-service#chat-confirmation) for an example.
 
-- Call `World#spawn` on the thread that owns the location. From another thread, switch first with the module's injected `Scheduler`, for example `scheduler.region(location).run(...)`; see [Scheduler API](/guide/advanced/scheduled-tasks#scheduler-api).
-- `Location#getWorld()` can return `null`, so check it before spawning, as the example does.
-- `messages` is the module's injected `com.ultikits.ultitools.text.Messages` service. Its `shared(Text)` method returns text for objects every player sees, such as a text display.
+When writing your own chat callback:
 
-The caller owns the display and removes it with `display.remove()` when it is no longer needed.
+- The callback remains valid for Paper's default lifetime (about 12 hours); clicking after expiry does nothing. In 6.x, pending callbacks did not expire.
+- A click does not fire `PlayerCommandPreprocessEvent`, does not produce an `/ultitools_callback` console log line and does not pass through other plugins' command blockers.
+- Paper logs exceptions thrown by a button's action without disconnecting the player; the 6.x callback command silently swallowed exceptions.
+- Clicking confirm and then cancel runs each action once while both callbacks remain valid; modules that need mutually exclusive actions must enforce that themselves.
+- Unloading a module does not revoke its pending callbacks. Until they expire, clicking an old button can still run code from the unloaded module. Record the callbacks and reject them in your unload hook if that matters.
 
-## Notification service {#notifications-migration}
+## Notifications, toasts and holograms {#notifications-migration}
 
 As of v7.0.0, the old notification signatures are no longer available. Update the calls and recompile; remove any code that checks their former `boolean` results.
 
@@ -239,23 +356,130 @@ becomes, with `messages` and `notifications` injected by `@Autowired`:
 notifications.sendBossBarNotification(player, Text.of(messages.key("arena.closing")), Duration.ofSeconds(10));
 ```
 
-Move the text into the module's language file. Pass player or operator input as `Arg.string` with a `<name>` placeholder in the catalogue, never by joining it into the template; use `Text.plain(string)` for fixed text. A second boss-bar notification now replaces the bar's text, colour and overlay and restarts its single countdown; in 6.x the text stayed unchanged and overlapping countdowns made the bar disappear early. See [Notifications](/guide/essentials/notifications) for the threads each method uses and the known limitations.
+Move the text into the module's language file. Pass player or operator input as `Arg.string` with a `<name>` placeholder in the catalogue, never by joining it into the template; use `Text.plain(string)` for fixed text. A second boss-bar notification now replaces the bar's text, color and overlay and restarts its single countdown; in 6.x the text stayed unchanged and overlapping countdowns made the bar disappear early. See [Notifications](../essentials/notifications) for the threads each method uses and the known limitations.
 
-## Configuration saving and JSON flushes {#config-save-and-flush}
+### Toasts and holograms {#display-and-toast}
+
+As of v7.0.0, `Toast`, `NotificationService#sendToastNotification` and `Hologram` are removed.
+
+Toasts: the advancement-based popup depended on deprecated, version-unstable server internals, and message text containing quotes could break its generated JSON. There is no replacement helper. `NotificationService` offers `sendTitleNotification`, `sendSubTitleNotification`, `sendActionBarNotification`, `sendBossBarNotification` and `sendMessageNotification` (a chat message); some overloads also take a `Sound`. Use one of these, or chat, instead.
+
+Holograms: `Hologram` spawned an invisible armor stand for each text line. Use Paper's native `TextDisplay` entity instead; a single display can contain multiple lines. The following example disables entity persistence:
+
+```java
+World world = location.getWorld();
+if (world == null) {
+    throw new IllegalArgumentException("The display location must have a world");
+}
+TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
+    d.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
+    d.setBillboard(Display.Billboard.CENTER);
+    d.setPersistent(false);
+});
+// later: display.remove();
+```
+
+- Call `World#spawn` on the thread that owns the location. From another thread, switch first with the module's injected `Scheduler`, for example `scheduler.region(location).run(...)`; see [Scheduler API](./scheduled-tasks#scheduler-api).
+- `Location#getWorld()` can return `null`, so check it before spawning, as the example does.
+- `messages` is the module's injected `com.ultikits.ultitools.text.Messages` service. Its `shared(Text)` method returns text for objects every player sees, such as a text display.
+
+The caller owns the display and removes it with `display.remove()` when it is no longer needed.
+
+## Configuration {#config-migration}
+
+### Saving and flushing {#config-save-and-flush}
 
 `UltiToolsPlugin#saveConfig(path, type)` threw `NullPointerException` in 6.x when the path was not registered for the module. As of v7.0.0 it throws `IllegalStateException` naming the module and path, and writes no file. Register the configuration entity before saving it. If 6.x code caught `NullPointerException` to detect a missing registration, check that `getConfig(path, type)` returns non-null instead. Do not catch `IllegalStateException` for this: `saveConfig` throws the same type when it is called off the server thread. A registered entity of another type still throws `ClassCastException`. See [`save()`](../essentials/config-file#save).
 
 In 6.x a negative `datasource.flushRate` made the JSON store flush once in the background shortly after start-up; later changes reached the table files only at a normal server stop. As of v7.0.0 a negative value starts no periodic flush, so that one background flush no longer happens, and UltiTools logs one warning at start-up. A normal server stop still attempts a final checkpoint, as it did in 6.x. To restore periodic flushes, set a positive number of seconds and restart the server. See [Operating JSON Storage](../essentials/data-storage#operating-json-storage).
 
-## Module configuration discovery {#module-config-discovery}
+### Configuration discovery {#module-config-discovery}
 
 As of v7.2.0, automatic discovery of `@ConfigEntity` and `@ConfigConverterFor` is limited to the module's own JAR or compiled class directory, even when modules share scan packages and a class loader. If your module relied on discovery from another JAR, package the configuration and converter classes in its own JAR under a scanned package. Existing YAML files are not deleted or migrated. `PackageScanUtils` is deprecated without a public replacement; leave discovery to the framework when configuration auto-registration is enabled.
 
 Modules using the legacy connector constructor with configuration auto-registration now discover their own config entities and write their files to the connector's resource folder. Check the newly registered files before upgrading: a validation failure prevents the module from loading.
 
+### Legacy parsers, locations and write order {#legacy-config-data}
+
+7.0 does not provide `@ConfigEntry(parser = ...)`. Remove the attribute; register custom conversion with `@ConfigConverterFor` in a scanned package and use built-in conversion for basic types and plain maps. See [Configuration Converters](./config-converters) for the current extension point.
+
+As of v7.0.0, Paper 26.3 saves a `Location` with `world_key` in `namespace:path` form, not a world name. A value containing only the old `world` name is still readable; no bulk rewrite is needed. If both fields exist, `world_key` wins. When changing worlds by hand, copy `world_key` from a location already saved in the target world instead of guessing it from the name. If the key is invalid or the world is not loaded, Paper does not fall back to `world`; the conversion is treated as a failure. See [Saved locations](../essentials/config-file#saved-locations).
+
+As of v7.3.0, modules and external plugins validate their configuration bindings before writing missing defaults or refreshing comments. A refused binding leaves existing configuration bytes unchanged and does not create missing files. `save()` outside the host's loading scope still writes immediately.
+
+## Standalone Paper plugins {#external-paper-plugins}
+
+As of v7.0.0, a standalone Paper plugin that uses the [External Plugin API](./external-plugin-api) should also rebuild for the new baseline and migrate the UltiTools APIs it calls. Keep its `JavaPlugin` entry point and `UltiToolsAPI.connect(this)` in `onEnable()`, with the Paper plugin dependency on `UltiTools` declared in its descriptor. Install it as a Paper plugin, not as an UltiTools module.
+
+The module JAR's integer `api-version` requirement, module bootstrap descriptor and `/upm` steps do not apply to that plugin. Its descriptor and loading are Paper's responsibility.
+
+### Injection identity and data ownership from 7.1
+
+As of v7.1.0, constructor parameters and `@Autowired` fields of a plugin connected with `UltiToolsAPI.connect(this)` receive that plugin instance for `Plugin`, `PluginBase` and the plugin's own main class, not UltiTools. Tasks and listeners registered with it belong to the plugin; `new NamespacedKey(plugin, key)` uses the plugin's namespace; `getDataFolder()`, `getConfig()`, `saveConfig()` and `saveResource()` use the plugin's own data folder.
+
+Check every use of an injected `Plugin` or `PluginBase` before upgrading, especially keys and file or configuration reads and writes. Old values remain under `ultitools:<key>`, in `plugins/UltiTools/` or in its `config.yml`, and the framework neither deletes nor migrates them. Read the new key first; only when it is absent, read the old key, copy the value to the new key and persist the holder. After stopping the server and backing up, move only your plugin's files and settings; never move the entire `plugins/UltiTools/` folder or replace its `config.yml`.
+
+As of v7.1.0, services first created during the scan also honor `@Transactional` and `@ExceptionCatch`. If an annotated method would be intercepted and its class is `final`, `sealed` or has only private constructors, `connect` fails. Make the class subclassable, the method overridable and provide a non-private constructor, or remove the annotation.
+
+### Injections and services from 7.2
+
+As of v7.2.0, `@ConditionalOnConfig` on external plugins no longer registers by default; it reads the named file relative to the plugin's data folder, so verify that the key is `true` for the components you need. Injecting `UltiTools` by type no longer returns the framework plugin; use `Bukkit.getPluginManager().getPlugin("UltiTools")` when you need it.
+
+External plugin components can inject `UiService` and receive their own `Scheduler`. `@Scheduled` methods and submitted tasks belong to the connection; disconnect ends that connection's UI sessions and retires its tasks before `@PreDestroy`. Reconnecting supplies fresh service instances.
+
+### Disconnect threading from 7.3
+
+As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
+
+## Behavior changes in 7.1 through 7.5 {#later-changes}
+
+7.1.0 through 7.5.0 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+
+### 7.1.0
+
+- The `Plugin`, `PluginBase` and main class injected into an external plugin are now the plugin itself, so keys, data folders and configuration move with it; old data is not migrated automatically. See [Injection identity and data ownership from 7.1](#external-paper-plugins).
+- Services first created during the scan now honor `@Transactional` and `@ExceptionCatch`; classes that cannot be proxied make `connect` fail.
+- `UltiTools.getInstance()` returns `null` after the framework disables normally; check for `null` in late callbacks, or `getEnv()`, `getPluginVersion()` and similar accessors throw `IllegalStateException`.
+- Error codes are split: command declaration failures move from `ULTI-4006` to `ULTI-4009` through `ULTI-4018`, configuration binding failures from `ULTI-5000` to `ULTI-5005` through `ULTI-5025`, module loading uses `ULTI-6005` through `ULTI-6023`, and container assembly uses `ULTI-2008` through `ULTI-2014`. Update logs and tests that match the old codes.
+
+### 7.2.0
+
+- `@ConfigEntity` and `@ConfigConverterFor` are discovered only in the module's own JAR or compiled output, and `PackageScanUtils` is deprecated. See [Configuration discovery](#module-config-discovery).
+- External plugin `@ConditionalOnConfig` no longer registers by default; injecting `UltiTools` by type no longer returns the framework plugin; external plugins get their own `Scheduler` and `UiService`. See [Injections and services from 7.2](#external-paper-plugins).
+- Unloading a module clears the conventional static `instance` field on the module class; `getInstance()` returns `null` after unload.
+- Each host's `@Table` entity ownership is reserved before components are created; a nested `connect` cannot take an entity already claimed by the loading host. Configuration entities and converters are also owned by their host.
+- `@Scheduled` methods are registered by method name, then by parameter type list; subclass declarations no longer group ahead of inherited methods. This does not guarantee execution order.
+- `@UltiToolsTest` no longer looks for sibling compiler output automatically. Modules that package a sibling output must declare `additionalModuleCodeSources` explicitly.
+
+### 7.3.0
+
+- Repeating entity tasks retain their handle across player death and respawn or dimension changes and skip unavailable runs instead of catching up; a one-shot task Paper skips ends `RETIRED`.
+- `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread. See [Disconnect threading from 7.3](#external-paper-plugins).
+- Configuration validates bindings before writing missing defaults or refreshing comments; a refused binding leaves files unchanged. See [Legacy parsers, locations and write order](#legacy-config-data).
+- `UiService.show` ends with `DISCONNECTED` when the viewer is already offline at the call or when the scheduled first-open task runs. `DeclarativeGui.open()` throws `IllegalStateException` if reopened before the close result arrives.
+- A boss-bar lifetime rounds up to 250 ms steps; the default is 100 steps (500 ticks, about 25 seconds). Notification methods may be called from any thread; a boss-bar submission after scheduler shutdown throws `RejectedExecutionException`.
+- Each container calls `@PreDestroy` in reverse singleton creation order, once per managed instance even when it has aliases.
+- At restart, queued uninstalls match a JAR by byte size and SHA-256, not modification time. To keep a module, run `/upm revoke <module>` before restarting.
+- Player-link completion and expiry notices use the handler registered at delivery time, not the handler registered when they were queued.
+
+### 7.4.0
+
+- `@CmdParam(value = "name", raw = true)` adds verbatim arguments. Classes that implement `CmdParam` directly must add `raw()` to recompile; existing annotation uses need no change.
+- Re-registering an instance already managed by the container no longer reruns bean post-processors, field injection or `@PostConstruct`; registering it again only adds a name. An alias no longer replaces a by-type binding; use `registerType` to replace it.
+- Chat, title and subtitle notification sounds play on the player's owning thread, or on the player's next tick. If the player leaves, the sound is skipped and no scheduling exception reaches the caller.
+- A full error-report batch no longer consumes the first report outside its drain window; pending reports remain eligible for later batches.
+- Completion and expiry callbacks for player links both use the handler registered at delivery time (7.3 covered expiry only); with no handler, an expiry is logged as a warning and dropped.
+
+### 7.5.0
+
+- When a `@Bean` returns a singleton already managed by an ancestor container, the child only adds a local alias and does not rerun post-processors, field injection or `@PostConstruct`. Unloading removes the alias without running that instance's `@PreDestroy`; return a new instance for resources that need their own lifecycle.
+- `@Autowired` on a method or constructor logs a warning and does not inject. Field injection still works; for constructor injection, remove the annotation and keep only the required constructor with parameters.
+- `@CmdParam(raw = true)` on a numeric, boolean, `Player`, `GameMode` or greedy parameter has no effect and logs a warning at registration. Remove the option from those parameters; parsing is unchanged.
+- Error reports cache module ownership by the JAR that contains the source class, including unmatched results, until the set of loaded modules changes. Move or remove module JARs only while the server is stopped; doing so at runtime leaves ownership stale or missing.
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
-1. Rebuild from the migrated sources with both 7.0 build dependencies. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).
+1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).
 2. Open the built JAR. Check its root `plugin.yml` for the intended `main`, module `version` and integer `api-version`. Check that newly bundled catalogues are under `messages/<locale>.yml` and that required private libraries are packaged without bundling the framework or Paper APIs.
 3. Use [Checking an artifact](./module-versioning#checking-an-artifact) to compare bytecode references against the UltiTools version you claim to support, not simply the one you compiled against. The manual tool is not the removed loader audit and does not prove runtime compatibility.
 4. On a test server matching the new baseline, exercise commands with both player and console senders where applicable, localized output, screens and confirmations, scheduled tasks and reads of representative saved data. Check the start-up log as well as the features: admission is not proof that every call site works.
@@ -266,11 +490,5 @@ Modules using the legacy connector constructor with configuration auto-registrat
 2. As of v7.0.0, `/upm install`, `/upm update` and `/upm uninstall` queue changes for the next start. Review them with `/upm pending`, and undo an eligible request with `/upm revoke <module>` before restarting. An uninstall no longer stops the running module immediately. If a module adds custom enchantments, contributes tags or bundles data packs, [declare them in a bootstrap hook](./startup-phases#bootstrap-content) rather than in `registerSelf()`. Back up worlds before removing a module that provided this content and review the uninstall warnings.
 3. Let start-up finish. As of v7.0.0, queued file changes are applied during bootstrap; installs and updates are only confirmed when the expected JAR and version load during enable. A failed or interrupted start can cause the framework to remove the unconfirmed install or restore the previous JAR for an unconfirmed update. Read the start-up log and `/upm pending` before retrying; entries requiring operator action are not revocable. See [Application and recovery at start-up](./module-versioning#application-and-recovery-at-start-up).
 4. Module JAR recovery does not rewind data. A downgrade in place to 6.x is unsupported; if you need to return to 6.x, restore the matching pre-upgrade backup instead of reusing files written by 7.0.
-
-## Standalone Paper plugins {#external-paper-plugins}
-
-As of v7.0.0, a standalone Paper plugin that uses the [External Plugin API](./external-plugin-api) should also rebuild for the new baseline and migrate the UltiTools APIs it calls. Keep its `JavaPlugin` entry point and `UltiToolsAPI.connect(this)` in `onEnable()`, with the Paper plugin dependency on `UltiTools` declared in its descriptor. Install it as a Paper plugin, not as an UltiTools module.
-
-The module JAR's integer `api-version` requirement, module bootstrap descriptor and `/upm` steps do not apply to that plugin. Its descriptor and loading are Paper's responsibility.
 
 [module admission]: https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#module-api-floor-700-and-plain-module-loading-as-of-700
