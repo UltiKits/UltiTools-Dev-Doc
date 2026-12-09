@@ -164,8 +164,8 @@ plugin works and refused this player, the second means there is no login plugin 
 - `onCompleted` and `onExpired` run on a framework worker thread, never on the main thread or the thread that
   reads the connection. Blocking work is allowed there; Bukkit API calls belong on the main thread.
 - A handler that does not answer within 30 seconds, returns `null`, throws, or completes its future
-  exceptionally produces no result. The gateway delivers the same completion again after the next
-  connection, and the handler is asked again.
+  exceptionally produces no result. The gateway can redeliver the same completion when the server
+  reconnects within the delivery window.
 - Without a handler, a completion that asks for an account is answered `AUTH_PLUGIN_UNAVAILABLE`, and any
   other completion `NOT_REQUESTED`.
 - The handler stays registered across reconnects until the module removes it or unloads.
@@ -178,11 +178,17 @@ at delivery, a completion gets the result above; an expiry is dropped with a war
 
 ## Results across restarts
 
-As of v7.6.0, this guide clarifies the existing at-least-once delivery contract. Delivery behavior is unchanged.
-Until the gateway has a result, it can send the same completion after reconnecting for up to 24 hours.
+As of v7.6.0, the documented at-least-once delivery contract applies from the gateway to the
+framework, not to handler calls. Delivery behavior is unchanged. The gateway can resend an unanswered
+completion on reconnect for up to 24 hours after completion (`deliver_until`). An undelivered
+completion is discarded at the end of that window, for example if the server stayed offline the
+whole time.
+
 The framework tries to write the result to `<server root>/.ultikits/cloud-outbox.json` before replying.
 Redelivery replays a retained receipt without calling the handler. Replay after a restart requires the receipt
-to have reached disk.
+to have reached disk. Without a retained receipt, only a handler registered at delivery can be called.
+If no handler is registered, the framework records and replies with a no-handler result. Once the gateway
+receives that result, it stops redelivering, and a handler registered later does not receive the completion.
 
 As of v7.5.0, the framework uses the current open connection for a new completion result, including
 when no handler is registered. If the connection was replaced while the completion was queued, the
@@ -201,18 +207,28 @@ after reconnecting. Held expiries do not wait for a retry.
 ## Known limitations
 
 ::: warning Duplicate calls after shutdown or a crash
-After the handler has completed, shutdown can cause the deadline timer or the result submission to be rejected, or the receipt write to fail or remain incomplete.
+Even after the handler has completed its work, shutdown can prevent the framework from scheduling the 30-second handler deadline, accepting the result, or writing the receipt to disk.
 If the receipt did not reach disk, redelivery after restart can call the handler again. A crash before the write completes has the same risk.
 :::
 
 Use `LinkCompletion#completionId()` as the stable key for deduplicating side effects. Keep the deduplication
-state across restarts, for example by recording the ID together with the account change. The same rule applies
-to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
+state across restarts for at least 24 hours, for example by recording the ID together with the account change.
+The same rule applies to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
 
 - A result larger than 4 KiB is not stored, so a redelivery can call the handler again. The framework's own
   result texts are far below that.
 - When the framework cannot resolve its state directory, results are not kept and redeliveries are not
   recognised.
+
+On restart, the handler registration order differs for modules and external plugins:
+
+- Modules: the framework loads modules before starting the cloud connection. Handlers registered
+  during module enable are already available when the gateway redelivers.
+- External plugins: a plugin can register its handler only after `UltiToolsAPI.connect(this)` succeeds
+  in its `onEnable`. The framework connects asynchronously, and the gateway redelivers pending
+  completions immediately after `welcome`. After a restart, a completion left pending during downtime
+  can therefore get a no-handler result before the plugin registers its handler. If the gateway
+  receives that result, the plugin does not receive the completion.
 
 ## See also
 
