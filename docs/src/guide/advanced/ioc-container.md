@@ -91,7 +91,11 @@ For field injection, import `com.ultikits.ultitools.annotations.Autowired`. The 
 
 As of v7.5.0, bean registration during component scanning logs a `WARNING` for each method or constructor annotated with `@Autowired`, naming the class, member and owning module or connected external plugin. The warning does not change constructor selection or field injection. For automatic constructor selection, the container uses the no-argument constructor if present, otherwise the constructor with the most parameters. Move `@Autowired` to a field for field injection, or remove the annotation and keep only the intended parameterized constructor for constructor injection.
 
-The singleton cache can expose an already constructed instance on its creating thread while its fields are being injected, which can resolve some singleton cycles. As of v7.6.0, other threads do not receive that early instance. With creation serialized, concurrent first lookups of a resolvable field-injection cycle get the same singleton instances. The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
+As of v7.6.0, constructors of instances returned by `@Bean` factory methods do not warn, since the factory provides the instance. This also covers test doubles returned by a factory and components replaced with a test double in an in-process test. Method warnings still apply.
+
+The singleton cache can expose an already constructed instance on its creating thread while its fields are being injected. As of v7.6.0, lookups on other threads cannot return that early reference. With creation serialized, concurrent first lookups of a resolvable field-injection cycle get the same singleton instances. Do not assume a dependency has finished initialization when using it through a circular reference.
+
+The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
 
 ### Bean instantiation extensions
 

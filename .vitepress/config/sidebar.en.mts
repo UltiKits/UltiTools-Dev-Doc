@@ -129,6 +129,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/scheduled-tasks'
             },
             {
+                text: 'Player, Entity, and Chunk Selections',
+                link: 'advanced/selections'
+            },
+            {
                 text: 'Player Cache',
                 link: 'advanced/player-cache'
             },

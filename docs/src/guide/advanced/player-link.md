@@ -164,8 +164,8 @@ plugin works and refused this player, the second means there is no login plugin 
 - `onCompleted` and `onExpired` run on a framework worker thread, never on the main thread or the thread that
   reads the connection. Blocking work is allowed there; Bukkit API calls belong on the main thread.
 - A handler that does not answer within 30 seconds, returns `null`, throws, or completes its future
-  exceptionally produces no result. The gateway delivers the same completion again after the next
-  connection, and the handler is asked again.
+  exceptionally produces no result. The gateway can redeliver the same completion when the server
+  reconnects within the delivery window.
 - Without a handler, a completion that asks for an account is answered `AUTH_PLUGIN_UNAVAILABLE`, and any
   other completion `NOT_REQUESTED`.
 - The handler stays registered across reconnects until the module removes it or unloads.
@@ -178,34 +178,57 @@ at delivery, a completion gets the result above; an expiry is dropped with a war
 
 ## Results across restarts
 
-The gateway delivers each completion at least once: until it has the result, it sends the same completion
-again after every new connection, for up to 24 hours. The framework records the module's result, writes it
-to `<server root>/.ultikits/cloud-outbox.json`, and only then answers the gateway. A completion that arrives
-again, also after a restart, is answered from that record without calling the module. A module therefore
-needs no persistence of its own for link results.
+As of v7.6.0, the documented at-least-once delivery contract applies from the gateway to the
+framework, not to handler calls. Delivery behavior is unchanged. The gateway can resend an unanswered
+completion on reconnect for up to 24 hours after completion (`deliver_until`). An undelivered
+completion is discarded at the end of that window, for example if the server stayed offline the
+whole time.
+
+The framework tries to write the result to `<server root>/.ultikits/cloud-outbox.json` before replying.
+Redelivery replays a retained receipt without calling the handler. Replay after a restart requires the receipt
+to have reached disk. Without a retained receipt, only a handler registered at delivery can be called.
+If no handler is registered, the framework records and replies with a no-handler result. Once the gateway
+receives that result, it stops redelivering, and a handler registered later does not receive the completion.
 
 As of v7.5.0, the framework uses the current open connection for a new completion result, including
 when no handler is registered. If the connection was replaced while the completion was queued, the
-replacement receives the result. If no connection is open at send time, the result is kept for redelivery.
+replacement receives the result. If no connection is open at send time, a retained receipt can answer a redelivery.
 
-While the server shuts down, the framework leaves a completion unanswered, so the gateway delivers it again
-after the next start and the account is created then.
+During shutdown, a completion that has not reached the handler can be left unanswered and redelivered after
+the next start.
 
 As of v7.5.0, if the player-link worker rejects an event because cloud features are stopping, the
 framework leaves a completion unanswered for redelivery and drops an expiry with a warning and no reply.
 
-As of v6.5.0 a completion or expiry that the framework holds while the connection drops is delivered once after the reconnect, after the future returned by `create(...)` has run its callbacks.
+As of v6.5.0, the framework processes held events after the synchronous callbacks of `create(...)` return.
+If the create fails because the connection closes, the framework releases held completions for redelivery
+after reconnecting. Held expiries do not wait for a retry.
 
 ## Known limitations
 
-::: warning A crash can ask the handler twice
-If the server crashes after the handler decided but before the framework wrote the result to disk, the redelivered completion calls the handler again. Make account creation idempotent, as the example does with `ACCOUNT_EXISTS`.
+::: warning Duplicate calls after shutdown or a crash
+Even after the handler has completed its work, shutdown can prevent the framework from scheduling the 30-second handler deadline, accepting the result, or writing the receipt to disk.
+If the receipt did not reach disk, redelivery after restart can call the handler again. A crash before the write completes has the same risk.
 :::
 
-- A result larger than 4 KiB is not stored, so a redelivery asks the module again. The framework's own
+Use `LinkCompletion#completionId()` as the stable key for deduplicating side effects. Keep the deduplication
+state across restarts for at least 24 hours, for example by recording the ID together with the account change.
+The same rule applies to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
+
+- A result larger than 4 KiB is not stored, so a redelivery can call the handler again. The framework's own
   result texts are far below that.
 - When the framework cannot resolve its state directory, results are not kept and redeliveries are not
   recognised.
+
+On restart, the handler registration order differs for modules and external plugins:
+
+- Modules: the framework loads modules before starting the cloud connection. Handlers registered
+  during module enable are already available when the gateway redelivers.
+- External plugins: a plugin can register its handler only after `UltiToolsAPI.connect(this)` succeeds
+  in its `onEnable`. The framework connects asynchronously, and the gateway redelivers pending
+  completions immediately after `welcome`. After a restart, a completion left pending during downtime
+  can therefore get a no-handler result before the plugin registers its handler. If the gateway
+  receives that result, the plugin does not receive the completion.
 
 ## See also
 
