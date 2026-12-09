@@ -51,7 +51,7 @@ As of v6.3.0, when one start has both a missing dependency and an independent cy
 
 As of v7.5.0, registration from a class directory uses the same `plugin.yml` for dependency checks and bundled resources. A descriptor next to the compiled classes takes precedence. Otherwise the classpath must contain exactly one descriptor in a resource directory whose `main:` names the module class. Use one module per resource output directory: the extractor copies eligible defaults from the entire selected directory. It skips symbolic links and can stop copying when it cannot read an entry. This registration path is for modules, not ordinary Paper plugins.
 
-As of v7.6.0, UltiTools still reads bundled `messages/` only from the compiled classes directory, even when the module's `plugin.yml` is selected from a separate resource directory.
+As of v7.5.0, UltiTools still reads bundled `messages/` only from the compiled classes directory, even when the module's `plugin.yml` is selected from a separate resource directory.
 
 As of v6.3.0, a module whose `plugin.yml` lists a server plugin under `depend:` that is not installed is refused before it is constructed, with one console line and no stack trace, for example `[UltiTools-API] Module 'UltiTools-Economy' requires Vault, which is not installed or not enabled; the module is not loaded.` Nothing of the module runs: it is not constructed, no resource is extracted and no class is scanned. This also refuses a module that lists an uninstalled plugin under `depend:` but never used that plugin's classes while loading, which used to load anyway; Bukkit itself refuses a plugin whose `depend:` is missing.
 

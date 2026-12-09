@@ -85,6 +85,8 @@ v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` �
 
 自 v7.5.0 起，如果某个框架关停步骤抛出未被该步骤处理的 `VirtualMachineError`，UltiTools 仍按顺序尝试其余步骤，随后将第一个此类错误抛给 Paper。Paper 以 `SEVERE` 记录该错误，并继续自己的插件清理。其他清理失败仍只记录，不会中断框架关停，也不会抛给 Paper。
 
+外部插件中由框架管理的 `@PreDestroy` 回调不受此变更影响。UltiTools 仍会捕获并记录这些回调抛出的错误，包括 `VirtualMachineError`，不会将它们抛给 Paper。
+
 ## 组件扫描
 
 默认扫描以 `main` 所在的包为起点，包含它的子包，不从 JAR 根目录开始，也不包括同级包。如果 `main` 位于默认包中，UltiTools 会跳过组件扫描。移走示例主类时，将示例组件放在新主类所在的包或子包内。`@Table` 使用独立扫描，搜索插件自己的 JAR，不限于这个组件包。
