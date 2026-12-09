@@ -34,7 +34,7 @@ const navEN = [
     {
         text: 'Release Notes',
         activeMatch: `/guide/release-notes/`,
-        link: '/guide/release-notes/7.5.0',
+        link: '/guide/release-notes/7.6.0',
         skipVersioning: true
     }
     // The version switcher is not a nav item. Layout.vue renders it directly:
