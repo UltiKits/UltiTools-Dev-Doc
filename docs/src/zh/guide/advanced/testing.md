@@ -327,6 +327,8 @@ class GreetingReplacementTest {
 
 在带注解的测试类中声明静态 `@ConfigureTestBeans` 方法，每个类在模块正常注入前调用一次。`BeanOverrides` 只在该方法中使用；嵌套测试共用已有配置。替身由测试负责：框架不向它注入依赖，不代理它，不调用生命周期方法，也不把它注册为命令、监听器或定时任务。其他模块保留自己的绑定。替换只针对列出的模块，不适用于外部插件或真服务器。
 
+如果替身取代的是 `@Configuration` 实例，其 `@Bean` 方法仍会执行，单独替换的工厂方法除外。请在测试中准备这些方法所需的状态；框架不会先向替身注入字段或调用其生命周期方法。
+
 要替换的类型必须能唯一匹配一个扫描组件或 bean 工厂。已由框架或配置登记的类型（如配置实体和 `UiService`）不能替换。要覆盖配置实体的值，使用 `@ConfigOverride`。原组件以多个类型登记时，替换其中一个类型也会移除其他类型对原组件的绑定，不能依赖替身没有实现的类型。选择依据是原始 `Class`，无法区分仅泛型参数不同的两个 bean。`ULTI-TEST-INPROC-019` 至 `022` 分别对应缺失或有歧义的定义、重复请求、无效替身和未列出的模块。
 
 ## 模块配置覆盖
@@ -389,7 +391,7 @@ class WelcomeConfigTest {
 
 ### 更严格的检查
 
-- 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。提供编译后的模块类，或在 Paper 上测试打好的模块，通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
+- 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。这是永久限制，因为进程内测试只使用单个类加载器，不经过正式运行时的 JAR 准入、独立类加载器、依赖排序或关闭排序。进程内测试请提供编译后的类目录；测试已发布的依赖 JAR 时，请使用 `@UltiToolsServerTest` 在 Paper 上通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
 - 实体扫描（两类项目）：JAR 能区分实体归属，多个项目却可能共用一个输出目录。从类目录加载时，模块只在扫描包及其子包中发现 `@Table` 实体，外部插件只扫描入口包及其子包。把实体移到相应包下，或显式声明：模块用 [`additionalEntities`](#sqlite-数据)，外部插件在 [`connect` 调用](./external-plugin-api#命令测试)中列出实体类。
 - 描述符依赖（外部插件）：`@UltiToolsTest` 和 `@UltiToolsServerTest` 都要求 UltiTools 先加载，且插件能访问框架类，仅声明 `softdepend` 不够。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。自 v7.5.0 起，打包 JAR 的测试也接受等价的旧式 Paper 声明。
 - 入口类（外部插件）：MockBukkit 创建主类的子类并调用 public 无参构造函数。按[外部插件示例](#外部插件进程内测试)使用非 `final` 主类并提供该构造函数。这种加载方式不执行 Paper 的 `bootstrapper` 或 `loader`；要验证它们，用 `projectKind = EXTERNAL_PLUGIN` 测试打好的 JAR。
@@ -556,6 +558,8 @@ class WelcomeWithCompanionIT {
 ### 网络访问与超时
 
 首次准备缓存需要访问 `fill.papermc.io`、Fill 返回的构件主机（目前是 `fill-data.papermc.io`）和 `piston-data.mojang.com`。缓存可用时不再需要这几处下载，但每个新的运行目录仍需访问 Paper 配置的 Maven Central 镜像，以取得框架运行库（默认主机 `maven-central.storage-download.googleapis.com`）。
+
+网络受限时，Paper 可能异步记录公钥获取错误。较早的构建可能显示线程名 `Yggdrasil Key Fetcher`。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。以 Paper 26.3 为例，使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`；`assertNoErrors()` 默认不会忽略它。
 
 | 限制 | 设置 | 默认值（秒） |
 | --- | --- | ---: |

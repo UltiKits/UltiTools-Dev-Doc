@@ -4,7 +4,7 @@
 
 ## 如何在本地编辑和预览该网站
 
-本项目要求 Node.js 20，版本号钉在仓库根目录的 `.node-version` 里。
+请使用仓库根目录 `.node-version` 指定的 Node.js 版本。
 
 网站内容以 Markdown 格式书写，位于 `docs` 文件夹中。
 

@@ -70,7 +70,7 @@ The injected instance is bound to the module's namespace. The namespace is the m
 - `render(text, viewer)` and `render(text, locale)` return the `Component` without sending it. Both have a `(key, viewer or locale, args...)` shorthand.
 - `isDefined(key, locale)` reports whether the exact locale or its language defines the key, without fallback.
 
-As of v7.3.0, modules and external plugins connected through `UltiToolsAPI.connect(this)` can use these methods on their injected `Messages`:
+As of v7.3.0, modules and external plugins connected through `UltiToolsAPI.connect(this)` can use the methods below on their injected `Messages`. Module authors must declare `api-version` of at least `730` in the module descriptor. External plugins need UltiTools 7.3.0 or later installed on the server; keep the Paper API version in their own descriptor.
 
 | Method | Result |
 | --- | --- |

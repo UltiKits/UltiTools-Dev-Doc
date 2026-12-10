@@ -191,6 +191,8 @@ Tick counts must be non-negative, and a period passed as ticks must be at least 
 
 Also as of v7.3.0, `Ticks.seconds(long)` and `Ticks.minutes(long)` return a `Duration` for a non-negative count of seconds or minutes. For example, `Ticks.seconds(5)` returns five seconds, not five ticks.
 
+For these `TaskContext` overloads and `Ticks` helpers, module authors must declare an `api-version` of at least `730` in the module descriptor; external plugins need UltiTools 7.3.0 or later installed on the server and still declare the Paper API version in their own descriptor.
+
 A failure thrown by one execution of a repeating task is logged with the owner's name and does not stop repetition. A one-shot task that throws ends `FAILED`. Failure to submit a subsequent delivery can also end a repeating task; this is distinct from a failure in the current body.
 
 As of v7.0.0, a one-shot task submitted through `run`, `runLater` or `execute` that throws also logs exactly one WARNING, `[UltiTools-API] Error executing scheduled task of <owner>`, with the original exception and its stack trace, as the Bukkit scheduler did in 6.x. Its `completion()` still fails with that exception. A failing `supply` is reported only through its future and logs nothing, unless the future was cancelled after the task started; that otherwise unobservable failure is logged once.

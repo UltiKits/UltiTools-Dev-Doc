@@ -701,7 +701,7 @@ curl --fail-with-body 'https://api.ultikits.com/v1/catalogue/modules/myplugin/ve
 ultikits versions withdraw myplugin 1.2.0
 ```
 
-该命令撤回已发布版本，需要 manage 凭据，且不可恢复：该版本号及更低版本不能再发布；已下载的副本不受影响。使用 `-y` 或没有终端时需加 `--confirm myplugin@1.2.0`。`versions delete` 是同一命令的旧名称。
+该命令撤回已发布版本，需要 manage 凭据。撤回不可恢复，不影响已下载的副本。目录服务要求新上传的版本高于该模块的所有现存版本，包括已撤回的版本。使用 `-y` 或没有终端时需加 `--confirm myplugin@1.2.0`。`versions delete` 是同一命令的旧名称。
 
 ## CI/CD — GitHub Actions {#ci-cd-github-actions}
 

@@ -99,6 +99,8 @@ As of v7.6.0, constructors of instances returned by `@Bean` factory methods do n
 
 The singleton cache can expose an already constructed instance on its creating thread while its fields are being injected. As of v7.6.0, lookups on other threads cannot return that early reference. With creation serialized, concurrent first lookups of a resolvable field-injection cycle get the same singleton instances. Do not assume a dependency has finished initialization when using it through a circular reference.
 
+Publication is per bean, not per cycle. If creating A in a field-injection cycle requires creating B, B can finish initialization and be published while A is still initializing. Other threads can look up B before A's `@PostConstruct` finishes. They must not assume that A is ready when using B.
+
 The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
 
 ### Bean instantiation extensions
@@ -181,7 +183,7 @@ Initialization runs when the bean is assembled, not on every lookup. An exceptio
 Registering an instance already managed by the same container binds another name to that exact object, including when a `@Bean` method returns it. The alias does not change an existing type binding or rerun bean post-processors, field injection, or `@PostConstruct`.
 :::
 
-As of v7.4.0, a new instance produced by a named singleton supplier becomes managed when the container publishes it. Passing that instance to `registerSingleton` creates only an alias. As of v7.6.0, when an internal named supplier returns an ancestor-owned singleton, the new name is an alias for the ancestor's published instance. Closing the child does not destroy that instance. To replace an exact type binding, use `registerType`.
+As of v7.4.0, a named singleton supplier is invoked on the first `getBean(name)` that resolves that binding. A new instance becomes managed when that lookup publishes it. Passing the managed instance to `registerSingleton` creates only an alias. As of v7.6.0, when an internal named supplier returns an ancestor-owned singleton, the new name is an alias for the ancestor's published instance. Closing the child does not destroy that instance. To replace an exact type binding, use `registerType`.
 
 As of v7.5.0, concurrent `registerSingleton` calls with the same new object in one container assemble it only once if the first assembly succeeds. If a bean post-processor replaces a singleton, registering either the original object or the replacement adds an alias for the published replacement. This applies to module containers and to external plugin containers created by `UltiToolsAPI.connect`, including when an `@Bean` method returns the original object.
 

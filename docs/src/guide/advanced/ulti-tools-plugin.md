@@ -17,35 +17,35 @@ As of v7.0.0, `XVersionUtils` is also removed; use Paper's native item, sound, e
 See [Native item and sound APIs in 7.0](/guide/advanced/upgrading-to-7#items-and-sounds) for replacements.
 :::
 
-# 类 `UltiToolsPlugin`
+# `UltiToolsPlugin` Class
 
-包 `com.ultikits.ultitools.abstracts`
+Package: `com.ultikits.ultitools.abstracts`
 
 - java.lang.Object
   - com.ultikits.ultitools.abstracts.UltiToolsPlugin
 
-代表一个 UltiTools 模块及其主类. 其包含了模块正常加载并工作所需的基础方法和字段. 这是一个 IPlugin 的间接实现.
+Base class for an UltiTools module and its entry point. It provides the methods and fields used to load and run a module.
 
-> 作者: wisdomme
+> Author: wisdomme
 >
-> 自 6.0.0 可用
+> Since: 6.0.0
 > 
-> 版本: 1.0.0
+> Version: 1.0.0
 
-已实现的接口: `IPlugin`, `Configurable`
+Implemented interfaces: `IPlugin`, `Configurable`
 
 public abstract class **UltiToolsPlugin** extends java.lang.Object implements IPlugin, Configurable
 
-## 构造器概要
+## Constructor Summary
 
 As of v6.3.0, the six-parameter constructor is removed. Use the no-argument constructor for a standard module, or pass `resourceFolderPath` explicitly to the seven-parameter connector constructor. `reloadSelf()` and `unregisterSelf()` are `final`; put custom work in `onReload()` and `onUnregister()`.
 
 :::tabs
-== 构造器
+== Constructors
 `protected UltiToolsPlugin()`<br>`public UltiToolsPlugin(String pluginName, String version, List<String> authors, List<String> loadAfter, int minUltiToolsVersion, String mainClass, String resourceFolderPath)`
 :::
 
-## 方法概要
+## Method Summary
 
 As of v7.3.0, `UltiToolsPlugin` provides a default implementation of the existing `registerSelf()` hook that returns `true`. A module with no custom startup work can omit the override. Override it when the module needs to acquire resources, perform manual registration, or refuse startup by returning `false` or throwing an exception. An external `JavaPlugin` connected through `UltiToolsAPI.connect(this)` does not use this hook.
 
@@ -60,9 +60,9 @@ A module renders text through the injected `Messages` service. See [Messages and
 :::
 
 :::tabs
-== 所有方法
+== All Methods
 
-| 限定符和类型                                          | 方法和说明                                                                       |
+| Modifier and Type                               | Method and Description                                                      |
 |-------------------------------------------------|-----------------------------------------------------------------------------|
 | `static CommandManager `                        | getCommandManager\()                                                        |
 | `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.Class\<T> configType)                                  |
@@ -73,27 +73,27 @@ A module renders text through the injected `Messages` service. See [Messages and
 | `static PluginManager`                          | getPluginManager\()                                                         |
 | `<T extends AbstractConfigEntity> void`         | saveConfig\(java.lang.String path, java.lang.Class\<T> configType) throws java.io.IOException |
 
-== 静态方法
+== Static Methods
 
-| 限定符和类型                                          | 方法和说明                                                                       |
+| Modifier and Type                               | Method and Description                                                      |
 |-------------------------------------------------|-----------------------------------------------------------------------------|
 | `static CommandManager `                        | getCommandManager\()                                                        |
 | `static ConfigManager `                         | getConfigManager\()                                                         |
 | `static ListenerManager`                        | getListenerManager\()                                                       |
 | `static PluginManager`                          | getPluginManager\()                                                         |
 
-== 实例方法
+== Instance Methods
 
-| 限定符和类型                                          | 方法和说明                                                                       |
+| Modifier and Type                               | Method and Description                                                      |
 |-------------------------------------------------|-----------------------------------------------------------------------------|
 | `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.Class\<T> configType)                                  |
 | `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.String path, java.lang.Class\<T> configType)           |
 | `final <T extends BaseDataEntity<String>> DataOperator<T>` | getDataOperator\(java.lang.Class\<T> dataClazz)                             |
 | `<T extends AbstractConfigEntity> void`         | saveConfig\(java.lang.String path, java.lang.Class\<T> configType) throws java.io.IOException |
 
-== 具体方法
+== Concrete Methods
 
-| 限定符和类型                                          | 方法和说明                                                                       |
+| Modifier and Type                               | Method and Description                                                      |
 |-------------------------------------------------|-----------------------------------------------------------------------------|
 | `static CommandManager `                        | getCommandManager\()                                                        |
 | `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.Class\<T> configType)                                  |
@@ -106,12 +106,12 @@ A module renders text through the injected `Messages` service. See [Messages and
 
 :::
 
-### 从类继承的方法
+### Methods Inherited from Classes
 ::: info java.lang.Object
 equals, getClass, hashCode, notify, notifyAll, toString, wait, wait, wait
 :::
 
-### 从接口继承的方法
+### Methods Inherited from Interfaces
 ::: info com.ultikits.ultitools.interfaces.IPlugin
 reloadSelf, unregisterSelf
 :::
@@ -120,7 +120,7 @@ reloadSelf, unregisterSelf
 getAllConfigs, getConfig, saveConfig
 :::
 
-## 构造器详细资料
+## Constructor Details
 ::: info UltiToolsPlugin
 `protected UltiToolsPlugin()`<br>`public UltiToolsPlugin(String pluginName, String version, List<String> authors, List<String> loadAfter, int minUltiToolsVersion, String mainClass, String resourceFolderPath)`
 :::
