@@ -4,19 +4,19 @@ footer: false
 
 # Quick Start
 
-This guide builds a module for UltiTools-API 7.6 and verifies it with `/hellomodule hello`.
+This guide builds a module for UltiTools-API 7.7 and verifies it with `/hellomodule hello`.
 
 If you are building a regular Paper `JavaPlugin` instead of a module, start with the [External Plugin API](/guide/advanced/external-plugin-api).
 
 ## Prerequisites
 
-As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.6 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
+As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.7 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
-Download the framework JAR from the [v7.6.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.6.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.6.0/UltiTools-API-7.6.0.jar). This JAR is the Paper plugin. A module that declares API level `760` requires UltiTools 7.6.0 or later.
+Download the framework JAR from the [v7.7.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.0/UltiTools-API-7.7.0.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
 
 ## Project Setup
 
-Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1; use the manual setup below for 7.6.
+Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1; use the manual setup below for 7.7.
 
 ### Initial Project Layout
 
@@ -34,7 +34,7 @@ src/main/
 
 ### Maven Build
 
-Use this `pom.xml` to build against UltiTools-API 7.6.0. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
+Use this `pom.xml` to build against UltiTools-API 7.7.0. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -45,7 +45,7 @@ Use this `pom.xml` to build against UltiTools-API 7.6.0. The `provided` dependen
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.6.0</ultitools.version>
+    <ultitools.version>7.7.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -94,11 +94,11 @@ Place `plugin.yml` in `src/main/resources/` so Maven puts it at the JAR root. Se
 name: HelloModule
 version: '${project.version}'
 main: com.example.hellomodule.HelloModule
-api-version: 760
+api-version: 770
 source-language: en
 ```
 
-As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. The API level for UltiTools `7.6.0` is `760`.
+As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. The API level for UltiTools `7.7.0` is `770`.
 
 ### Module Entry Point
 
