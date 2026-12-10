@@ -127,6 +127,8 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 As of v7.0.0, a declared pack may not contain `data/<namespace>/worldgen/`, `data/<namespace>/dimension/` or `data/<namespace>/dimension_type/`, including inside pack overlays. If it does, UltiTools refuses to load the whole module, even if its hook catches the declaration exception. The enable log says the module was not loaded because the named data pack contains world-generation content, and gives the offending directory.
 
+As of v7.7.0, if an embedded data pack's `pack.mcmeta` contains a top-level `filter` key, UltiTools refuses to load the whole module even if the declaration exception is caught or the filter is empty. A filter can hide vanilla world-generation files. Remove the key. To remove a vanilla recipe instead, call `Bukkit.removeRecipe` during the module's normal enable phase.
+
 ### When a content declaration fails
 
 As of v7.0.0, if `bootstrap()` throws, the framework discards all of that hook's channel declarations: none are written to the game. The channels close when the hook exits, so do not keep them for `registerSelf()` or reload. This guarantee does not extend to writes already made by Paper: if, for example, an invalid enchantment definition fails during start-up, the framework stops applying further declarations for that module and refuses to load it. Entries already written or packs already discovered can remain until the next restart. Unrelated modules continue; the usual rules still apply to modules that require the failed one.
