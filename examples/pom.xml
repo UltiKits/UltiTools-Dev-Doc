@@ -20,7 +20,7 @@
     <properties>
         <!-- Must equal versionsConfig.current in .vitepress/config.mts
              and the latest <release> on Maven Central. Verified by CI. -->
-        <ultitools.version>7.5.0</ultitools.version>
+        <ultitools.version>7.6.0</ultitools.version>
         <maven.compiler.release>25</maven.compiler.release>
         <lombok.version>1.18.48</lombok.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
