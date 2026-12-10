@@ -104,9 +104,18 @@ A module registers one `LinkEventHandler` while it enables and removes it when i
 `onCompleted` receives a `LinkCompletion` and answers what the module did about the game account.
 
 Supply an `AccountStore` backed by your plugin's database; the interfaces below belong to the example,
-not UltiTools. `findResult` returns `null` if the completion ID has no stored result. The transaction
-must commit the account change and the result together, and concurrent deliveries of the same ID must
-not both provision the account. Retain stored results across restarts for at least 24 hours.
+not UltiTools. `findResult` returns `null` if the completion ID has no stored result. Run the lookup,
+account creation and result write in one transaction that commits or rolls back as a unit. Put a unique
+constraint on the `completionId` column of the results table.
+
+A redelivery can overlap with an earlier call that is still running after the 30-second handler timeout.
+If both calls find no stored result, the second transaction cannot commit a result for the same ID.
+Let it fail and roll back the account change. The framework sends no result for that failed call; the
+next redelivery that reaches the handler reads the stored result. Keep stored results across restarts for
+at least 24 hours. You can delete them after that.
+
+If another plugin or authentication system owns the accounts and cannot participate in the same
+transaction, make account creation itself idempotent by `completionId` so retries do not repeat it.
 
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
