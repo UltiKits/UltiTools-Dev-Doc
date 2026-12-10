@@ -338,6 +338,8 @@ Players can pick up items from their own inventory in any chest grid, even one w
 
 Real items live in a `SlotContainer`, created with `ui.container(ContainerSpec)` on the server thread. A grid binds slots to container indexes with `bind(slot, container, index, mode)` or `bindRange(...)`. `BindingMode.EDITABLE` lets the player move items in and out, subject to the container's `TransferPolicy` and state; `BindingMode.VIEW` refuses every gesture. A container outlives its screens and can be shown by several screens at once.
 
+As of v7.6.0, every bound-slot transfer checks that the player still has the same `InventoryView` object open (`isSameView`), regardless of the gesture. A server fork that returns a new view object on each `getOpenInventory()` call rejects all bound-slot transfers.
+
 | Spec | Use |
 | --- | --- |
 | `ContainerSpec.storage(size)` | Real items. Requires a `Disposition` and an `UndeliveredHandler` |
@@ -376,7 +378,7 @@ The framework still cancels the native event, so display copies cannot move. It 
 
 While deciding one of these gestures, the policy can read earlier approved steps through the container's `contents()` and `changes()`. For example, an offhand swap's put-in policy sees the preceding take-out. The player's items are still unchanged. The contribution ledger and `onChange` notifications are only committed after all bound steps are allowed; a refusal restores the original contents and contribution records.
 
-Known limitation: writes to the viewer's cursor, inventory slots, and offhand are not atomic. Paper's setters for these locations do not throw during normal play. If one throws, the framework cannot guarantee item conservation; items may be lost or duplicated.
+Known limitation: writes to the viewer's cursor, inventory slots, and offhand are not atomic. These are server setters called by the framework, not hooks that module authors or external plugin developers can implement. Paper's setters for these locations do not throw during normal play. If a server implementation throws from one of these setters, the framework cannot guarantee item conservation; items may be lost or duplicated.
 
 As of v7.5.0, a policy can request `GridSession.close()` or `SlotContainer.end()`. The framework closes the session or runs the container's disposition after the current gesture commits or rolls back. Do not wait for the result inside the policy. Other container mutators, including `drain()`, remain unsupported in a policy. This also applies to `drain()` in code invoked synchronously by the policy, such as an `InventoryCloseEvent` listener.
 
