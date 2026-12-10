@@ -12,7 +12,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.5.0</version>
+    <version>7.6.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -84,6 +84,8 @@ v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` �
 框架关停时，仍先尝试断开外部插件，再卸载模块。自 v7.2.0 起，框架按插件或模块名记录每次清理失败，并继续处理其余插件或模块。断开失败不再阻止模块卸载。
 
 自 v7.5.0 起，如果某个框架关停步骤抛出未被该步骤处理的 `VirtualMachineError`，UltiTools 仍按顺序尝试其余步骤，随后将第一个此类错误抛给 Paper。Paper 以 `SEVERE` 记录该错误，并继续自己的插件清理。其他清理失败仍只记录，不会中断框架关停，也不会抛给 Paper。
+
+外部插件中由框架管理的 `@PreDestroy` 回调不受此变更影响。UltiTools 仍会捕获并记录这些回调抛出的错误，包括 `VirtualMachineError`，不会将它们抛给 Paper。
 
 ## 组件扫描
 
@@ -253,13 +255,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.5.0 依赖。7.5 测试包不能与 7.4.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.6.0 依赖。7.6 测试包不能与 7.5.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.5.0</version>
+    <version>7.6.0</version>
     <scope>test</scope>
 </dependency>
 ```

@@ -12,7 +12,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.5.0</version>
+    <version>7.6.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -84,6 +84,8 @@ As of v7.2.0, if you call `PluginManager.registerExternal` directly, use a new `
 During framework shutdown, UltiTools still attempts external disconnections before unloading its modules. As of v7.2.0, it logs each teardown failure by plugin or module name and continues, so a failed disconnect no longer prevents module unload.
 
 As of v7.5.0, if a `VirtualMachineError` escapes a framework shutdown step, UltiTools still attempts the remaining steps in order, then rethrows the first such error to Paper. Paper logs it at `SEVERE` and continues its own plugin cleanup. Other teardown failures still log without interrupting or escaping framework shutdown.
+
+This does not change how UltiTools handles an external plugin's framework-managed `@PreDestroy` callbacks. UltiTools catches and logs failures in those callbacks, including `VirtualMachineError`, instead of forwarding them to Paper.
 
 ## Component scanning
 
@@ -253,13 +255,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.5.0 dependency shown above. A 7.5 kit cannot be paired with a 7.4.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.6.0 dependency shown above. A 7.6 kit cannot be paired with a 7.5.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.5.0</version>
+    <version>7.6.0</version>
     <scope>test</scope>
 </dependency>
 ```

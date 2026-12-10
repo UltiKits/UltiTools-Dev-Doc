@@ -51,7 +51,9 @@ As of v7.3.0, `UltiToolsPlugin` provides a default implementation of the existin
 
 A module that uses APIs introduced in v7.3.0 or relies on this default implementation must declare `api-version: 730` in its module `plugin.yml`. UltiTools v7.0–v7.2 rejects that API level at the module compatibility check. Avoid calling the new methods from a constructor or field initializer: on those versions the call can fail with `NoSuchMethodError` before the check.
 
-The tables below list only part of the public API. The class also has `getConfigs(Class)`, `reloadWithReport()`, `isNewerVersionThan(...)`, the protected hooks `onUnregister()`, `onReload()` and `onReload(ReloadReport)`, and getters such as `getPluginName()`, `getVersion()` and `getContext()`. See the [Javadoc](/api/) for the full list.
+The tables below list only part of the public API. The class also has `getConfigs(Class)`, `reloadWithReport()`, `isNewerVersionThan(...)`, the protected hooks `onUnregister()`, `onReload()` and `onReload(ReloadReport)`, and getters such as `getPluginName()` and `getVersion()`. See the [Javadoc](/api/) for the full list.
+
+As of v7.6.0, modules use `getBeanRegistry()` for [manual bean registration and lookup](/guide/advanced/ioc-container).
 
 ::: tip Messages as of v7.0.0
 A module renders text through the injected `Messages` service. See [Messages and Languages](/guide/essentials/messages).

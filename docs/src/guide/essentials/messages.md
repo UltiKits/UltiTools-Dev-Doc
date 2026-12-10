@@ -202,9 +202,9 @@ Reloading messages reads the overrides and re-reads the bundled catalogue from t
 
 As of v7.0.0, if an override file cannot be parsed as a YAML catalogue, the framework logs a warning with the file name and the parser's error location when available. The reload continues without that file: messages fall back to the shipped text where available, not the last valid override. Deleting the file has the same fallback effect on the next reload.
 
-As of v7.5.0, startup reports problems with the framework's own catalogue and overrides after logging the selected fallback language. Malformed overrides do not replace the shipped messages.
+As of v7.5.0, startup reports problems with the framework's own catalogue and overrides after logging the selected fallback language. Malformed overrides do not replace the shipped messages. As of v7.6.0, if dependency initialization fails after the catalogue is loaded, startup still reports those warnings before logging the initialization failure.
 
-The startup notice for leftover `lang/` folders covers the framework data folder and immediate module configuration directories, not external plugins' data folders. As of v7.5.0 it skips an unreadable module directory and continues scanning; paths in the notice show console control characters and `§` as visible escapes (line breaks remain spaces). The notice does not change the old files.
+The startup notice for leftover `lang/` folders covers the framework data folder and immediate module configuration directories, not external plugins' data folders. As of v7.5.0 it skips an unreadable module directory and continues scanning; paths in the notice show console control characters and `§` as visible escapes (line breaks remain spaces). As of v7.6.0, the notice also escapes Unicode format characters, such as those that change text direction, and doubles literal backslashes to distinguish them from escapes. The notice does not change the old files.
 
 ::: warning Stop the server before replacing the framework JAR
 As of v7.0.0, the full `/ul reload` also re-reads the bundled message catalogue from the framework JAR on disk. Replacing it or reloading while it is only partly copied can break framework messages until the server restarts.

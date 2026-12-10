@@ -1,12 +1,14 @@
 # IOC Container
 
-This guide describes IoC (inversion of control) in UltiTools-API 7.0. The container creates and wires objects called beans. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the changes.
+This guide describes IoC (inversion of control) in UltiTools-API 7.x. The container creates and wires objects called beans. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the changes.
 
 As of v7.0.0, the module container is assembled during plugin enable, not during [bootstrap](./startup-phases). Bootstrap hooks cannot look up IoC services.
 
 ## Module container
 
-Every module has its own `SimpleContainer`, available from the module instance's `getContext()`. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the module container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one module's container are not visible to sibling containers.
+Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers.
+
+As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later. External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds; a request without a connection throws `IllegalStateException`. The module's old `getContext()` is deprecated but keeps its signature.
 
 As of v7.0.0, obtain the framework `NotificationService` by its interface (`com.ultikits.ultitools.services.NotificationService`), through injection or `getBean(NotificationService.class)`. The old name aliases are gone. The framework creates and caches the service on first type lookup.
 
@@ -42,19 +44,35 @@ As of v7.0.0, the old class-name filter audit and startup audit summaries are go
 
 ### Manual registration
 
-Use the registration method that matches who creates the object:
+In a module, obtain the registry and use the registration method that matches who creates the object:
 
 ```java
-getContext().registerType(MyApi.class, existingInstance);
-getContext().registerSingleton("myHelper", new MyHelper());
-getContext().registerBean(MyService.class);
+BeanRegistry registry = getBeanRegistry();
+registry.registerType(MyApi.class, existingInstance);
+registry.registerSingleton("myHelper", new MyHelper());
+registry.registerBean(MyService.class);
+```
+
+In an external plugin, obtain its registry in `onEnable()` before calling the same registration methods:
+
+```java
+UltiToolsAPI.connect(this);
+BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 ```
 
 - `registerType(Class, instance)` binds an existing instance for exact type lookup. It does not inject fields or run lifecycle hooks.
 - `registerSingleton(name, instance)` injects fields and runs `@PostConstruct` when the container first assembles the instance. It cannot attach an AOP proxy to an existing object and rejects unproxied instances that require `@Transactional` or `@ExceptionCatch` interception at assembly time.
 - `registerBean(Class, Object...)` registers a definition for the container to construct, just as component scanning registers definitions. Use these paths for classes that need container-created proxies. Register before consumers first need the dependency; `registerSelf()` runs after the initial assembly.
 
-Scanned definitions are singleton by default, so lookups reuse the instance in that container. For a manual definition, `BeanDefinition#setScope(SimpleContainer.BeanScope.PROTOTYPE)` selects a fresh instance on each `getBean(name)` lookup. Prototype instances are not tracked for destruction on container close.
+Scanned definitions and definitions registered through `registerBean` are singleton by default, so lookups reuse the instance in that container. `BeanRegistry` does not support configuring prototype scope (a new instance on each lookup).
+
+`registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, each container serializes first-time singleton creation and its callbacks without holding the lock that protects its published bindings. This applies to module and external plugin registries alike. Other threads can look up already published beans during initialization. The new binding is not visible until initialization succeeds.
+
+While the container creates a singleton from its definition, a lookup of that singleton from another thread waits for creation to finish. In v7.5, it could return an early reference before initialization finished.
+
+Callbacks are not moved to the Paper main thread. Schedule any work that requires that thread yourself. Do not synchronously wait in a creation callback for another thread to create an unpublished singleton in the same container, including by calling `registerSingleton` with a new instance. The threads can wait for each other even when they need different beans. Looking up an already published bean does not wait for creation.
+
+As of v7.6.0, while a container is closing, a lookup that would create a singleton or an attempt to register a new instance throws `ContainerException`. This also applies to calls from `@PreDestroy`. If the container closes before publication, registration fails and the instance is not published after shutdown.
 
 ## Dependency acquisition
 
@@ -77,7 +95,11 @@ For field injection, import `com.ultikits.ultitools.annotations.Autowired`. The 
 
 As of v7.5.0, bean registration during component scanning logs a `WARNING` for each method or constructor annotated with `@Autowired`, naming the class, member and owning module or connected external plugin. The warning does not change constructor selection or field injection. For automatic constructor selection, the container uses the no-argument constructor if present, otherwise the constructor with the most parameters. Move `@Autowired` to a field for field injection, or remove the annotation and keep only the intended parameterized constructor for constructor injection.
 
-The singleton cache can expose an already constructed instance while its fields are being injected, which can resolve some singleton cycles. It does not resolve a cycle where constructors must build each other first, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls. Do not rely on accessing a fully initialized bean through a circular reference.
+As of v7.6.0, constructors of instances returned by `@Bean` factory methods do not warn, since the factory provides the instance. This also covers test doubles returned by a factory and components replaced with a test double in an in-process test. Method warnings still apply.
+
+The singleton cache can expose an already constructed instance on its creating thread while its fields are being injected. As of v7.6.0, lookups on other threads cannot return that early reference. With creation serialized, concurrent first lookups of a resolvable field-injection cycle get the same singleton instances. Do not assume a dependency has finished initialization when using it through a circular reference.
+
+The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
 
 ### Bean instantiation extensions
 
@@ -112,15 +134,21 @@ The first non-null `existingInstance` result must be assignable to the declared 
 
 As of v7.5.0, if the supplied object is a singleton already managed by this container or an ancestor, the new singleton name is an alias for the instance its owner published. The alias does not trigger another lifecycle pass.
 
+As of v7.6.0, supply a fresh object for each prototype creation or return `null` to leave construction to the container. Reusing a previously supplied prototype in the same container fails before field injection or `@PostConstruct` can run again.
+
 If no provider supplies an instance, `constructorCandidates` receives the declared bean type, the actual class to instantiate (possibly an AOP subclass), and the remaining constructors. A provider may only return a non-empty subset of that list. A null or empty result, or a constructor outside the input, fails bean creation and names the provider and bean. The container keeps its original candidate order and selection rule: no-argument first, otherwise most parameters. A provider cannot reorder candidates or change injection rules.
 
 An exception thrown by `existingInstance` or `constructorCandidates` fails creation of that bean. The warning-and-skip behavior applies only during provider discovery.
+
+Both callbacks run synchronously on the thread creating the bean. That may be the thread doing startup assembly or the thread that triggers lazy creation, not necessarily the Paper main thread. As of v7.6.0, callbacks for singleton creation in one container are serialized. Prototype creation and creation in different containers can still call extensions concurrently. Protect any mutable state your extension shares between callbacks.
 
 Modules share a class loader. When more than one module declares the same provider class name, each opts in but all use the copy from the first module JAR containing that class in filename order, regardless of module initialization order. This still applies when the bundled adapter versions differ. Use the same adapter version across modules or relocate its package when bundling it. Connected external plugins resolve providers with their own plugin class loader and are not affected by this rule.
 
 ### Manual acquisition
 
-Use `context.getBean(MyBean.class)` for type lookup or `context.getBean("myBean", MyBean.class)` for a named bean with a type check. A lookup returns `null` if the bean is missing (or, for the named overload, has the wrong type). An ambiguous type lookup throws instead.
+Use `registry.getBean(MyBean.class)` for type lookup or `registry.getBean("myBean", MyBean.class)` for a named bean with a type check. Use `registry.getBean("myBean")` for name lookup without a type check. A lookup returns `null` if the bean is missing or the named bean fails the requested type check.
+
+When two distinct instances of the same concrete class are registered under different names with `registerSingleton`, looking up that exact class returns the last registered instance. Both names still resolve to their own instances. A type lookup can still throw if it reaches the assignable-candidate step and the highest priorities tie.
 
 ### Module main class
 
@@ -137,7 +165,7 @@ private MyPlugin plugin;
 
 #### Manual acquisition
 
-If you already have the module context, use `context.getBean(MyPlugin.class)` after assembly. Otherwise, pass the running module instance to code outside the container instead of creating another instance.
+If you have the module's `BeanRegistry`, use `registry.getBean(MyPlugin.class)` after assembly. Otherwise, pass the running module instance to code outside the container instead of creating another instance.
 
 ## Bean Lifecycle Hooks <Badge type="tip" text="v6.2.0+" />
 
@@ -151,7 +179,7 @@ Initialization runs when the bean is assembled, not on every lookup. An exceptio
 Registering an instance already managed by the same container binds another name to that exact object, including when a `@Bean` method returns it. The alias does not change an existing type binding or rerun bean post-processors, field injection, or `@PostConstruct`.
 :::
 
-As of v7.4.0, an instance produced by a named singleton supplier is already managed once the container makes it available for lookup. Passing that instance to `registerSingleton` also creates only an alias. If you relied on re-registration to initialize the bean again, call your initialization logic explicitly. To replace an exact type binding, use `registerType`.
+As of v7.4.0, a new instance produced by a named singleton supplier becomes managed when the container publishes it. Passing that instance to `registerSingleton` creates only an alias. As of v7.6.0, when an internal named supplier returns an ancestor-owned singleton, the new name is an alias for the ancestor's published instance. Closing the child does not destroy that instance. To replace an exact type binding, use `registerType`.
 
 As of v7.5.0, concurrent `registerSingleton` calls with the same new object in one container assemble it only once if the first assembly succeeds. If a bean post-processor replaces a singleton, registering either the original object or the replacement adds an alias for the published replacement. This applies to module containers and to external plugin containers created by `UltiToolsAPI.connect`, including when an `@Bean` method returns the original object.
 
@@ -226,11 +254,10 @@ class DirectBankProcessor implements PaymentProcessor { /* ... */ }
 @Autowired
 private PaymentProcessor processor;
 
-// All named candidates, sorted by descending priority:
-List<PaymentProcessor> processors = context.getOrderedBeansOfType(PaymentProcessor.class);
+List<PaymentProcessor> processors = registry.getOrderedBeansOfType(PaymentProcessor.class);
 ```
 
-`getBeansOfType()` returns a name-to-bean map without priority ordering.
+Both collection lookups consider named beans in the current container only, not bindings made solely through `registerType` or beans in the parent. `getOrderedBeansOfType()` returns instances in descending `@Service` priority, without specifying the order for tied priorities. An instance registered under several names appears only once in the list. `getBeansOfType()` returns an unordered map with an entry for each matching name, including aliases.
 
 ## Conditional Registration <Badge type="tip" text="v6.2.0+" />
 

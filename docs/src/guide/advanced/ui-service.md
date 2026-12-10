@@ -372,9 +372,13 @@ The framework still cancels the native event, so display copies cannot move. It 
 
 While deciding one of these gestures, the policy can read earlier approved steps through the container's `contents()` and `changes()`. For example, an offhand swap's put-in policy sees the preceding take-out. The player's items are still unchanged. The contribution ledger and `onChange` notifications are only committed after all bound steps are allowed; a refusal restores the original contents and contribution records.
 
-As of v7.5.0, a policy can request `GridSession.close()` or `SlotContainer.end()`. The framework closes the session or runs the container's disposition after the current gesture commits or rolls back. Do not wait for the result inside the policy. Other container mutators, including `drain()`, remain unsupported in a policy.
+Known limitation: writes to the viewer's cursor, inventory slots, and offhand are not atomic. Paper's setters for these locations do not throw during normal play. If one throws, the framework cannot guarantee item conservation; items may be lost or duplicated.
 
-Use `GridSession.close()` rather than Bukkit's `Player.closeInventory()` in a transfer policy. Bukkit closes the view immediately; the framework cannot defer that close. If the view has already closed or been replaced, the framework rolls back the current gesture before cleaning up the container. It does not overwrite the cursor or items Paper returned from it.
+As of v7.5.0, a policy can request `GridSession.close()` or `SlotContainer.end()`. The framework closes the session or runs the container's disposition after the current gesture commits or rolls back. Do not wait for the result inside the policy. Other container mutators, including `drain()`, remain unsupported in a policy. This also applies to `drain()` in code invoked synchronously by the policy, such as an `InventoryCloseEvent` listener.
+
+As of v7.6.0, if an `onChange` listener drains the container after the gesture commits but before a pending `end()` runs, that stage completes with `EndOutcome.DRAINED`. The caller of `drain()` owns the drained items; the disposition does not run.
+
+Use `GridSession.close()` to request a close from a transfer policy. Calling Bukkit's `Player.closeInventory()` there is not supported: Bukkit closes the view immediately. If Bukkit still closes or replaces the view during the policy, the framework rolls back the current gesture before cleaning up the container. It does not overwrite the cursor or items Paper returned from it.
 
 ## Unload and server stop
 

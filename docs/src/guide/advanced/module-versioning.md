@@ -226,7 +226,7 @@ What cannot cover both sides is a statically linked call site, because the descr
 
 1. Accept the higher floor. This is the default choice: older servers stay on the older JAR, and the new one serves the new framework.
 2. Publish separate artifacts per framework range and maintain both lines.
-3. Write an adapter layer, either calling reflectively (`getMethod("getContext").invoke(plugin)` returns `Object`, and `getBean` is reached the same way) or lazily loading a different adapter per framework version. A reflective call site links to neither descriptor, so a single artifact can run on both sides. The cost is that this path loses compile-time checking: problems surface at runtime, and the next time the framework reshapes that member there is no build warning at all.
+3. Write an adapter layer that looks up the member through reflection or lazily loads a different adapter per framework version. Reflection avoids linking to either descriptor at compile time, but the member must still exist on each version using that reflective call. A missing member or an incompatible return value is detected only at runtime.
 
 The third option is workable and should not be ruled out simply because it is listed last, but it trades a build-time failure for a runtime one, so it is worth taking only when older servers genuinely have to keep working.
 

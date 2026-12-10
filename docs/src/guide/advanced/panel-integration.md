@@ -71,7 +71,9 @@ Some framework diagnostics, including server console, panel and UltiCloud diagno
 
 Error reports are separate from live console lines. As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
 
-As of v7.5.0, when the 200-report queue fills, the collector logs the number of reports dropped because of the limit on the next drain. This count includes reports that could not be put back after selecting a batch. An unresolved command cooldown still logs its failure, but produces only one error report with module attribution when the executor belongs to a loaded module.
+As of v7.6.0, when the 200-report queue first rejects an error report, the collector logs the drop without waiting for a drain or an active panel connection. The count includes reports that could not be put back after selecting a batch. The collector logs at most one line per second; drops within that interval are counted in the next eligible rejection or drain.
+
+As of v7.5.0, an unresolved command cooldown still logs its failure, but produces only one error report with module attribution when the executor belongs to a loaded module.
 
 ## Sensitive commands {#sensitive-commands}
 
