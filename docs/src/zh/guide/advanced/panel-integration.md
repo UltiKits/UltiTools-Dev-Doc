@@ -65,13 +65,17 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 �
 
 框架把远程命令的准入结果记入远程操作日志，与命令回复和实时日志流分开。当前写入的文件是服务器根目录下的 `plugins/UltiTools/security/action.log.0`。随附的日志轮转配置为 `ultipanel.logging.action-log.max-size-bytes: 1048576` 和 `ultipanel.logging.action-log.max-files: 5`；远程操作日志没有关闭开关。
 
-`logs` 能力控制实时控制台日志转发。转发的日志行保留生成时的语言，框架不会再次翻译。`config.yml` 中旧的 `ultipanel.logging.batch` 键不控制正在使用的云端日志流；框架大约每秒发送一次 `log.lines`，批次已满也会发送。实时日志处理器挂接时会读取 `ultipanel.logging.levels` 和 `ultipanel.logging.excluded-loggers`。默认级别是 `info`、`warning`、`error`，默认没有配置排除的记录器。以服务器上的日志为准，不要把实时日志流当作完整记录。
+自 v7.7.0 起，远程传送超过 25 秒回复期限时，操作日志先记为 `UNKNOWN`。超时不会取消传送。传送最终完成或失败时，框架会另记一条操作日志，不再向面板回复。
+
+`logs` 能力控制实时控制台日志转发。转发的日志行保留生成时的语言，框架不会再次翻译。自 v7.7.0 起，随附的 `config.yml` 不再提供无效的 `ultipanel.logging.batch` 键。框架仍忽略旧配置中的这些值。云端日志流仍大约每秒发送一次 `log.lines`，批次已满也会发送。实时日志处理器挂接时会读取 `ultipanel.logging.levels` 和 `ultipanel.logging.excluded-loggers`。默认级别是 `info`、`warning`、`error`，默认没有配置排除的记录器。以服务器上的日志为准，不要把实时日志流当作完整记录。
 
 实时日志流总体上不做脱敏。它按服务器打印的原样转发控制台日志行，包括带参数的玩家命令行，例如 `<player> issued server command: /login <password>`。只有登记为敏感命令的命令，参数才会被替换为 `***`（见[敏感命令](#敏感命令)）。随附的 `config.yml` 把 `ultipanel.capabilities.logs` 设为 `true`；不希望面板收到控制台日志行时，把它设为 `false`。
 
 查找消息服务或渲染消息时若抛出 `RuntimeException`，部分框架诊断（包括服务器控制台、面板和 UltiCloud 诊断）只显示消息键（`namespace:path`），不含参数。例如，依赖启动失败或后台任务在停服后期写日志时可能出现这种情况。类加载失败等 `Error` 仍会传播。
 
-错误报告与实时控制台日志分开处理。自 v7.4.0 起，收集器读满一批后，未读取的第一条报告仍留在队列中，供后续批次处理。
+自 v7.7.0 起，框架在 UltiTools 的 `onLoad` 阶段就开始收集 `java.util.logging` 中带异常的 `SEVERE` 记录，即使没有启用 `logs` 能力或未连接面板。`ultipanel.logging.error-reporting.enabled` 仍控制是否收集。只有在连接接受 `errors` 能力后，面板才会收到队列中的错误报告。
+
+自 v7.4.0 起，收集器读满一批后，未读取的第一条报告仍留在队列中，供后续批次处理。
 
 自 v7.6.0 起，200 条错误报告队列首次拒收报告时，收集器会记录丢弃条数，无需等待取出报告或连接面板。选定批次后无法放回队列的报告也计入。收集器每秒最多记录一行，间隔内的丢弃条数计入下次允许记录日志的拒收或取出操作。
 
