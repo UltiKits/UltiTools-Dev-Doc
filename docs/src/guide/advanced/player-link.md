@@ -103,11 +103,33 @@ a link whose `expiresAt()` has passed without any event is the module's to treat
 A module registers one `LinkEventHandler` while it enables and removes it when it unloads. The handler's
 `onCompleted` receives a `LinkCompletion` and answers what the module did about the game account.
 
+Supply an `AccountStore` backed by your plugin's database; the interfaces below belong to the example,
+not UltiTools. `findResult` returns `null` if the completion ID has no stored result. The transaction
+must commit the account change and the result together, and concurrent deliveries of the same ID must
+not both provision the account. Retain stored results across restarts for at least 24 hours.
+
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
 public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
-    private final Map<UUID, String> accounts = new ConcurrentHashMap<>();
+    private final AccountStore accounts;
+
+    public interface AccountStore {
+        CloudPlayerLinks.GameAccountResult inTransaction(
+                Function<AccountTransaction, CloudPlayerLinks.GameAccountResult> work);
+    }
+
+    public interface AccountTransaction {
+        CloudPlayerLinks.GameAccountResult findResult(String completionId);
+
+        boolean insertAccountIfAbsent(UUID playerUuid, String playerName);
+
+        void saveResult(String completionId, CloudPlayerLinks.GameAccountResult result);
+    }
+
+    public PanelLinkHandler(AccountStore accounts) {
+        this.accounts = accounts;
+    }
 
     /** Call from registerSelf() with UltiTools.getInstance().getCloudPlayerLinks(). */
     public void install(UltiToolsPlugin module, CloudPlayerLinks links) {
@@ -126,10 +148,19 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
             return CompletableFuture.completedFuture(CloudPlayerLinks.GameAccountResult.NOT_REQUESTED);
         }
         // Runs on a framework worker thread: blocking work, such as a database write, is allowed here.
-        String previous = accounts.putIfAbsent(completion.playerUuid(), completion.playerName());
-        return CompletableFuture.completedFuture(previous == null
-                ? CloudPlayerLinks.GameAccountResult.CREATED
-                : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS);
+        var result = accounts.inTransaction(transaction -> {
+            String completionId = completion.completionId();
+            var saved = transaction.findResult(completionId);
+            if (saved != null) {
+                return saved;
+            }
+            var outcome = transaction.insertAccountIfAbsent(completion.playerUuid(), completion.playerName())
+                    ? CloudPlayerLinks.GameAccountResult.CREATED
+                    : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS;
+            transaction.saveResult(completionId, outcome);
+            return outcome;
+        });
+        return CompletableFuture.completedFuture(result);
     }
 
     @Override
@@ -219,6 +250,9 @@ Use `LinkCompletion#completionId()` as the stable key for deduplicating side eff
 state across restarts for at least 24 hours, for example by recording the ID together with the account change.
 The same rule applies to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
 
+- If the handler does not answer within 30 seconds, the gateway can redeliver even if the handler has already changed the account.
+- A receipt is discarded when its ID is evicted or expires. The shared cache defaults to 1,000 IDs and retains them for up to 24 hours; the gateway can change both limits. Redelivery after eviction or expiry can call the handler again.
+- If there is no adopted server credential when the framework records the result, there is no active receipt ledger. A later redelivery cannot replay a receipt for that result.
 - A result larger than 4 KiB is not stored, so a redelivery can call the handler again. The framework's own
   result texts are far below that.
 - When the framework cannot resolve its state directory, results are not kept and redeliveries are not
