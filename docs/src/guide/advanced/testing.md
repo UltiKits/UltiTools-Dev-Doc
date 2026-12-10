@@ -446,6 +446,8 @@ Name integration tests `*IT` and add Maven Failsafe to the same `<plugins>` elem
 
 Real-server tests are skipped by default. Read the [Mojang EULA](https://aka.ms/MinecraftEULA). Only if you personally agree may you set the system property `ultitools.test.acceptMojangEula=true` or the environment variable `ULTITOOLS_ACCEPT_MOJANG_EULA=true`. This agreement is between you and Mojang; the kit cannot accept it for you. To skip even after accepting, set `ultitools.test.skipServerTests=true`.
 
+As of v7.7.0, `ultitools.test.requireServerTests` defaults to `false`. Set it to `true` to fail test class setup with `ULTI-TEST-SERVER-001` instead of skipping when EULA consent is missing. This does not grant consent or override `ultitools.test.skipServerTests=true`. The setting applies to both modules and external plugins.
+
 A module goes into `plugins/UltiTools/plugins/`. Check its descriptor name and its command in the running server:
 
 ```java
@@ -555,6 +557,12 @@ class WelcomeWithCompanionIT {
 
 Supply those dependencies before running the examples. The additional JAR’s own descriptor determines its destination, not the project kind, filename or array position. Paper and UltiTools still decide load order.
 
+### Paper JVM and cache
+
+As of v7.7.0, `ultitools.test.paperJvmArgs` defaults to empty. Give it whitespace-separated arguments such as `-Xms512m -Xmx1g` to configure only the Paper server JVM. The test kit does not use a shell to parse the value: quoting and arguments containing whitespace are not supported. This does not affect the test JVM or the Paperclip bundle-preparation JVM.
+
+`ultitools.test.paperCacheDirectory` sets the cache root for the Paper launcher and bundle. It defaults to `${user.home}/.cache/ultitools-testkit/paper`. Relative paths resolve against the test JVM's working directory.
+
 ### Network access and timeouts
 
 Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fill (currently `fill-data.papermc.io`), and `piston-data.mojang.com`. A warm cache avoids those downloads, but every fresh run directory needs Paper’s Maven Central mirror for framework runtime libraries (default `maven-central.storage-download.googleapis.com`).
@@ -568,9 +576,14 @@ In restricted networks, Paper can log a public-key fetch error asynchronously. O
 | HTTP idle time waiting for headers or more body bytes, not total transfer time | `ultitools.test.paperDownloadIdleTimeoutSeconds` | 30 |
 | Total cache lock wait | `ultitools.test.paperCacheLockTimeoutSeconds` | 600 |
 | Initial Paperclip bundle preparation | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
+| Reply wait per test probe request (as of v7.7.0) | `ultitools.test.probeTimeoutSeconds` | 10 |
+
+The probe timeout must be a positive integer in seconds. It limits how long the test waits for the reply but does not cancel the operation in Paper.
 
 ## Skipped tests and diagnostics
 
 An unsupported MockBukkit operation that reaches Jupiter aborts the test. If every test in the class aborts this way the kit prints a notice. If framework command code catches and logs the unsupported operation, it is counted in a notice, not as an aborted test. Set `-Dultitools.test.failOnSkip=true` to fail each test aborted by an unsupported operation, and to fail when framework command code logs one before the test ends. Wait for asynchronous commands before returning. The command log check does not cover scheduled task bodies; assert their results.
+
+As of v7.7.0, if the test kit and the resolved `UltiTools-API` JAR have different major or minor versions, real-server setup fails with `ULTI-TEST-SERVER-003` before Paper starts. The diagnostic reports both versions. Use the same major.minor release line; patch versions and the presence of a snapshot suffix do not have to match. This check applies to both modules and external plugins.
 
 In-process diagnostics start with `ULTI-TEST-INPROC-`; Paper diagnostics start with `ULTI-TEST-SERVER-`. With the test kit dependency resolved, run the [Maven plugin’s `docs` goal](./maven-plugin#docs-and-migration) and look up the identifier under `target/ultitools-docs/testkit/errors/`. The [project guidance for coding agents](./ai-agents) explains the rest of that directory.

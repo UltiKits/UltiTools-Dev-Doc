@@ -84,11 +84,34 @@ future 可能在框架线程上完成。自 v7.0.0 起，调用 Bukkit API 之�
 
 模块在启用时注册一个 `LinkEventHandler`，卸载时移除。处理器的 `onCompleted` 收到一个 `LinkCompletion`，回答模块对游戏账号做了什么。
 
+用插件自己的数据库实现 `AccountStore`。下方的接口属于示例，不是 UltiTools API。完成事件 ID 没有已保存的结果时，`findResult` 返回 `null`。查询结果、创建账号和写入结果必须在同一事务中执行，整体提交或回滚。为结果表中的 `completionId` 列设置唯一约束。
+
+处理器超时（30 秒）后，重投可能与仍在执行的上一次调用重叠。如果两次调用都没有查到已保存的结果，后一个事务会因同一 ID 的唯一约束而提交失败，并回滚账号变更。框架不会为失败的调用发送结果；下次重投如果调用处理器，处理器会读取已保存的结果。跨重启保留结果至少 24 小时，之后可以删除。
+
+如果账号由其他插件或认证系统管理，无法参与同一事务，则创建账号的操作本身必须按 `completionId` 实现幂等，避免重试时再次创建账号。
+
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
 public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
-    private final Map<UUID, String> accounts = new ConcurrentHashMap<>();
+    private final AccountStore accounts;
+
+    public interface AccountStore {
+        CloudPlayerLinks.GameAccountResult inTransaction(
+                Function<AccountTransaction, CloudPlayerLinks.GameAccountResult> work);
+    }
+
+    public interface AccountTransaction {
+        CloudPlayerLinks.GameAccountResult findResult(String completionId);
+
+        boolean insertAccountIfAbsent(UUID playerUuid, String playerName);
+
+        void saveResult(String completionId, CloudPlayerLinks.GameAccountResult result);
+    }
+
+    public PanelLinkHandler(AccountStore accounts) {
+        this.accounts = accounts;
+    }
 
     /** Call from registerSelf() with UltiTools.getInstance().getCloudPlayerLinks(). */
     public void install(UltiToolsPlugin module, CloudPlayerLinks links) {
@@ -107,10 +130,19 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
             return CompletableFuture.completedFuture(CloudPlayerLinks.GameAccountResult.NOT_REQUESTED);
         }
         // Runs on a framework worker thread: blocking work, such as a database write, is allowed here.
-        String previous = accounts.putIfAbsent(completion.playerUuid(), completion.playerName());
-        return CompletableFuture.completedFuture(previous == null
-                ? CloudPlayerLinks.GameAccountResult.CREATED
-                : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS);
+        var result = accounts.inTransaction(transaction -> {
+            String completionId = completion.completionId();
+            var saved = transaction.findResult(completionId);
+            if (saved != null) {
+                return saved;
+            }
+            var outcome = transaction.insertAccountIfAbsent(completion.playerUuid(), completion.playerName())
+                    ? CloudPlayerLinks.GameAccountResult.CREATED
+                    : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS;
+            transaction.saveResult(completionId, outcome);
+            return outcome;
+        });
+        return CompletableFuture.completedFuture(result);
     }
 
     @Override
@@ -168,6 +200,9 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
 使用 `LinkCompletion#completionId()` 作为副作用去重的键。去重状态需要跨重启保留至少 24 小时，例如将该 ID 与账号变更一同保存。这条规则同时适用于模块和通过 `UltiToolsAPI.connect` 接入的外部插件的处理器。
 
+- 如果处理器在 30 秒内没有回复，即使它已经变更账号，网关也可能重新投递。
+- ID 被淘汰或过期时，回执也会被丢弃。共享缓存默认最多保留 1,000 个 ID，有效期为 24 小时，网关可以调整这两个上限。回执丢弃后，重新投递可能再次调用处理器。
+- 框架记录结果时如果没有采用服务器凭据，就没有可用的回执记录。之后重新投递时，框架无法重放该结果的回执。
 - 超过 4 KiB 的结果不会被保存，再次投递时可能再次调用处理器。框架自己的结果文字远小于这个上限。
 - 框架无法确定自己的状态目录时，结果不会被保存，再次投递也不会被识别。
 

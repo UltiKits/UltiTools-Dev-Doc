@@ -360,10 +360,12 @@ An install or update is kept only if the module loads from the target JAR at the
 
 If start-up is interrupted, the framework uses the retained transaction record to finish or roll back the change at the next start. An unconfirmed install or update does not count as successful. Entries marked as failed remain visible in `/upm pending` but cannot be revoked; the next change request for that module reports the earlier failure. Entries that require operator action cannot be revoked either; check the files named in the start-up log.
 
+As of v7.7.0, the framework flushes the temporary transaction record to disk before atomically replacing the saved record. Older versions in the 7.x series replace the file without flushing it first.
+
 ### Known limitations
 
 - As of v7.0.0, both install and update rely on atomic moves: the modules and transaction directories must be on the same file system.
-- As of v7.0.0, the pending changes' transaction records are not flushed with `fsync`; a power loss or system crash can lose the most recently queued request, so check `/upm pending` after restarting.
+- The transaction directory is not flushed after replacement. A power loss or system crash can still lose the latest rename; use `/upm pending` to check the queue after restarting.
 
 ### Updates and uninstalls in 6.x
 
