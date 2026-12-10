@@ -153,7 +153,7 @@ As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the tre
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
-Commands registered through UltiTools use the `ultitools:` namespace, for example `/ultitools:<label>`, not the external plugin's name. A `commands:` entry in `plugin.yml` for the same label only adds a separate native Bukkit command. The bare label still goes to the annotation-based command; only `/<plugin>:<label>` invokes the native command.
+Commands registered through UltiTools use the `ultitools:` namespace, for example `/ultitools:<label>`, not the external plugin's name. You do not need to declare `commands:` in `plugin.yml`. Declaring the same label there only adds a separate native Bukkit command that responds to `/<plugin>:<label>` alone. The bare label still runs the annotation-based command.
 
 An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 

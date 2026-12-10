@@ -153,7 +153,7 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
-经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不要在 `plugin.yml` 的 `commands:` 中再声明同一个标签，这只会额外注册一个 Bukkit 原生命令。不带命名空间的标签仍执行注解命令，只有 `/<插件名>:<label>` 才调用原生命令。
+经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。如果在其中声明同一个标签，Paper 只会额外注册一个仅接受 `/<插件名>:<label>` 的 Bukkit 原生命令。不带命名空间的标签仍执行注解命令。
 
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
