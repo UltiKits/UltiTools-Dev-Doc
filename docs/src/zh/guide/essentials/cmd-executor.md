@@ -156,7 +156,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，自 v7.1.0 起首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
 
-自 v7.7.0 起，启动检查和默认执行校验也识别通过运行时保留的自定义注解声明的类级 `@CmdExecutor` 和 `@CmdTarget`。该规则同时适用于模块和已接入的外部插件的命令。
+自 v7.7.0 起，启动检查和默认执行校验也识别从父类继承的类级 `@CmdExecutor` 和 `@CmdTarget`，以及通过运行时保留的自定义注解声明的这两种注解。该规则同时适用于模块和已接入的外部插件的命令。映射方法上的 `@CmdTarget` 必须直接声明，方法上的自定义注解不会设置发送者类型。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 

@@ -156,7 +156,7 @@ Brigadier supplies literal suggestions. For an argument node, the framework merg
 
 Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation. As of v7.1.0, its first line is `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`.
 
-As of v7.7.0, the startup check and the default execution validators also honor class-level `@CmdExecutor` and `@CmdTarget` declared on a runtime-retained custom annotation. This applies to commands in both modules and connected external plugins.
+As of v7.7.0, the startup check and default execution validators also honor class-level `@CmdExecutor` and `@CmdTarget` declarations inherited from a superclass or supplied by a runtime-retained custom annotation. This applies to commands in both modules and connected external plugins. On a mapping method, declare `@CmdTarget` directly; a custom annotation on the method does not set its sender target.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
