@@ -18,6 +18,8 @@ Selections query Bukkit objects and let you filter, limit, or capture the result
 
 A zero radius matches the exact position for players and entities, or just the containing chunk for chunks. Live selections query again on every terminal operation. On a live selection, `filter` and `limit` are applied in call order when the selection is evaluated. For instance, filter before limiting if you want to take the first five matches.
 
+As of v7.7.0, `Entities.near` also includes point-sized entities at the exact radius boundary. It still tests the entity's position against the requested radius and uses the same result ordering.
+
 ## Thread Ownership and Snapshots
 
 Operations that query live selections or access the objects resolved by a handle must be called on the thread that owns the queried worlds and entities; on Paper this is the server thread. UltiTools does not currently declare Folia support. If Folia support is declared later, only the implementation will be relaxed; this ownership contract stays.

@@ -207,6 +207,8 @@ A chest screen also ends at once with `INTERRUPTED` when its first open, or its 
 
 As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread.
 
+As of v7.7.0, the dialog backend also checks the viewer immediately before preparing the inventory for display. An offline viewer closes the dialog session with `DISCONNECTED`; a dead viewer closes it with `INTERRUPTED`. Neither case prepares the inventory or presents the dialog.
+
 When another inventory opens and interrupts a dialog, the new inventory stays open.
 
 ### Interrupted dialogs {#interrupted-dialogs}

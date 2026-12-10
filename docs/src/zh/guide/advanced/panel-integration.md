@@ -53,6 +53,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 �
 
 同一连接上若有其他请求占用处理队列，撤销请求可能在超时后才执行。重试前先刷新待生效清单。你也可以在服务器上用 `/upm pending` 查看清单，用 `/upm revoke <module>` 撤销符合条件的一项。`/ul reload` 不会应用清单中的变更；见[在服务器上应用与恢复](/zh/guide/advanced/upgrading-to-7#apply-and-recover)。
 
+自 v7.7.0 起，新记录的失败原因按服务器配置的语言显示，提到 JAR 时只显示文件名。`failure` 字段仍为字符串或 `null`。已有的原因文本仍可读取，启动日志会保留手动恢复所需的详细信息。
+
 ## 远程文件与配置 {#远程文件-api-边界}
 
 `ultipanel.files.editable-roots` 默认包含相对于服务器根目录的 `plugins` 和 `logs`。文件能力仍然适用，扩大根目录范围不会开放框架的私有状态目录或远程操作日志。已保存的云端凭据在 `<server root>/.ultikits/credentials.json`，位于所有默认可编辑根目录之外，远程文件 API 还会按文件名拒绝它。目录列表最多返回 2,000 项，超出时标记为已截断。远程文件 API 不会删除目录。请求被路径策略拒绝时返回 `path_not_allowed`，`message` 给出原因。目录列表成功返回时，会省略路径策略拒绝的子项。
