@@ -51,35 +51,37 @@ function run(name, inputVersion, args = [inputVersion, path.join(root, `out-${na
   return runNode(name, [script, ...args]);
 }
 
-function runInjected(name, repo, strict) {
+function runInjected(name, repo, strict, { cwd, env, cache } = {}) {
   const entry = `
     import { importFrameworkBundle } from ${JSON.stringify(pathToFileURL(script).href)};
-    const state = importFrameworkBundle(process.argv[1], process.argv[2], { injectedSnapshot: true });
+    const state = importFrameworkBundle(process.argv[1], process.argv[2], { injectedSnapshot: true, cache: ${JSON.stringify(cache === true)} });
     console.log('bundle-state=' + state);
   `;
-  return runNode(repo, ['--input-type=module', '-e', entry, version, path.join(root, `out-${name}`)], strict);
+  return runNode(repo, ['--input-type=module', '-e', entry, version, path.join(root, `out-${name}`)], strict, { cwd, env });
 }
 
-function runNode(repo, args, strict) {
+function runNode(repo, args, strict, { cwd, env: extraEnv } = {}) {
   const base = pathToFileURL(path.join(repos, repo)).href;
-  const env = { ...process.env, FRAMEWORK_BUNDLE_RELEASE_REPO: base, FRAMEWORK_BUNDLE_SNAPSHOT_REPO: base };
+  const env = { ...process.env, FRAMEWORK_BUNDLE_RELEASE_REPO: base, FRAMEWORK_BUNDLE_SNAPSHOT_REPO: base, ...extraEnv };
   delete env.FRAMEWORK_BUNDLE_STRICT;
   if (strict !== undefined) env.FRAMEWORK_BUNDLE_STRICT = strict;
-  const result = spawnSync(process.execPath, args, { encoding: 'utf8', env });
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', env, cwd });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-function serve(name, artifact, v = '7.0.0') {
+function serve(name, artifact, v = '7.0.0', build = timestamped) {
   const snapshot = v === version;
   const artifactDir = path.join(repos, name, 'com/ultikits/UltiTools-API', v);
   mkdirSync(artifactDir, { recursive: true });
   if (snapshot) {
     writeFileSync(path.join(artifactDir, 'maven-metadata.xml'), `<metadata><versioning><snapshotVersions>
       <snapshotVersion><extension>jar</extension><classifier>sources</classifier><value>wrong</value></snapshotVersion>
-      <snapshotVersion><extension>jar</extension><value>${timestamped}</value></snapshotVersion>
+      <snapshotVersion><extension>jar</extension><value>${build}</value></snapshotVersion>
     </snapshotVersions></versioning></metadata>`);
   }
-  writeFileSync(path.join(artifactDir, `UltiTools-API-${snapshot ? timestamped : v}.jar`), artifact);
+  const file = path.join(artifactDir, `UltiTools-API-${snapshot ? build : v}.jar`);
+  writeFileSync(file, artifact);
+  return file;
 }
 
 function generated(name, file) {
@@ -91,6 +93,118 @@ function rejected(runResult, name, message) {
   assert.match(runResult.stderr, /^import-framework-bundle: /m);
   assert.match(runResult.stderr, message);
   assert.ok(!existsSync(path.join(root, `out-${name}`)));
+}
+
+test('reuses the release JAR for repeated --current runs without downloading again', () => {
+  const cwd = path.join(root, 'release-workspace');
+  mkdirSync(path.join(cwd, '.vitepress'), { recursive: true });
+  writeFileSync(path.join(cwd, '.vitepress/config.mts'), "current: 'v7.6.0'\n");
+  const file = serve('cached-release', jar('cached-release', bundle({ frameworkVersion: '7.6.0' })), '7.6.0');
+  const first = runNode('cached-release', [script, '--current'], undefined, { cwd });
+  assert.equal(first.code, 0, first.stderr);
+  rmSync(file);
+  const second = runNode('cached-release', [script, '--current'], undefined, { cwd });
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(readFileSync(path.join(cwd, 'docs/src/.framework-bundle/errors.en.inc'), 'utf8'), /Fixture error/);
+});
+
+test('reuses a SNAPSHOT only while metadata identifies the same timestamped JAR', () => {
+  const cwd = path.join(root, 'snapshot-workspace');
+  mkdirSync(cwd);
+  const file = serve('cached-snapshot', jar('cached-snapshot', bundle()), version);
+  const options = { cwd, cache: true };
+  const first = runInjected('cached-snapshot-first', 'cached-snapshot', '1', options);
+  assert.equal(first.code, 0, first.stderr);
+  rmSync(file);
+  const second = runInjected('cached-snapshot-second', 'cached-snapshot', '1', options);
+  assert.equal(second.code, 0, second.stderr);
+  const entries = bundle();
+  entries[`${prefix}${errorPath}`] = errorPage.replace('Fixture error', 'New build');
+  serve('cached-snapshot', jar('cached-snapshot-new', entries), version, '7.1.0-20261129.120501-15');
+  const third = runInjected('cached-snapshot-third', 'cached-snapshot', '1', options);
+  assert.equal(third.code, 0, third.stderr);
+  assert.match(generated('cached-snapshot-third', 'errors.en'), /New build/);
+});
+
+test('rewrites only real headings and leaves fenced and indented code untouched', () => {
+  const name = 'code-headings';
+  const entries = bundle();
+  entries[`${prefix}${errorPath}`] = errorPage.replace('Fixture error', 'Fixture `List<T>` error')
+    + '\n```markdown\n## Literal heading\n```\n\n    ## Indented literal\n';
+  serve(name, jar(name, entries), version);
+  const result = run(name, version);
+  assert.equal(result.code, 0, result.stderr);
+  const errors = generated(name, 'errors.en');
+  assert.match(errors, /^## ULTI-9999: Fixture `List<T>` error \{#ulti-9999\}$/m);
+  assert.match(errors, /^### What it means$/m);
+  assert.match(errors, /```markdown\n## Literal heading\n```\n\n    ## Indented literal/);
+});
+
+test('accepts rows without the unused bundle-relative migrationAnchor', () => {
+  const name = 'migration-without-anchor';
+  const entries = bundle();
+  const { migrationAnchor, ...plainRow } = migration;
+  entries[`${prefix}${migrationPath}`] = JSON.stringify({ formatVersion: 1, migrations: [plainRow] });
+  serve(name, jar(name, entries), version);
+  const result = run(name, version);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(generated(name, 'migration.en'), /example\.Old/);
+});
+
+for (const [kind, markup] of [['container', '::: warning\nDirective\n:::'], ['template', '{{ unsafe }}']]) {
+  test(`rejects ${kind} markup in bundle prose`, () => {
+    const name = `unexpected-${kind}`;
+    const entries = bundle();
+    entries[`${prefix}${errorPath}`] = `${errorPage}\n${markup}\n`;
+    serve(name, jar(name, entries), version);
+    rejected(run(name, version), name, /unexpected VitePress directive or template markup/);
+  });
+}
+
+for (const command of ['curl', 'unzip']) {
+  test(`missing ${command} is fatal even for a lenient SNAPSHOT build`, () => {
+    const bin = path.join(root, `bin-without-${command}`);
+    mkdirSync(bin);
+    const otherCommand = command === 'curl' ? 'unzip' : 'curl';
+    const real = execFileSync('which', [otherCommand], { encoding: 'utf8' }).trim();
+    writeFileSync(path.join(bin, otherCommand), `#!/bin/sh\nexec ${JSON.stringify(real)} "$@"\n`, { mode: 0o755 });
+    const name = `missing-${command}`;
+    serve(name, jar(name, bundle()), version);
+    const result = runInjected(name, name, '0', { env: { PATH: bin } });
+    assert.equal(result.code, 1, result.stderr);
+    assert.match(result.stderr, new RegExp(`missing required tool: ${command}`));
+    assert.doesNotMatch(result.stderr, /::warning::/);
+    assert.ok(!existsSync(path.join(root, `out-${name}`)));
+  });
+}
+
+test('curl retry and per-attempt budgets stay within the process timeout', () => {
+  const bin = path.join(root, 'bin-curl-budget');
+  const log = path.join(root, 'curl-budget.log');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'curl'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$CURL_LOG"\nexit 22\n', { mode: 0o755 });
+  const result = runInjected('curl-budget', 'curl-budget', '1', { env: { PATH: bin, CURL_LOG: log } });
+  assert.equal(result.code, 1);
+  const args = readFileSync(log, 'utf8').split('\n');
+  const option = (name) => Number(args[args.indexOf(name) + 1]);
+  assert.equal(option('--retry'), 2);
+  assert.ok(option('--retry-max-time') + option('--max-time') < 90, args.join(' '));
+});
+
+for (const [name, entries, message] of [
+  ['no-bundle', { 'README.md': 'no docs' }, /JAR has no .* bundle/],
+  ['unknown-format', bundle({ formatVersion: 2 }), /unsupported formatVersion 2/],
+  ['malformed-content', { ...bundle(), [`${prefix}${errorPath}`]: '# Incorrect title' }, /expected the error-code title/],
+]) {
+  test(`strict SNAPSHOT rejects ${name} without writing fallback output`, () => {
+    const fixture = `strict-${name}`;
+    serve(fixture, jar(fixture, entries), version);
+    const result = runInjected(fixture, fixture, '1');
+    assert.equal(result.code, 1, result.stderr);
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stderr, /::warning::/);
+    assert.ok(!existsSync(path.join(root, `out-${fixture}`)));
+  });
 }
 
 test('imports only indexed error pages and migration data from the timestamped main SNAPSHOT JAR', () => {

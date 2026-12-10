@@ -57,7 +57,7 @@ HTML、`/sw.js`、`/manifest.webmanifest`、`/sitemap.xml`、`/robots.txt` 都�
 
 `@vite-pwa/vitepress` 2 不再支持构建期 `selfDestroying: true`。上游的[迁移说明](https://github.com/vite-pwa/unplugin-pwa/blob/main/packages/vite/BREAKING-CHANGES.md#13-self-destroying-strategy-removed)要求显式维护旧文件名下的救援脚本，并[长期保留这个入口](https://github.com/vite-pwa/unplugin-pwa/blob/main/packages/vite/BREAKING-CHANGES.md#1-do-i-need-to-change-my-service-worker-setup-read-this-first)。本站采用 `docs/public/sw.js`，通过新版的 `buildSW` 构建为 classic worker；`buildSW.injectionPoint: false` 明确停用预缓存注入。不再设置已移除的 `selfDestroying` 开关。
 
-注册由 `.vitepress/theme/register-rescue-worker.mjs` 的原生 `navigator.serviceWorker.register()` 完成，固定 `/sw.js`、scope `/`、type `classic`，并设置 `updateViaCache: 'none'`。`ReloadPrompt.vue` 只在浏览器挂载时调用它，不显示更新或离线就绪提示。PWA 插件不再重复注入注册代码，仍负责产出 worker 和 manifest。
+注册由 `.vitepress/theme/register-rescue-worker.mjs` 的原生 `navigator.serviceWorker.register()` 完成，固定 `/sw.js`、scope `/`、type `classic`，并设置 `updateViaCache: 'none'`。`RegisterRescueWorker.vue` 只在浏览器挂载时调用它，不显示更新或离线就绪提示。PWA 插件不再重复注入注册代码，仍负责产出 worker 和 manifest。
 
 脚本的生命周期如下，依据是源码和自动化测试，不是已完成的浏览器观测：
 
