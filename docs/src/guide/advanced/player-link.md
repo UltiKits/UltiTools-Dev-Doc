@@ -166,15 +166,18 @@ plugin works and refused this player, the second means there is no login plugin 
 - A handler that does not answer within 30 seconds, returns `null`, throws, or completes its future
   exceptionally produces no result. The gateway can redeliver the same completion when the server
   reconnects within the delivery window.
-- Without a handler, a completion that asks for an account is answered `AUTH_PLUGIN_UNAVAILABLE`, and any
-  other completion `NOT_REQUESTED`.
+- After server startup, without a handler, a completion that asks for an account is answered
+  `AUTH_PLUGIN_UNAVAILABLE`, and any other completion `NOT_REQUESTED`.
 - The handler stays registered across reconnects until the module removes it or unloads.
 
 As of v7.4.0, delivery begins when the worker thread selects the registered handler, for both completions
 and expiries. This applies to modules and external plugins. A handler registered after arrival can receive
 the event if it is registered before delivery. Removing a handler before delivery prevents the call.
-Removing it once delivery has begun does not prevent the call or cancel its work. If no handler is registered
-at delivery, a completion gets the result above; an expiry is dropped with a warning and no reply.
+Removing it once delivery has begun does not prevent the call or cancel its work.
+
+As of v7.7.0, if the worker finds no handler for a completion during server startup, the framework defers
+the completion until startup finishes. It then checks for a handler again. If none is registered, it replies
+with the result above. An expiry without a handler is still dropped with a warning and no reply, even during startup.
 
 ## Results across restarts
 
@@ -187,8 +190,9 @@ whole time.
 The framework tries to write the result to `<server root>/.ultikits/cloud-outbox.json` before replying.
 Redelivery replays a retained receipt without calling the handler. Replay after a restart requires the receipt
 to have reached disk. Without a retained receipt, only a handler registered at delivery can be called.
-If no handler is registered, the framework records and replies with a no-handler result. Once the gateway
-receives that result, it stops redelivering, and a handler registered later does not receive the completion.
+As of v7.7.0, the framework defers the no-handler result during startup. Once startup is finished, if no
+handler is registered at delivery, the framework records and sends that result. Once the gateway receives it,
+it stops redelivering, and a handler registered later does not receive the completion.
 
 As of v7.5.0, the framework uses the current open connection for a new completion result, including
 when no handler is registered. If the connection was replaced while the completion was queued, the
@@ -225,10 +229,10 @@ On restart, the handler registration order differs for modules and external plug
 - Modules: the framework loads modules before starting the cloud connection. Handlers registered
   during module enable are already available when the gateway redelivers.
 - External plugins: a plugin can register its handler only after `UltiToolsAPI.connect(this)` succeeds
-  in its `onEnable`. The framework connects asynchronously, and the gateway redelivers pending
-  completions immediately after `welcome`. After a restart, a completion left pending during downtime
-  can therefore get a no-handler result before the plugin registers its handler. If the gateway
-  receives that result, the plugin does not receive the completion.
+  in its `onEnable`. The framework connects asynchronously, so redelivery after `welcome` can arrive
+  before that registration. As of v7.7.0, the framework defers a completion with no handler until the
+  server finishes enabling plugins. Register during `onEnable` to receive such a deferred completion;
+  registering after startup can still be too late.
 
 ## See also
 

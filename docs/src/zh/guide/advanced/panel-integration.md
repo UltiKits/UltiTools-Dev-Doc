@@ -71,7 +71,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 �
 
 查找消息服务或渲染消息时若抛出 `RuntimeException`，部分框架诊断（包括服务器控制台、面板和 UltiCloud 诊断）只显示消息键（`namespace:path`），不含参数。例如，依赖启动失败或后台任务在停服后期写日志时可能出现这种情况。类加载失败等 `Error` 仍会传播。
 
-自 v7.7.0 起，框架启用期间会收集 `java.util.logging` 中带异常的 `SEVERE` 记录，即使没有启用 `logs` 能力或未连接面板。`ultipanel.logging.error-reporting.enabled` 仍控制是否收集。只有在连接接受 `errors` 能力后，面板才会收到错误报告。
+自 v7.7.0 起，框架在 UltiTools 的 `onLoad` 阶段就开始收集 `java.util.logging` 中带异常的 `SEVERE` 记录，即使没有启用 `logs` 能力或未连接面板。`ultipanel.logging.error-reporting.enabled` 仍控制是否收集。只有在连接接受 `errors` 能力后，面板才会收到队列中的错误报告。
 
 自 v7.4.0 起，收集器读满一批后，未读取的第一条报告仍留在队列中，供后续批次处理。
 
