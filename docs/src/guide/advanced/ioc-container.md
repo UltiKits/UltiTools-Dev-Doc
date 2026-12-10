@@ -68,7 +68,11 @@ Scanned definitions and definitions registered through `registerBean` are single
 
 `registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, each container serializes first-time singleton creation and its callbacks without holding the lock that protects its published bindings. This applies to module and external plugin registries alike. Other threads can look up already published beans during initialization. The new binding is not visible until initialization succeeds.
 
-Callbacks are not moved to the Paper main thread. Schedule any work that requires that thread yourself. If a creation callback waits for another thread, that thread must not need to create an unpublished singleton in the same container. The two threads can wait for each other even when they need different beans. Looking up an already published bean does not wait for creation. If closing the container wins the race with publication, registration fails rather than making the instance available after shutdown.
+While the container creates a singleton from its definition, a lookup of that singleton from another thread waits for creation to finish. In v7.5, it could return an early reference before initialization finished.
+
+Callbacks are not moved to the Paper main thread. Schedule any work that requires that thread yourself. Do not synchronously wait in a creation callback for another thread to create an unpublished singleton in the same container, including by calling `registerSingleton` with a new instance. The threads can wait for each other even when they need different beans. Looking up an already published bean does not wait for creation.
+
+As of v7.6.0, while a container is closing, a lookup that would create a singleton or an attempt to register a new instance throws `ContainerException`. This also applies to calls from `@PreDestroy`. If the container closes before publication, registration fails and the instance is not published after shutdown.
 
 ## Dependency acquisition
 
