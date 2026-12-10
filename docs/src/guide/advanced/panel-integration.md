@@ -53,6 +53,8 @@ As of v7.0.0, `/upm install`, `/upm update` and `/upm uninstall` queue changes f
 
 A revocation delayed behind another request on the same connection can still run after a timeout. Refresh the pending list before retrying. You can also inspect the list with `/upm pending` and revoke an eligible entry with `/upm revoke <module>` on the server. `/ul reload` does not apply the queue; see [Applying changes and recovery](/guide/advanced/upgrading-to-7#apply-and-recover).
 
+As of v7.7.0, new failure reasons use the server's configured language and include only the filename when they refer to a JAR. The `failure` field is still a string or `null`. Existing reason text remains readable, and the startup log retains the details needed for manual recovery.
+
 ## Remote files and configuration {#remote-file-api-boundary}
 
 `ultipanel.files.editable-roots` defaults to `plugins` and `logs`, relative to the server root. The file capabilities still apply, and widening the roots does not expose the framework's private state or remote action log. The saved cloud credential is in `<server root>/.ultikits/credentials.json`, outside every default editable root, and the remote file API also refuses that file by name. Directory listings are capped at 2,000 entries and marked as truncated when they exceed that limit. The remote file API does not delete directories. A request refused by path policy returns `path_not_allowed`; the `message` gives the reason. A successful directory listing omits children that the path policy refuses.

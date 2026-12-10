@@ -167,6 +167,8 @@ v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` �
 
 自 v7.0.0 起，`connect` 用该插件自己的类加载器发现本 JAR 中的 `@Table` 实体。如果实体属于你的插件，但放在类路径上的独立库中，可传入 `UltiToolsAPI.connect(this, LibraryEntity.class)`。显式传参只补充 JAR 扫描，不能认领其他插件的实体。用同一个插件实例调用 `UltiToolsAPI.getDataOperator(plugin, Entity.class)`。未登记到该插件的实体会被拒绝，错误码为 `ULTI-3010`（`ENTITY_NOT_OWNED`）。
 
+自 v7.7.0 起，在框架关闭后调用 `UltiToolsAPI.getDataOperator(...)` 或 `UltiToolsAPI.getEventBus()` 会抛出 `IllegalStateException`，消息为 `UltiTools is not running`。禁用你的插件时，应停止使用框架服务的回调。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsEntity.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsService.java

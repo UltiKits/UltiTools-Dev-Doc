@@ -167,6 +167,8 @@ An invalid mapping can cause the connection to fail. The registration diagnostic
 
 As of v7.0.0, `connect` discovers `@Table` entities in the plugin's own JAR using that plugin's class loader. For an entity your plugin owns in a separate library on its classpath, pass its class in `UltiToolsAPI.connect(this, LibraryEntity.class)`. This adds to JAR discovery; it does not let you claim another plugin's entities. Use `UltiToolsAPI.getDataOperator(plugin, Entity.class)` with the same plugin instance. A class not registered to that plugin is refused with `ULTI-3010` (`ENTITY_NOT_OWNED`).
 
+As of v7.7.0, both `UltiToolsAPI.getDataOperator(...)` and `UltiToolsAPI.getEventBus()` throw `IllegalStateException` with `UltiTools is not running` if called after the framework has shut down. Stop callbacks that use framework services when disabling your plugin.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsEntity.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsService.java
