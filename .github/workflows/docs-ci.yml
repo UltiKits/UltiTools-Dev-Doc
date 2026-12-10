@@ -485,8 +485,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           # 构建期会执行依赖里的任意 Node 代码，不持久化凭据可避免 token 落到 .git/config
           persist-credentials: false
+
+      - name: Verify the event merge commit and its PR head
+        if: github.event_name == 'pull_request' && github.base_ref == 'alpha'
+        env:
+          ALPHA_COMMIT: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/check-alpha-merge.sh
 
       - name: Set up Node from .node-version
         uses: actions/setup-node@v7
@@ -503,8 +511,7 @@ jobs:
         env:
           FRAMEWORK_BUNDLE_STRICT: ${{ (github.base_ref == 'alpha' || github.ref_name == 'alpha') && '1' || '' }}
           ALPHA_REPO: ${{ github.base_ref == 'alpha' && github.repository || '' }}
-          ALPHA_REF: ${{ github.base_ref == 'alpha' && format('refs/pull/{0}/merge', github.event.pull_request.number) || '' }}
-          ALPHA_EXPECTED_COMMIT: ${{ github.base_ref == 'alpha' && github.sha || '' }}
+          ALPHA_COMMIT: ${{ github.base_ref == 'alpha' && github.sha || '' }}
         run: npm run build:with-alpha
 
       - name: Check versioned Markdown bundles including SNAPSHOT
@@ -551,17 +558,16 @@ jobs:
     # Build the prospective alpha tree with master's scripts and lockfile.
     env:
       ALPHA_REPO: ${{ github.repository }}
-      ALPHA_REF: refs/pull/${{ github.event.pull_request.number }}/merge
-      ALPHA_EXPECTED_COMMIT: ${{ github.sha }}
+      ALPHA_COMMIT: ${{ github.sha }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     defaults:
       run:
         working-directory: master-toolchain
     steps:
-      - name: Checkout the provenance check from the PR
+      - name: Checkout the event merge commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           path: candidate
           persist-credentials: false
 
@@ -572,7 +578,7 @@ jobs:
           path: master-toolchain
           persist-credentials: false
 
-      - name: Verify the PR merge ref and its head commit
+      - name: Verify the event merge commit and its PR head
         run: bash ../candidate/scripts/check-alpha-merge.sh
 
       - name: Set up Node from .node-version
@@ -585,13 +591,17 @@ jobs:
       - name: Install dependencies with npm ci
         run: npm ci
 
-      - name: Build master with the alpha PR content injected
+      - name: Build master with the pinned alpha content (legacy ref lookup uses the local checkout)
         env:
           # Require the same bundle availability as build-with-alpha on alpha.
           # A difference between jobs then points to the toolchain, not fallback text.
           FRAMEWORK_BUNDLE_STRICT: '1'
         run: |
-          npm run build:with-alpha
+          ALPHA_REF=HEAD \
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="url.$GITHUB_WORKSPACE/candidate/.git.insteadOf" \
+            GIT_CONFIG_VALUE_0="https://github.com/$ALPHA_REPO.git" \
+            npm run build:with-alpha
           bash ../candidate/scripts/check-alpha-merge.sh --injected
 
   pages-build-command:

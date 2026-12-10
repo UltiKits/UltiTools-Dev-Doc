@@ -22,6 +22,12 @@ test('layout mounts the registration-only rescue worker component', async () => 
   assert.match(component, /await registerRescueWorker\(navigator\.serviceWorker\)/)
 })
 
+test('caching documentation names the registration-only rescue worker component', async () => {
+  const caching = await readFile(new URL('../CACHING.md', import.meta.url), 'utf8')
+  assert.match(caching, /`RegisterRescueWorker\.vue`/)
+  assert.doesNotMatch(caching, /ReloadPrompt\.vue/)
+})
+
 function harness(cacheNames = [], {
   deleteGate, rejectedNavigation = false, rejectedKeys = false, rejectedDelete,
   pageUrls = ['https://example.test/zh/guide/introduction?lang=zh#example'],

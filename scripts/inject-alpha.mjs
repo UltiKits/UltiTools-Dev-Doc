@@ -55,7 +55,7 @@ import { importFrameworkBundle } from './import-framework-bundle.mjs';
 // them, and the default values below are the real upstream.
 const ALPHA_REPO = process.env.ALPHA_REPO || 'UltiKits/UltiTools-Dev-Doc';
 const ALPHA_REF = process.env.ALPHA_REF || 'alpha';
-const ALPHA_EXPECTED_COMMIT = process.env.ALPHA_EXPECTED_COMMIT || '';
+const ALPHA_COMMIT = process.env.ALPHA_COMMIT || '';
 
 // The snapshot label (v<X.Y.Z>-SNAPSHOT) is not written in this repository.
 // It is read from the framework's own pom.xml on its main branch, pinned to
@@ -150,31 +150,37 @@ function resolveFrameworkSnapshot() {
 // git ls-remote returns empty output + exit code 0 for a ref that does not
 // exist — it must be judged on emptiness, not on exit code (RESEARCH
 // Pitfall 3, D-41).
-let lsRemoteOutput;
-try {
-  lsRemoteOutput = execFileSync(
-    'git',
-    ['ls-remote', `https://github.com/${ALPHA_REPO}.git`, ALPHA_REF],
-    { encoding: 'utf-8' }
-  );
-} catch (err) {
-  fail(`git ls-remote failed for ref "${ALPHA_REF}" of ${ALPHA_REPO}: ${err.message}`);
-}
-
-const commitSha = lsRemoteOutput.split('\t')[0].trim();
-if (!commitSha) {
-  if (/^refs\/pull\/\d+\/merge$/.test(ALPHA_REF)) {
-    fail(`merge ref "${ALPHA_REF}" is unavailable; resolve PR conflicts or rerun with a current merge ref`);
+function resolveAlphaCommit() {
+  if (ALPHA_COMMIT) {
+    if (!/^[0-9a-f]{40}$/.test(ALPHA_COMMIT)) fail('ALPHA_COMMIT must be a 40-hex-char SHA');
+    return ALPHA_COMMIT;
   }
-  fail(`ref "${ALPHA_REF}" not found in ${ALPHA_REPO} (git ls-remote returned no output)`);
-}
-if (!/^[0-9a-f]{40}$/.test(commitSha)) {
-  fail(`git ls-remote returned a value that is not a 40-hex-char sha: "${commitSha}"`);
-}
-if (ALPHA_EXPECTED_COMMIT && commitSha !== ALPHA_EXPECTED_COMMIT) {
-  fail(`ref "${ALPHA_REF}" resolved to ${commitSha} but expected ${ALPHA_EXPECTED_COMMIT}; rerun with a current merge ref`);
+
+  let lsRemoteOutput;
+  try {
+    lsRemoteOutput = execFileSync(
+      'git',
+      ['ls-remote', `https://github.com/${ALPHA_REPO}.git`, ALPHA_REF],
+      { encoding: 'utf-8' }
+    );
+  } catch (err) {
+    fail(`git ls-remote failed for ref "${ALPHA_REF}" of ${ALPHA_REPO}: ${err.message}`);
+  }
+
+  const sha = lsRemoteOutput.split('\t')[0].trim();
+  if (!sha) {
+    if (/^refs\/pull\/\d+\/merge$/.test(ALPHA_REF)) {
+      fail(`merge ref "${ALPHA_REF}" is unavailable; resolve any PR conflicts and trigger a new run`);
+    }
+    fail(`ref "${ALPHA_REF}" not found in ${ALPHA_REPO} (git ls-remote returned no output)`);
+  }
+  if (!/^[0-9a-f]{40}$/.test(sha)) {
+    fail(`git ls-remote returned a value that is not a 40-hex-char sha: "${sha}"`);
+  }
+  return sha;
 }
 
+const commitSha = resolveAlphaCommit();
 const framework = resolveFrameworkSnapshot();
 const SNAPSHOT_VERSION = framework.label;
 const ARCHIVE_DEST = path.join('docs', 'archive', SNAPSHOT_VERSION);
@@ -212,6 +218,9 @@ try {
     tarballUrl,
   ]);
 } catch (err) {
+  if (ALPHA_COMMIT && err.status === 22) {
+    fail(`event merge commit ${commitSha} is unavailable from codeload: ${err.message}`);
+  }
   fail(`curl download of ${tarballUrl} failed: ${err.message}`);
 }
 
@@ -670,7 +679,7 @@ for (const file of mdFiles) {
 mkdirSync('docs/public', { recursive: true });
 const snapshotStatus = {
   commit: commitSha,
-  ref: ALPHA_REF,
+  ref: ALPHA_COMMIT || ALPHA_REF,
   version: SNAPSHOT_VERSION,
   // The nightly workflow compares this with the framework main sha it
   // resolves, so a framework version bump redeploys even when docs alpha
