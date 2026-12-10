@@ -45,6 +45,14 @@ An upload key can publish a version of an existing module. To let the goal creat
 
 The goal rejects `-SNAPSHOT` module versions by default; use `-Dultitools.allowSnapshot=true` to opt in. This checks the module version being published, not the UltiTools-API dependency version. Set release notes with `-Dultitools.changelog="…"` (at most 5000 characters). The JAR limit is 50 MiB. A successful upload does not establish that the JAR loads on UltiTools 7.0.
 
+As of v7.7.0, the accompanying Maven plugin update gives module authors specific hints for three UltiCloud errors:
+
+| Error code | What to check |
+|---|---|
+| `version_format_invalid` | Check that the module version meets UltiCloud's version format requirements. |
+| `payload_too_large` | Check the size of the submitted data or JAR. |
+| `origin_rejected` | Ask the administrator to check the allowed request origins. |
+
 ### Version withdrawal and module deletion
 
 `ultitools:withdraw` withdraws one published version. `ultitools:delete-module` deletes the module. Neither has a default phase. Both require a manage key and an exact confirmation. Keep the target version and confirmation out of shared Maven configuration; pass them explicitly on the command line after checking the target.
@@ -78,5 +86,11 @@ When listed in `<execution><goals>` in the POM, `docs` defaults to `generate-res
 Pass properties as `-Dproperty=value`. Both goals have a POM parameter named `skip`; to skip just one, configure it inside that goal's `<execution>` or use its distinct command-line property. `docs` writes to `${project.build.directory}/ultitools-docs/`. Offline Maven uses only a matching cached guide. A failed download does not fail the build. Maven waits 24 hours before retrying; by default, a cached `-SNAPSHOT` guide also refreshes at most once every 24 hours. Pass `-U` to retry a failed download or refresh a snapshot guide immediately.
 
 `check-migration` reads the migration table directly from the framework JAR and does not depend on a guide download. It scans class and annotation references in main and test Java sources. Removed entries fail the build; deprecated entries warn.
+
+As of v7.7.0, the accompanying Maven plugin update accepts only `text/*` guide responses and applies a total download deadline of 10 seconds. It does not follow redirects. When refreshing a guide, `docs` cleans up `guide-*.tmp` files in that version's cache directory that were last modified more than an hour ago. If a guide is missing in offline mode, it warns once per Maven session.
+
+The `docs` goal skips a bundle if a path collides with `VERSION`, `guide/` or `testkit/`, uses a Windows reserved name, or duplicates a path after ignoring case. A mismatch between the bundle's declared framework version and the resolved dependency's base version only warns. These documentation and migration goals are optional for both module authors and external plugin developers.
+
+With the same update, `check-migration` can run in parallel Maven builds (`mvn -T 2`). A class or annotation row whose simple name does not match its qualified name makes the table invalid. The goal logs a warning and skips the scan without failing the build.
 
 UltiTools-API 7.0.0 and earlier have no embedded documentation bundle or migration table. With these versions, `docs` can still provide `VERSION` and the online guide, but `check-migration` skips the scan. The build can succeed with `Checked 0 Java file(s) against 0 class/annotation migration row(s)`. Both counts must be nonzero for any source to have been checked against a rule. See [project guidance for coding agents](./ai-agents) for the generated files and where to start reading.

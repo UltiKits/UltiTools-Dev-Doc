@@ -45,6 +45,14 @@ Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上
 
 目标默认拒绝发布 `-SNAPSHOT` 模块版本，可用 `-Dultitools.allowSnapshot=true` 放行。判断的是待发布的模块版本，不是所依赖的 UltiTools-API 版本。用 `-Dultitools.changelog="…"` 传更新说明（最多 5000 个字符）。JAR 上限为 50 MiB。上传成功不代表 JAR 能在 UltiTools 7.0 加载。
 
+自 v7.7.0 起，配套的 Maven 插件更新为模块作者提供了针对三种 UltiCloud 错误的提示：
+
+| 错误码 | 检查事项 |
+|---|---|
+| `version_format_invalid` | 检查模块版本号是否符合 UltiCloud 的格式要求。 |
+| `payload_too_large` | 检查提交的数据或 JAR 文件大小。 |
+| `origin_rejected` | 请管理员检查允许的请求来源。 |
+
 ### 版本撤回与模块删除
 
 `ultitools:withdraw` 撤回一个已发布版本；`ultitools:delete-module` 删除模块。两者都没有默认生命周期阶段，都需要管理密钥和完全匹配的确认字符串。不要在共享 Maven 配置中填写目标版本和确认字符串；核对目标后在命令行显式传入。
@@ -78,5 +86,11 @@ mvn com.ultikits:ultitools-maven-plugin:2.1.0:check-migration
 命令行属性用 `-D属性=值` 传入。两个目标都有名为 `skip` 的 POM 参数；只想跳过一个时，在对应的 `<execution>` 内配置，或使用表中各自的命令行属性。`docs` 写入 `${project.build.directory}/ultitools-docs/`，Maven 离线时只用匹配版本的缓存。全文下载失败不会使构建失败，后续构建在 24 小时内不会重试。已缓存的 `-SNAPSHOT` 全文默认也最多每 24 小时更新一次。使用 `-U` 可立即重试失败的下载或更新快照全文。
 
 `check-migration` 直接从框架 JAR 读取迁移表，不依赖全文下载。它扫描主源码和测试源码中的 Java 类与注解引用；命中已移除项会使构建失败，已弃用项只警告。
+
+自 v7.7.0 起，配套的 Maven 插件更新只接受 `text/*` 类型的全文响应，整个下载最多用时 10 秒，不跟随重定向。刷新全文时，`docs` 清理该版本缓存目录中超过一小时未修改的 `guide-*.tmp` 文件。离线时如果缺少缓存，每个 Maven 会话只警告一次。
+
+如果文档包路径与 `VERSION`、`guide/` 或 `testkit/` 冲突、使用 Windows 保留名，或忽略大小写后与其他路径重复，`docs` 会跳过该文档包。文档包声明的框架版本与解析出的依赖基础版本不一致时，只记录警告。对模块作者和外部插件开发者，文档和迁移检查目标均为可选。
+
+同一次更新也让 `check-migration` 可以在 Maven 并行构建（`mvn -T 2`）中运行。类或注解记录的简单名称与限定名的最后一段不一致时，迁移表无效。插件会记录警告并跳过扫描，构建不会因此失败。
 
 UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。使用这些版本时，`docs` 仍可提供 `VERSION` 和线上全文，但 `check-migration` 会跳过扫描。即使日志显示 `Checked 0 Java file(s) against 0 class/annotation migration row(s)`，构建也可能成功。只有文件数和规则数都不为零，才表示确实用迁移规则检查过源码。输出文件及阅读顺序见[编程助手的项目指南](./ai-agents)。
