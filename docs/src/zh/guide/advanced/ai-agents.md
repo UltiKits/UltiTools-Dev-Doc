@@ -15,6 +15,8 @@ CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已�
 
 手写 Maven 工程依赖 `com.ultikits:UltiTools-API` 7.1.0 或更高版本时，同样可以调用[文档与迁移目标](./maven-plugin#docs-and-migration)。外部插件仍保留自己的 `JavaPlugin`，在描述文件中声明依赖，并在启用时调用 `UltiToolsAPI.connect(this)`；不需要把它改成模块，也不使用模块的复制或上传目标。不用 Maven 插件时，也可以在这些版本的框架 JAR 的 `META-INF/ultitools-docs/` 中直接读取文档包。UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。
 
+自 v7.7.0 起，框架主 JAR 和源码 JAR 包含相同的文档包，其中包括 `index.json`。可用任一 JAR 中的 `migration/migrations.schema.json` 离线校验随包提供的 `migration/migrations.json`。
+
 ## 项目根目录的 AGENTS.md
 
 [7.1 模板](./ultikits-cli#scaffold-tests)（模块和外部插件各一种，CLI 3.0.0 不含）生成的 `AGENTS.md` 列出生成文档、使用 JDK 25 构建和运行进程内测试的命令，也说明如何在本人同意 Mojang EULA 后选用真服务器测试。测试包不验证客户端可见效果；是否使用以及测试什么由作者决定。
