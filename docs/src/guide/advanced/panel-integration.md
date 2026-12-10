@@ -73,6 +73,8 @@ Error reports are separate from live console lines. As of v7.4.0, when the colle
 
 As of v7.6.0, when the 200-report queue first rejects an error report, the collector logs the drop without waiting for a drain or an active panel connection. The count includes reports that could not be put back after selecting a batch. The collector logs at most one line per second; drops within that interval are counted in the next eligible rejection or drain.
 
+As of v7.7.0, the periodic deduplication reset also reports any pending drops when the same rate limit permits. The reset runs every five minutes by default, so a burst's pending count can be logged even when no further report arrives and no batch is drained.
+
 As of v7.5.0, an unresolved command cooldown still logs its failure, but produces only one error report with module attribution when the executor belongs to a loaded module.
 
 ## Sensitive commands {#sensitive-commands}
