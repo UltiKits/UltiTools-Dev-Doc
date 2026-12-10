@@ -87,7 +87,7 @@ Pass properties as `-Dproperty=value`. Both goals have a POM parameter named `sk
 
 `check-migration` reads the migration table directly from the framework JAR and does not depend on a guide download. It scans class and annotation references in main and test Java sources. Removed entries fail the build; deprecated entries warn.
 
-As of v7.7.0, the accompanying Maven plugin update accepts only `text/*` guide responses and applies a total download deadline of 10 seconds. It does not follow redirects. When refreshing a guide, `docs` cleans up `guide-*.tmp` files in that version's cache directory that were last modified more than an hour ago. If a guide is missing in offline mode, it warns once per Maven session.
+As of v7.7.0, the accompanying Maven plugin update accepts only `text/*` guide responses and does not follow redirects. A download stops after 15 seconds without receiving guide bytes or after 5 minutes total. The per-read timeout still applies and can stop a stalled download sooner. When refreshing a guide, `docs` cleans up `guide-*.tmp` files in that version's cache directory that were last modified more than an hour ago. If a guide is missing in offline mode, it warns once per Maven session.
 
 The `docs` goal skips a bundle if a path collides with `VERSION`, `guide/` or `testkit/`, uses a Windows reserved name, or duplicates a path after ignoring case. A mismatch between the bundle's declared framework version and the resolved dependency's base version only warns. These documentation and migration goals are optional for both module authors and external plugin developers.
 
