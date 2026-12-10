@@ -45,7 +45,7 @@ dependencies {
 
 ## 创建一个UltiTools的模块
 
-以下内容将会教你如何创建一个UltiTools的模块。如果你只是想在自己的插件中使用UltiTools-API，可以跳转到 [使用UltiTools-API](#使用ultitools-api)。
+以下内容将会教你如何创建一个UltiTools的模块。如果你只是想在自己的插件中使用UltiTools-API，可以跳转到 [使用UltiTools-API](#在你的插件中使用ultitools-api)。
 
 ### 创建模块元数据文件
 

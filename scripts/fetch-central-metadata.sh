@@ -13,7 +13,7 @@
 #   CENTRAL_METADATA_URL    the document to fetch
 #   CENTRAL_FETCH_ATTEMPTS  total attempts, default 4
 #   CENTRAL_FETCH_DELAY     seconds before the second attempt, default 3;
-#                           the wait grows by this much after every failure
+#                           exponential for consecutive 429s (up to 60s), linear otherwise
 set -u
 
 url=${CENTRAL_METADATA_URL:-https://repo1.maven.org/maven2/com/ultikits/UltiTools-API/maven-metadata.xml}
@@ -29,6 +29,8 @@ body=$(mktemp) || {
 trap 'rm -f "$body"' EXIT
 
 i=1
+rate_limited=0
+rate_delay=$delay
 while [ "$i" -le "$attempts" ]; do
   rc=0
   : > "$body"
@@ -39,11 +41,23 @@ while [ "$i" -le "$attempts" ]; do
     exit 0
   fi
   echo "fetch-central-metadata: attempt $i/$attempts failed (curl exit $rc, HTTP ${http:-none})" >&2
+  if [ "$http" = 429 ]; then
+    rate_limited=$((rate_limited + 1))
+    wait=$((rate_delay < 60 ? rate_delay : 60))
+    rate_delay=$((wait * 2))
+  else
+    wait=$((delay * i))
+    rate_delay=$delay
+  fi
   if [ "$i" -lt "$attempts" ]; then
-    sleep "$((delay * i))"
+    sleep "$wait"
   fi
   i=$((i + 1))
 done
 
-echo "fetch-central-metadata: no response from $url after $attempts attempts" >&2
+if [ "$attempts" -gt 0 ] && [ "$rate_limited" -eq "$attempts" ]; then
+  echo "fetch-central-metadata: Maven Central rate-limited every attempt ($attempts) for $url" >&2
+else
+  echo "fetch-central-metadata: no response from $url after $attempts attempts" >&2
+fi
 exit 1

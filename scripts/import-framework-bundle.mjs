@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -37,10 +38,13 @@ const pages = {
 };
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
+class MissingToolError extends Error {}
+
 function run(command, args, context, maxBuffer = 8 * 1024 * 1024) {
   try {
     return execFileSync(command, args, { timeout: 90_000, maxBuffer, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
+    if (error.code === 'ENOENT') throw new MissingToolError(`missing required tool: ${command}`);
     const detail = error.stderr?.toString().trim() || error.code || error.message;
     throw new Error(`${context}: ${detail}`);
   }
@@ -50,13 +54,13 @@ function download(address, dest, maxBytes) {
   // The file: override is for local fixture repositories. Public repository
   // requests and all remote redirects remain HTTPS-only.
   const protocols = address.startsWith('file:') ? '=file' : '=https';
-  const args = ['-fsSL', '--connect-timeout', '10', '--max-time', '75', '--retry', '2',
-    '--retry-max-time', '75', '--proto', protocols, '--proto-redir', '=https',
+  const args = ['-fsSL', '--connect-timeout', '10', '--max-time', '25', '--retry', '2',
+    '--retry-max-time', '60', '--proto', protocols, '--proto-redir', '=https',
     '--max-filesize', String(maxBytes), '--output', dest, address];
   run('curl', args, `curl download of ${address} failed`);
 }
 
-function downloadJar(version, numericVersion, snapshot, dir) {
+function downloadJar(version, numericVersion, snapshot, dir, cache) {
   const base = snapshot ? process.env.FRAMEWORK_BUNDLE_SNAPSHOT_REPO || snapshotRepo
     : process.env.FRAMEWORK_BUNDLE_RELEASE_REPO || releaseRepo;
   const artifactDir = `${base.replace(/\/$/, '')}/com/ultikits/UltiTools-API/${version}`;
@@ -74,9 +78,26 @@ function downloadJar(version, numericVersion, snapshot, dir) {
       throw new Error(`invalid main SNAPSHOT JAR version in ${artifactDir}/maven-metadata.xml`);
     }
   }
+  const address = `${artifactDir}/UltiTools-API-${jarVersion}.jar`;
+  const originKey = createHash('sha256').update(artifactDir).digest('hex');
+  const cacheFile = cache ? path.join('.vitepress/cache/framework-bundles', originKey, `${jarVersion}.jar`) : null;
+  if (cacheFile && existsSync(cacheFile)) return { jar: cacheFile, jarVersion };
   const jar = path.join(dir, 'framework.jar');
-  download(`${artifactDir}/UltiTools-API-${jarVersion}.jar`, jar, 100 * 1024 * 1024);
-  return { jar, jarVersion };
+  download(address, jar, 100 * 1024 * 1024);
+  return { jar, jarVersion, cacheFile };
+}
+
+function cacheJar(jar, cacheFile) {
+  const cacheDir = path.dirname(cacheFile);
+  mkdirSync(cacheDir, { recursive: true });
+  const staging = mkdtempSync(path.join(cacheDir, '.staging-'));
+  try {
+    const staged = path.join(staging, 'framework.jar');
+    copyFileSync(jar, staged);
+    renameSync(staged, cacheFile);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
 }
 
 function parseJson(text, name) {
@@ -97,20 +118,33 @@ function escapeAngles(text) {
   return text.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function escapeMarkdownAngles(markdown) {
+function markdownEvents(markdown) {
   // 用 CommonMark 的代码段位置保留原始 Markdown；不让原始 HTML 吞掉后续文本。
   const parser = parse({ extensions: [{ disable: { null: ['htmlFlow', 'htmlText'] } }] });
-  const events = postprocess(parser.document().write(preprocess()(markdown, undefined, true)));
+  return postprocess(parser.document().write(preprocess()(markdown, undefined, true)));
+}
+
+function escapeMarkdownAngles(markdown, events, file) {
   // 实体已负责转义尖括号，保留成对的反斜杠即可。
-  const escapeProse = (text) => escapeAngles(text.replace(/\\+(?=[<>])/g,
-    (slashes) => slashes.slice(0, slashes.length - slashes.length % 2)));
+  const escapeProse = (text) => {
+    if (/^[ \t]*(?:>[ \t]*)?:::/m.test(text)) {
+      throw new Error(`${file}: unexpected VitePress directive or template markup`);
+    }
+    return escapeAngles(text.replace(/\\+(?=[<>])/g,
+      (slashes) => slashes.slice(0, slashes.length - slashes.length % 2)));
+  };
   let result = '';
   let offset = 0;
   for (const [phase, token] of events) {
-    if (phase !== 'enter' || !['codeText', 'codeFenced', 'codeIndented'].includes(token.type)) continue;
-    result += escapeProse(markdown.slice(offset, token.start.offset));
-    result += markdown.slice(token.start.offset, token.end.offset);
-    offset = token.end.offset;
+    if (phase !== 'enter' || token.start.offset < offset) continue;
+    if (token.type === 'atxHeading' && token.start.offset > 0 && markdown.startsWith('## ', token.start.offset)) {
+      result += `${escapeProse(markdown.slice(offset, token.start.offset))}#`;
+      offset = token.start.offset;
+    } else if (['codeText', 'codeFenced', 'codeIndented'].includes(token.type)) {
+      result += escapeProse(markdown.slice(offset, token.start.offset));
+      result += markdown.slice(token.start.offset, token.end.offset);
+      offset = token.end.offset;
+    }
   }
   return result + escapeProse(markdown.slice(offset));
 }
@@ -122,7 +156,8 @@ function renderError(file, text) {
       !['## What it means', '## Typical causes', '## How to fix'].every((section) => rest.includes(section))) {
     throw new Error(`${file}: expected the error-code title and its three sections`);
   }
-  const markdown = escapeMarkdownAngles(`#${heading} {#${code.toLowerCase()}}\n${rest.map((line) => /^## /.test(line) ? `#${line}` : line).join('\n')}`);
+  const source = `#${heading} {#${code.toLowerCase()}}\n${rest.join('\n')}`;
+  const markdown = escapeMarkdownAngles(source, markdownEvents(source), file);
   // VitePress 会在 Markdown 渲染前展开 include，即使它出现在代码块里。
   if (/<!--|^[ \t]*<<<|\{\{/m.test(markdown)) {
     throw new Error(`${file}: unexpected VitePress directive or template markup`);
@@ -141,7 +176,7 @@ function migrationRows(text) {
   checkFormat(data, migrationPath);
   if (!Array.isArray(data.migrations)) throw new Error(`${migrationPath}: missing migrations array`);
   return data.migrations.map((row, index) => {
-    const fields = ['oldQualifiedName', 'oldSimpleName', 'kind', 'replacement', 'since', 'migrationAnchor', 'severity'];
+    const fields = ['oldQualifiedName', 'oldSimpleName', 'kind', 'replacement', 'since', 'severity'];
     if (!fields.every((key) => typeof row?.[key] === 'string' && row[key].trim()) ||
         !['class', 'annotation', 'method', 'config-key'].includes(row.kind) ||
         !['removed', 'deprecated'].includes(row.severity)) {
@@ -240,7 +275,7 @@ function strictFromEnv() {
   throw new Error(`FRAMEWORK_BUNDLE_STRICT must be 1/true or 0/false (or empty), got ${JSON.stringify(raw)}`);
 }
 
-export function importFrameworkBundle(version, tree, { freeze = false, injectedSnapshot = false } = {}) {
+export function importFrameworkBundle(version, tree, { freeze = false, injectedSnapshot = false, cache = false } = {}) {
   const match = versionPattern.exec(version);
   if (!match) throw new Error(`invalid framework version: ${version}`);
   const snapshot = Boolean(match[2]);
@@ -249,15 +284,15 @@ export function importFrameworkBundle(version, tree, { freeze = false, injectedS
   if (freeze && includes.length === 0) return; // older archive source has no generated includes
   const dir = mkdtempSync(path.join(tmpdir(), 'framework-bundle-'));
   try {
-    let bundle, jarVersion, fallback;
+    let artifact, bundle, fallback;
     try {
-      const artifact = downloadJar(version, match[1], snapshot, dir);
-      jarVersion = artifact.jarVersion;
+      artifact = downloadJar(version, match[1], snapshot, dir, cache);
       bundle = readBundle(artifact.jar, version, match[1], lenient);
     } catch (error) {
-      if (!lenient) throw error;
+      if (!lenient || error instanceof MissingToolError) throw error;
       fallback = error;
     }
+    if (!fallback && artifact.cacheFile) cacheJar(artifact.jar, artifact.cacheFile);
     // Validate and render all fragments before writing any output.
     const fragments = renderFragments(bundle, Boolean(fallback));
     if (freeze) {
@@ -280,7 +315,7 @@ export function importFrameworkBundle(version, tree, { freeze = false, injectedS
       ].join('\n'));
     } else {
       const result = bundle ? `${bundle.errors.length} error code(s), ${bundle.rows.length} migration row(s)` : 'no documentation bundle; wrote bilingual placeholders';
-      console.log(`import-framework-bundle: ${jarVersion}: ${result}`);
+      console.log(`import-framework-bundle: ${artifact.jarVersion}: ${result}`);
     }
     return bundle ? 'real' : 'placeholder';
   } finally {
@@ -298,7 +333,7 @@ function currentVersion() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const args = process.argv.slice(2);
-    if (args.length === 1 && args[0] === '--current') importFrameworkBundle(currentVersion(), 'docs/src');
+    if (args.length === 1 && args[0] === '--current') importFrameworkBundle(currentVersion(), 'docs/src', { cache: true });
     else if (args.length === 2 || (args.length === 3 && args[2] === '--freeze')) {
       importFrameworkBundle(args[0], args[1], { freeze: args[2] === '--freeze' });
     } else throw new Error('usage: import-framework-bundle.mjs --current | <version> <docs tree> [--freeze]');

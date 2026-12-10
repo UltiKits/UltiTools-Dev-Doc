@@ -66,11 +66,25 @@ jobs:
       - name: Test framework JAR documentation import
         run: node --test scripts/test-import-framework-bundle.mjs
 
+      - name: Test snapshot verification, merge provenance, and metadata retries
+        run: |
+          node --test scripts/test-verify-snapshot.mjs scripts/test-inject-alpha.mjs
+          bash scripts/test-alpha-merge.sh
+          bash scripts/test-fetch-central-metadata.sh
+
+      - name: Test rendered anchor checker
+        run: python3 scripts/test-rendered-anchors.py
+
       - name: Build site with dead-link checking
         run: npm run build
 
       - name: Check versioned Markdown bundles
         run: node scripts/check-llms-per-version.mjs
+
+      - name: Check rendered page anchors and error reference outlines
+        run: |
+          python3 scripts/check-rendered-anchors.py
+          node --test scripts/test-error-outline.mjs
 
       - name: Test the built rescue worker lifecycle
         run: RESCUE_WORKER_PATH=.vitepress/dist/sw.js node --test scripts/test-rescue-worker.mjs
@@ -488,10 +502,16 @@ jobs:
         # 让缺陷在 alpha 上暴露。master 的正式站构建不设这个变量，缺包时写占位并警告。
         env:
           FRAMEWORK_BUNDLE_STRICT: ${{ (github.base_ref == 'alpha' || github.ref_name == 'alpha') && '1' || '' }}
+          ALPHA_REPO: ${{ github.base_ref == 'alpha' && github.repository || '' }}
+          ALPHA_REF: ${{ github.base_ref == 'alpha' && format('refs/pull/{0}/merge', github.event.pull_request.number) || '' }}
+          ALPHA_EXPECTED_COMMIT: ${{ github.base_ref == 'alpha' && github.sha || '' }}
         run: npm run build:with-alpha
 
       - name: Check versioned Markdown bundles including SNAPSHOT
         run: node scripts/check-llms-per-version.mjs --with-alpha
+
+      - name: Check rendered page anchors including SNAPSHOT
+        run: python3 scripts/check-rendered-anchors.py
 
       - name: Assert SNAPSHOT artifact exists with zero residual snippet references
         run: |
@@ -528,30 +548,51 @@ jobs:
     name: Alpha builds on master's toolchain
     if: github.event_name == 'pull_request' && github.base_ref == 'alpha'
     runs-on: ubuntu-latest
-    # 正式站用 master 的脚本和锁文件注入 alpha 内容。这里用 PR 的 head 代替
-    # alpha 分支，检查候选页面是否依赖尚未合入 master 的构建工具。
+    # Build the prospective alpha tree with master's scripts and lockfile.
+    env:
+      ALPHA_REPO: ${{ github.repository }}
+      ALPHA_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+      ALPHA_EXPECTED_COMMIT: ${{ github.sha }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    defaults:
+      run:
+        working-directory: master-toolchain
     steps:
+      - name: Checkout the provenance check from the PR
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+
       - name: Checkout master
         uses: actions/checkout@v7
         with:
           ref: refs/heads/master
+          path: master-toolchain
           persist-credentials: false
+
+      - name: Verify the PR merge ref and its head commit
+        run: bash ../candidate/scripts/check-alpha-merge.sh
 
       - name: Set up Node from .node-version
         uses: actions/setup-node@v7
         with:
-          node-version-file: '.node-version'
+          node-version-file: 'master-toolchain/.node-version'
           cache: npm
+          cache-dependency-path: 'master-toolchain/package-lock.json'
 
       - name: Install dependencies with npm ci
         run: npm ci
 
       - name: Build master with the alpha PR content injected
         env:
-          ALPHA_REPO: ${{ github.repository }}
-          ALPHA_REF: refs/pull/${{ github.event.pull_request.number }}/head
+          # Require the same bundle availability as build-with-alpha on alpha.
+          # A difference between jobs then points to the toolchain, not fallback text.
           FRAMEWORK_BUNDLE_STRICT: '1'
-        run: npm run build:with-alpha
+        run: |
+          npm run build:with-alpha
+          bash ../candidate/scripts/check-alpha-merge.sh --injected
 
   pages-build-command:
     name: Pages build command exists on both branches

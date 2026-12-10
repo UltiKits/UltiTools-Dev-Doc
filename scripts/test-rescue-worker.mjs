@@ -13,6 +13,15 @@ const worker = process.env.RESCUE_WORKER_PATH
   : new URL('../docs/public/sw.js', import.meta.url)
 const source = await readFile(worker, 'utf8')
 
+test('layout mounts the registration-only rescue worker component', async () => {
+  const layout = await readFile(new URL('../.vitepress/theme/Layout.vue', import.meta.url), 'utf8')
+  const component = await readFile(new URL('../.vitepress/theme/components/RegisterRescueWorker.vue', import.meta.url), 'utf8')
+  assert.match(layout, /import RegisterRescueWorker from '\.\/components\/RegisterRescueWorker\.vue'/)
+  assert.match(layout, /<RegisterRescueWorker\s*\/>/)
+  assert.match(component, /onBeforeMount\(async \(\) =>/)
+  assert.match(component, /await registerRescueWorker\(navigator\.serviceWorker\)/)
+})
+
 function harness(cacheNames = [], {
   deleteGate, rejectedNavigation = false, rejectedKeys = false, rejectedDelete,
   pageUrls = ['https://example.test/zh/guide/introduction?lang=zh#example'],

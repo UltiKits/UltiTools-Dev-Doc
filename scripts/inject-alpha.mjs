@@ -55,6 +55,7 @@ import { importFrameworkBundle } from './import-framework-bundle.mjs';
 // them, and the default values below are the real upstream.
 const ALPHA_REPO = process.env.ALPHA_REPO || 'UltiKits/UltiTools-Dev-Doc';
 const ALPHA_REF = process.env.ALPHA_REF || 'alpha';
+const ALPHA_EXPECTED_COMMIT = process.env.ALPHA_EXPECTED_COMMIT || '';
 
 // The snapshot label (v<X.Y.Z>-SNAPSHOT) is not written in this repository.
 // It is read from the framework's own pom.xml on its main branch, pinned to
@@ -66,9 +67,6 @@ const ALPHA_REF = process.env.ALPHA_REF || 'alpha';
 // like ALPHA_REPO / ALPHA_REF above.
 const FRAMEWORK_REPO = process.env.FRAMEWORK_REPO || 'UltiKits/UltiTools-Reborn';
 const FRAMEWORK_REF = process.env.FRAMEWORK_REF || 'main';
-const framework = resolveFrameworkSnapshot();
-const SNAPSHOT_VERSION = framework.label;
-const ARCHIVE_DEST = path.join('docs', 'archive', SNAPSHOT_VERSION);
 const EXAMPLES_DEST = path.join('examples-snapshot', 'src');
 const SIDEBAR_SOURCE_DEST = path.join('.vitepress', 'config', '.snapshot-source');
 
@@ -165,11 +163,21 @@ try {
 
 const commitSha = lsRemoteOutput.split('\t')[0].trim();
 if (!commitSha) {
+  if (/^refs\/pull\/\d+\/merge$/.test(ALPHA_REF)) {
+    fail(`merge ref "${ALPHA_REF}" is unavailable; resolve PR conflicts or rerun with a current merge ref`);
+  }
   fail(`ref "${ALPHA_REF}" not found in ${ALPHA_REPO} (git ls-remote returned no output)`);
 }
 if (!/^[0-9a-f]{40}$/.test(commitSha)) {
   fail(`git ls-remote returned a value that is not a 40-hex-char sha: "${commitSha}"`);
 }
+if (ALPHA_EXPECTED_COMMIT && commitSha !== ALPHA_EXPECTED_COMMIT) {
+  fail(`ref "${ALPHA_REF}" resolved to ${commitSha} but expected ${ALPHA_EXPECTED_COMMIT}; rerun with a current merge ref`);
+}
+
+const framework = resolveFrameworkSnapshot();
+const SNAPSHOT_VERSION = framework.label;
+const ARCHIVE_DEST = path.join('docs', 'archive', SNAPSHOT_VERSION);
 
 // ── 2. Download the tarball ─────────────────────────────────────────────────
 const tmpDir = mkdtempSync(path.join(tmpdir(), 'inject-alpha-'));
@@ -325,7 +333,7 @@ for (const rel of ['.vitepress/config/sidebar.en.mts', '.vitepress/config/sideba
 // release tree. The include fragments travel with alpha's pages in the copy.
 let frameworkBundle;
 try {
-  frameworkBundle = importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'), { injectedSnapshot: true });
+  frameworkBundle = importFrameworkBundle(framework.pomVersion, path.join(extractDir, 'docs', 'src'), { injectedSnapshot: true, cache: true });
 } catch (error) {
   fail(`framework documentation bundle: ${error.message}`);
 }
