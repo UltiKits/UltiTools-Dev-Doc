@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.5.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.5.0 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.6.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.6.0 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.5.0 stay binary compatible, so no further API changes are required after migrating; the one exception is the `raw()` element added to `@CmdParam` in 7.4.0, which requires a recompile for classes that implement the interface directly.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.6.0 stay binary compatible, so no further API changes are required after migrating. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.5 | [Behavior changes in 7.1 through 7.5](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.6 | [Behavior changes in 7.1 through 7.6](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -165,6 +165,9 @@ As of v7.0.0, `Messages` is the only text system and `messages/<locale>.yml` is 
 - Language declarations: `Localized` (including `Localized#supported()`), `UltiToolsPlugin#supported()`, `UltiTools#supported()`, `@I18n`, and the `i18n` attribute of `@UltiToolsModule` are removed. Remove the overrides and declarations; ship message catalogues instead.
 - Legacy helpers: `UltiToolsPlugin#overrideLostPlaceholders(...)`, `FrameworkText`, and `OfficialLanguageFiles` are removed. Use named template arguments instead of repairing old placeholders, and message catalogues and overrides instead of managing legacy language files.
 
+<span id="existing-language-files"></span>
+<span id="declaring-languages-is-deprecated"></span>
+
 ### Legacy language files and configuration comments {#legacy-language-files}
 
 7.x no longer loads or extracts legacy `lang/` resources from module JARs. A setting such as `language: zh-myserver` still selects the base language `zh`; it does not load the old custom file.
@@ -286,7 +289,7 @@ As of v7.0.0, scheduling uses a service owned by the module instance. Inject `co
 - Literal `@Scheduled(async = true)` periods use wall-clock time (50 ms per configured tick). A lagging server no longer stretches those periods. Config-bound async tasks still use a server-tick trigger.
 - A negative literal `@Scheduled(delay = ...)` now refuses the module load; 6.x treated it as zero. Use `delay = 0` for no initial wait.
 - Do not submit tasks from `onUnregister()` or `@PreDestroy`: the module scheduler has already retired and rejects submissions with `RejectedExecutionException`. Perform unload cleanup directly.
-- As of v7.3.0, repeating entity tasks retain their handle across player death and respawn or dimension changes and skip unavailable runs; a one-shot task Paper skips ends `RETIRED`.
+- As of v7.3.0, repeating entity tasks retain their handle across player death and respawn or dimension changes and skip unavailable runs. The 7.3.0 notes also correct the 7.0–7.2 Javadoc: a one-shot task Paper skips ends `RETIRED`; that behavior is unchanged.
 
 The framework's own work moving onto its scheduler requires no change in module code; its visible effects are listed under [Framework-scheduled work](./scheduled-tasks#framework-scheduled-work).
 
@@ -421,6 +424,8 @@ Check every use of an injected `Plugin` or `PluginBase` before upgrading, especi
 
 As of v7.1.0, services first created during the scan also honor `@Transactional` and `@ExceptionCatch`. If an annotated method would be intercepted and its class is `final`, `sealed` or has only private constructors, `connect` fails. Make the class subclassable, the method overridable and provide a non-private constructor, or remove the annotation.
 
+For a plugin moving from 7.0, see the framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71) for the data-ownership migration example.
+
 ### Injections and services from 7.2
 
 As of v7.2.0, `@ConditionalOnConfig` on external plugins no longer registers by default; it reads the named file relative to the plugin's data folder, so verify that the key is `true` for the components you need. Injecting `UltiTools` by type no longer returns the framework plugin; use `Bukkit.getPluginManager().getPlugin("UltiTools")` when you need it.
@@ -431,9 +436,9 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.5 {#later-changes}
+## Behavior changes in 7.1 through 7.6 {#later-changes}
 
-7.1.0 through 7.5.0 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.6.0 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -453,7 +458,7 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 
 ### 7.3.0
 
-- Repeating entity tasks retain their handle across player death and respawn or dimension changes and skip unavailable runs instead of catching up; a one-shot task Paper skips ends `RETIRED`.
+- Repeating entity tasks retain their handle across player death and respawn or dimension changes and skip unavailable runs instead of catching up. The 7.3.0 notes also correct the 7.0–7.2 Javadoc: a one-shot task Paper skips ends `RETIRED`; that behavior is unchanged.
 - `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread. See [Disconnect threading from 7.3](#external-paper-plugins).
 - Configuration validates bindings before writing missing defaults or refreshing comments; a refused binding leaves files unchanged. See [Legacy parsers, locations and write order](#legacy-config-data).
 - `UiService.show` ends with `DISCONNECTED` when the viewer is already offline at the call or when the scheduled first-open task runs. `DeclarativeGui.open()` throws `IllegalStateException` if reopened before the close result arrives.
@@ -473,9 +478,16 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 ### 7.5.0
 
 - When a `@Bean` returns a singleton already managed by an ancestor container, the child only adds a local alias and does not rerun post-processors, field injection or `@PostConstruct`. Unloading removes the alias without running that instance's `@PreDestroy`; return a new instance for resources that need their own lifecycle.
-- `@Autowired` on a method or constructor logs a warning and does not inject. Field injection still works; for constructor injection, remove the annotation and keep only the required constructor with parameters.
+- `@Autowired` on a method or constructor logs a warning; the annotation only applies to field injection. Field injection still works; for constructor injection, remove the annotation and keep only the required constructor with parameters.
 - `@CmdParam(raw = true)` on a numeric, boolean, `Player`, `GameMode` or greedy parameter has no effect and logs a warning at registration. Remove the option from those parameters; parsing is unchanged.
 - Error reports cache module ownership by the JAR that contains the source class, including unmatched results, until the set of loaded modules changes. Move or remove module JARs only while the server is stopped; doing so at runtime leaves ownership stale or missing.
+
+### 7.6.0
+
+- `UltiToolsPlugin#getContext()` and `ExternalPluginAdapter#getContext()` are deprecated for removal. Use `getBeanRegistry()` or `UltiToolsAPI.getBeanRegistry(this)` for manual registration and lookup; both old methods still return the same `SimpleContainer`, but a `-Werror` build fails at every use. 6.5.0 already had `getContext()`, so code migrated from 6.x hits this warning directly.
+- Each container serializes first-time singleton creation with one reentrant lock, and initialization callbacks run inside that lock on the calling thread. A lookup of an already published bean does not wait; another thread looking up a singleton that is still being created waits for completion instead of receiving an early reference.
+- Container close does not wait for creation. During close, a lookup that would create a singleton or a new registration throws `ContainerException`, including from `@PreDestroy`.
+- `SlotContainer.end()` can be deferred until the current storage gesture finishes. If the gesture is committed and an `onChange` listener empties the container before the deferred `end()` runs, that phase completes with `EndOutcome.DRAINED`; the drained items belong to the `drain()` caller, and the container performs no disposal.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

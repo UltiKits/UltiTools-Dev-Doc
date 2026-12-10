@@ -24,7 +24,7 @@ Start with [Quick Start](/guide/quick-start) to build a module, install it on a 
 
 ## 6.x Documentation
 
-If you are working with 6.x, see the [archived v6.5.0 introduction](/v6.5.0/guide/introduction.html) and the [older-server archive note](/guide/advanced/older-servers). That compatibility guidance does not apply to 7.0.
+If you are working with 6.x, see the [archived v6.5.0 introduction](/v6.5.0/guide/introduction.html) and the [older-server archive note](/guide/advanced/older-servers). That compatibility guidance does not apply to 7.0. To move a module forward, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).
 
 ## The Team
 

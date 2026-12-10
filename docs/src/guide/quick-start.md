@@ -195,4 +195,4 @@ After startup, run `ul list` in the server console (or `/ul list` as an operator
 
 ## 6.x Documentation
 
-For a project targeting 6.x, use the [archived v6.5.0 quick start](/v6.5.0/guide/quick-start.html) and the [older-server guide](/guide/advanced/older-servers).
+For a project targeting 6.x, use the [archived v6.5.0 quick start](/v6.5.0/guide/quick-start.html) and the [older-server guide](/guide/advanced/older-servers). To move an existing 6.x module, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).

@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和外部 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.5.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.5.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和外部 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.6.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.6.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 更新说明中的破坏性变更。[迁移对照表](#migration-table)的「起始版本」列标出了每项删除发生在哪个版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)接入的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.5.0 保持二进制兼容，迁移后不需要再改 API 调用；唯一例外是 7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，直接实现该接口的类需要重新编译。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.6.0 保持二进制兼容，迁移后不需要再改 API 调用。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.5 的行为变化 | [7.1 至 7.5 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.6 的行为变化 | [7.1 至 7.6 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -165,6 +165,10 @@ api-version: 700
 - 声明语言：`Localized`（包括 `Localized#supported()`）、`UltiToolsPlugin#supported()`、`UltiTools#supported()`、`@I18n` 和 `@UltiToolsModule` 的 `i18n` 属性已删除。删除覆盖和声明，改为随模块打包消息目录。
 - 旧工具：`UltiToolsPlugin#overrideLostPlaceholders(...)`、`FrameworkText` 和 `OfficialLanguageFiles` 已删除。改用模板的命名参数，用消息目录和覆盖文件替代旧语言文件的管理方式。
 
+<span id="existing-language-files"></span>
+<span id="declaring-languages-is-deprecated"></span>
+<span id="声明语言已弃用"></span>
+
 ### 旧语言文件与配置注释 {#legacy-language-files}
 
 7.x 不再从模块 JAR 读取或解出旧 `lang/` 资源。`language: zh-myserver` 仍会选择基础语言 `zh`，但不会加载旧自定义文件。
@@ -286,7 +290,7 @@ ItemStack item = itemRenderer.render(spec, player);
 - 字面量 `@Scheduled(async = true)` 的周期按实际时间计算，每个配置 tick 为 50 毫秒，服务器卡顿不再拉长周期。绑定到配置项的异步任务仍按服务端 tick 触发。
 - 负数的字面量 `@Scheduled(delay = ...)` 现在拒绝模块加载；6.x 把它当作 0。不需要初始等待时写 `delay = 0`。
 - 不要在 `onUnregister()` 或 `@PreDestroy` 中提交任务：模块调度器已经退役，提交会抛出 `RejectedExecutionException`。卸载清理直接执行。
-- 自 v7.3.0 起，实体重复任务在玩家死亡重生或切换维度时保留句柄，跳过不可用当次；一次性任务被 Paper 跳过时以 `RETIRED` 结束。
+- 自 v7.3.0 起，实体重复任务在玩家死亡重生或切换维度时保留句柄，跳过不可用当次。7.3.0 的说明同时更正了 7.0–7.2 的 Javadoc：一次性任务被 Paper 跳过时以 `RETIRED` 结束，这一行为没有改变。
 
 框架自身的工作改由其调度器运行，模块代码无需改动；可观察到的影响见[框架调度的工作](./scheduled-tasks#框架调度的工作)。
 
@@ -415,11 +419,13 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.1 起的注入身份与数据归属
 
-自 v7.1.0 起，`UltiToolsAPI.connect(this)` 的构造函数参数和 `@Autowired` 字段在请求 `Plugin`、`PluginBase` 或插件自己的主类时收到该插件实例，而不是 UltiTools。用它注册的任务和监听器归插件；`new NamespacedKey(plugin, key)` 使用插件命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用插件自己的数据目录。
+自 v7.1.0 起，`UltiToolsAPI.connect(this)` 的构造器参数和 `@Autowired` 字段在请求 `Plugin`、`PluginBase` 或插件自己的主类时收到该插件实例，而不是 UltiTools。用它注册的任务和监听器归插件；`new NamespacedKey(plugin, key)` 使用插件命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用插件自己的数据目录。
 
 升级前检查所有使用注入 `Plugin` 或 `PluginBase` 的代码，尤其是键、文件和配置读写。旧值仍在 `ultitools:<key>`、`plugins/UltiTools/` 或该目录的 `config.yml` 中，框架不会删除或迁移它们。先读新键，缺失时才读旧键，把值复制到新键并保存持有者。停服备份后，只移动属于自己插件的文件和设置，不要移动整个 `plugins/UltiTools/` 或替换它的 `config.yml`。
 
 自 v7.1.0 起，扫描期创建的服务也会执行 `@Transactional` 和 `@ExceptionCatch`。需要拦截的方法所在类为 `final`、`sealed` 或只有私有构造器时，`connect` 会失败；让类可继承、方法可覆写并提供非私有构造器，或移除相关注解。
+
+从 7.0 升级的插件，其数据归属迁移示例见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
 
 ### 7.2 起的注入与服务
 
@@ -431,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.5 的行为变化 {#later-changes}
+## 7.1 至 7.6 的行为变化 {#later-changes}
 
-7.1.0 至 7.5.0 没有删除公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应更新说明。
+7.1.0 至 7.6.0 没有删除公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应更新说明。
 
 ### 7.1.0
 
@@ -453,7 +459,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.3.0
 
-- 实体重复任务在玩家死亡重生或实体切换维度时保留句柄，跳过不可用当次，不补跑；一次性任务被 Paper 跳过时以 `RETIRED` 结束。
+- 实体重复任务在玩家死亡重生或实体切换维度时保留句柄，跳过不可用当次，不补跑。7.3.0 的说明同时更正了 7.0–7.2 的 Javadoc：一次性任务被 Paper 跳过时以 `RETIRED` 结束，这一行为没有改变。
 - `UltiToolsAPI.disconnect(this)` 在非服务器线程抛出 `IllegalStateException`。见[7.3 起的断开线程规则](#external-paper-plugins)。
 - 配置先校验绑定，通过后才写缺失默认值和刷新注释；绑定被拒绝时文件不变。见[旧解析器、位置数据与写入顺序](#legacy-config-data)。
 - `UiService.show` 在观看者调用时已离线，或首次打开任务运行时离线的情况下，以 `DISCONNECTED` 结束。`DeclarativeGui.open()` 在关闭结果尚未返回时重开会抛出 `IllegalStateException`。
@@ -473,9 +479,16 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 ### 7.5.0
 
 - 祖先容器管理的单例被 `@Bean` 再次返回时，子容器只添加本地别名，不再执行后置处理、字段注入或 `@PostConstruct`。卸载只移除别名，不执行该实例的 `@PreDestroy`；资源需要独立生命周期时返回新实例。
-- `@Autowired` 标在方法或构造器上会产生告警，且不做注入。字段注入仍可用；需要构造器注入时移除该注解并只保留所需的有参构造器。
+- `@Autowired` 标在方法或构造器上会记录告警，该注解只用于字段注入。字段注入仍可用；需要构造器注入时移除该注解并只保留所需的有参构造器。
 - `@CmdParam(raw = true)` 用在数值、布尔、`Player`、`GameMode` 或贪婪参数上不生效，注册时记录告警。移除这些参数上的选项，解析行为不变。
 - 错误报告按来源类所在的 JAR 缓存模块归属，包括未匹配的结果，直到已加载模块集合变化。请在停服后移动或移除模块 JAR；运行期间移动会让归属过期或缺失。
+
+### 7.6.0
+
+- `UltiToolsPlugin#getContext()` 和 `ExternalPluginAdapter#getContext()` 已弃用并标记为将移除。手动注册和查找改用 `getBeanRegistry()` 或 `UltiToolsAPI.getBeanRegistry(this)`；两个旧方法仍返回原来的 `SimpleContainer`，但启用 `-Werror` 的构建会在每次使用处失败。6.5.0 已有 `getContext()`，从 6.x 迁来的代码会直接遇到这条警告。
+- 每个容器用一把可重入锁将首次单例创建串行化，初始化回调也在锁内、由调用线程执行。查找已发布的 Bean 不必等待；其他线程查找仍在创建的单例时会等到创建完成，不再拿到提前引用。
+- 容器关闭时不等待创建。关闭期间，需要创建单例的查找或注册新实例会抛出 `ContainerException`，从 `@PreDestroy` 调用也一样。
+- `SlotContainer.end()` 可以延迟到当前储物手势结束。手势已提交，而 `onChange` 监听器在延迟的 `end()` 执行前取空容器时，该阶段的完成结果是 `EndOutcome.DRAINED`；取出的物品归 `drain()` 的调用方，容器不再执行处置。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

@@ -195,4 +195,4 @@ Maven 生成 `target/HelloModule-1.0.0.jar`。安装本地构建时，先停止�
 
 ## 6.x 文档
 
-面向 6.x 的项目请参阅[归档的 v6.5.0 快速开始](/zh/v6.5.0/guide/quick-start.html)和[旧服务器指南](/zh/guide/advanced/older-servers)。
+面向 6.x 的项目请参阅[归档的 v6.5.0 快速开始](/zh/v6.5.0/guide/quick-start.html)和[旧服务器指南](/zh/guide/advanced/older-servers)。已有 6.x 模块的迁移步骤见[UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。
