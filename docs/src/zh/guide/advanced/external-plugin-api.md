@@ -153,6 +153,8 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
+经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。如果在其中声明同一个标签，Paper 只会额外注册一个仅接受 `/<插件名>:<label>` 的 Bukkit 原生命令。不带命名空间的标签仍执行注解命令。
+
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
 外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
