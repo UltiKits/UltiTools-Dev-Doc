@@ -132,6 +132,8 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 `existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
 
+自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。要让容器构造代理，请让 `existingInstance` 返回 `null`。如果需要限制构造器的选择，可使用 `constructorCandidates`。
+
 自 v7.5.0 起，如果提供的对象已经是本容器或上级容器管理的单例，新的单例名称只是所属容器发布的实例的别名。注册别名不会再次执行生命周期回调。
 
 自 v7.6.0 起，为原型 Bean 提供实例时，每次创建都应返回新对象，也可以返回 `null` 交给容器构造。在同一个容器中重复提供曾作为原型返回的对象时，创建会失败，不会再次执行字段注入或 `@PostConstruct`。

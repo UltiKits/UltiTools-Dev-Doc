@@ -132,6 +132,8 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance.
 
+As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. To let the container construct the proxy, return `null` from `existingInstance` and use `constructorCandidates` if you need to restrict constructor selection.
+
 As of v7.5.0, if the supplied object is a singleton already managed by this container or an ancestor, the new singleton name is an alias for the instance its owner published. The alias does not trigger another lifecycle pass.
 
 As of v7.6.0, supply a fresh object for each prototype creation or return `null` to leave construction to the container. Reusing a previously supplied prototype in the same container fails before field injection or `@PostConstruct` can run again.
