@@ -446,6 +446,8 @@ class WelcomeConfigTest {
 
 真服务器测试默认跳过。请自行阅读 [Mojang EULA](https://aka.ms/MinecraftEULA)。只有你本人同意后，才可以自行设置系统属性 `ultitools.test.acceptMojangEula=true` 或环境变量 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`。协议存在于你与 Mojang 之间，测试包不能替你同意。即使已经同意，仍可用 `ultitools.test.skipServerTests=true` 跳过。
 
+自 v7.7.0 起，`ultitools.test.requireServerTests` 默认为 `false`。设为 `true` 后，未同意 EULA 时，测试类的初始化会报 `ULTI-TEST-SERVER-001`，而不是跳过。该设置不代表同意 EULA，也不覆盖 `ultitools.test.skipServerTests=true`。模块和外部插件都适用。
+
 模块安装到 `plugins/UltiTools/plugins/`。以下断言按描述符中的名称检查运行中的模块及其命令：
 
 ```java
@@ -555,6 +557,12 @@ class WelcomeWithCompanionIT {
 
 运行前须提供示例列出的依赖。附加 JAR 的安装位置由它自己的描述符决定，不取决于被测项目的类型、文件名或数组位置。加载顺序仍由 Paper 和 UltiTools 决定。
 
+### Paper JVM 与缓存
+
+自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务端 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务端包时使用的 JVM。
+
+`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。
+
 ### 网络访问与超时
 
 首次准备缓存需要访问 `fill.papermc.io`、Fill 返回的构件主机（目前是 `fill-data.papermc.io`）和 `piston-data.mojang.com`。缓存可用时不再需要这几处下载，但每个新的运行目录仍需访问 Paper 配置的 Maven Central 镜像，以取得框架运行库（默认主机 `maven-central.storage-download.googleapis.com`）。
@@ -568,9 +576,14 @@ class WelcomeWithCompanionIT {
 | HTTP 等待响应头或后续数据的空闲时间，非整个传输时长 | `ultitools.test.paperDownloadIdleTimeoutSeconds` | 30 |
 | 等待缓存锁的总时长 | `ultitools.test.paperCacheLockTimeoutSeconds` | 600 |
 | Paperclip 首次准备服务端包 | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
+| 每次测试探针请求等待回复的时间（自 v7.7.0 起） | `ultitools.test.probeTimeoutSeconds` | 10 |
+
+探针超时必须为正整数秒。超时只结束测试对回复的等待，不会取消 Paper 内的操作。
 
 ## 跳过的测试与错误诊断
 
 MockBukkit 不支持的操作若传播到 Jupiter，会中止该测试。同一类的全部测试都因此中止时，测试包会给出提示。若框架命令代码捕获并记录了不支持的操作，它只计入提示，不计为中止。设置 `-Dultitools.test.failOnSkip=true` 后，每个因不支持的操作而中止的测试都会失败；测试结束前，框架命令代码记录到不支持的操作时也会失败。测试返回前须等待异步命令完成。命令日志检查不覆盖定时任务的方法体，请断言任务结果。
+
+自 v7.7.0 起，如果测试包与解析到的 `UltiTools-API` JAR 的主版本或次版本不一致，真服务器测试会在 Paper 启动前失败，并报告 `ULTI-TEST-SERVER-003`。诊断会列出两个版本。请对齐主版本和次版本；补丁版本以及是否带快照后缀不必一致。模块和外部插件都适用。
 
 进程内错误的前缀是 `ULTI-TEST-INPROC-`，真服务器错误的前缀是 `ULTI-TEST-SERVER-`。解析到测试包依赖后，运行 [Maven 插件的 `docs` 目标](./maven-plugin#docs-and-migration)，在 `target/ultitools-docs/testkit/errors/` 中按编号查找。该目录的其他内容见[编程助手的项目指南](./ai-agents)。
