@@ -286,6 +286,8 @@ In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. 
 
 For either project kind, `TestTime.advanceTicks` advances the mock scheduler on the server thread; `advance(Duration)` accepts nonnegative whole multiples of 50 ms. Neither sets the system clock. For synchronous annotated work use `advanceTicksFor`; for tick-triggered async work use `advanceTicksAndAwait` with the annotation and a fresh completion signal. For config-bound async work include one tick after the trigger so MockBukkit dispatches the body. Signal after the work, not before it. Waiting does not advance extra ticks. The annotation-aware helpers reject literal async schedules with `ULTI-TEST-INPROC-013` before advancing. The raw helpers cannot validate the schedule or establish Paper’s wall-clock cadence.
 
+As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
+
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
 
 ## Module bean replacements
@@ -583,6 +585,8 @@ The probe timeout must be a positive integer in seconds. It limits how long the 
 ## Skipped tests and diagnostics
 
 An unsupported MockBukkit operation that reaches Jupiter aborts the test. If every test in the class aborts this way the kit prints a notice. If framework command code catches and logs the unsupported operation, it is counted in a notice, not as an aborted test. Set `-Dultitools.test.failOnSkip=true` to fail each test aborted by an unsupported operation, and to fail when framework command code logs one before the test ends. Wait for asynchronous commands before returning. The command log check does not cover scheduled task bodies; assert their results.
+
+The bootstrap-content refusal (`ULTI-TEST-INPROC-004`) aborts the whole class regardless of `ultitools.test.failOnSkip`. No test method runs. The runner may display individual tests as skipped under the aborted class.
 
 As of v7.7.0, if the test kit and the resolved `UltiTools-API` JAR have different major or minor versions, real-server setup fails with `ULTI-TEST-SERVER-003` before Paper starts. The diagnostic reports both versions. Use the same major.minor release line; patch versions and the presence of a snapshot suffix do not have to match. This check applies to both modules and external plugins.
 
