@@ -63,13 +63,17 @@ Module configuration edits are distinct from raw file writes. The module configu
 
 The framework records remote command decisions in the remote action log, separate from the command's reply and the live log stream. The active file is `plugins/UltiTools/security/action.log.0`, relative to the server root. The bundled action log rotation settings are `ultipanel.logging.action-log.max-size-bytes: 1048576` and `ultipanel.logging.action-log.max-files: 5`; there is no disable switch for the action log.
 
-The `logs` capability controls forwarding of live console lines. Forwarded lines retain their rendered language; the framework does not translate them again. The legacy `ultipanel.logging.batch` keys in `config.yml` do not control the active cloud stream, which sends `log.lines` roughly once a second or when a batch fills. The stream reads `ultipanel.logging.levels` and `ultipanel.logging.excluded-loggers` when its log handler attaches. The default levels are `info`, `warning` and `error`; there are no configured logger exclusions by default. Use the server log as the authoritative local record, not the live stream.
+As of v7.7.0, a remote teleport that exceeds its 25-second reply deadline is recorded as `UNKNOWN` in the action log. The deadline does not cancel the teleport. Its eventual success or failure is logged separately and does not produce a second panel reply.
+
+The `logs` capability controls forwarding of live console lines. Forwarded lines retain their rendered language; the framework does not translate them again. As of v7.7.0, the bundled `config.yml` omits the unused `ultipanel.logging.batch` keys. Existing values remain ignored. The cloud stream still sends `log.lines` roughly once a second or when a batch fills. The stream reads `ultipanel.logging.levels` and `ultipanel.logging.excluded-loggers` when its log handler attaches. The default levels are `info`, `warning` and `error`; there are no configured logger exclusions by default. Use the server log as the authoritative local record, not the live stream.
 
 The stream is not redacted in general. It forwards console lines as the server printed them, including player command lines with their arguments, such as `<player> issued server command: /login <password>`. Only a command registered as sensitive has its arguments replaced with `***` (see [Sensitive commands](#sensitive-commands)). The bundled `config.yml` sets `ultipanel.capabilities.logs: true`; set it to `false` if the panel must not receive console lines.
 
 Some framework diagnostics, including server console, panel and UltiCloud diagnostics, show only the message key (`namespace:path`) without its arguments if message service lookup or rendering throws a `RuntimeException`. This can happen after a dependency fails to start or when a background task logs late in shutdown. An `Error`, such as a class-loading failure, still propagates.
 
-Error reports are separate from live console lines. As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
+As of v7.7.0, the framework collects `java.util.logging` records at `SEVERE` with an attached exception while the framework is enabled, even without the `logs` capability or a live panel connection. `ultipanel.logging.error-reporting.enabled` still controls this collection. The panel receives reports only after a connection accepts the `errors` capability.
+
+As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
 
 As of v7.6.0, when the 200-report queue first rejects an error report, the collector logs the drop without waiting for a drain or an active panel connection. The count includes reports that could not be put back after selecting a batch. The collector logs at most one line per second; drops within that interval are counted in the next eligible rejection or drain.
 
