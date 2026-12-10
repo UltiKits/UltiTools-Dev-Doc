@@ -30,6 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ARCHIVE_SIDEBARS = Object.freeze({
+    'v7.5.0': Object.freeze({ guide: 'v750', api: null }),
     'v7.4.0': Object.freeze({ guide: 'v740', api: null }),
     'v7.3.0': Object.freeze({ guide: 'v730', api: null }),
     'v7.2.0': Object.freeze({ guide: 'v720', api: null }),
