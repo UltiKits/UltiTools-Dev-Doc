@@ -338,6 +338,8 @@ public final class ArenaMenuExample {
 
 真实物品存放在 `SlotContainer` 中，在服务器线程上用 `ui.container(ContainerSpec)` 创建。网格用 `bind(slot, container, index, mode)` 或 `bindRange(...)` 把格子绑定到容器索引。`BindingMode.EDITABLE` 允许玩家放入和取出物品，受容器的 `TransferPolicy` 与状态约束；`BindingMode.VIEW` 拒绝一切操作。容器比界面活得久，可以同时由多个界面显示。
 
+自 v7.6.0 起，无论使用哪种手势，每次绑定格转移都会检查玩家当前打开的界面是否仍是同一个 `InventoryView` 对象（`isSameView`）。如果服务器分支每次调用 `getOpenInventory()` 都返回新的界面对象，框架会拒绝所有绑定格转移。
+
 | 规格 | 用途 |
 | --- | --- |
 | `ContainerSpec.storage(size)` | 真实物品。需要 `Disposition` 与 `UndeliveredHandler` |
@@ -376,7 +378,7 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 策略判断这些手势时，可以从容器的 `contents()` 和 `changes()` 读到之前已获批准的步骤。例如，副手交换的放入步骤能读到先前取出的结果，而玩家的实际物品还没有变化。所有绑定格的转移全部获准后才提交贡献账本并发送 `onChange` 通知；拒绝时恢复原本的内容和贡献记录。
 
-已知限制：玩家的光标、背包格和副手是分开写入的。正常游玩时，Paper 的这些写入方法不会抛出异常。一旦抛出，框架不保证物品守恒，物品可能丢失或被复制。
+已知限制：写入玩家的光标、背包格和副手不是原子操作。这些是由框架调用的服务器写入方法，不是模块作者或外部插件开发者可以实现的钩子。正常游玩时，Paper 的这些写入方法不会抛出异常。如果服务器实现的某个写入方法抛出异常，框架不保证物品守恒，物品可能丢失或被复制。
 
 自 v7.5.0 起，策略可以调用 `GridSession.close()` 或 `SlotContainer.end()`。当前手势提交或回滚后，框架才会关闭会话或执行容器的结束处理。不要在策略内等待结果。策略仍不支持调用 `drain()` 等其他修改容器的方法。策略同步触发的代码也不支持调用 `drain()`，例如 `InventoryCloseEvent` 监听器。
 
