@@ -197,11 +197,13 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 | --- | --- | --- |
 | `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
-| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, teleport, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change |
+| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change |
 | `REPLACED` | The framework showed the player's next screen | The same |
 | `CLOSED_BY_CODE` | Code called `session.close()` | The same |
 | `OWNER_UNLOADED` | The module was unloaded or, as of v7.2.0, the external plugin disconnected | The same |
 | `TIMED_OUT` | The timeout elapsed | The same, if you set a timeout |
+
+On Paper 26.3 build 258, teleporting does not by itself close a chest screen. Paper does not emit the `TELEPORT` close reason, which was deprecated in Paper 1.21.10.
 
 A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 

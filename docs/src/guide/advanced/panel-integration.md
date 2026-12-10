@@ -73,7 +73,9 @@ The stream is not redacted in general. It forwards console lines as the server p
 
 Some framework diagnostics, including server console, panel and UltiCloud diagnostics, show only the message key (`namespace:path`) without its arguments if message service lookup or rendering throws a `RuntimeException`. This can happen after a dependency fails to start or when a background task logs late in shutdown. An `Error`, such as a class-loading failure, still propagates.
 
-As of v7.7.0, the framework collects `java.util.logging` records at `SEVERE` with an attached exception starting in UltiTools' `onLoad`, even without the `logs` capability or a live panel connection. `ultipanel.logging.error-reporting.enabled` still controls this collection. The panel receives queued reports only after a connection accepts the `errors` capability.
+As of v7.7.0, enabled error reporting collects exceptions from `java.util.logging` records at `SEVERE` and mirrored Log4j records at `ERROR`, including Paper command errors. Collection starts in UltiTools' `onLoad` without a panel connection, works with `logs` off, and continues after panel logout. If Log4j uses asynchronous loggers or Paper's JUL forwarder is missing, the framework does not install the mirror and collects exceptions only from `java.util.logging` records.
+
+`ultipanel.logging.error-reporting.enabled` controls collection. The panel receives queued reports only after a connection accepts the `errors` capability.
 
 As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
 

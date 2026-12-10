@@ -153,6 +153,8 @@ As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the tre
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
+Commands registered through UltiTools use the `ultitools:` namespace, for example `/ultitools:<label>`, not the external plugin's name. A `commands:` entry in `plugin.yml` for the same label only adds a separate native Bukkit command. The bare label still goes to the annotation-based command; only `/<plugin>:<label>` invokes the native command.
+
 An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
 Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. If an executor uses a custom `TypeParser`, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree. Custom parsers do not replace built-in argument mappings.
