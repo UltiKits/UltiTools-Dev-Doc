@@ -27,6 +27,8 @@
 
 这个时机是刻意的。隔几周再补写，当时为什么这么改、哪些方案被否掉、要对齐哪一行 javadoc，这些都已经拿不回来了。
 
+框架侧审查结束后，在文档配套 PR 上留一条链接到框架 PR 审查记录的评论。
+
 内容类改动允许连带修改承载它所必需的 sidebar 条目，不允许改动 sidebar 的组织方式。
 
 行文规范见 `AGENTS.md`，它是唯一权威源。
@@ -48,7 +50,7 @@
 - 新增指向未发布 API 的 `<<< @/../examples/...` 引用。`examples/` 编译的是 Maven Central 上的正式版，这类引用在 `alpha` 上就会让 `examples-ci.yml` 变红。
 - 改动 `versionsConfig.current` 或 `examples/pom.xml` 的 `<ultitools.version>`。这两个值与 Maven Central 的最新正式版构成三元等式，由 `scripts/check-version-consistency.sh` 守着，只在发版归档时一起推进。
 
-正式站构建使用 `master` 的脚本和依赖锁文件，将 `alpha` 的页面注入为 SNAPSHOT 文档。若 `alpha` 上的页面需要新的构建脚本或 npm 依赖，先将这些构建改动合入 `master`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
+正式站构建使用 `master` 的工具链，将 `alpha` 的页面注入为 SNAPSHOT 文档。若页面依赖构建脚本、npm 依赖、VitePress 配置、主题组件或 `scripts/alpha-script-pages.txt` 的改动，先把工具链改动合入 `master`，立即同步回 `alpha`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
 
 ## Framework release preparation (as of v6.3.0)
 

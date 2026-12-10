@@ -701,7 +701,7 @@ curl --fail-with-body 'https://api.ultikits.com/v1/catalogue/modules/myplugin/ve
 ultikits versions withdraw myplugin 1.2.0
 ```
 
-This withdraws a published version and needs a manage credential. It cannot be undone: the version and lower ones can never be published again; copies already downloaded are unaffected. With `-y`, or without a terminal, pass `--confirm myplugin@1.2.0`. `versions delete` is an old name for the same command.
+This withdraws a published version and needs a manage credential. A withdrawal cannot be undone and does not affect copies already downloaded. The catalogue requires a new upload to have a higher version than every existing version of that module, including withdrawn versions. With `-y`, or without a terminal, pass `--confirm myplugin@1.2.0`. `versions delete` is an old name for the same command.
 
 ## CI/CD with GitHub Actions {#ci-cd-with-github-actions}
 

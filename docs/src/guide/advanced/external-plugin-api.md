@@ -6,6 +6,8 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 ## Quick Start
 
+To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. See [Template Selection](./ultikits-cli#template-selection) for supported framework versions.
+
 ### 1. Build dependency
 
 ```xml
@@ -51,6 +53,8 @@ Keep `load: BEFORE` explicit. If you omit it, Paper does not guarantee that Ulti
 
 In both descriptors, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`.
 
+If the JAR contains both descriptors, Paper 26.3 uses `paper-plugin.yml` and does not read `plugin.yml` as a second descriptor. Put the dependency in `paper-plugin.yml`; Paper does not merge the declarations.
+
 ### 3. Connection and disconnection
 
 Call `connect` in `onEnable()`, after any plugin state needed by scanned bean initializers has been prepared, and before using connected services. It creates and refreshes the child container before returning. Both overloads return `void`. Call `disconnect` in `onDisable()`; it is a no-op if there is no adapter. UltiTools also disconnects on `PluginDisableEvent` and during its own shutdown.
@@ -88,6 +92,8 @@ As of v7.5.0, if a `VirtualMachineError` escapes a framework shutdown step, Ulti
 This does not change how UltiTools handles an external plugin's framework-managed `@PreDestroy` callbacks. UltiTools catches and logs failures in those callbacks, including `VirtualMachineError`, instead of forwarding them to Paper.
 
 ## Component scanning
+
+As of v7.6.0, use `UltiToolsAPI.getBeanRegistry(this)` for [manual bean registration and lookup](./ioc-container#manual-registration) in your plugin's container. Call it after `connect(this)` returns successfully. Do not keep or use the registry once disconnection begins. As of v7.7.0, asking for a registry while disconnecting throws `IllegalStateException`, just as it does while connecting or disconnected. Module authors use `getBeanRegistry()` on their `UltiToolsPlugin` instead.
 
 The default scan starts at the package of `main` and includes its subpackages. It does not start at the JAR root or include sibling packages. If `main` is in the default package, UltiTools skips component scanning. If you move the example main class, put the example components in the same package or below it. The separate `@Table` scan looks in the plugin's own JAR, not just that component package.
 

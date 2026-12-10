@@ -236,7 +236,7 @@ Here the class is `WorldCheckCommand`. To supply your own chain, build it with `
 
 As of v7.4.0, module and connected external-plugin commands run the refusal or completion hooks for all validators that passed, even if validation, parameter binding, scheduling or another hook throws an `Error`. This lets `@UsageLimit` release its lock. If a failure is already propagating, later hook failures are attached to it as suppressed exceptions rather than replacing it.
 
-As in v7.3.0, a failure thrown by the command body, including an `Error`, is handled within dispatch. As of v7.4.0, the framework reports that failure once when error reporting is enabled, attributing it to the executor's module when available. Its `SEVERE` entry still appears in the console and in the [panel log stream](../advanced/panel-integration#live-log-stream) when forwarding is enabled, but that entry does not generate a duplicate report.
+As in v7.3.0, a failure thrown by the command body, including an `Error`, is handled within dispatch. As of v7.4.0, the framework reports that failure once when error reporting is enabled, attributing it to the executor's module when available. A command failure in an external plugin is not attributed to a module. Its `SEVERE` entry still appears in the console and in the [panel log stream](../advanced/panel-integration#live-log-stream) when forwarding is enabled, but that entry does not generate a duplicate report.
 
 ### Binding the cooldown to a config key {#binding-the-cooldown-to-a-config-key}
 

@@ -6,9 +6,11 @@ footer: false
 
 This guide builds a module for UltiTools-API 7.6 and verifies it with `/hellomodule hello`.
 
+If you are building a regular Paper `JavaPlugin` instead of a module, start with the [External Plugin API](/guide/advanced/external-plugin-api).
+
 ## Prerequisites
 
-As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.6 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. Download Paper 26.3 build 258 from the [official Paper downloads page](https://papermc.io/downloads/paper). Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
+As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.6 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
 Download the framework JAR from the [v7.6.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.6.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.6.0/UltiTools-API-7.6.0.jar). This JAR is the Paper plugin. A module that declares API level `760` requires UltiTools 7.6.0 or later.
 

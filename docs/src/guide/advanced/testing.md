@@ -327,6 +327,8 @@ class GreetingReplacementTest {
 
 Declare a static `@ConfigureTestBeans` callback on the annotated test class. It runs once before normal module injection. Use `BeanOverrides` only in the callback; nested tests share the existing setup. The stand-in belongs to the test: no injection, proxying, lifecycle calls, command registration, listeners or scheduled tasks are applied to it. Other modules keep their own bindings. The hook selects a listed module, not an external plugin or a real server.
 
+If the stand-in replaces a `@Configuration` instance, its `@Bean` methods still run, except for factories replaced separately. Set up any state those methods need in the test; the framework does not inject the stand-in's fields or call its lifecycle methods first.
+
 Replace one uniquely matching component or bean factory. Types already bound by the framework or configuration, such as config entities and `UiService`, cannot be replaced. Use `@ConfigOverride` for config entities. If the original implements several types, replacing one type also displaces the original for the others; do not rely on bindings that the replacement does not implement. The key is a raw `Class`: two beans differing only in generic arguments cannot be selected separately. Errors `ULTI-TEST-INPROC-019` through `022` distinguish missing or ambiguous definitions, duplicate requests, invalid stand-ins and unlisted modules.
 
 ## Module configuration overrides
@@ -389,7 +391,7 @@ As of v7.1.0, `@UltiToolsTest` loads compiled classes on MockBukkit. Some code t
 
 ### Stricter checks
 
-- Module JARs (modules): the in-process loader accepts only class directories, even for dependency modules. Supply compiled module classes or test the packaged module on Paper with [additional JARs](#additional-jars) in `alsoInstall`.
+- Module JARs (modules): the in-process loader accepts only class directories, even for dependency modules. This is a permanent limitation: the in-process layer uses a single class loader and does not exercise production JAR admission, isolated class loaders, dependency ordering or shutdown ordering. Supply compiled class directories for in-process tests. To test a published dependency JAR, use `@UltiToolsServerTest` on Paper with [additional JARs](#additional-jars) in `alsoInstall`.
 - Entity discovery (both): a JAR identifies its owner, but several projects can share an output directory. In a class directory, a module discovers `@Table` entities only under its scan packages; an external plugin scans under its entry package. Move the entity under the appropriate package or declare it explicitly: see [`additionalEntities` for modules](#sqlite-data) and [`connect` for external plugins](./external-plugin-api#command-tests).
 - Descriptor dependencies (external plugins): both `@UltiToolsTest` and `@UltiToolsServerTest` require UltiTools to load first and its classes to be visible. A `softdepend` alone is not enough. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests). The packaged-JAR layer also accepts equivalent legacy Paper declarations as of v7.5.0.
 - Entry class (external plugins): MockBukkit creates a subclass and calls a public no-argument constructor. Use a non-final entry class with that constructor as in the [external plugin example](#in-process-external-plugin-tests). This loading path does not run a Paper `bootstrapper` or `loader`; test those on the packaged JAR with `projectKind = EXTERNAL_PLUGIN`.
@@ -556,6 +558,8 @@ Supply those dependencies before running the examples. The additional JAR’s ow
 ### Network access and timeouts
 
 Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fill (currently `fill-data.papermc.io`), and `piston-data.mojang.com`. A warm cache avoids those downloads, but every fresh run directory needs Paper’s Maven Central mirror for framework runtime libraries (default `maven-central.storage-download.googleapis.com`).
+
+In restricted networks, Paper can log a public-key fetch error asynchronously. Older builds may show `Yggdrasil Key Fetcher` as the thread name. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test, for example `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")` on Paper 26.3. `assertNoErrors()` does not ignore it by default.
 
 | Limit | Setting | Default (seconds) |
 | --- | --- | ---: |
