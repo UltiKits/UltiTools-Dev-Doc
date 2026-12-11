@@ -62,6 +62,8 @@ For a new standalone Bukkit plugin, prefer `UltiToolsAPI.connect(this)` in your 
 
 `@UltiToolsModule` contains `@EnableAutoRegister`. Use `@EnableAutoRegister` directly on a class extending `UltiToolsPlugin` if you do not use `@UltiToolsModule`. It does not control [automatic registration for a `JavaPlugin` using `connect`](./external-plugin-api#component-scanning).
 
+As of v7.7.1, UltiTools logs an `ULTI-6000` warning when a module loads without either annotation on its main class, including through a composed annotation. The module still loads and scans for beans, but it does not register commands or listeners automatically. To enable automatic registration, add `@UltiToolsModule` or `@EnableAutoRegister` to the main class, rebuild the module JAR, and restart the server.
+
 Add this annotation above the class that extends `UltiToolsPlugin`, UltiTools will automatically register according to your configuration when loading your module:
 
 ```java
