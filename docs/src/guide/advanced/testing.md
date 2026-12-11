@@ -288,6 +288,8 @@ For either project kind, `TestTime.advanceTicks` advances the mock scheduler on 
 
 As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
 
+If any such failure was observed, the `AssertionError` uses the first task exception as its cause and attaches the `TimeoutException` as a suppressed exception. Otherwise, the `TimeoutException` is the cause.
+
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
 
 ## Module bean replacements
@@ -499,6 +501,8 @@ class WelcomeServerIT {
 
 `RealServer.console` returns synchronous plain-text replies to the console sender, not broadcasts or later async output. `assertNoErrors()` checks console errors and exception traces since startup. Allow-list entries match case-sensitive substrings on the opening line, not a stack frame. Inspect `console.log` and `results.jsonl` in the fresh run directory under `target/ultitools-server/<class>/`; Failsafe also writes its usual report.
 
+As of v7.7.1, if the probe cannot mark the end of the log being checked, the test still fails with the probe diagnostic. Any unallowed errors already present in `console.log` appear in its “What happened” section. Ordinary tagged text such as `[Plugin] Error: status` is not treated as a stack trace header.
+
 As of v7.5.0, a packaged external plugin with `paper-plugin.yml` can declare the required UltiTools server dependency in either form. Use the current form for new projects:
 
 ```yaml
@@ -581,6 +585,8 @@ In restricted networks, Paper can log a public-key fetch error asynchronously. O
 | Reply wait per test probe request (as of v7.7.0) | `ultitools.test.probeTimeoutSeconds` | 10 |
 
 The probe timeout must be a positive integer in seconds. It limits how long the test waits for the reply but does not cancel the operation in Paper.
+
+As of v7.7.1, an invalid probe timeout fails class setup with `ULTI-TEST-SERVER-002` before a run directory is created or Paper is downloaded.
 
 ## Skipped tests and diagnostics
 
