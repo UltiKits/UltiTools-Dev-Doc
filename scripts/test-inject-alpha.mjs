@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./inject-alpha.mjs', import.meta.url));
+const ciScript = fileURLToPath(new URL('./inject-alpha-ci.mjs', import.meta.url));
 const ref = 'refs/pull/42/merge';
 const sha = 'a'.repeat(40);
 
@@ -58,3 +59,42 @@ test('refuses a malformed pinned commit before contacting Git or codeload', () =
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /^inject-alpha: ALPHA_COMMIT must be a 40-hex-char SHA\s*$/);
 });
+
+for (const [event, version, expected] of [
+  ['pull_request', '7.7.0', 'fallback'],
+  ['push', '7.7.0', 'refusal'],
+  ['pull_request', 'broken', 'refusal'],
+  ['pull_request', '999.0.0-SNAPSHOT', 'download-error'],
+]) {
+  test(`CI injection: ${event} with ${version} gives ${expected}`, (t) => {
+    const bin = mkdtempSync(path.join(tmpdir(), 'inject-alpha-ci-'));
+    t.after(() => rmSync(bin, { recursive: true, force: true }));
+    const output = path.join(bin, 'output');
+    writeFileSync(output, '');
+    writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nprintf '${sha}\\trefs/heads/main\\n'\n`, { mode: 0o755 });
+    writeFileSync(path.join(bin, 'curl'), `#!/bin/sh
+for url do :; done
+case "$url" in
+  */pom.xml) printf '<project><version>${version}</version></project>' ;;
+  *) printf 'fixture codeload failure\\n' >&2; exit 22 ;;
+esac
+`, { mode: 0o755 });
+    const env = {
+      ...process.env, PATH: bin, ALPHA_COMMIT: sha,
+      FRAMEWORK_REPO: '', FRAMEWORK_REF: '', GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: output,
+    };
+    const result = spawnSync(process.execPath, [ciScript], { env, encoding: 'utf8' });
+    const deploy = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+    assert.equal(deploy.status, 1, deploy.stderr);
+    if (expected === 'fallback') {
+      assert.match(deploy.stderr, /refusing to invent a label/);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /7\.7\.0.*without SNAPSHOT/);
+      assert.equal(readFileSync(output, 'utf8'), 'injected=false\n');
+    } else {
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, expected === 'download-error' ? /fixture codeload failure/ : /refusing to invent a label/);
+      assert.equal(readFileSync(output, 'utf8'), '');
+    }
+  });
+}

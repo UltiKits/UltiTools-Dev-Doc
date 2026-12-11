@@ -52,6 +52,8 @@
 
 正式站构建使用 `master` 的工具链，将 `alpha` 的页面注入为 SNAPSHOT 文档。若页面依赖构建脚本、npm 依赖、VitePress 配置、主题组件或 `scripts/alpha-script-pages.txt` 的改动，先把工具链改动合入 `master`，立即同步回 `alpha`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
 
+框架 `main` 的版本号处于正式版与下一 SNAPSHOT 之间时，PR 检查不注入 SNAPSHOT。`Alpha builds on master's toolchain` 此时不验证 PR 页面，只构建 `master` 自身的内容；PR 页面仍通过自身工具链执行构建和链接检查。此回退仅用于 PR 检查，分支推送检查和正式站部署仍要求 SNAPSHOT。
+
 ## Framework release preparation (as of v6.3.0)
 
 本节有意只用英文撰写（English-first），与框架仓库发布脚本的英文说明保持一致；其余各节仍为中文。
