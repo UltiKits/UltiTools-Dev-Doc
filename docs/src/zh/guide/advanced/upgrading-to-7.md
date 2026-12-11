@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和外部 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.6.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.6.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和外部 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.7.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.7.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 更新说明中的破坏性变更。[迁移对照表](#migration-table)的「起始版本」列标出了每项删除发生在哪个版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)接入的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.6.0 保持二进制兼容，迁移后不需要再改 API 调用。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.7.0 保持二进制兼容，迁移后不需要再改 API 调用。这里的兼容性指非实验性公共 API；标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.6 的行为变化 | [7.1 至 7.6 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.7 的行为变化 | [7.1 至 7.7 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -92,12 +92,12 @@ api-version: 700
 | `RenderNode(SlotKey, int, Icon)`、`getIcon`/`setIcon`、`getClickHandler`/`setClickHandler` | 改用 `GridItem`、`SlotBinding` 和 `GridAction`。 |
 | `GuiRenderer(Gui, Player, ...)`、`getGui()`、`handleClick(...)` | 改用 `GuiRenderer(Text, int, GuiScheduler, Consumer<Grid>)`；点击由界面后端分派。 |
 | `GuiScheduler()`、`GuiScheduler(Plugin)`、`GuiScheduler(Plugin, long)` | 改用 `GuiScheduler(Scheduler, Player)`。 |
-| `StatefulDeclarativeGui(Player, String, String, int)` | 构造器与 `DeclarativeGui` 一致，接收模块的 `UiService`、`Scheduler` 和 `Text`。 |
+| `StatefulDeclarativeGui(Player, String, String, int)` | 构造器与 `DeclarativeGui` 一致：`(UiService, Scheduler, Player, String, Text, int)`。 |
 | `UltiTools#getServerJar()`、`UltiTools()` 公开构造器 | 已删除；框架实例由 Paper 构造。需要定位服务端 JAR 时，读取 `Bukkit.class` 的 `ProtectionDomain`。 |
-| `UltiToolsPlugin#commitLanguageProvenance()` | 内部方法，改为 `publishMessageCatalogue()`。 |
+| `UltiToolsPlugin#commitLanguageProvenance()` | 框架内部方法；无模块侧替代。 |
 | `PluginManager#setModuleScanObserver(...)` | 框架内部观察者，无模块侧替代。 |
-| `PluginInstallUtils#uninstallPlugin(...)`、`uninstallPluginReporting(...)` | 改用 `requestUninstall(String, CommandSender)`；卸载排队到下次启动。 |
-| `PluginInstallUtils#installReporting(...)` 返回 `InstallResult` | 返回 `PendingResult`，重新编译并按新类型处理。 |
+| `PluginInstallUtils#uninstallPlugin(...)`、`uninstallPluginReporting(...)` | 框架内部安装事务；无模块侧替代。 |
+| `PluginInstallUtils#installReporting(...)` 返回 `InstallResult` | 框架内部方法；无模块侧替代。 |
 | `ModuleFileTransactions#cancelStagedUpdates`、`forgetDeferredRemoval`、`recordDeferredRemoval`、`flushReports(Logger, Function)` | 框架内部安装事务，无模块侧替代。`flushReports` 现在接收 `Messages`。 |
 | `PluginInitiationUtils#scheduleUnlessDisabling(...)` | 框架内部调度工具，无模块侧替代。 |
 
@@ -437,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.6 的行为变化 {#later-changes}
+## 7.1 至 7.7 的行为变化 {#later-changes}
 
-7.1.0 至 7.6.0 没有删除公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应更新说明。
+7.1.0 至 7.7.0 没有删除公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应更新说明。
 
 ### 7.1.0
 
@@ -489,6 +489,14 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 每个容器用一把可重入锁将首次单例创建串行化，初始化回调也在锁内、由调用线程执行。查找已发布的 Bean 不必等待；其他线程查找仍在创建的单例时会等到创建完成，不再拿到提前引用。
 - 容器关闭时不等待创建。关闭期间，需要创建单例的查找或注册新实例会抛出 `ContainerException`，从 `@PreDestroy` 调用也一样。
 - `SlotContainer.end()` 可以延迟到当前储物手势结束。手势已提交，而 `onChange` 监听器在延迟的 `end()` 执行前取空容器时，该阶段的完成结果是 `EndOutcome.DRAINED`；取出的物品归 `drain()` 的调用方，容器不再执行处置。
+
+### 7.7.0
+
+- 外部插件只能在连接完成后、断开开始前取得 Bean 注册表。断开期间调用 `UltiToolsAPI.getBeanRegistry(plugin)` 会抛出 `IllegalStateException`；清理阶段需要的 Bean，请在断开开始前取得。
+- Bean 实例化扩展为带 AOP 注解的 Bean 提供未经代理的实例时，框架记录一次警告，切面逻辑仍不会在该实例上执行。从 `existingInstance` 返回 `null`，让容器构造代理。容器关闭而拒绝创建 Bean 时，日志级别由 `SEVERE` 改为 `INFO`。
+- 模块声明的内嵌数据包若在根目录 `pack.mcmeta` 中含有 `filter`（即使值为空），整个模块会被拒绝加载。只需要移除原版配方时，改在运行时调用 `Bukkit.removeRecipe`。
+- 扫描到的执行器把 `@CmdExecutor` 和 `@CmdTarget` 写在类级组合注解中时（包括继承的声明），现在与直接标注的执行器执行相同的发送者校验；命令映射只能缩小发送者类型，不能扩大或切换。
+- UltiTools 停止后，外部调用者请求事件总线或数据操作器会收到 `IllegalStateException`，不再是空指针异常。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

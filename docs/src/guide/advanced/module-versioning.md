@@ -83,7 +83,7 @@ A module declares the framework as `provided`:
 
 The scope of the first point matters. It describes statically linked references in one direction and is not a general guarantee: a later framework release can still remove or reshape something the module uses, and anything reached by reflection was never covered, because the compiler did not record it.
 
-A pin that lags the latest release is therefore the normal state rather than drift to be corrected. Raise it only when the module actually starts using a newer API; moving to v7.0.0 is a new API baseline and requires rebuilding 6.x modules, as described in [Build target and module admission](./upgrading-to-7#build-target).
+A pin that lags the latest release is therefore the normal state rather than drift to be corrected. Raise it only when the module actually starts using a newer API; moving to v7.0.0 is a new API baseline and requires rebuilding 6.x modules.
 
 ### The pin and `api-version`
 
@@ -126,7 +126,7 @@ A successful build is not hard to get, because this check only covers what the s
 
 The cost only arrives if you publish the raised pin: building against a newer framework may record newer descriptors, which means raising `api-version` as well, which leaves behind every server still on the older framework. Raising the pin is therefore useful as a check and poor as a fix. Raise it in a throwaway build, see what fails to compile, migrate away from those APIs, then decide separately whether the released pin should move.
 
-For APIs that carry deprecation notices, follow those notices and migrate before the removal is released. For public APIs removed in v7.0.0, see the [upgrade table](./upgrading-to-7#removed-public-apis).
+For APIs that carry deprecation notices, follow those notices and migrate before the removal is released.
 
 ::: tip Reading a deprecation notice for its deadline
 As of v6.3.0, every `@Deprecated(forRemoval = true)` member carries a machine-checked `{@removeIn X.Y.Z}` javadoc tag naming the concrete removal version.
@@ -138,13 +138,8 @@ See [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Rebo
 
 For migration and rebuild steps, see [Migrating from UltiTools 6.x](./upgrading-to-7).
 
-### Native item and sound APIs in 7.0
-
-See [Native items and sounds](./upgrading-to-7#items-and-sounds) for alternatives to the old item material and sound APIs.
-
-### Legacy chest pages and confirmation widgets in 7.0 {#legacy-chest-removal}
-
-For replacements and dependencies, see [Legacy chest pages and confirmation widgets](./upgrading-to-7#chest-and-confirmation).
+<span id="native-item-and-sound-apis-in-7-0"></span>
+<span id="legacy-chest-removal"></span>
 
 ### Changed descriptors
 

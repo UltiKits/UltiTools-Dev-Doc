@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.6.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.6.0 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.0 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.6.0 stay binary compatible, so no further API changes are required after migrating. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.0 stay binary compatible, so no further API changes are required after migrating. This binary compatibility covers non-experimental public API; `@ApiStatus.Experimental` APIs may be changed or removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.6 | [Behavior changes in 7.1 through 7.6](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.7 | [Behavior changes in 7.1 through 7.7](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -92,12 +92,12 @@ The table below lists public members that are not in the migration table but sti
 | `RenderNode(SlotKey, int, Icon)`, `getIcon`/`setIcon`, `getClickHandler`/`setClickHandler` | Use `GridItem`, `SlotBinding` and `GridAction`. |
 | `GuiRenderer(Gui, Player, ...)`, `getGui()`, `handleClick(...)` | Use `GuiRenderer(Text, int, GuiScheduler, Consumer<Grid>)`; the UI backend dispatches clicks. |
 | `GuiScheduler()`, `GuiScheduler(Plugin)`, `GuiScheduler(Plugin, long)` | Use `GuiScheduler(Scheduler, Player)`. |
-| `StatefulDeclarativeGui(Player, String, String, int)` | The constructor matches `DeclarativeGui` and takes the module's `UiService`, `Scheduler` and `Text`. |
+| `StatefulDeclarativeGui(Player, String, String, int)` | The constructor matches `DeclarativeGui`: `(UiService, Scheduler, Player, String, Text, int)`. |
 | `UltiTools#getServerJar()`, the public `UltiTools()` constructor | Both are removed; Paper constructs the framework instance. To locate the server JAR, read the `ProtectionDomain` of `Bukkit.class`. |
-| `UltiToolsPlugin#commitLanguageProvenance()` | Internal method; use `publishMessageCatalogue()`. |
+| `UltiToolsPlugin#commitLanguageProvenance()` | Framework-internal method; no module-facing replacement. |
 | `PluginManager#setModuleScanObserver(...)` | Framework-internal observer; no module-facing replacement. |
-| `PluginInstallUtils#uninstallPlugin(...)`, `uninstallPluginReporting(...)` | Use `requestUninstall(String, CommandSender)`; uninstalls queue for the next start. |
-| `PluginInstallUtils#installReporting(...)` returning `InstallResult` | It returns `PendingResult`; recompile and handle the new type. |
+| `PluginInstallUtils#uninstallPlugin(...)`, `uninstallPluginReporting(...)` | Framework-internal install transactions; no module-facing replacement. |
+| `PluginInstallUtils#installReporting(...)` returning `InstallResult` | Framework-internal method; no module-facing replacement. |
 | `ModuleFileTransactions#cancelStagedUpdates`, `forgetDeferredRemoval`, `recordDeferredRemoval`, `flushReports(Logger, Function)` | Framework-internal install transactions; no module-facing replacement. `flushReports` now takes `Messages`. |
 | `PluginInitiationUtils#scheduleUnlessDisabling(...)` | Framework-internal scheduling helper; no module-facing replacement. |
 
@@ -436,9 +436,9 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.6 {#later-changes}
+## Behavior changes in 7.1 through 7.7 {#later-changes}
 
-7.1.0 through 7.6.0 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.7.0 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -488,6 +488,14 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 - Each container serializes first-time singleton creation with one reentrant lock, and initialization callbacks run inside that lock on the calling thread. A lookup of an already published bean does not wait; another thread looking up a singleton that is still being created waits for completion instead of receiving an early reference.
 - Container close does not wait for creation. During close, a lookup that would create a singleton or a new registration throws `ContainerException`, including from `@PreDestroy`.
 - `SlotContainer.end()` can be deferred until the current storage gesture finishes. If the gesture is committed and an `onChange` listener empties the container before the deferred `end()` runs, that phase completes with `EndOutcome.DRAINED`; the drained items belong to the `drain()` caller, and the container performs no disposal.
+
+### 7.7.0
+
+- An external plugin can obtain its bean registry only after connection completes and before disconnection starts. During disconnection, `UltiToolsAPI.getBeanRegistry(plugin)` throws `IllegalStateException`; resolve beans needed during cleanup before disconnection starts.
+- A bean instantiation extension that supplies an unproxied instance for an AOP-annotated bean triggers one warning, and advice still does not run on that instance. Return `null` from `existingInstance` to let the container construct the proxy. Bean creation refused because the container is closing is logged at `INFO` rather than `SEVERE`.
+- UltiTools refuses an entire module if a declared embedded data pack has a root `pack.mcmeta` containing `filter`, even when its value is empty. If the module only needs to remove a vanilla recipe, call `Bukkit.removeRecipe` at runtime instead.
+- Scanned executors with composed class-level `@CmdExecutor` and `@CmdTarget` annotations, including inherited declarations, now use the same sender checks as directly annotated executors. A command mapping can narrow the sender type but cannot widen or switch it.
+- After UltiTools stops, an external caller requesting the event bus or a data operator gets `IllegalStateException` instead of a null-pointer failure.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
