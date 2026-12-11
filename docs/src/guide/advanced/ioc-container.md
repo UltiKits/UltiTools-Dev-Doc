@@ -16,7 +16,9 @@ As of v7.2.0, by-type injection of Bukkit's `CommandExecutor`, `TabExecutor` and
 
 ### Bean registry
 
-As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later. External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds; a request without a connection throws `IllegalStateException`.
+As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later and use the registry only while the module is loaded.
+
+External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds. Use the registry only until disconnection starts. Do not use a saved reference during or after disconnection; get a new registry after reconnecting. As of v7.7.0, the accessor throws `IllegalStateException` while connecting or disconnecting and reports which phase is in progress. It also throws when the plugin is not connected.
 
 For module authors, `UltiToolsPlugin#getContext()` has been deprecated for removal (`forRemoval = true`) since v7.6.0, but retains its signature. External plugins use the public registry entry point above; `connect()` does not return the adapter for the connection. `BeanRegistry` has no public equivalent for `containsBean` or `getBeanNamesForType`. Move supported registration and lookup to `BeanRegistry` and avoid relying on those container methods.
 
