@@ -55,4 +55,4 @@ See [Panel Integration](/guide/advanced/panel-integration#capabilities) for the 
 
 ## 6.x history
 
-For the device-code transition in 6.3.1, see the [archived 6.3.1 cloud login guide](/v6.3.1/guide/advanced/cloud-login.html). For a module moving to 7.0, see [Upgrading to 7.0](/guide/advanced/upgrading-to-7).
+For the device-code transition in 6.3.1, see the [archived 6.5.0 cloud login guide](/v6.5.0/guide/advanced/cloud-login.html). For a module moving to 7.0, see [Upgrading to 7.0](/guide/advanced/upgrading-to-7).

@@ -37,7 +37,7 @@
 
 `master` 是**已发布**内容，dev.ultikits.com 从它部署。`alpha` 是**未发布**内容，对应框架仓库的 `alpha`。
 
-两者的默认分支都指向已发布那一层，所以 `gh pr create` 不带 `--base` 会开到错的分支。**始终显式写 `--base alpha`。**
+文档仓库的默认分支是 `alpha`。用 `gh pr create` 时显式指定目标：未发布内容用 `--base alpha`，站点工具链和正式发布用 `--base master`。指向 `master` 的 PR 不会自动关闭 `Closes` 引用的议题，合并后手动关闭。
 
 不直接推 `master`，也不直接推 `alpha`，一律走 PR。
 
@@ -48,7 +48,7 @@
 两件事在 `alpha` 上仍然不许做：
 
 - 新增指向未发布 API 的 `<<< @/../examples/...` 引用。`examples/` 编译的是 Maven Central 上的正式版，这类引用在 `alpha` 上就会让 `examples-ci.yml` 变红。
-- 改动 `versionsConfig.current` 或 `examples/pom.xml` 的 `<ultitools.version>`。这两个值与 Maven Central 的最新正式版构成三元等式，由 `scripts/check-version-consistency.sh` 守着，只在发版归档时一起推进。
+- 改动 `versionsConfig.current` 或 `examples/pom.xml` 的 `<ultitools.version>`。这两个值与 Maven Central 的最新正式版构成三元等式，由 `scripts/check-version-consistency.sh` 守着，只在发版时一起推进。
 
 正式站构建使用 `master` 的工具链，将 `alpha` 的页面注入为 SNAPSHOT 文档。若页面依赖构建脚本、npm 依赖、VitePress 配置、主题组件或 `scripts/alpha-script-pages.txt` 的改动，先把工具链改动合入 `master`，立即同步回 `alpha`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
 
@@ -92,11 +92,7 @@ The older two-promotion procedure and UAT-after-publication order are not used: 
 
 Documentation preparation targets `alpha`; `master` remains the released site. Keep the release promotion in [PR #132](https://github.com/UltiKits/UltiTools-Dev-Doc/pull/132) held until Central serves the formal release and the documentation release checks pass. Freeze the old pages, examples and sidebar from one pre-release published `master` commit as described below, before changing the documentation's current version. Do not switch `examples/` or its framework dependency to 6.3.0 until Maven Central actually serves that release.
 
-## 发版归档
-
-发版时把上一个正式版的文档切成 `docs/archive/<版本>/`。**用脚本，不要手工 `cp -r`**，也不要从 `alpha` 的工作区切：`alpha` 已经带着下一个版本的页面和示例，从那里切出来的 v6.2.5 归档会含有 6.3.0 才有的页面。
-
-脚本从**同一个提交**读取页面和示例（`git archive`），复制到 `docs/archive/<版本>/`，把页面引用的每个示例冻结到 `examples-archive/<版本>/`（不是 Maven 模块，不编译），并把归档页面里的 `<<< @/../examples/` 改写为 `<<< @/../examples-archive/<版本>/`。原因：`examples/` 随每次发版变化，归档页面如果继续引用它，就会在归档之后被改写。v6.2.4 的归档实测有 78 个示例文件，其中 11 个在切出之后已经变了。
+## 文档发布
 
 发版前先运行 `git fetch origin`。如果 `git log --oneline origin/alpha..origin/master` 有输出，说明 `master` 上有 `alpha` 没有的提交，需要先把 `master` 合进 `alpha`。例如，只修主题的提交先合进 `alpha`，再用 `cherry-pick` 挑进 `master`，两边内容相同，提交却不同。用 `git merge-tree --write-tree origin/master origin/alpha` 预查发版合并时，如果报冲突，也先按以下步骤同步：
 
@@ -104,14 +100,20 @@ Documentation preparation targets `alpha`; `master` remains the released site. K
 - 如果 `package-lock.json` 冲突，不手工合并。先用 `git checkout --ours -- package-lock.json` 取 `alpha` 一侧，再运行 `npm install --package-lock-only` 重新生成锁文件。
 - 向 `alpha` 开同步 PR，合并时选择 **Create a merge commit**。不要用 squash 或 rebase，否则 `master` 上的提交不会成为 `alpha` 的祖先。
 
-按下面四步依次执行，没有第二条路径：
+### 每次发版
 
-1. 在发版的 `alpha` → `master` 合并**之前**记下提交：`REF=$(git rev-parse origin/master)`。合并之后 `master` 已经带着新版本的页面，再取就晚了。
-2. 在从 `alpha` 切出的分支上，用这个提交切归档：`ARCHIVE_REF=$REF bash scripts/archive-version.sh v6.2.5`。没有设置 `ARCHIVE_REF` 以退出码 2 拒绝；不在 `origin/master` 上的提交、`examples/pom.xml` 或 `versionsConfig.current` 与归档版本不一致的提交，都会被拒绝；中途失败会清掉已写入的部分，可以直接重试。
-3. 从**同一个提交**取 sidebar 快照：`sidebarGuide*_v625` 的字面量来自 `git show $REF:.vitepress/config/sidebar.en.mts` 和 `sidebar.zh.mts`，不要从 `alpha` 的 sidebar 复制。同时手工更新两处版本清单：`scripts/javadoc-io-index.sh` 的 `BACKFILL_VERSIONS`，以及 `scripts/check-sidebar-links.sh` 里各个 sidebar 常量的版本参数。
-4. 确认 Maven Central 已实际提供新正式版后，最后才推进版本三元等式：`versionsConfig.current`、`examples/pom.xml` 的 `<ultitools.version>`、示例源码。Central 尚未提供该版本时，保留原值，不提前切换示例。同一步把页面里写死的依赖版本改成新正式版：`guide/quick-start.md` 的 Maven 与 Gradle 片段、`guide/advanced/external-plugin-api.md` 的 Maven 片段，中英各一份。可以用 `grep -rn "<version>6\.\|UltiTools-API:6\." docs/src` 查残留。
+1. 去掉 `alpha` 上的预发布措辞，确认上一正式版的 `docs-vPREV` Release 及其附件已发布；上一版不再保留页面时，构建依靠这些附件提供它的 `llms` 文件。
+2. 确认 Maven Central 已提供新正式版后，一起推进 `versionsConfig.current` 和 `examples/pom.xml` 的 `<ultitools.version>`。在同一提交把新版本追加到 `scripts/released-doc-versions.json`；必需检查会拒绝清单中没有当前版本的提交。同步更新示例及中英文 `guide/quick-start.md`、`guide/advanced/external-plugin-api.md` 中写明的依赖版本，并把新版本（不带 `v`）加入 `scripts/javadoc-io-index.sh` 的 `BACKFILL_VERSIONS`。
+3. 先通过 PR 更新 `alpha`，再由 `alpha` 向 `master` 开发布 PR。发布工作流会创建 `docs-vX.Y.Z` Release。
+4. 发布后核对站点和 Release 的 6 个附件。不跟随跳转请求新旧两版的 `/vX.Y.Z/llms-full.txt`，两者都应返回 `200` 和 `text/plain`。
 
-脚本不改 `.vitepress/config*`、sidebar 常量、两处版本清单和 `examples/pom.xml`，这些是第 3、4 步的手工部分。`docs-ci.yml` 的 `archive-examples` job 运行 `scripts/check-archive-examples.sh`：`docs/archive/` 下出现任何 `<<< @/../examples/` 引用，或 `examples-archive/` 引用指向不存在的文件，都会变红。这个 job 只检查引用，检查不出归档页面的内容是否来自正确的提交，所以第 1、2 步的顺序靠本节保证。
+### 大版本发版时归档上一条版本线
+
+站点保留当前正式版、每条旧大版本线的最后一个正式版，以及注入构建提供的 SNAPSHOT。其他正式版可从版本切换器的「更早版本（下载）」进入 [GitHub Releases](https://github.com/UltiKits/UltiTools-Dev-Doc/releases) 下载。次版本和补丁版不切归档、不复制侧栏，也不修改归档侧栏映射或检查脚本。
+
+1. 在发布 PR 合入前，记录上一正式版对应的 `master` 提交：`REF=$(git rev-parse origin/master)`。例如发布 `8.0.0` 时，若 `v7.8.1` 是最后一个 7.x 正式版，则在从 `alpha` 切出的分支运行 `ARCHIVE_REF=$REF bash scripts/archive-version.sh v7.8.1`。脚本从该提交冻结页面和示例，并改写示例引用；不要从 `alpha` 工作区手工复制。脚本拒绝未指定、不在 `origin/master` 上或版本号不匹配的提交。
+2. 从同一提交复制中英侧栏，在 `sidebar.en.mts` 和 `sidebar.zh.mts` 新增并导出 `sidebarGuideEN_v781` 和 `sidebarGuideZH_v781`，更新两个语言配置的参数以及 `archive-sidebars.mjs` 的映射。已有旧大版本归档（如 `v6.5.0`）不变。
+3. 用 `scripts/check-archive-examples.sh` 检查归档中的引用只使用冻结的示例，且目标文件均存在。检查不验证快照来源，侧栏、页面和示例仍须来自同一正式版提交。
 
 ## 构建
 
@@ -127,7 +129,9 @@ npm run dev
 
 ### 机器易读文档
 
-两种构建都在 `.vitepress/dist/` 生成单页 Markdown，以及每个版本和语言的 `llms.txt` 索引、`llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如当前版中文全文是 `/zh/v7.1.0/llms-full.txt`；注入构建才提供 `/v7.2.0-SNAPSHOT/llms-full.txt` 这类 SNAPSHOT 地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。
+两种构建都在 `.vitepress/dist/` 为站上保留页面的版本生成单页 Markdown、中英文 `llms.txt` 索引和 `llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如 `v7.7.0` 的中文全文地址是 `/zh/v7.7.0/llms-full.txt`；注入构建才生成 `/v7.7.1-SNAPSHOT/llms-full.txt` 这类地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。
+
+即使正式版的页面已移除，该版本的 `llms.txt` 和 `llms-full.txt` 仍在原地址返回 `200`。构建从对应的 `docs-vX.Y.Z` Release 附件取回文件。旧版本的单页 `.md` 地址与 HTML 页面使用同一套通配跳转规则。
 
 SNAPSHOT 退役后，两个文本文件永久重定向到同一版本号的正式版，保留语言和文件名。例如 `/v7.0.0-SNAPSHOT/llms-full.txt` 指向 `/v7.0.0/llms-full.txt`。如果当前构建没有该 SNAPSHOT，也没有对应正式版，地址返回 404，不回退到当前版。
 
@@ -136,5 +140,5 @@ SNAPSHOT 退役后，两个文本文件永久重定向到同一版本号的正�
 ## 边界
 
 - 不改 `node_modules/`、`.vitepress/dist/`、`.vitepress/cache/`、`dev-dist/`。
-- 不手改 `docs/archive/`。那是发版时由版本化机制切分的历史快照，内容冻结；仅当它使全站门禁无法通过时才做最小修复，且不改动描述 API 行为的文字。归档页面引用的示例由 `scripts/archive-version.sh` 冻结在 `examples-archive/<版本>/`，不再引用 `examples/`。
+- `docs/archive/` 中提交到仓库的内容仅保留每条旧大版本线的最后一个正式版。快照内容冻结；仅当它使全站门禁无法通过时才做最小修复，且不改动描述 API 行为的文字。归档页面引用的示例由 `scripts/archive-version.sh` 冻结在 `examples-archive/<版本>/`，不再引用 `examples/`。
 - 本仓库是 public 的。不提交本地绝对路径、token、凭证。

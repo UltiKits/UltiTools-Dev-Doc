@@ -55,4 +55,4 @@
 
 ## 6.x 历史
 
-6.3.1 切换到设备码的历史见 [6.3.1 归档：云端登录](/zh/v6.3.1/guide/advanced/cloud-login.html)。模块迁移到 7.0 的步骤见[升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
+6.3.1 切换到设备码的历史见 [6.5.0 归档：云端登录](/zh/v6.5.0/guide/advanced/cloud-login.html)。模块迁移到 7.0 的步骤见[升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
