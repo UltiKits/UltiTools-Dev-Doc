@@ -45,6 +45,7 @@ function fixture(context) {
   write(join(dist, '_redirects'), 'site-only redirects');
   write(join(dist, 'sitemap.xml'), 'site-wide sitemap');
   for (const locale of ['', 'zh/']) {
+    write(join(dist, '_llms', locale, 'v6.2.4', 'llms-full.txt'), 'restored retired documentation');
     for (const version of [archive, current]) {
       for (const file of ['llms.txt', 'llms-full.txt']) {
         write(join(dist, locale, version, file), `${locale}${version}/${file}\n`);
@@ -112,6 +113,7 @@ test('one build produces isolated current and archive packages, manifests and si
     assert.ok(paths.includes('site/assets/chunks/SearchIndex.hash.js'));
     assert.ok(paths.includes('site/favicon.ico'));
     assert.ok(!paths.some((path) => /_headers|_redirects|sitemap\.xml|SNAPSHOT/.test(path)));
+    assert.deepEqual(paths.filter((path) => path.startsWith('site/_llms/')), [], `${version} contains retired llms files`);
     assert.ok(!paths.includes(latest ? `site/${archive}/index.html` : 'site/zh/index.html'));
     assert.ok(!paths.includes(latest ? `site/assets/${archive}_index.md.hash2.js` : 'site/assets/index.md.hash0.js'));
     if (!latest) assert.match(read('site/index.html').toString(), /url=\/v6\.5\.0\//);

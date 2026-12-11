@@ -90,7 +90,7 @@ The framework's release entry point is [`.github/scripts/release.sh`](https://gi
 
 The older two-promotion procedure and UAT-after-publication order are not used: the formal version must already be in the one promoted source, and an immutable published coordinate must contain the bytes accepted before publication. Rebuilding after acceptance can change ZIP timestamps and SHA-256 even when the source is unchanged. A standalone `--dry-run` does not retain a candidate; running the script without a mode no longer builds and publishes in one step.
 
-Documentation preparation targets `alpha`; `master` remains the released site. Keep the release promotion in [PR #132](https://github.com/UltiKits/UltiTools-Dev-Doc/pull/132) held until Central serves the formal release and the documentation release checks pass. Freeze the old pages, examples and sidebar from one pre-release published `master` commit as described below, before changing the documentation's current version. Do not switch `examples/` or its framework dependency to 6.3.0 until Maven Central actually serves that release.
+Documentation preparation targets `alpha`; `master` remains the released site. Keep the release promotion in [PR #132](https://github.com/UltiKits/UltiTools-Dev-Doc/pull/132) held until Central serves the formal release and the documentation release checks pass. For a major release only, freeze the old pages, examples and sidebar from one pre-release published `master` commit as described below, before changing the documentation's current version. Do not switch `examples/` or its framework dependency to 6.3.0 until Maven Central actually serves that release.
 
 ## 文档发布
 
