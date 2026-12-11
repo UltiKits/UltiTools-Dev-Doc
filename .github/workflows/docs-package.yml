@@ -16,6 +16,21 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: docs-package
+  cancel-in-progress: false
+
+env:
+  DOCS_RELEASE_STATUS_FILTER: |
+    .[]
+    | select(.tag_name | test("^docs-v[0-9]+[.][0-9]+[.][0-9]+$"))
+    | (.tag_name | ltrimstr("docs-")) as $version
+    | ["ultitools-docs-\($version).zip", "llms.en.txt", "llms-full.en.txt",
+       "llms.zh.txt", "llms-full.zh.txt", "SHA256SUMS"] as $required
+    | [.assets[]? | select(.state == "uploaded") | .name] as $uploaded
+    | if .draft == false and ($required - $uploaded == [])
+      then "\(.tag_name) ready" else "\(.tag_name) incomplete" end
+
 jobs:
   build:
     name: Build documentation packages
@@ -67,12 +82,17 @@ jobs:
             requested=$current
           fi
 
-          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r "$DOCS_RELEASE_STATUS_FILTER")
           IFS=, read -r -a versions <<< "$requested"
           pending=()
           for version in "${versions[@]}"; do
-            if grep -qxF "docs-$version" <<< "$existing"; then
-              echo "Skipping existing Release docs-$version"
+            tag="docs-$version"
+            if grep -qxF "$tag incomplete" <<< "$existing"; then
+              echo "Release $tag is a draft or is missing uploaded assets; resolve it before retrying." >&2
+              exit 1
+            fi
+            if grep -qxF "$tag ready" <<< "$existing"; then
+              echo "Skipping existing Release $tag"
             else
               pending+=("$version")
             fi
@@ -127,12 +147,16 @@ jobs:
           SITE_CURRENT: ${{ needs.build.outputs.site-current }}
         run: |
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r "$DOCS_RELEASE_STATUS_FILTER")
           IFS=, read -r -a versions <<< "$VERSIONS"
           for version in "${versions[@]}"; do
             [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             tag="docs-$version"
-            if grep -qxF "$tag" <<< "$existing"; then
+            if grep -qxF "$tag incomplete" <<< "$existing"; then
+              echo "Release $tag is a draft or is missing uploaded assets; resolve it before retrying." >&2
+              exit 1
+            fi
+            if grep -qxF "$tag ready" <<< "$existing"; then
               echo "Skipping existing Release $tag"
               continue
             fi
