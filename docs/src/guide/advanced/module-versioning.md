@@ -354,14 +354,18 @@ On restart, the framework processes removals before applying installs and update
 
 As of v7.3.0, the restart check compares the JAR's byte size and SHA-256. Queuing the uninstall reads the JAR without changing its modification time. Changing only the timestamp, for example with `touch` or by restoring a byte-identical copy, does not cancel the uninstall. If the framework cannot read the metadata or contents needed to check the JAR, it leaves the file in place and retries on the next start.
 
+As of v7.7.0, `/upm uninstall` scans and hashes the installed JARs on a worker thread, then replies on the server thread. `/upm update all` replies with the ordered results together after the staging attempts finish.
+
 An install or update is kept only if the module loads from the target JAR at the expected version. Otherwise the framework rolls back the change: it removes a newly installed JAR from the modules directory or restores the previous JAR for an update, and reports the result in the start-up log. A failed bootstrap hook also triggers rollback for a new install. If a JAR is held open and cannot be removed, the log warns you and recovery continues at the next start.
 
 If start-up is interrupted, the framework uses the retained transaction record to finish or roll back the change at the next start. An unconfirmed install or update does not count as successful. Entries marked as failed remain visible in `/upm pending` but cannot be revoked; the next change request for that module reports the earlier failure. Entries that require operator action cannot be revoked either; check the files named in the start-up log.
 
+As of v7.7.0, the framework flushes the temporary transaction record to disk before atomically replacing the saved record. Older versions in the 7.x series replace the file without flushing it first.
+
 ### Known limitations
 
 - As of v7.0.0, both install and update rely on atomic moves: the modules and transaction directories must be on the same file system.
-- As of v7.0.0, the pending changes' transaction records are not flushed with `fsync`; a power loss or system crash can lose the most recently queued request, so check `/upm pending` after restarting.
+- The transaction directory is not flushed after replacement. A power loss or system crash can still lose the latest rename; use `/upm pending` to check the queue after restarting.
 
 ### Updates and uninstalls in 6.x
 

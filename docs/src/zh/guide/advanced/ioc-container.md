@@ -8,7 +8,9 @@
 
 每个模块和已连接的外部插件都有独立的容器。父容器是框架的共享容器。查找单个 Bean 时，只有当前容器没有匹配项才查父容器；当前容器存在歧义时直接报错。仅在一个子容器中注册的 Bean 对其他同级容器不可见。
 
-自 v7.6.0 起，`com.ultikits.ultitools.context.BeanRegistry` 是手动注册和查找的公开接口。模块可在 `registerSelf()` 执行时或之后调用 `getBeanRegistry()`。外部插件在 `UltiToolsAPI.connect(this)` 成功后调用 `UltiToolsAPI.getBeanRegistry(this)`；未连接时查找会抛出 `IllegalStateException`。模块原有的 `getContext()` 已弃用，签名保持不变。
+自 v7.6.0 起，`com.ultikits.ultitools.context.BeanRegistry` 是手动注册和查找的公开接口。模块可在 `registerSelf()` 执行时或之后调用 `getBeanRegistry()`。外部插件在 `UltiToolsAPI.connect(this)` 成功后调用 `UltiToolsAPI.getBeanRegistry(this)`；未连接时查找会抛出 `IllegalStateException`。
+
+`UltiToolsPlugin#getContext()` 和 `ExternalPluginAdapter#getContext()` 自 v7.6.0 起已弃用并标记为待移除（`forRemoval = true`），目前签名不变。`BeanRegistry` 没有与 `containsBean` 或 `getBeanNamesForType` 等价的公开方法。请将受支持的注册和查找迁移到 `BeanRegistry`，避免依赖这些容器方法。
 
 自 v7.0.0 起，按接口 `com.ultikits.ultitools.services.NotificationService` 注入通知服务，或调用 `getBean(NotificationService.class)` 获取。旧的名称别名已移除。框架在首次按类型查找时创建并缓存该服务。
 
@@ -99,6 +101,8 @@ public class MyService {
 
 单例缓存可以在字段注入完成前，将已构造的实例提供给正在创建它的线程。自 v7.6.0 起，其他线程无法通过查找拿到这个早期引用。创建串行后，如果字段注入循环可以解析，并发首次查找也会取得同一批单例。通过循环引用使用依赖时，不要假定依赖已完成初始化。
 
+容器逐个发布 Bean，不等整个循环初始化完成。如果字段注入循环中创建 A 需要先创建 B，B 可以在 A 仍在初始化时完成初始化并发布。其他线程可在 A 的 `@PostConstruct` 结束前查到 B。使用 B 时，不要假定 A 已就绪。
+
 缓存无法解决没有实例可供提前引用的构造器或供应器循环、原型循环，或两个已有对象分别调用 `registerSingleton` 时形成的循环。
 
 ### Bean 实例化扩展
@@ -131,6 +135,8 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 ```
 
 `existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
+
+自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。要让容器构造代理，请让 `existingInstance` 返回 `null`。如果需要限制构造器的选择，可使用 `constructorCandidates`。
 
 自 v7.5.0 起，如果提供的对象已经是本容器或上级容器管理的单例，新的单例名称只是所属容器发布的实例的别名。注册别名不会再次执行生命周期回调。
 
@@ -179,7 +185,7 @@ private MyPlugin plugin;
 同一容器再次注册已托管的实例时，只会给该对象绑定另一个名称；`@Bean` 方法返回该对象时也是如此。注册别名不会改变已有的类型绑定，也不会重新运行 Bean 后处理器、字段注入或 `@PostConstruct`。
 :::
 
-自 v7.4.0 起，容器发布内部按名称注册的单例 supplier 生成的新实例时，会将该实例纳入管理。把该实例传给 `registerSingleton` 只会添加别名。自 v7.6.0 起，若该 supplier 返回的是上级容器托管的单例，新名称只是上级容器已发布实例的别名，子容器关闭时不会销毁该实例。要替换按确切类型的绑定，请使用 `registerType`。
+自 v7.4.0 起，首次解析该名称绑定的 `getBean(name)` 会调用单例 supplier。此次查找发布新实例时，容器会将其纳入管理。把已托管的实例传给 `registerSingleton` 只会添加别名。自 v7.6.0 起，若该内部 supplier 返回的是上级容器托管的单例，新名称只是上级容器已发布实例的别名，子容器关闭时不会销毁该实例。要替换按确切类型的绑定，请使用 `registerType`。
 
 自 v7.5.0 起，在同一容器中并发调用 `registerSingleton` 注册同一个新对象时，只要首次组装成功，就不会重复组装。如果 Bean 后处理器替换了单例，注册原对象或替换实例都会给已发布的替换实例添加别名。这适用于模块容器和 `UltiToolsAPI.connect` 创建的外部插件容器，`@Bean` 方法返回原对象时也适用。
 

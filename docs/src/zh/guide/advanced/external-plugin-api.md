@@ -6,13 +6,15 @@
 
 ## 快速开始
 
+如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。支持的框架版本见[模板选择](./ultikits-cli#模板选择)。
+
 ### 1. 构建依赖
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.6.0</version>
+    <version>7.7.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -51,6 +53,8 @@ dependencies:
 
 两种描述文件中的 `api-version: '26.3'` 都是 Paper API 版本，不是 UltiTools 模块等级 `700`。
 
+如果 JAR 同时包含两种描述文件，Paper 26.3 使用 `paper-plugin.yml`，不读取 `plugin.yml` 作为第二份描述文件。请在 `paper-plugin.yml` 声明依赖；Paper 不会合并两份声明。
+
 ### 3. 连接与断开
 
 在 `onEnable()` 中调用 `connect`：先准备被扫描 Bean 在初始化时需要的插件状态，再连接并使用所需服务。框架会在返回前创建并刷新子容器。两个重载都返回 `void`。在 `onDisable()` 中调用 `disconnect`；没有适配器时不执行任何操作。UltiTools 也会在 `PluginDisableEvent` 和自身关闭时断开连接。
@@ -75,7 +79,7 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。当前生效的命令绑定、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接登记前完成。断开不删除数据目录。
 
-v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` 仍可能返回一个包装对象，但无法通过它执行已断开插件的命令。请用 `UltiToolsAPI.isConnected(this)` 检查连接状态。Paper 每次查询都从当前 Brigadier 命令树的节点创建包装对象，UltiTools 只在 Paper 的命令生命周期事件中登记节点。带着相同的命令签名重连时，会复用保留的节点。
+自 v7.5.0 起的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` 仍可能返回一个包装对象，但无法通过它执行已断开插件的命令。请用 `UltiToolsAPI.isConnected(this)` 检查连接状态。Paper 每次查询都从当前 Brigadier 命令树的节点创建包装对象，UltiTools 只在 Paper 的命令生命周期事件中登记节点。带着相同的命令签名重连时，会复用保留的节点。
 
 以代码订阅 EventBus 事件时，请传入插件名。断开会释放归该连接所有的处理器，以及仅按该插件名登记的处理器，包括在 `connect` 前或拆除期间登记的订阅。新连接的处理器不受影响。在框架登记作用域之外不传名称的订阅仍需自行调用 `unsubscribe()`。若已有同名模块加载，按名订阅会优先归到该模块，请自行取消这类订阅。通过扫描登记的 `@ModuleEventHandler` 方法已关联到其连接。
 
@@ -88,6 +92,8 @@ v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` �
 外部插件中由框架管理的 `@PreDestroy` 回调不受此变更影响。UltiTools 仍会捕获并记录这些回调抛出的错误，包括 `VirtualMachineError`，不会将它们抛给 Paper。
 
 ## 组件扫描
+
+自 v7.6.0 起，使用 `UltiToolsAPI.getBeanRegistry(this)` 在插件自己的容器中[手动注册和查找 Bean](./ioc-container#手动注册)。请在 `connect(this)` 成功返回后获取注册表，断开开始后不要保留或使用它。自 v7.7.0 起，断开期间获取注册表也会抛出 `IllegalStateException`，与连接中或未连接时一致。模块作者应在自己的 `UltiToolsPlugin` 上调用 `getBeanRegistry()`。
 
 默认扫描以 `main` 所在的包为起点，包含它的子包，不从 JAR 根目录开始，也不包括同级包。如果 `main` 位于默认包中，UltiTools 会跳过组件扫描。移走示例主类时，将示例组件放在新主类所在的包或子包内。`@Table` 使用独立扫描，搜索插件自己的 JAR，不限于这个组件包。
 
@@ -147,6 +153,8 @@ v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` �
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
+经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。如果在其中声明同一个标签，Paper 只会额外注册一个仅接受 `/<插件名>:<label>` 的 Bukkit 原生命令。不带命名空间的标签仍执行注解命令。
+
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
 外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
@@ -166,6 +174,8 @@ v7.5.0 的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` �
 ## 数据存储与事务
 
 自 v7.0.0 起，`connect` 用该插件自己的类加载器发现本 JAR 中的 `@Table` 实体。如果实体属于你的插件，但放在类路径上的独立库中，可传入 `UltiToolsAPI.connect(this, LibraryEntity.class)`。显式传参只补充 JAR 扫描，不能认领其他插件的实体。用同一个插件实例调用 `UltiToolsAPI.getDataOperator(plugin, Entity.class)`。未登记到该插件的实体会被拒绝，错误码为 `ULTI-3010`（`ENTITY_NOT_OWNED`）。
+
+自 v7.7.0 起，在框架关闭后调用 `UltiToolsAPI.getDataOperator(...)` 或 `UltiToolsAPI.getEventBus()` 会抛出 `IllegalStateException`，消息为 `UltiTools is not running`。禁用你的插件时，应停止使用框架服务的回调。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsEntity.java
 
@@ -255,13 +265,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.6.0 依赖。7.6 测试包不能与 7.5.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.7.0 依赖。7.7 测试包不能与 7.6.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.6.0</version>
+    <version>7.7.0</version>
     <scope>test</scope>
 </dependency>
 ```

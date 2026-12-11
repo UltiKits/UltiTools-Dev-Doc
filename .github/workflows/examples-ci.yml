@@ -15,12 +15,32 @@ on:
   # — or that the docs invariant broke without anyone touching this repository.
   # Only a timer catches that moment.
   #
-  # `schedule` runs from the default branch only, so this takes effect once it
-  # is on master.
+  # `schedule` runs the copy of this file on the default branch and, left
+  # alone, checks out the default branch. The default branch is `alpha`
+  # (unreleased work) while the status lights describe the released site on
+  # `master`, so every checkout below pins `master` for this trigger; see
+  # RELEASED_DOCS_REF.
   schedule:
     - cron: '0 3 * * 1'
-  # For the manual run before cutting a release.
+  # For the manual run before cutting a release. Dispatched on the default
+  # branch (the form's preselected choice) it checks out `master`, like the
+  # weekly run. Dispatched on any other branch it checks out that branch, so
+  # a drill on a test branch (D-15) still exercises that branch's content.
   workflow_dispatch:
+
+# Ref passed to every `actions/checkout` step. `master` for the runs that
+# describe the released site (above); the empty string for everything else,
+# which makes actions/checkout fall back to the commit that triggered the run,
+# so `push` and `pull_request` behave exactly as before.
+#
+# Consequence: a `master` run executes this file as it is on `alpha` against
+# the scripts and examples as they are on `master`. A change on `alpha` to
+# anything this file calls (a script path, an argument, a `$GITHUB_OUTPUT`
+# key) breaks or blanks the weekly run until it is released to `master`.
+# Keep such changes backward-compatible with `master`'s scripts, or ship them
+# in the same release as the workflow change.
+env:
+  RELEASED_DOCS_REF: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && 'master' || '' }}
 
 # Three kinds of run, three groups:
 #   - Status-updating runs (schedule, workflow_dispatch, push to master) share
@@ -54,6 +74,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASED_DOCS_REF }}
           # 构建期会执行仓库外的代码，不持久化凭据可避免 token 落到 .git/config
           persist-credentials: false
 
@@ -102,6 +123,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASED_DOCS_REF }}
           # 构建期会执行仓库外的代码，不持久化凭据可避免 token 落到 .git/config
           persist-credentials: false
 
@@ -763,6 +785,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASED_DOCS_REF }}
           # 构建期会执行仓库外的代码，不持久化凭据可避免 token 落到 .git/config
           persist-credentials: false
 
@@ -787,6 +810,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASED_DOCS_REF }}
           # 构建期会执行仓库外的代码，不持久化凭据可避免 token 落到 .git/config
           persist-credentials: false
 
@@ -806,6 +830,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASED_DOCS_REF }}
           persist-credentials: false
 
       - name: Set up JDK 21

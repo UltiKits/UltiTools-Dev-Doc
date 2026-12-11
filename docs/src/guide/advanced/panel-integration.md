@@ -53,6 +53,8 @@ As of v7.0.0, `/upm install`, `/upm update` and `/upm uninstall` queue changes f
 
 A revocation delayed behind another request on the same connection can still run after a timeout. Refresh the pending list before retrying. You can also inspect the list with `/upm pending` and revoke an eligible entry with `/upm revoke <module>` on the server. `/ul reload` does not apply the queue; see [Applying changes and recovery](/guide/advanced/upgrading-to-7#apply-and-recover).
 
+As of v7.7.0, new failure reasons use the server's configured language and include only the filename when they refer to a JAR. The `failure` field is still a string or `null`. Existing reason text remains readable, and the startup log retains the details needed for manual recovery.
+
 ## Remote files and configuration {#remote-file-api-boundary}
 
 `ultipanel.files.editable-roots` defaults to `plugins` and `logs`, relative to the server root. The file capabilities still apply, and widening the roots does not expose the framework's private state or remote action log. The saved cloud credential is in `<server root>/.ultikits/credentials.json`, outside every default editable root, and the remote file API also refuses that file by name. Directory listings are capped at 2,000 entries and marked as truncated when they exceed that limit. The remote file API does not delete directories. A request refused by path policy returns `path_not_allowed`; the `message` gives the reason. A successful directory listing omits children that the path policy refuses.
@@ -63,15 +65,23 @@ Module configuration edits are distinct from raw file writes. The module configu
 
 The framework records remote command decisions in the remote action log, separate from the command's reply and the live log stream. The active file is `plugins/UltiTools/security/action.log.0`, relative to the server root. The bundled action log rotation settings are `ultipanel.logging.action-log.max-size-bytes: 1048576` and `ultipanel.logging.action-log.max-files: 5`; there is no disable switch for the action log.
 
-The `logs` capability controls forwarding of live console lines. Forwarded lines retain their rendered language; the framework does not translate them again. The legacy `ultipanel.logging.batch` keys in `config.yml` do not control the active cloud stream, which sends `log.lines` roughly once a second or when a batch fills. The stream reads `ultipanel.logging.levels` and `ultipanel.logging.excluded-loggers` when its log handler attaches. The default levels are `info`, `warning` and `error`; there are no configured logger exclusions by default. Use the server log as the authoritative local record, not the live stream.
+As of v7.7.0, a remote teleport that exceeds its 25-second reply deadline is recorded as `UNKNOWN` in the action log. The deadline does not cancel the teleport. Its eventual success or failure is logged separately and does not produce a second panel reply.
+
+The `logs` capability controls forwarding of live console lines. Forwarded lines retain their rendered language; the framework does not translate them again. As of v7.7.0, the bundled `config.yml` omits the unused `ultipanel.logging.batch` keys. Existing values remain ignored. The cloud stream still sends `log.lines` roughly once a second or when a batch fills. The stream reads `ultipanel.logging.levels` and `ultipanel.logging.excluded-loggers` when its log handler attaches. The default levels are `info`, `warning` and `error`; there are no configured logger exclusions by default. Use the server log as the authoritative local record, not the live stream.
 
 The stream is not redacted in general. It forwards console lines as the server printed them, including player command lines with their arguments, such as `<player> issued server command: /login <password>`. Only a command registered as sensitive has its arguments replaced with `***` (see [Sensitive commands](#sensitive-commands)). The bundled `config.yml` sets `ultipanel.capabilities.logs: true`; set it to `false` if the panel must not receive console lines.
 
 Some framework diagnostics, including server console, panel and UltiCloud diagnostics, show only the message key (`namespace:path`) without its arguments if message service lookup or rendering throws a `RuntimeException`. This can happen after a dependency fails to start or when a background task logs late in shutdown. An `Error`, such as a class-loading failure, still propagates.
 
-Error reports are separate from live console lines. As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
+As of v7.7.0, enabled error reporting collects exceptions from `java.util.logging` records at `SEVERE` and mirrored Log4j records at `ERROR`, including Paper command errors. Collection starts in UltiTools' `onLoad` without a panel connection, works with `logs` off, and continues after panel logout. If Log4j uses asynchronous loggers or Paper's JUL forwarder is missing, the framework does not install the mirror and collects exceptions only from `java.util.logging` records.
+
+`ultipanel.logging.error-reporting.enabled` controls collection. The panel receives queued reports only after a connection accepts the `errors` capability.
+
+As of v7.4.0, when the collector fills a batch, the first report beyond its read limit stays queued for a later batch.
 
 As of v7.6.0, when the 200-report queue first rejects an error report, the collector logs the drop without waiting for a drain or an active panel connection. The count includes reports that could not be put back after selecting a batch. The collector logs at most one line per second; drops within that interval are counted in the next eligible rejection or drain.
+
+As of v7.7.0, the periodic deduplication reset also reports any pending drops when the same rate limit permits. The reset runs every five minutes by default, so a burst's pending count can be logged even when no further report arrives and no batch is drained.
 
 As of v7.5.0, an unresolved command cooldown still logs its failure, but produces only one error report with module attribution when the executor belongs to a loaded module.
 

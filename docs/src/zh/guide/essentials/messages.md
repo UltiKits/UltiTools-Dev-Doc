@@ -70,7 +70,7 @@ public class HomeNotices {
 - `render(text, viewer)` 与 `render(text, locale)` 返回 `Component` 而不发送。两者都有 `(key, viewer 或 locale, args...)` 的简写形式。
 - `isDefined(key, locale)` 报告该语言（精确匹配或只看语言部分）是否定义了这个键，不经过后备。
 
-自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在注入的 `Messages` 上使用下列方法：
+自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在注入的 `Messages` 上使用下列方法。模块必须在模块描述文件中声明 `api-version` 至少为 `730`。外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
 
 | 方法 | 结果 |
 | --- | --- |

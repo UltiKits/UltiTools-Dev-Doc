@@ -15,6 +15,8 @@ The [7.1 scaffold](./ultikits-cli#scaffold-tests) in CLI 3.1.0 and later configu
 
 A hand-written Maven project that depends on `com.ultikits:UltiTools-API` 7.1.0 or later can invoke the same [docs and migration goals](./maven-plugin#docs-and-migration). An external plugin keeps its own `JavaPlugin`, declares the UltiTools dependency in its descriptor and calls `UltiToolsAPI.connect(this)` on enable. It does not need to become a module or use the module copy or upload goals. Without the Maven plugin, you can also read the bundle directly under `META-INF/ultitools-docs/` in these framework JARs. UltiTools-API 7.0.0 and earlier do not contain the bundle or the migration table.
 
+As of v7.7.0, the main framework JAR and the sources JAR contain the same documentation bundle, including `index.json`. Use `migration/migrations.schema.json` from either JAR to validate the bundled `migration/migrations.json` offline.
+
 ## The project AGENTS.md file
 
 The [7.1 templates](./ultikits-cli#scaffold-tests) for modules and external plugins, not included in CLI 3.0.0, write an `AGENTS.md` with commands to generate documentation, build with JDK 25 and run in-process tests. It explains how to opt into real-server tests after personally accepting the Mojang EULA. The test kit does not verify client-visible effects; authors choose whether to use it and what to test.

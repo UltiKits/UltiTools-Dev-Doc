@@ -48,7 +48,7 @@ Reload your project after adding the dependency.
 
 The following content will teach you how to create an UltiTools module. 
 
-If you just want to use UltiTools-API in your own plugin, you can jump to [Use UltiTools-API](#use-ultitools-api).
+If you just want to use UltiTools-API in your own plugin, you can jump to [Use UltiTools-API](#utilize-ultitools-api-in-your-plugin).
 
 ### Create a module metadata file
 

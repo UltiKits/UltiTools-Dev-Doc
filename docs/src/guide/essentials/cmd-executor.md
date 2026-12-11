@@ -156,6 +156,8 @@ Brigadier supplies literal suggestions. For an argument node, the framework merg
 
 Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation. As of v7.1.0, its first line is `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`.
 
+As of v7.7.0, the startup check and default execution validators also honor class-level `@CmdExecutor` and `@CmdTarget` declarations inherited from a superclass or supplied by a runtime-retained custom annotation. This applies to commands in both modules and connected external plugins. On a mapping method, declare `@CmdTarget` directly; a custom annotation on the method does not set its sender target.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
 ### Visibility
@@ -234,7 +236,7 @@ Here the class is `WorldCheckCommand`. To supply your own chain, build it with `
 
 As of v7.4.0, module and connected external-plugin commands run the refusal or completion hooks for all validators that passed, even if validation, parameter binding, scheduling or another hook throws an `Error`. This lets `@UsageLimit` release its lock. If a failure is already propagating, later hook failures are attached to it as suppressed exceptions rather than replacing it.
 
-As in v7.3.0, a failure thrown by the command body, including an `Error`, is handled within dispatch. As of v7.4.0, the framework reports that failure once when error reporting is enabled, attributing it to the executor's module when available. Its `SEVERE` entry still appears in the console and in the [panel log stream](../advanced/panel-integration#live-log-stream) when forwarding is enabled, but that entry does not generate a duplicate report.
+As in v7.3.0, a failure thrown by the command body, including an `Error`, is handled within dispatch. As of v7.4.0, the framework reports that failure once when error reporting is enabled, attributing it to the executor's module when available. A command failure in an external plugin is not attributed to a module. Its `SEVERE` entry still appears in the console and in the [panel log stream](../advanced/panel-integration#live-log-stream) when forwarding is enabled, but that entry does not generate a duplicate report.
 
 ### Binding the cooldown to a config key {#binding-the-cooldown-to-a-config-key}
 
@@ -266,10 +268,10 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. As of v7.1.0, each executor logs one `ULTI-4021` warning per method and invalid value, when that command first runs. The warning names the method:
+`@AsyncCommand` can display a processing message. `processingMessageKey` uses `<namespace>:<path>` (for example, `my-module:backup.processing`), with color from that catalogue. An empty or invalid value uses `ultitools:command.async.processing`. As of v7.1.0, each executor logs one `ULTI-4021` warning per method and invalid value, when that command first runs. As of v7.7.0, the warning includes parameter types so overloads can be identified:
 
 ```text
-[ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.
+[ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.
 ```
 
 A non-positive `timeout` disables the watcher. Otherwise it reports once, via `entity(player)` for a player or `global()` for another sender, and is cancelled if the body finishes first. Timeout does not cancel or interrupt the body. Before unload, new async submissions to the unloading executor are refused, and accepted bodies and their completion hooks have a shared wait allowance of about ten seconds. A single module unload gets its own allowance; shutdown shares one across all executors, starting with framework commands before services close. Only time actually spent waiting counts. When the allowance expires, unloading continues and an executor with pending work logs:

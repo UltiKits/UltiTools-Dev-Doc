@@ -15,7 +15,7 @@ import UtVersionSwitcher from './components/UtVersionSwitcher.vue'
 // @ts-ignore — 构建期生成，与 VersionNoticeBar.vue 读的是同一份清单
 import { CURRENT_VERSION, KNOWN_VERSIONS } from '../config/version-pages.generated.mjs'
 import { NolebaseHighlightTargetedHeading } from '@nolebase/vitepress-plugin-highlight-targeted-heading/client'
-import ReloadPrompt from './components/ReloadPrompt.vue'
+import RegisterRescueWorker from './components/RegisterRescueWorker.vue'
 
 const { Layout } = DefaultTheme
 const { lang } = useData()
@@ -349,7 +349,7 @@ if (inBrowser) {
             <NolebaseHighlightTargetedHeading />
         </template>
         <template #layout-bottom>
-            <ReloadPrompt />
+            <RegisterRescueWorker />
         </template>
     </Layout>
 </template>

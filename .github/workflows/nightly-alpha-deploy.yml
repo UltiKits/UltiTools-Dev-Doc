@@ -9,9 +9,11 @@ name: Nightly alpha deploy
 # (git.base_branch), and a workflow living only on `alpha` triggering off
 # `alpha` pushes while being reviewed/merged through a `master`-based PR
 # would make this a cross-branch change (D-50). `schedule`-triggered
-# workflows always run the copy on the repository's default branch — which
-# is `master` here — so keeping this nightly on `schedule` lets the whole
-# of Phase 3 land in one PR into `master`, with `alpha` untouched.
+# workflows always run the copy on the repository's default branch, which
+# was `master` when this was written, so keeping this nightly on `schedule`
+# let the whole of Phase 3 land in one PR into `master`, with `alpha`
+# untouched. The default branch is now `alpha`, so the scheduled run uses
+# `alpha`'s copy of this file; its triggers and steps match `master`'s.
 on:
   # Cron deliberately avoids the top and half of the hour: GitHub's own docs
   # state those are the busiest, highest-queue-delay times for scheduled

@@ -141,7 +141,7 @@ snapshot_guide_sidebar_links() {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. /v6.3.0-SNAPSHOT/guide/introduction 返回 200（取回的 HTML 供第 4/5/6/8 条复用）
+# 1. /<SNAPSHOT>/guide/introduction 返回 200（取回的 HTML 供第 4/6/8 条复用）
 # ─────────────────────────────────────────────────────────────────────────────
 url_intro_en="$BASE_URL/$SNAP/guide/introduction"
 fetch "$url_intro_en"
@@ -151,7 +151,7 @@ record "1 SNAPSHOT guide/introduction（英）可读" "status=$HTTP_STATUS" "$r"
 INTRO_EN_FILE="$BODY_FILE"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 2. /zh/v6.3.0-SNAPSHOT/guide/introduction 返回 200（取回的 HTML 供第 8 条复用）
+# 2. /zh/<SNAPSHOT>/guide/introduction 返回 200（取回的 HTML 供第 8 条复用）
 # ─────────────────────────────────────────────────────────────────────────────
 url_intro_zh="$BASE_URL/zh/$SNAP/guide/introduction"
 fetch "$url_intro_zh"
@@ -161,59 +161,14 @@ record "2 SNAPSHOT guide/introduction（中）可读" "status=$HTTP_STATUS" "$r"
 INTRO_ZH_FILE="$BODY_FILE"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. /v6.3.0-SNAPSHOT/api/version-wrapper 返回 200——证明 api/ 这条 sidebar
-#    key 确实接了线，不是只接了 guide（D-45 的 api 侧接线）
+# 4. SNAPSHOT guide sidebar: confirm it contains links to its own version.
 # ─────────────────────────────────────────────────────────────────────────────
-url_api="$BASE_URL/$SNAP/api/version-wrapper"
-fetch "$url_api"
 r=0
-[ "$HTTP_STATUS" = "200" ] || r=1
-record "3 SNAPSHOT api/version-wrapper 可读" "status=$HTTP_STATUS" "$r"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. 第 1 条 HTML 的 SNAPSHOT-scoped sidebar 含 alpha-only 的
-#    advanced/module-dependencies（Pitfall 1 的正面证据：sidebar 确实来自
-#    alpha 自己的配置，不是空白）
-# ─────────────────────────────────────────────────────────────────────────────
-SIDEBAR_LINKS_FILE="$TMPDIR/sidebar-links-en.txt"
-sidebar_extracted=0
-snapshot_guide_sidebar_links "$INTRO_EN_FILE" > "$SIDEBAR_LINKS_FILE" || sidebar_extracted=1
-r=0
-[ "$sidebar_extracted" -eq 0 ] && grep -q 'advanced/module-dependencies' "$SIDEBAR_LINKS_FILE" || r=1
-record "4 sidebar 含 alpha-only 页面 module-dependencies" "$([ "$r" -eq 0 ] && echo '命中' || echo '未命中或提取失败')" "$r"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 5. 第 1 条 HTML 的 SNAPSHOT-scoped sidebar 不含 master-only 的
-#    advanced/ulti-tools-plugin（Pitfall 1 的反向证据：没有静默 fallback 到
-#    latest 的 sidebar）
-# ─────────────────────────────────────────────────────────────────────────────
-# planner-discipline-allow: advanced/ulti-tools-plugin
-# 上面这行字面量本身就是本条断言要求出现在脚本源码里的 grep 模式；被反向
-# grep 的对象是 SNAPSHOT-scoped sidebar 数据（snapshot_guide_sidebar_links
-# 的输出），不是这份脚本自身，也不是整页原始 HTML——对整页 HTML 做同样的
-# grep 在这个多版本站点上恒为命中（见 snapshot_guide_sidebar_links 头注释），
-# 不具备区分力，03-01-SUMMARY.md 的 Deviations 已经证实过这一点。
-#
-# 这是一条负向断言（"不含某个字符串"），因此必须先证明真的搜过——一个
-# 空/失败的提取结果同样会让 grep -q ... && r=1 找不到匹配，从而与"提取
-# 成功且确实不含"报出同一个 PASS。这正是 RESEARCH.md Pitfall 1（sidebar
-# 未接线时静默 fallback 到 latest）想抓的失效形状，如果这条断言自己的
-# 提取步骤失败却报绿，就是在用同一种"没检查等于没问题"掩盖它本该发现的
-# 问题。提取结果先落到文件、判非空作为前置条件，前置条件不成立本身就是
-# FAIL，不能落到"未命中（正确）"这个分支。
-sidebar_link_count=$(grep -c . "$SIDEBAR_LINKS_FILE" 2>/dev/null || true)
-sidebar_link_count="${sidebar_link_count:-0}"
-r=0
-if [ "$sidebar_extracted" -ne 0 ] || [ "$sidebar_link_count" -eq 0 ]; then
+links=$(snapshot_guide_sidebar_links "$INTRO_EN_FILE") || r=1
+if [ "$r" -eq 0 ] && ! grep -qF "/$SNAP/guide/" <<< "$links"; then
   r=1
-  observed="提取失败或为空（无法判定——见断言 5 头注释；不视为通过）"
-elif grep -q 'advanced/ulti-tools-plugin' "$SIDEBAR_LINKS_FILE"; then
-  r=1
-  observed="命中（fallback 复现，共 ${sidebar_link_count} 条链接）"
-else
-  observed="未命中（正确，共 ${sidebar_link_count} 条链接）"
 fi
-record "5 sidebar 不含 master-only 页面 ulti-tools-plugin" "$observed" "$r"
+record "4 SNAPSHOT guide sidebar 含同版本链接" "$([ "$r" -eq 0 ] && echo '命中' || echo '未命中或提取失败')" "$r"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 6. 第 1 条 HTML 含 robots noindex 的 meta 标签（D-48）

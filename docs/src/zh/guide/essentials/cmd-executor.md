@@ -156,6 +156,8 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，自 v7.1.0 起首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
 
+自 v7.7.0 起，启动检查和默认执行校验也识别从父类继承的类级 `@CmdExecutor` 和 `@CmdTarget`，以及通过运行时保留的自定义注解声明的这两种注解。该规则同时适用于模块和已接入的外部插件的命令。映射方法上的 `@CmdTarget` 必须直接声明，方法上的自定义注解不会设置发送者类型。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
 ### 可见性
@@ -234,7 +236,7 @@ public WorldCheckCommand() {
 
 自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为附加异常保留，不会取代原异常。
 
-与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
+与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。外部插件的命令失败不归属于任何模块。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
 
 ### 配置项绑定的冷却时间 {#配置项绑定的冷却时间}
 
@@ -266,10 +268,10 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`。自 v7.1.0 起，每个执行器对每个方法和无效值的组合只记录一次 `ULTI-4021` 警告，在该命令首次执行时记录，并在警告中给出方法名：
+`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`。自 v7.1.0 起，每个执行器对每个方法和无效值的组合只记录一次 `ULTI-4021` 警告，在该命令首次执行时记录。自 v7.7.0 起，警告包含参数类型以区分同名重载：
 
 ```text
-[ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>; using the default processing message.
+[ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.
 ```
 
 `timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：

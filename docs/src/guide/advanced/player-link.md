@@ -103,11 +103,42 @@ a link whose `expiresAt()` has passed without any event is the module's to treat
 A module registers one `LinkEventHandler` while it enables and removes it when it unloads. The handler's
 `onCompleted` receives a `LinkCompletion` and answers what the module did about the game account.
 
+Supply an `AccountStore` backed by your plugin's database; the interfaces below belong to the example,
+not UltiTools. `findResult` returns `null` if the completion ID has no stored result. Run the lookup,
+account creation and result write in one transaction that commits or rolls back as a unit. Put a unique
+constraint on the `completionId` column of the results table.
+
+A redelivery can overlap with an earlier call that is still running after the 30-second handler timeout.
+If both calls find no stored result, the second transaction cannot commit a result for the same ID.
+Let it fail and roll back the account change. The framework sends no result for that failed call; the
+next redelivery that reaches the handler reads the stored result. Keep stored results across restarts for
+at least 24 hours. You can delete them after that.
+
+If another plugin or authentication system owns the accounts and cannot participate in the same
+transaction, make account creation itself idempotent by `completionId` so retries do not repeat it.
+
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
 public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
-    private final Map<UUID, String> accounts = new ConcurrentHashMap<>();
+    private final AccountStore accounts;
+
+    public interface AccountStore {
+        CloudPlayerLinks.GameAccountResult inTransaction(
+                Function<AccountTransaction, CloudPlayerLinks.GameAccountResult> work);
+    }
+
+    public interface AccountTransaction {
+        CloudPlayerLinks.GameAccountResult findResult(String completionId);
+
+        boolean insertAccountIfAbsent(UUID playerUuid, String playerName);
+
+        void saveResult(String completionId, CloudPlayerLinks.GameAccountResult result);
+    }
+
+    public PanelLinkHandler(AccountStore accounts) {
+        this.accounts = accounts;
+    }
 
     /** Call from registerSelf() with UltiTools.getInstance().getCloudPlayerLinks(). */
     public void install(UltiToolsPlugin module, CloudPlayerLinks links) {
@@ -126,10 +157,19 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
             return CompletableFuture.completedFuture(CloudPlayerLinks.GameAccountResult.NOT_REQUESTED);
         }
         // Runs on a framework worker thread: blocking work, such as a database write, is allowed here.
-        String previous = accounts.putIfAbsent(completion.playerUuid(), completion.playerName());
-        return CompletableFuture.completedFuture(previous == null
-                ? CloudPlayerLinks.GameAccountResult.CREATED
-                : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS);
+        var result = accounts.inTransaction(transaction -> {
+            String completionId = completion.completionId();
+            var saved = transaction.findResult(completionId);
+            if (saved != null) {
+                return saved;
+            }
+            var outcome = transaction.insertAccountIfAbsent(completion.playerUuid(), completion.playerName())
+                    ? CloudPlayerLinks.GameAccountResult.CREATED
+                    : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS;
+            transaction.saveResult(completionId, outcome);
+            return outcome;
+        });
+        return CompletableFuture.completedFuture(result);
     }
 
     @Override
@@ -166,15 +206,18 @@ plugin works and refused this player, the second means there is no login plugin 
 - A handler that does not answer within 30 seconds, returns `null`, throws, or completes its future
   exceptionally produces no result. The gateway can redeliver the same completion when the server
   reconnects within the delivery window.
-- Without a handler, a completion that asks for an account is answered `AUTH_PLUGIN_UNAVAILABLE`, and any
-  other completion `NOT_REQUESTED`.
+- After server startup, without a handler, a completion that asks for an account is answered
+  `AUTH_PLUGIN_UNAVAILABLE`, and any other completion `NOT_REQUESTED`.
 - The handler stays registered across reconnects until the module removes it or unloads.
 
 As of v7.4.0, delivery begins when the worker thread selects the registered handler, for both completions
 and expiries. This applies to modules and external plugins. A handler registered after arrival can receive
 the event if it is registered before delivery. Removing a handler before delivery prevents the call.
-Removing it once delivery has begun does not prevent the call or cancel its work. If no handler is registered
-at delivery, a completion gets the result above; an expiry is dropped with a warning and no reply.
+Removing it once delivery has begun does not prevent the call or cancel its work.
+
+As of v7.7.0, if the worker finds no handler for a completion during server startup, the framework defers
+the completion until startup finishes. It then checks for a handler again. If none is registered, it replies
+with the result above. An expiry without a handler is still dropped with a warning and no reply, even during startup.
 
 ## Results across restarts
 
@@ -187,8 +230,9 @@ whole time.
 The framework tries to write the result to `<server root>/.ultikits/cloud-outbox.json` before replying.
 Redelivery replays a retained receipt without calling the handler. Replay after a restart requires the receipt
 to have reached disk. Without a retained receipt, only a handler registered at delivery can be called.
-If no handler is registered, the framework records and replies with a no-handler result. Once the gateway
-receives that result, it stops redelivering, and a handler registered later does not receive the completion.
+As of v7.7.0, the framework defers the no-handler result during startup. Once startup is finished, if no
+handler is registered at delivery, the framework records and sends that result. Once the gateway receives it,
+it stops redelivering, and a handler registered later does not receive the completion.
 
 As of v7.5.0, the framework uses the current open connection for a new completion result, including
 when no handler is registered. If the connection was replaced while the completion was queued, the
@@ -215,6 +259,9 @@ Use `LinkCompletion#completionId()` as the stable key for deduplicating side eff
 state across restarts for at least 24 hours, for example by recording the ID together with the account change.
 The same rule applies to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
 
+- If the handler does not answer within 30 seconds, the gateway can redeliver even if the handler has already changed the account.
+- A receipt is discarded when its ID is evicted or expires. The shared cache defaults to 1,000 IDs and retains them for up to 24 hours; the gateway can change both limits. Redelivery after eviction or expiry can call the handler again.
+- If there is no adopted server credential when the framework records the result, there is no active receipt ledger. A later redelivery cannot replay a receipt for that result.
 - A result larger than 4 KiB is not stored, so a redelivery can call the handler again. The framework's own
   result texts are far below that.
 - When the framework cannot resolve its state directory, results are not kept and redeliveries are not
@@ -225,10 +272,10 @@ On restart, the handler registration order differs for modules and external plug
 - Modules: the framework loads modules before starting the cloud connection. Handlers registered
   during module enable are already available when the gateway redelivers.
 - External plugins: a plugin can register its handler only after `UltiToolsAPI.connect(this)` succeeds
-  in its `onEnable`. The framework connects asynchronously, and the gateway redelivers pending
-  completions immediately after `welcome`. After a restart, a completion left pending during downtime
-  can therefore get a no-handler result before the plugin registers its handler. If the gateway
-  receives that result, the plugin does not receive the completion.
+  in its `onEnable`. The framework connects asynchronously, so redelivery after `welcome` can arrive
+  before that registration. As of v7.7.0, the framework defers a completion with no handler until the
+  server finishes enabling plugins. Register during `onEnable` to receive such a deferred completion;
+  registering after startup can still be too late.
 
 ## See also
 

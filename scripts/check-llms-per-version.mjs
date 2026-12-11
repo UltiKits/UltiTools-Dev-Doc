@@ -21,6 +21,9 @@ try {
   const versions = [CURRENT_VERSION, ...KNOWN_VERSIONS];
   const rootIndex = read('/llms.txt');
   assert.ok(rootIndex.split('\n').includes(`### ${CURRENT_VERSION} (current release)`), 'root index does not identify the current release');
+  for (const version of snapshots) {
+    assert.ok(rootIndex.split('\n').includes(`### ${version} (pre-release, unreleased)`), `root index does not flag ${version} as unreleased`);
+  }
   const rootLinks = new Set([...rootIndex.matchAll(/\]\(https:\/\/[^/]+(\/[^)]+)\)/g)].map((match) => match[1]));
   let bundles = 0;
   let pages = 0;
@@ -40,8 +43,18 @@ try {
       }
       const headers = [...full.matchAll(/^<!-- Page: (\/[\S]+\.md) -->$/gm)].map((match) => match[1]);
       assert.ok(headers.length, `no page URL headers in ${bundle}/llms-full.txt`);
-      const expected = VERSION_PAGES[version].filter((page) => page.startsWith('zh/') === (locale === '/zh'));
-      assert.equal(headers.length, expected.length, `unexpected page count for ${bundle}`);
+      const versionPrefix = version === CURRENT_VERSION ? '' : `/${version}`;
+      const expected = VERSION_PAGES[version]
+        .filter((page) => page.startsWith('zh/') === Boolean(locale))
+        .map((page) => {
+          const localPage = locale ? page.slice('zh/'.length) : page;
+          const prefix = `${locale}${versionPrefix}`;
+          return `${localPage === 'index' && prefix ? prefix : `${prefix}/${localPage}`}.md`;
+        });
+      const missing = new Set(expected).difference(new Set(headers));
+      const extra = new Set(headers).difference(new Set(expected));
+      assert.ok(!missing.size && !extra.size,
+        `unexpected page routes for ${bundle}; missing: ${[...missing].join(', ')}; extra: ${[...extra].join(', ')}`);
       assert.equal(new Set(headers).size, headers.length, `duplicate page headers in ${bundle}/llms-full.txt`);
       const links = [...index.matchAll(/^\s*- \[.*\]\((?:https:\/\/[^/]+)?(\/\S+\.md)\)$/gm)].map((match) => match[1]);
       assert.deepEqual(links, headers, `index and full bundle differ for ${bundle}`);

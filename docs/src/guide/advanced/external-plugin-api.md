@@ -6,13 +6,15 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 ## Quick Start
 
+To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. See [Template Selection](./ultikits-cli#template-selection) for supported framework versions.
+
 ### 1. Build dependency
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.6.0</version>
+    <version>7.7.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -51,6 +53,8 @@ Keep `load: BEFORE` explicit. If you omit it, Paper does not guarantee that Ulti
 
 In both descriptors, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`.
 
+If the JAR contains both descriptors, Paper 26.3 uses `paper-plugin.yml` and does not read `plugin.yml` as a second descriptor. Put the dependency in `paper-plugin.yml`; Paper does not merge the declarations.
+
 ### 3. Connection and disconnection
 
 Call `connect` in `onEnable()`, after any plugin state needed by scanned bean initializers has been prepared, and before using connected services. It creates and refreshes the child container before returning. Both overloads return `void`. Call `disconnect` in `onDisable()`; it is a no-op if there is no adapter. UltiTools also disconnects on `PluginDisableEvent` and during its own shutdown.
@@ -88,6 +92,8 @@ As of v7.5.0, if a `VirtualMachineError` escapes a framework shutdown step, Ulti
 This does not change how UltiTools handles an external plugin's framework-managed `@PreDestroy` callbacks. UltiTools catches and logs failures in those callbacks, including `VirtualMachineError`, instead of forwarding them to Paper.
 
 ## Component scanning
+
+As of v7.6.0, use `UltiToolsAPI.getBeanRegistry(this)` for [manual bean registration and lookup](./ioc-container#manual-registration) in your plugin's container. Call it after `connect(this)` returns successfully. Do not keep or use the registry once disconnection begins. As of v7.7.0, asking for a registry while disconnecting throws `IllegalStateException`, just as it does while connecting or disconnected. Module authors use `getBeanRegistry()` on their `UltiToolsPlugin` instead.
 
 The default scan starts at the package of `main` and includes its subpackages. It does not start at the JAR root or include sibling packages. If `main` is in the default package, UltiTools skips component scanning. If you move the example main class, put the example components in the same package or below it. The separate `@Table` scan looks in the plugin's own JAR, not just that component package.
 
@@ -147,6 +153,8 @@ As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the tre
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
+Commands registered through UltiTools use the `ultitools:` namespace, for example `/ultitools:<label>`, not the external plugin's name. You do not need to declare `commands:` in `plugin.yml`. Declaring the same label there only adds a separate native Bukkit command that responds to `/<plugin>:<label>` alone. The bare label still runs the annotation-based command.
+
 An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
 Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. If an executor uses a custom `TypeParser`, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree. Custom parsers do not replace built-in argument mappings.
@@ -166,6 +174,8 @@ An invalid mapping can cause the connection to fail. The registration diagnostic
 ## Data storage and transactions
 
 As of v7.0.0, `connect` discovers `@Table` entities in the plugin's own JAR using that plugin's class loader. For an entity your plugin owns in a separate library on its classpath, pass its class in `UltiToolsAPI.connect(this, LibraryEntity.class)`. This adds to JAR discovery; it does not let you claim another plugin's entities. Use `UltiToolsAPI.getDataOperator(plugin, Entity.class)` with the same plugin instance. A class not registered to that plugin is refused with `ULTI-3010` (`ENTITY_NOT_OWNED`).
+
+As of v7.7.0, both `UltiToolsAPI.getDataOperator(...)` and `UltiToolsAPI.getEventBus()` throw `IllegalStateException` with `UltiTools is not running` if called after the framework has shut down. Stop callbacks that use framework services when disabling your plugin.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsEntity.java
 
@@ -255,13 +265,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.6.0 dependency shown above. A 7.6 kit cannot be paired with a 7.5.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.7.0 dependency shown above. A 7.7 kit cannot be paired with a 7.6.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.6.0</version>
+    <version>7.7.0</version>
     <scope>test</scope>
 </dependency>
 ```

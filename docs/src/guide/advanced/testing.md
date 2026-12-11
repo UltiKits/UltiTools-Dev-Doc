@@ -20,8 +20,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.6.0</ultitools.version>
-    <ultitools.testkit.version>7.6.0</ultitools.testkit.version>
+    <ultitools.version>7.7.0</ultitools.version>
+    <ultitools.testkit.version>7.7.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -286,6 +286,8 @@ In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. 
 
 For either project kind, `TestTime.advanceTicks` advances the mock scheduler on the server thread; `advance(Duration)` accepts nonnegative whole multiples of 50 ms. Neither sets the system clock. For synchronous annotated work use `advanceTicksFor`; for tick-triggered async work use `advanceTicksAndAwait` with the annotation and a fresh completion signal. For config-bound async work include one tick after the trigger so MockBukkit dispatches the body. Signal after the work, not before it. Waiting does not advance extra ticks. The annotation-aware helpers reject literal async schedules with `ULTI-TEST-INPROC-013` before advancing. The raw helpers cannot validate the schedule or establish Paper’s wall-clock cadence.
 
+As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
+
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
 
 ## Module bean replacements
@@ -326,6 +328,8 @@ class GreetingReplacementTest {
 ```
 
 Declare a static `@ConfigureTestBeans` callback on the annotated test class. It runs once before normal module injection. Use `BeanOverrides` only in the callback; nested tests share the existing setup. The stand-in belongs to the test: no injection, proxying, lifecycle calls, command registration, listeners or scheduled tasks are applied to it. Other modules keep their own bindings. The hook selects a listed module, not an external plugin or a real server.
+
+If the stand-in replaces a `@Configuration` instance, its `@Bean` methods still run, except for factories replaced separately. Set up any state those methods need in the test; the framework does not inject the stand-in's fields or call its lifecycle methods first.
 
 Replace one uniquely matching component or bean factory. Types already bound by the framework or configuration, such as config entities and `UiService`, cannot be replaced. Use `@ConfigOverride` for config entities. If the original implements several types, replacing one type also displaces the original for the others; do not rely on bindings that the replacement does not implement. The key is a raw `Class`: two beans differing only in generic arguments cannot be selected separately. Errors `ULTI-TEST-INPROC-019` through `022` distinguish missing or ambiguous definitions, duplicate requests, invalid stand-ins and unlisted modules.
 
@@ -389,7 +393,7 @@ As of v7.1.0, `@UltiToolsTest` loads compiled classes on MockBukkit. Some code t
 
 ### Stricter checks
 
-- Module JARs (modules): the in-process loader accepts only class directories, even for dependency modules. Supply compiled module classes or test the packaged module on Paper with [additional JARs](#additional-jars) in `alsoInstall`.
+- Module JARs (modules): the in-process loader accepts only class directories, even for dependency modules. This is a permanent limitation: the in-process layer uses a single class loader and does not exercise production JAR admission, isolated class loaders, dependency ordering or shutdown ordering. Supply compiled class directories for in-process tests. To test a published dependency JAR, use `@UltiToolsServerTest` on Paper with [additional JARs](#additional-jars) in `alsoInstall`.
 - Entity discovery (both): a JAR identifies its owner, but several projects can share an output directory. In a class directory, a module discovers `@Table` entities only under its scan packages; an external plugin scans under its entry package. Move the entity under the appropriate package or declare it explicitly: see [`additionalEntities` for modules](#sqlite-data) and [`connect` for external plugins](./external-plugin-api#command-tests).
 - Descriptor dependencies (external plugins): both `@UltiToolsTest` and `@UltiToolsServerTest` require UltiTools to load first and its classes to be visible. A `softdepend` alone is not enough. Use `depend: [UltiTools]` or the required Paper dependency with `load: BEFORE` and classpath access described in [external plugin setup](#in-process-external-plugin-tests). The packaged-JAR layer also accepts equivalent legacy Paper declarations as of v7.5.0.
 - Entry class (external plugins): MockBukkit creates a subclass and calls a public no-argument constructor. Use a non-final entry class with that constructor as in the [external plugin example](#in-process-external-plugin-tests). This loading path does not run a Paper `bootstrapper` or `loader`; test those on the packaged JAR with `projectKind = EXTERNAL_PLUGIN`.
@@ -443,6 +447,8 @@ Name integration tests `*IT` and add Maven Failsafe to the same `<plugins>` elem
 ```
 
 Real-server tests are skipped by default. Read the [Mojang EULA](https://aka.ms/MinecraftEULA). Only if you personally agree may you set the system property `ultitools.test.acceptMojangEula=true` or the environment variable `ULTITOOLS_ACCEPT_MOJANG_EULA=true`. This agreement is between you and Mojang; the kit cannot accept it for you. To skip even after accepting, set `ultitools.test.skipServerTests=true`.
+
+As of v7.7.0, `ultitools.test.requireServerTests` defaults to `false`. Set it to `true` to fail test class setup with `ULTI-TEST-SERVER-001` instead of skipping when EULA consent is missing. This does not grant consent or override `ultitools.test.skipServerTests=true`. The setting applies to both modules and external plugins.
 
 A module goes into `plugins/UltiTools/plugins/`. Check its descriptor name and its command in the running server:
 
@@ -553,9 +559,17 @@ class WelcomeWithCompanionIT {
 
 Supply those dependencies before running the examples. The additional JAR’s own descriptor determines its destination, not the project kind, filename or array position. Paper and UltiTools still decide load order.
 
+### Paper JVM and cache
+
+As of v7.7.0, `ultitools.test.paperJvmArgs` defaults to empty. Give it whitespace-separated arguments such as `-Xms512m -Xmx1g` to configure only the Paper server JVM. The test kit does not use a shell to parse the value: quoting and arguments containing whitespace are not supported. This does not affect the test JVM or the Paperclip bundle-preparation JVM.
+
+`ultitools.test.paperCacheDirectory` sets the cache root for the Paper launcher and bundle. It defaults to `${user.home}/.cache/ultitools-testkit/paper`. Relative paths resolve against the test JVM's working directory.
+
 ### Network access and timeouts
 
 Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fill (currently `fill-data.papermc.io`), and `piston-data.mojang.com`. A warm cache avoids those downloads, but every fresh run directory needs Paper’s Maven Central mirror for framework runtime libraries (default `maven-central.storage-download.googleapis.com`).
+
+In restricted networks, Paper can log a public-key fetch error asynchronously. Older builds may show `Yggdrasil Key Fetcher` as the thread name. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test, for example `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")` on Paper 26.3. `assertNoErrors()` does not ignore it by default.
 
 | Limit | Setting | Default (seconds) |
 | --- | --- | ---: |
@@ -564,9 +578,16 @@ Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fi
 | HTTP idle time waiting for headers or more body bytes, not total transfer time | `ultitools.test.paperDownloadIdleTimeoutSeconds` | 30 |
 | Total cache lock wait | `ultitools.test.paperCacheLockTimeoutSeconds` | 600 |
 | Initial Paperclip bundle preparation | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
+| Reply wait per test probe request (as of v7.7.0) | `ultitools.test.probeTimeoutSeconds` | 10 |
+
+The probe timeout must be a positive integer in seconds. It limits how long the test waits for the reply but does not cancel the operation in Paper.
 
 ## Skipped tests and diagnostics
 
 An unsupported MockBukkit operation that reaches Jupiter aborts the test. If every test in the class aborts this way the kit prints a notice. If framework command code catches and logs the unsupported operation, it is counted in a notice, not as an aborted test. Set `-Dultitools.test.failOnSkip=true` to fail each test aborted by an unsupported operation, and to fail when framework command code logs one before the test ends. Wait for asynchronous commands before returning. The command log check does not cover scheduled task bodies; assert their results.
+
+The bootstrap-content refusal (`ULTI-TEST-INPROC-004`) aborts the whole class regardless of `ultitools.test.failOnSkip`. No test method runs. The runner may display individual tests as skipped under the aborted class.
+
+As of v7.7.0, if the test kit and the resolved `UltiTools-API` JAR have different major or minor versions, real-server setup fails with `ULTI-TEST-SERVER-003` before Paper starts. The diagnostic reports both versions. Use the same major.minor release line; patch versions and the presence of a snapshot suffix do not have to match. This check applies to both modules and external plugins.
 
 In-process diagnostics start with `ULTI-TEST-INPROC-`; Paper diagnostics start with `ULTI-TEST-SERVER-`. With the test kit dependency resolved, run the [Maven plugin’s `docs` goal](./maven-plugin#docs-and-migration) and look up the identifier under `target/ultitools-docs/testkit/errors/`. The [project guidance for coding agents](./ai-agents) explains the rest of that directory.

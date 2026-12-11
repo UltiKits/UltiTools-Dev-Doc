@@ -20,8 +20,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.6.0</ultitools.version>
-    <ultitools.testkit.version>7.6.0</ultitools.testkit.version>
+    <ultitools.version>7.7.0</ultitools.version>
+    <ultitools.testkit.version>7.7.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -286,6 +286,8 @@ class WelcomeCommandTest {
 
 两类项目都可以用 `TestTime.advanceTicks` 在服务器线程推进模拟调度器；`advance(Duration)` 只接受 50 毫秒的非负整数倍，两者都不改变系统时钟。测试同步注解任务用 `advanceTicksFor`；测试由 tick 触发的异步工作用带注解参数的 `advanceTicksAndAwait`，每次传入新的完成信号。异步配置绑定任务需要推进到触发 tick 后再多一个 tick，让 MockBukkit 分派任务体。被测工作完成后再发出信号，等待期间不会额外推进 tick。带注解参数的两个方法遇到使用字面量的异步计划时会在推进前报 `ULTI-TEST-INPROC-013`。不带注解的方法不校验计划，也不能证明 Paper 上按实际时间执行的频率。
 
+自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
+
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
 
 ## 模块 bean 替换
@@ -326,6 +328,8 @@ class GreetingReplacementTest {
 ```
 
 在带注解的测试类中声明静态 `@ConfigureTestBeans` 方法，每个类在模块正常注入前调用一次。`BeanOverrides` 只在该方法中使用；嵌套测试共用已有配置。替身由测试负责：框架不向它注入依赖，不代理它，不调用生命周期方法，也不把它注册为命令、监听器或定时任务。其他模块保留自己的绑定。替换只针对列出的模块，不适用于外部插件或真服务器。
+
+如果替身取代的是 `@Configuration` 实例，其 `@Bean` 方法仍会执行，单独替换的工厂方法除外。请在测试中准备这些方法所需的状态；框架不会先向替身注入字段或调用其生命周期方法。
 
 要替换的类型必须能唯一匹配一个扫描组件或 bean 工厂。已由框架或配置登记的类型（如配置实体和 `UiService`）不能替换。要覆盖配置实体的值，使用 `@ConfigOverride`。原组件以多个类型登记时，替换其中一个类型也会移除其他类型对原组件的绑定，不能依赖替身没有实现的类型。选择依据是原始 `Class`，无法区分仅泛型参数不同的两个 bean。`ULTI-TEST-INPROC-019` 至 `022` 分别对应缺失或有歧义的定义、重复请求、无效替身和未列出的模块。
 
@@ -389,7 +393,7 @@ class WelcomeConfigTest {
 
 ### 更严格的检查
 
-- 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。提供编译后的模块类，或在 Paper 上测试打好的模块，通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
+- 模块 JAR（模块）：进程内加载器只接受类目录，依赖模块也不例外。这是永久限制，因为进程内测试只使用单个类加载器，不经过正式运行时的 JAR 准入、独立类加载器、依赖排序或关闭排序。进程内测试请提供编译后的类目录；测试已发布的依赖 JAR 时，请使用 `@UltiToolsServerTest` 在 Paper 上通过 `alsoInstall` 安装[附加 JAR](#附加-jar)。
 - 实体扫描（两类项目）：JAR 能区分实体归属，多个项目却可能共用一个输出目录。从类目录加载时，模块只在扫描包及其子包中发现 `@Table` 实体，外部插件只扫描入口包及其子包。把实体移到相应包下，或显式声明：模块用 [`additionalEntities`](#sqlite-数据)，外部插件在 [`connect` 调用](./external-plugin-api#命令测试)中列出实体类。
 - 描述符依赖（外部插件）：`@UltiToolsTest` 和 `@UltiToolsServerTest` 都要求 UltiTools 先加载，且插件能访问框架类，仅声明 `softdepend` 不够。使用 `depend: [UltiTools]`，或按[外部插件进程内测试](#外部插件进程内测试)声明必需的 Paper 依赖，指定 `load: BEFORE` 并允许类路径访问。自 v7.5.0 起，打包 JAR 的测试也接受等价的旧式 Paper 声明。
 - 入口类（外部插件）：MockBukkit 创建主类的子类并调用 public 无参构造函数。按[外部插件示例](#外部插件进程内测试)使用非 `final` 主类并提供该构造函数。这种加载方式不执行 Paper 的 `bootstrapper` 或 `loader`；要验证它们，用 `projectKind = EXTERNAL_PLUGIN` 测试打好的 JAR。
@@ -443,6 +447,8 @@ class WelcomeConfigTest {
 ```
 
 真服务器测试默认跳过。请自行阅读 [Mojang EULA](https://aka.ms/MinecraftEULA)。只有你本人同意后，才可以自行设置系统属性 `ultitools.test.acceptMojangEula=true` 或环境变量 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`。协议存在于你与 Mojang 之间，测试包不能替你同意。即使已经同意，仍可用 `ultitools.test.skipServerTests=true` 跳过。
+
+自 v7.7.0 起，`ultitools.test.requireServerTests` 默认为 `false`。设为 `true` 后，未同意 EULA 时，测试类的初始化会报 `ULTI-TEST-SERVER-001`，而不是跳过。该设置不代表同意 EULA，也不覆盖 `ultitools.test.skipServerTests=true`。模块和外部插件都适用。
 
 模块安装到 `plugins/UltiTools/plugins/`。以下断言按描述符中的名称检查运行中的模块及其命令：
 
@@ -553,9 +559,17 @@ class WelcomeWithCompanionIT {
 
 运行前须提供示例列出的依赖。附加 JAR 的安装位置由它自己的描述符决定，不取决于被测项目的类型、文件名或数组位置。加载顺序仍由 Paper 和 UltiTools 决定。
 
+### Paper JVM 与缓存
+
+自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务端 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务端包时使用的 JVM。
+
+`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。
+
 ### 网络访问与超时
 
 首次准备缓存需要访问 `fill.papermc.io`、Fill 返回的构件主机（目前是 `fill-data.papermc.io`）和 `piston-data.mojang.com`。缓存可用时不再需要这几处下载，但每个新的运行目录仍需访问 Paper 配置的 Maven Central 镜像，以取得框架运行库（默认主机 `maven-central.storage-download.googleapis.com`）。
+
+网络受限时，Paper 可能异步记录公钥获取错误。较早的构建可能显示线程名 `Yggdrasil Key Fetcher`。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。以 Paper 26.3 为例，使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`；`assertNoErrors()` 默认不会忽略它。
 
 | 限制 | 设置 | 默认值（秒） |
 | --- | --- | ---: |
@@ -564,9 +578,16 @@ class WelcomeWithCompanionIT {
 | HTTP 等待响应头或后续数据的空闲时间，非整个传输时长 | `ultitools.test.paperDownloadIdleTimeoutSeconds` | 30 |
 | 等待缓存锁的总时长 | `ultitools.test.paperCacheLockTimeoutSeconds` | 600 |
 | Paperclip 首次准备服务端包 | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
+| 每次测试探针请求等待回复的时间（自 v7.7.0 起） | `ultitools.test.probeTimeoutSeconds` | 10 |
+
+探针超时必须为正整数秒。超时只结束测试对回复的等待，不会取消 Paper 内的操作。
 
 ## 跳过的测试与错误诊断
 
 MockBukkit 不支持的操作若传播到 Jupiter，会中止该测试。同一类的全部测试都因此中止时，测试包会给出提示。若框架命令代码捕获并记录了不支持的操作，它只计入提示，不计为中止。设置 `-Dultitools.test.failOnSkip=true` 后，每个因不支持的操作而中止的测试都会失败；测试结束前，框架命令代码记录到不支持的操作时也会失败。测试返回前须等待异步命令完成。命令日志检查不覆盖定时任务的方法体，请断言任务结果。
+
+当测试模块声明了启动内容时，`ULTI-TEST-INPROC-004` 会中止整个类，不受 `ultitools.test.failOnSkip` 影响。测试方法都不会运行，测试工具可能把该类下的各项显示为跳过。
+
+自 v7.7.0 起，如果测试包与解析到的 `UltiTools-API` JAR 的主版本或次版本不一致，真服务器测试会在 Paper 启动前失败，并报告 `ULTI-TEST-SERVER-003`。诊断会列出两个版本。请对齐主版本和次版本；补丁版本以及是否带快照后缀不必一致。模块和外部插件都适用。
 
 进程内错误的前缀是 `ULTI-TEST-INPROC-`，真服务器错误的前缀是 `ULTI-TEST-SERVER-`。解析到测试包依赖后，运行 [Maven 插件的 `docs` 目标](./maven-plugin#docs-and-migration)，在 `target/ultitools-docs/testkit/errors/` 中按编号查找。该目录的其他内容见[编程助手的项目指南](./ai-agents)。

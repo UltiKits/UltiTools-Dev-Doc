@@ -84,11 +84,34 @@ future 可能在框架线程上完成。自 v7.0.0 起，调用 Bukkit API 之�
 
 模块在启用时注册一个 `LinkEventHandler`，卸载时移除。处理器的 `onCompleted` 收到一个 `LinkCompletion`，回答模块对游戏账号做了什么。
 
+用插件自己的数据库实现 `AccountStore`。下方的接口属于示例，不是 UltiTools API。完成事件 ID 没有已保存的结果时，`findResult` 返回 `null`。查询结果、创建账号和写入结果必须在同一事务中执行，整体提交或回滚。为结果表中的 `completionId` 列设置唯一约束。
+
+处理器超时（30 秒）后，重投可能与仍在执行的上一次调用重叠。如果两次调用都没有查到已保存的结果，后一个事务会因同一 ID 的唯一约束而提交失败，并回滚账号变更。框架不会为失败的调用发送结果；下次重投如果调用处理器，处理器会读取已保存的结果。跨重启保留结果至少 24 小时，之后可以删除。
+
+如果账号由其他插件或认证系统管理，无法参与同一事务，则创建账号的操作本身必须按 `completionId` 实现幂等，避免重试时再次创建账号。
+
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
 public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
-    private final Map<UUID, String> accounts = new ConcurrentHashMap<>();
+    private final AccountStore accounts;
+
+    public interface AccountStore {
+        CloudPlayerLinks.GameAccountResult inTransaction(
+                Function<AccountTransaction, CloudPlayerLinks.GameAccountResult> work);
+    }
+
+    public interface AccountTransaction {
+        CloudPlayerLinks.GameAccountResult findResult(String completionId);
+
+        boolean insertAccountIfAbsent(UUID playerUuid, String playerName);
+
+        void saveResult(String completionId, CloudPlayerLinks.GameAccountResult result);
+    }
+
+    public PanelLinkHandler(AccountStore accounts) {
+        this.accounts = accounts;
+    }
 
     /** Call from registerSelf() with UltiTools.getInstance().getCloudPlayerLinks(). */
     public void install(UltiToolsPlugin module, CloudPlayerLinks links) {
@@ -107,10 +130,19 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
             return CompletableFuture.completedFuture(CloudPlayerLinks.GameAccountResult.NOT_REQUESTED);
         }
         // Runs on a framework worker thread: blocking work, such as a database write, is allowed here.
-        String previous = accounts.putIfAbsent(completion.playerUuid(), completion.playerName());
-        return CompletableFuture.completedFuture(previous == null
-                ? CloudPlayerLinks.GameAccountResult.CREATED
-                : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS);
+        var result = accounts.inTransaction(transaction -> {
+            String completionId = completion.completionId();
+            var saved = transaction.findResult(completionId);
+            if (saved != null) {
+                return saved;
+            }
+            var outcome = transaction.insertAccountIfAbsent(completion.playerUuid(), completion.playerName())
+                    ? CloudPlayerLinks.GameAccountResult.CREATED
+                    : CloudPlayerLinks.GameAccountResult.ACCOUNT_EXISTS;
+            transaction.saveResult(completionId, outcome);
+            return outcome;
+        });
+        return CompletableFuture.completedFuture(result);
     }
 
     @Override
@@ -138,16 +170,18 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 - 模块卸载时框架会释放它的处理器，模块的新副本加载失败时也会释放。
 - `onCompleted` 与 `onExpired` 在框架的工作线程上运行，不在主线程上，也不在读取连接的线程上。这里可以做阻塞操作；Bukkit API 调用应放到主线程。
 - 处理器 30 秒内没有回答、返回 `null`、抛出异常或其 future 异常完成时，不产生结果。服务器在投递期限内重连时，网关可以再次投递同一条完成事件。
-- 没有处理器时，要求建号的完成事件回答 `AUTH_PLUGIN_UNAVAILABLE`，其他完成事件回答 `NOT_REQUESTED`。
+- 服务器启动完成后，如果没有处理器，要求建号的完成事件回复 `AUTH_PLUGIN_UNAVAILABLE`，其他完成事件回复 `NOT_REQUESTED`。
 - 处理器在重连之间保持注册，直到模块移除它或模块卸载。
 
-自 v7.4.0 起，工作线程选定当前注册的处理器时，投递开始。完成事件和过期事件都遵循这条规则，模块与外部插件的行为相同。在事件到达后、投递前注册的处理器可以收到该事件。投递开始前移除处理器，不会调用它；投递开始后移除处理器，不会阻止本次调用，也不会取消其工作。投递时若没有处理器，完成事件按上面的规则回复；过期事件会被丢弃，框架记一条警告，不发送回复。
+自 v7.4.0 起，工作线程选定当前注册的处理器时，投递开始。完成事件和过期事件都遵循这条规则，模块与外部插件的行为相同。在事件到达后、投递前注册的处理器可以收到该事件。投递开始前移除处理器，不会调用它；投递开始后移除处理器，不会阻止本次调用，也不会取消其工作。
+
+自 v7.7.0 起，如果工作线程在服务器启动期间找不到完成事件的处理器，框架会暂存该事件，在启动完成后重新查找处理器。如果仍没有处理器，框架按上面的规则回复。过期事件没有处理器时，框架仍会记一条警告并丢弃事件，不发送回复，即使在启动期间也是如此。
 
 ## 跨重启的结果
 
 自 v7.6.0 起，文档明确说明至少一次投递只适用于网关向框架的投递，不保证处理器被调用。投递行为不变。完成后的 24 小时内（`deliver_until`），网关可以在服务器重连时再次发送尚未收到结果的完成事件。到期仍未送达的事件会被丢弃，例如服务器在整个投递期限内都处于离线状态。
 
-框架会在回复前尝试将结果写入 `<server root>/.ultikits/cloud-outbox.json`。回执仍保留时，框架在重投后直接按回执回复，不再调用处理器。跨重启重放要求回执已经写盘。没有保留的回执时，只有投递时已注册的处理器才可能被调用。若没有处理器，框架会记录回执并按无处理器规则回复。网关收到结果后不再重投，之后注册的处理器不会收到该事件。
+框架会在回复前尝试将结果写入 `<server root>/.ultikits/cloud-outbox.json`。回执仍保留时，框架在重投后直接按回执回复，不再调用处理器。跨重启重放要求回执已经写盘。没有保留的回执时，只有投递时已注册的处理器才可能被调用。自 v7.7.0 起，框架启动期间暂不发送无处理器结果。启动完成后，投递时如果没有处理器，框架会记录回执并发送该结果。网关收到结果后不再重投，之后注册的处理器不会收到该事件。
 
 自 v7.5.0 起，即使没有注册处理器，新的完成结果也通过当前存活的连接发送。如果连接在完成事件排队期间被替换，新连接会收到结果。如果发送时没有存活的连接，网关再次投递时可以使用已保留的回执回复。
 
@@ -166,13 +200,16 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
 使用 `LinkCompletion#completionId()` 作为副作用去重的键。去重状态需要跨重启保留至少 24 小时，例如将该 ID 与账号变更一同保存。这条规则同时适用于模块和通过 `UltiToolsAPI.connect` 接入的外部插件的处理器。
 
+- 如果处理器在 30 秒内没有回复，即使它已经变更账号，网关也可能重新投递。
+- ID 被淘汰或过期时，回执也会被丢弃。共享缓存默认最多保留 1,000 个 ID，有效期为 24 小时，网关可以调整这两个上限。回执丢弃后，重新投递可能再次调用处理器。
+- 框架记录结果时如果没有采用服务器凭据，就没有可用的回执记录。之后重新投递时，框架无法重放该结果的回执。
 - 超过 4 KiB 的结果不会被保存，再次投递时可能再次调用处理器。框架自己的结果文字远小于这个上限。
 - 框架无法确定自己的状态目录时，结果不会被保存，再次投递也不会被识别。
 
 重启时，模块和外部插件注册处理器的时机不同：
 
 - 模块：框架先加载模块，再建立云连接。模块在启用时注册的处理器，在网关开始重投时已可用。
-- 外部插件：插件只能在自己的 `onEnable` 中成功调用 `UltiToolsAPI.connect(this)` 后注册处理器。框架异步建立连接，网关在发送 `welcome` 后立即重投待处理的完成事件。因此，停机期间留下的完成事件可能在插件注册处理器之前按无处理器规则回复。如果网关收到了这个结果，外部插件就不会收到这条完成事件。
+- 外部插件：插件只能在自己的 `onEnable` 中成功调用 `UltiToolsAPI.connect(this)` 后注册处理器。框架异步建立连接，因此网关在 `welcome` 后重投的事件可能在注册前到达。自 v7.7.0 起，框架将没有处理器的完成事件暂存到服务器启用完所有插件。在 `onEnable` 中注册的处理器可以收到这类暂存事件；等到启动完成后再注册，仍可能错过事件。
 
 ## 参见
 

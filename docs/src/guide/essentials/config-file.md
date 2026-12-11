@@ -281,7 +281,7 @@ When appending missing keys, the framework can keep an unchanged block scalar (`
 
 A 0-byte file, a file of blank lines and a file of comments at the start of their lines count as empty: start-up inserts the declared keys. A file of spaces, a comment-only file with an indented comment and a file holding only a byte-order mark are refused as layouts.
 
-An insert directly after a key left with no value (`c:` with nothing after the colon) is also refused, at every start, with `a key this write owns shares line N with a key it does not own` ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628), open). To leave a text setting blank, write `key: ''`; that shape is kept and does not refuse.
+Since v6.3.2, the framework can insert a missing setting directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). Actual shared-line conflicts are still refused. A key with no value reads as `null`, not an empty string. To leave a text setting blank, write `key: ''`.
 
 ### Layouts the reader cannot read
 

@@ -1,5 +1,6 @@
 import { defineVersionedConfig } from '@viteplus/versions'
 import { withPwa } from '@vite-pwa/vitepress'
+import type { PageData } from 'vitepress'
 
 import { pwaConfig } from "./config/pwa.mjs";
 import { localeZH } from "./config/locale.zh.mjs";
@@ -45,6 +46,11 @@ export default withPwa(
         // PWA 2 从站点配置读取 outDir；绝对路径避免相对 srcDir 再解析一层 docs/。
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         lastUpdated: true,
+        transformPageData({ relativePath, frontmatter }: PageData) {
+            if (/(^|\/)guide\/reference\/errors\.md$/.test(relativePath)) {
+                frontmatter.outline ??= [2, 2];
+            }
+        },
         // /api/ is proxied at request time by the Cloudflare Pages Function
         // (functions/api/[[path]].js) and is never a VitePress-rendered page —
         // no docs/src/api/index.md exists or should exist (01-04-PLAN.md D-13/D-14).
@@ -184,7 +190,7 @@ export default withPwa(
         },
 
         versionsConfig: {
-            current: 'v7.6.0',
+            current: 'v7.7.0',
             sources: 'src',
             archive: 'archive',
             // `false`, not an object and not omitted. @viteplus/versions'

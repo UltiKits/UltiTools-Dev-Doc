@@ -67,7 +67,9 @@ export function generate(dist, current, archived, versionPages) {
 
   const rootIndex = ['# UltiKits Developer Documentation', '## Versions'];
   for (const version of [current, ...archived]) {
-    rootIndex.push(`### ${version}${version === current ? ' (current release)' : ''}`);
+    const status = version === current ? ' (current release)'
+      : version.endsWith('-SNAPSHOT') ? ' (pre-release, unreleased)' : '';
+    rootIndex.push(`### ${version}${status}`);
     for (const locale of LOCALES) {
       const key = `${locale.prefix}/${version}`;
       const entries = groups.get(key);

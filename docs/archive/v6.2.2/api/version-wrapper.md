@@ -80,7 +80,7 @@ public interface **VersionWrapper**
 
 ## 方法详细信息
 
-:::info <span id="getColoredPlaneGlass">getColoredPlaneGlass</span>
+:::info <span id="getcoloredplaneglass"><span id="getColoredPlaneGlass">getColoredPlaneGlass</span></span>
 `org.bukkit.inventory.ItemStack getColoredPlaneGlass(Colors plane)`
 
 获取不同颜色的玻璃板
@@ -92,7 +92,7 @@ public interface **VersionWrapper**
 - 玻璃板
 :::
 
-:::info <span id="getSign">getSign</span>
+:::info <span id="getsign"><span id="getSign">getSign</span></span>
 `org.bukkit.inventory.ItemStack getSign()`
 
 获取告示牌
@@ -101,7 +101,7 @@ public interface **VersionWrapper**
 - 告示牌
 :::
 
-:::info <span id="getEndEye">getEndEye</span>
+:::info <span id="getendeye"><span id="getEndEye">getEndEye</span></span>
 `org.bukkit.inventory.ItemStack getEndEye()`
 
 获取末影之眼
@@ -110,7 +110,7 @@ public interface **VersionWrapper**
 - 末影之眼
 :::
 
-:::info <span id="getEmailMaterial">getEmailMaterial</span>
+:::info <span id="getemailmaterial"><span id="getEmailMaterial">getEmailMaterial</span></span>
 `org.bukkit.inventory.ItemStack getEmailMaterial(boolean isRead)`
 
 获取末影之眼
@@ -122,7 +122,7 @@ public interface **VersionWrapper**
 - 邮件材质
 :::
 
-:::info <span id="getHead">getHead</span>
+:::info <span id="gethead"><span id="getHead">getHead</span></span>
 `org.bukkit.inventory.ItemStack getHead(org.bukkit.OfflinePlayer player)`
 
 获取玩家头颅
@@ -134,7 +134,7 @@ public interface **VersionWrapper**
 - 玩家头颅
 :::
 
-:::info <span id="getGrassBlock">getGrassBlock</span>
+:::info <span id="getgrassblock"><span id="getGrassBlock">getGrassBlock</span></span>
 `org.bukkit.inventory.ItemStack getGrassBlock()`
 
 获取草方块
@@ -143,7 +143,7 @@ public interface **VersionWrapper**
 - 草方块
 :::
 
-:::info <span id="registerNewObjective">registerNewObjective</span>
+:::info <span id="registernewobjective"><span id="registerNewObjective">registerNewObjective</span></span>
 `org.bukkit.scoreboard.Objective registerNewObjective(
 org.bukkit.scoreboard.Scoreboard scoreboard,
 java.lang.String name,
@@ -163,7 +163,7 @@ java.lang.String displayName
 - 计分板对象
 :::
 
-:::info <span id="getBed">getBed</span>
+:::info <span id="getbed"><span id="getBed">getBed</span></span>
 `org.bukkit.inventory.ItemStack getBed(Colors bedColor)`
 
 获取床
@@ -175,7 +175,7 @@ java.lang.String displayName
 - 床
 :::
 
-:::info <span id="getSound">getSound</span>
+:::info <span id="getsound"><span id="getSound">getSound</span></span>
 `org.bukkit.Sound getSound(Sounds sound)`
 
 获取声音
@@ -187,7 +187,7 @@ java.lang.String displayName
 - 声音
 :::
 
-:::info <span id="getItemDurability">getItemDurability</span>
+:::info <span id="getitemdurability"><span id="getItemDurability">getItemDurability</span></span>
 `int getItemDurability(org.bukkit.inventory.ItemStack itemStack)`
 
 获取物品耐久度
@@ -199,7 +199,7 @@ java.lang.String displayName
 - 耐久度
 :::
 
-:::info <span id="getItemInHand">getItemInHand</span>
+:::info <span id="getiteminhand"><span id="getItemInHand">getItemInHand</span></span>
 `org.bukkit.inventory.ItemStack getItemInHand(org.bukkit.entity.Player player, boolean isMainHand)`
 
 获取玩家手中的物品
@@ -212,7 +212,7 @@ java.lang.String displayName
 - 物品
 :::
 
-:::info <span id="sendActionBar">sendActionBar</span>
+:::info <span id="sendactionbar"><span id="sendActionBar">sendActionBar</span></span>
 `void sendActionBar(org.bukkit.entity.Player player, java.lang.String message)`
 
 给玩家发送 Action Bar 消息
@@ -222,7 +222,7 @@ java.lang.String displayName
 - message - 消息
 :::
 
-:::info <span id="sendPlayerList">sendPlayerList</span>
+:::info <span id="sendplayerlist"><span id="sendPlayerList">sendPlayerList</span></span>
 `void sendPlayerList(org.bukkit.entity.Player player, java.lang.String header, java.lang.String footer)`
 
 设置玩家头部显示
@@ -233,7 +233,7 @@ java.lang.String displayName
 - footer - 标尾
 :::
 
-:::info <span id="getBlockFace">getBlockFace</span>
+:::info <span id="getblockface"><span id="getBlockFace">getBlockFace</span></span>
 `org.bukkit.block.BlockFace getBlockFace(org.bukkit.block.Block placedBlock)`
 
 获取方块面向
