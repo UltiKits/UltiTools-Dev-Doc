@@ -18,7 +18,7 @@ As of v7.2.0, by-type injection of Bukkit's `CommandExecutor`, `TabExecutor` and
 
 As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later. External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds; a request without a connection throws `IllegalStateException`.
 
-`UltiToolsPlugin#getContext()` and `ExternalPluginAdapter#getContext()` are deprecated for removal (`forRemoval = true`) as of v7.6.0, but retain their signatures. `BeanRegistry` has no public equivalent for `containsBean` or `getBeanNamesForType`. Move supported registration and lookup to `BeanRegistry` and avoid relying on those container methods.
+For module authors, `UltiToolsPlugin#getContext()` has been deprecated for removal (`forRemoval = true`) since v7.6.0, but retains its signature. External plugins use the public registry entry point above; `connect()` does not return the adapter for the connection. `BeanRegistry` has no public equivalent for `containsBean` or `getBeanNamesForType`. Move supported registration and lookup to `BeanRegistry` and avoid relying on those container methods.
 
 ### Automatic scanning
 

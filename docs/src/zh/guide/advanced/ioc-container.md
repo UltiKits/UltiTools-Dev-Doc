@@ -18,7 +18,7 @@
 
 自 v7.6.0 起，`com.ultikits.ultitools.context.BeanRegistry` 是手动注册和查找的公开接口。模块可在 `registerSelf()` 执行时或之后调用 `getBeanRegistry()`。外部插件在 `UltiToolsAPI.connect(this)` 成功后调用 `UltiToolsAPI.getBeanRegistry(this)`；未连接时查找会抛出 `IllegalStateException`。
 
-`UltiToolsPlugin#getContext()` 和 `ExternalPluginAdapter#getContext()` 自 v7.6.0 起已弃用并标记为待移除（`forRemoval = true`），目前签名不变。`BeanRegistry` 没有与 `containsBean` 或 `getBeanNamesForType` 等价的公开方法。请将受支持的注册和查找迁移到 `BeanRegistry`，避免依赖这些容器方法。
+模块作者使用的 `UltiToolsPlugin#getContext()` 自 v7.6.0 起已弃用并标记为待移除（`forRemoval = true`），目前签名不变。外部插件使用上一段的公开注册表入口；`connect()` 不返回该连接的适配器。`BeanRegistry` 没有与 `containsBean` 或 `getBeanNamesForType` 等价的公开方法。请将受支持的注册和查找迁移到 `BeanRegistry`，避免依赖这些容器方法。
 
 ### 自动扫描
 
