@@ -62,6 +62,10 @@ public class PluginMain extends UltiToolsPlugin {
 
 `@UltiToolsModule` 包含 `@EnableAutoRegister`。如果不使用 `@UltiToolsModule`，可以直接在 `UltiToolsPlugin` 的子类上添加 `@EnableAutoRegister`。它不控制[通过 `connect` 接入的 `JavaPlugin` 的自动注册](./external-plugin-api#组件扫描)。
 
+自 v7.7.1 起，如果模块主类及其父类都没有直接或通过组合注解声明这两个注解中的任意一个，UltiTools 会在模块加载时记录一条 `ULTI-6000` 警告。模块仍然加载并扫描 Bean，但不会自动注册命令、监听器或标有 `@ConfigEntity` 的类。
+
+要启用自动注册，在主类上添加 `@UltiToolsModule` 或 `@EnableAutoRegister`。如果模块有意手动注册，则添加 `@EnableAutoRegister(cmdExecutor = false, eventListener = false, config = false)`，保持自动注册关闭且不再出现该警告。修改后重新构建模块 JAR 并重启服务器。
+
 在继承了 `UltiToolsPlugin` 的类的上方添加这一注解，UltiTools 在加载你的模块时会根据你的配置进行自动注册：
 
 ```java
