@@ -277,6 +277,8 @@ A runtime failure of the YAML library while a write is applied, rendered or chec
 
 A write can be refused for layouts such as a line of only spaces, a trailing space after a value, an inline comment aligned with several spaces, more than one space after a colon, spaces inside flow brackets (`[ a ]`), a `---` or `...` marker, a comment indented deeper than the key below it, or two indentation widths in one file. Fix the named line, or run `/ul reload` after "the file changed since it was read", then try the change again.
 
+In UltiTools 7.7.0, when a line outside the write has a different line ending from the file's first line, the writer refuses the change rather than normalizing that line.
+
 In a test with UltiTools 7.7.0 and Paper 26.3 build 258, `OperatorFiles.write` replaced `owned: old\r\n` with `owned: new\n` when the only CRLF was on the key being written. The other lines already used LF and stayed byte for byte unchanged. In a separate test, changing just one key on a flow-map line that also contained a key outside the write was refused, and the file stayed unchanged.
 
 When appending missing keys, the framework can keep an unchanged block scalar (`|` or `>`) with its spelling, chomping indicator, inline comment and trailing blank lines intact. If it cannot prove the write preserves the original text, it refuses; add the key by hand in that case.
@@ -285,7 +287,7 @@ A 0-byte file, a file of blank lines and a file of comments at the start of thei
 
 Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string. To leave a text setting blank, write `key: ''`.
 
-On the same build, a separate `@ConfigEntity` startup test began with only `c:\n`. Startup appended the missing sibling and its declared comment, leaving the original line unchanged.
+In a separate `@ConfigEntity` startup test on UltiTools 7.7.0 and Paper 26.3 build 258, the file began with only `c:\n`. Startup appended the missing sibling and its declared comment, leaving the original line unchanged.
 
 ### Layouts the reader cannot read
 
@@ -313,6 +315,8 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 ```
 
 The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `read`) or `REFUSED` (a layout or anchors, with the gate's WARNING). Each key in the list is one whole key, so a name containing `.` stays one key. `OperatorFiles` never creates, deletes or renames a file and is not for `@ConfigEntity` files.
+
+In UltiTools 7.7.0, `OperatorFiles.write` can throw `NullPointerException` for a key path created with `List.of(...)` (known issue [#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above.
 
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 

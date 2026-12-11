@@ -276,6 +276,8 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 以下排版可能导致写入被拒绝：只含空格的行、值后面的行尾空格、用多个空格对齐的行内注释、冒号后多于一个空格、流式方括号内侧的空格（`[ a ]`）、`---` 或 `...` 标记、缩进比下面的键更深的注释，以及同一文件中的两种缩进宽度。请改掉警告指出的那一行；如果原因是「文件在读取后已被改动」，则先执行 `/ul reload`，再重试。
 
+在 UltiTools 7.7.0 中，如果本次写入范围之外的某一行的行尾与文件第一行的行尾不同，框架会拒绝修改，不会统一该行的行尾。
+
 在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，只有待写入的键所在行使用 CRLF 时，`OperatorFiles.write` 成功将 `owned: old\r\n` 替换为 `owned: new\n`。其余行原本使用 LF，逐字节保留。另一项测试中，流式映射的同一行还有本次写入范围之外的键，只修改其中一个键被拒绝，文件未改变。
 
 补缺项时，框架可以保留未修改的块标量（`|`、`>`）原有写法、截断标记、行内注释和尾部空行。无法证明写入能保留原文时，框架拒绝写入；此时请手工添加键。
@@ -284,7 +286,7 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串。要将文本设置留空，请写 `key: ''`。
 
-在相同版本的一次独立 `@ConfigEntity` 启动测试中，初始文件只有 `c:\n`。启动时追加了缺失的同级键及其声明的注释，原行保持不变。
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的另一项 `@ConfigEntity` 启动测试中，初始文件只有 `c:\n`。启动时追加了缺失的同级键及其声明的注释，原行保持不变。
 
 ### 读取器无法读取的排版
 
@@ -312,6 +314,8 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 ```
 
 结果为 `WRITTEN`、`UNCHANGED`、`FILE_CHANGED`（`read` 之后文件被改动）或 `REFUSED`（排版或锚点问题，闸门会记一条 WARNING）。列表中的每一项是一个完整的键，名字里含 `.` 也仍是一个键。`OperatorFiles` 从不创建、删除或重命名文件，也不用于 `@ConfigEntity` 文件。
+
+在 UltiTools 7.7.0 中，`OperatorFiles.write` 接收 `List.of(...)` 构造的键路径时可能抛出 `NullPointerException`（已知问题 [#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)）；请像上面的示例一样使用 `Arrays.asList(...)`。
 
 #### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
 

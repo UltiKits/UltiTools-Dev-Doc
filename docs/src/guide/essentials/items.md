@@ -92,9 +92,9 @@ The renderer is thread-safe and needs a running Paper server.
 
 ## Storing items
 
-`com.ultikits.ultitools.utils.ItemStackUtils` keeps its five static methods. They return `null` when the input is absent or the conversion fails, and log each failure at `SEVERE`.
-
 See [ItemStack persistence in YAML](./config-file#itemstack-yaml-round-trip) for a measured restart test using `OperatorFiles`.
+
+`com.ultikits.ultitools.utils.ItemStackUtils` keeps its five static methods. They return `null` when the input is absent or the conversion fails, and log each failure at `SEVERE`.
 
 | Method | Returns |
 |---|---|
