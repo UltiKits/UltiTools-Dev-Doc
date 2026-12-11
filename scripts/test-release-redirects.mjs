@@ -14,9 +14,9 @@ const locales = ['', '/zh'];
 const bundles = ['llms.txt', 'llms-full.txt'];
 const manual = '/javadoc /api/ 301\n/en/* /:splat 301\n/v6.1.0/zh/* /zh/v6.1.0/:splat 301\n';
 
-function run(root, script, args = []) {
+function run(root, script, nodeArgs = [], scriptArgs = []) {
   const file = fileURLToPath(new URL(`./${script}.mjs`, import.meta.url));
-  return spawnSync(process.execPath, [...args, file], { cwd: root, encoding: 'utf8' });
+  return spawnSync(process.execPath, [...nodeArgs, file, ...scriptArgs], { cwd: root, encoding: 'utf8' });
 }
 
 function fixture(context, { current = 'v7.7.0', kept = ['v6.5.0'], extra = [], publicRules = manual } = {}) {
@@ -32,6 +32,7 @@ function fixture(context, { current = 'v7.7.0', kept = ['v6.5.0'], extra = [], p
   write(join(root, '.vitepress/config.mts'), `versionsConfig: {\n  current: '${current}'\n}\n`);
   write(join(root, 'scripts/released-doc-versions.json'), JSON.stringify(releases));
   write(join(root, 'scripts/legacy-doc-pages.json'), JSON.stringify(legacy));
+  write(join(root, 'docs/public/_redirects'), publicRules);
   asset('/_redirects', publicRules);
   for (const version of kept) mkdirSync(join(root, 'docs/archive', version), { recursive: true });
   for (const version of [current, ...kept]) {
@@ -157,6 +158,51 @@ test('ten latest retired SNAPSHOT labels get all three splats, and older labels 
   assert.equal(resolve(rules, '/v6.4.0-SNAPSHOT/guide/introduction'), '/guide/introduction');
   assert.equal(firstRule(rules, '/v7.8.0-SNAPSHOT/guide/introduction'), undefined);
   assert.equal(run(root, 'snapshot-redirect-window').status, 0);
+});
+
+test('handwritten and generated rules are stably grouped, with Markdown rewrites before any matching dynamic rule', (context) => {
+  const { root, dist, ...data } = fixture(context, { publicRules: [
+    '/en/* /:splat 301',
+    '/javadoc /api/ 301',
+    '/v6.1.0/:asset /guide/:asset 301',
+    '# Exact routes may overlap a * or :placeholder source.',
+    '/en/guide /guide/ 301',
+    '/v6.1.0/zh/* /zh/v6.1.0/:splat 301',
+    '',
+  ].join('\n') });
+  installMockBundles(data);
+  const result = run(root, 'generate-redirects');
+  assert.equal(result.status, 0, result.stderr);
+  const rules = readRules(dist);
+  const boundary = rules.findIndex(([source]) => /\*|:[A-Za-z]\w*/.test(source));
+  assert.ok(boundary > 0);
+  assert.ok(rules.slice(boundary).every(([source]) => /\*|:[A-Za-z]\w*/.test(source)), 'all exact rules must precede the first dynamic rule');
+  assert.deepEqual(rules.slice(0, 3), [
+    ['/javadoc', '/api/', '301'],
+    ['/en/guide', '/guide/', '301'],
+    ['/v6.1.0/llms.txt', '/_llms/v6.1.0/llms.txt', '200'],
+  ]);
+  assert.deepEqual(rules.slice(boundary, boundary + 4).map(([source]) => source), [
+    '/en/*', '/v6.1.0/:asset', '/v6.1.0/zh/*', '/v6.1.0/*',
+  ]);
+  assert.deepEqual(firstRule(rules, '/en/guide'), ['/en/guide', '/guide/', '301']);
+  assert.equal(resolve(rules, '/v6.1.0/zh/guide/introduction'), '/zh/v6.5.0/guide/introduction');
+  const redirects = join(dist, '_redirects');
+  const contents = readFileSync(redirects, 'utf8');
+  assert.equal(run(root, 'generate-redirects', [], ['--check']).status, 0);
+  assert.equal(run(root, 'generate-redirects').status, 0);
+  assert.equal(readFileSync(redirects, 'utf8'), contents);
+});
+
+test('the artifact check rejects an exact rule after a dynamic rule below the individual limits', (context) => {
+  const { root, dist, ...data } = fixture(context, { publicRules: '/start / 301\n/en/* /:splat 301\n/late / 301\n' });
+  installMockBundles(data);
+  const redirects = join(dist, '_redirects');
+  const contents = readFileSync(redirects, 'utf8');
+  const result = run(root, 'generate-redirects', [], ['--check']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /line 3: static redirect \/late follows a dynamic redirect/);
+  assert.equal(readFileSync(redirects, 'utf8'), contents);
 });
 
 for (const [kind, extraRules] of [

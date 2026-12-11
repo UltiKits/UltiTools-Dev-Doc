@@ -84,6 +84,9 @@ jobs:
       - name: Build site with dead-link checking
         run: npm run build
 
+      - name: Check Pages redirect order and limits
+        run: node scripts/generate-redirects.mjs --check
+
       - name: Test and dry-run the documentation package
         run: |
           node --test scripts/test-package-docs.mjs
@@ -543,6 +546,7 @@ jobs:
             echo "::error::live snapshot label $snap is redirected away"
             exit 1
           fi
+          node scripts/generate-redirects.mjs --check
           node scripts/snapshot-redirect-window.mjs
           if grep -rn '@/\.\./examples/' "docs/archive/$snap/"; then
             echo "::error::residual @/../examples/ reference found in injected tree after rewrite"
