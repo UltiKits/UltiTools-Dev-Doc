@@ -45,7 +45,7 @@ An upload key can publish a version of an existing module. To let the goal creat
 
 The goal rejects `-SNAPSHOT` module versions by default; use `-Dultitools.allowSnapshot=true` to opt in. This checks the module version being published, not the UltiTools-API dependency version. Set release notes with `-Dultitools.changelog="…"` (at most 5000 characters). The JAR limit is 50 MiB. A successful upload does not establish that the JAR loads on UltiTools 7.0.
 
-As of v7.7.0, the accompanying Maven plugin update gives module authors specific hints for three UltiCloud errors:
+The next Maven plugin release after 2.1.0 will provide specific hints for the three UltiCloud errors below. That release is not yet available, and 2.1.0 does not provide these hints.
 
 | Error code | What to check |
 |---|---|
@@ -87,10 +87,10 @@ Pass properties as `-Dproperty=value`. Both goals have a POM parameter named `sk
 
 `check-migration` reads the migration table directly from the framework JAR and does not depend on a guide download. It scans class and annotation references in main and test Java sources. Removed entries fail the build; deprecated entries warn.
 
-As of v7.7.0, the accompanying Maven plugin update accepts only `text/*` guide responses and does not follow redirects. A download stops after 15 seconds without receiving guide bytes or after 5 minutes total. The per-read timeout still applies and can stop a stalled download sooner. When refreshing a guide, `docs` cleans up `guide-*.tmp` files in that version's cache directory that were last modified more than an hour ago. If a guide is missing in offline mode, it warns once per Maven session.
+The next Maven plugin release after 2.1.0 will change guide downloads, bundle validation, and migration checks. It has not been published yet, and none of these changes are in 2.1.0. The `docs` goal will accept only `text/*` guide responses. It will stop a download after 15 seconds without receiving guide bytes or after 5 minutes total. The per-read timeout will still apply and may stop a stalled download sooner. When refreshing a guide, `docs` will clean up `guide-*.tmp` files in that version's cache directory that were last modified more than an hour ago. If a guide is missing in offline mode, it will warn only once per Maven session instead of on every execution.
 
-The `docs` goal skips a bundle if a path collides with `VERSION`, `guide/` or `testkit/`, uses a Windows reserved name, or duplicates a path after ignoring case. A mismatch between the bundle's declared framework version and the resolved dependency's base version only warns. These documentation and migration goals are optional for both module authors and external plugin developers.
+In that release, `docs` will skip a bundle if a path collides with `VERSION`, `guide/` or `testkit/`, uses a Windows reserved name, or matches another path when case is ignored. If the bundle's declared framework version differs from the resolved dependency's base version, `docs` will log a warning and still copy the bundle. Version 2.1.0 does not compare these versions. These documentation and migration goals are optional for both module authors and external plugin developers.
 
-With the same update, `check-migration` can run in parallel Maven builds (`mvn -T 2`). A class or annotation row whose simple name does not match its qualified name makes the table invalid. The goal logs a warning and skips the scan without failing the build.
+The same plugin release will also let `check-migration` run in parallel Maven builds (`mvn -T 2`). If a class or annotation row's simple name does not match the last segment of its qualified name, the goal will treat the migration table as invalid. It will log a warning and skip the scan without failing the build.
 
 UltiTools-API 7.0.0 and earlier have no embedded documentation bundle or migration table. With these versions, `docs` can still provide `VERSION` and the online guide, but `check-migration` skips the scan. The build can succeed with `Checked 0 Java file(s) against 0 class/annotation migration row(s)`. Both counts must be nonzero for any source to have been checked against a rule. See [project guidance for coding agents](./ai-agents) for the generated files and where to start reading.
