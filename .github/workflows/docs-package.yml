@@ -1,0 +1,163 @@
+name: Documentation packages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full source commit SHA on master
+        required: true
+        type: string
+      versions:
+        description: Comma-separated released versions (vX.Y.Z)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build documentation packages
+    if: github.repository == 'UltiKits/UltiTools-Dev-Doc' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      versions: ${{ steps.plan.outputs.versions }}
+      current: ${{ steps.plan.outputs.current }}
+      site-current: ${{ steps.plan.outputs.site-current }}
+    steps:
+      - name: Checkout master history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node from .node-version
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+
+      - name: Select source and versions without a Release
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.ref || github.sha }}
+          REQUESTED_VERSIONS: ${{ inputs.versions }}
+        run: |
+          if git config --get-regexp '^http\..*\.extraheader$' >/dev/null; then
+            echo 'Checkout left an HTTP extraheader in Git config' >&2
+            exit 1
+          fi
+          echo 'Build job has contents: read and no Git HTTP extraheader.'
+
+          site_current=$(env -u GH_TOKEN node scripts/package-docs.mjs --check-list)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"; then
+              echo 'Source must be a full commit SHA in master history' >&2
+              exit 1
+            fi
+            git checkout --detach "$SOURCE_SHA"
+            current=$(env -u GH_TOKEN node scripts/package-docs.mjs --check-list --versions "$REQUESTED_VERSIONS")
+            requested=${REQUESTED_VERSIONS//[[:space:]]/}
+          else
+            current=$site_current
+            requested=$current
+          fi
+
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          IFS=, read -r -a versions <<< "$requested"
+          pending=()
+          for version in "${versions[@]}"; do
+            if grep -qxF "docs-$version" <<< "$existing"; then
+              echo "Skipping existing Release docs-$version"
+            else
+              pending+=("$version")
+            fi
+          done
+          {
+            printf 'versions=%s\n' "$(IFS=,; echo "${pending[*]}")"
+            printf 'current=%s\nsite-current=%s\n' "$current" "$site_current"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies and build the site
+        if: steps.plan.outputs.versions != ''
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package documentation
+        if: steps.plan.outputs.versions != ''
+        env:
+          VERSIONS: ${{ steps.plan.outputs.versions }}
+        run: node scripts/package-docs.mjs --versions "$VERSIONS" --output "$RUNNER_TEMP/docs-packages"
+
+      - name: Upload documentation packages
+        if: steps.plan.outputs.versions != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-packages
+          path: ${{ runner.temp }}/docs-packages/
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish documentation packages
+    needs: build
+    if: needs.build.outputs.versions != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages from the build job
+        uses: actions/download-artifact@v8
+        with:
+          name: docs-packages
+          path: ${{ runner.temp }}/docs-packages/
+
+      - name: Verify, publish and read back the Release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ needs.build.outputs.versions }}
+          SOURCE_SHA: ${{ inputs.ref || github.sha }}
+          CURRENT: ${{ needs.build.outputs.current }}
+          SITE_CURRENT: ${{ needs.build.outputs.site-current }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          IFS=, read -r -a versions <<< "$VERSIONS"
+          for version in "${versions[@]}"; do
+            [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            tag="docs-$version"
+            if grep -qxF "$tag" <<< "$existing"; then
+              echo "Skipping existing Release $tag"
+              continue
+            fi
+
+            cd "$RUNNER_TEMP/docs-packages/$version"
+            is_current=false
+            latest=--latest=false
+            if [[ "$version" == "$CURRENT" ]]; then
+              is_current=true
+              if [[ "$version" == "$SITE_CURRENT" ]]; then latest=--latest; fi
+            fi
+            jq -e --arg version "$version" --arg target "$SOURCE_SHA" --argjson latest "$is_current" \
+              '. == {version: $version, target: $target, latest: $latest}' release.json >/dev/null
+            assets=("ultitools-docs-$version.zip" llms.en.txt llms-full.en.txt llms.zh.txt llms-full.zh.txt)
+            sha256sum -- "${assets[@]}" | cmp - SHA256SUMS
+            sha256sum -c SHA256SUMS
+
+            refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag")
+            jq -e --arg ref "refs/tags/$tag" --arg sha "$SOURCE_SHA" \
+              'all(.[] | select(.ref == $ref); .object.type == "commit" and .object.sha == $sha)' <<< "$refs" >/dev/null
+            gh release create "$tag" "${assets[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" "$latest" \
+              --title "UltiTools documentation $version" --notes "Offline documentation and machine-readable guides for $version. See the README in the ZIP for local viewing instructions."
+
+            readback=$(mktemp -d)
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$readback"
+            for asset in "${assets[@]}" SHA256SUMS; do cmp -- "$asset" "$readback/$asset"; done
+            (cd "$readback" && sha256sum -c SHA256SUMS)
+          done

@@ -75,8 +75,16 @@ jobs:
       - name: Test rendered anchor checker
         run: python3 scripts/test-rendered-anchors.py
 
+      - name: Check current version is listed for packaging
+        run: node scripts/package-docs.mjs --check-list
+
       - name: Build site with dead-link checking
         run: npm run build
+
+      - name: Test and dry-run the documentation package
+        run: |
+          node --test scripts/test-package-docs.mjs
+          node scripts/package-docs.mjs --dry-run
 
       - name: Check versioned Markdown bundles
         run: node scripts/check-llms-per-version.mjs
