@@ -235,10 +235,10 @@ grep -qE 'v[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT' "$BODY_FILE" && r=1
 record "10 sitemap.xml 不含 SNAPSHOT" "status=$HTTP_STATUS" "$r"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 11. 对照组：/v6.2.4/guide/introduction 返回 200 且不含 noindex meta——
+# 11. 对照组：/v6.5.0/guide/introduction 返回 200 且不含 noindex meta——
 #     证明第 6 条测到的是注入产物的特有行为，不是全站泛化
 # ─────────────────────────────────────────────────────────────────────────────
-fetch "$BASE_URL/v6.2.4/guide/introduction"
+fetch "$BASE_URL/v6.5.0/guide/introduction"
 r=0
 [ "$HTTP_STATUS" = "200" ] || r=1
 grep -qi 'name="robots"[[:space:]]*content="noindex"' "$BODY_FILE" && r=1

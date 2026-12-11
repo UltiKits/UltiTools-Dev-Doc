@@ -25,7 +25,7 @@ test('snapshot verification accepts the current deployed routes and sidebar shap
     '/snapshot-status.json': JSON.stringify({ commit: 'a'.repeat(40), version: snapshot }),
     '/assets/metadata.fixture.js': `__VP_SITE_DATA__ = JSON.parse(${JSON.stringify(JSON.stringify(sidebar))})`,
     '/sitemap.xml': '<urlset/>',
-    '/v6.2.4/guide/introduction': '<div id="app"></div>',
+    '/v6.5.0/guide/introduction': '<div id="app"></div>',
     '/guide/introduction': '<div id="app"></div>',
   };
   writeFileSync(path.join(dir, 'curl'), `#!${process.execPath}

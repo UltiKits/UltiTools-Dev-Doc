@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LLMS_NAMES, LOCALES, readReleaseRoutes, removedVersionRules } from './released-doc-routes.mjs';
 import { retiredSnapshots, snapshotSplats } from './snapshot-redirect-window.mjs';
@@ -47,6 +47,49 @@ function checkRuleBudget(contents) {
   return { dynamic, statics };
 }
 
+function checkStaticTargets(contents, dist) {
+  const rules = [];
+  const bySource = new Map();
+  const functionRoutes = new Map([
+    ['/api/', 'functions/api/index.js'],
+    ['/api/version-wrapper', 'functions/api/[[path]].js'],
+  ]);
+  const isFile = (file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+  const pathname = (target) => target.split(/[?#]/, 1)[0];
+  const hasAsset = (route) => {
+    if (!/^\/(?!\/)/.test(route) || route.split('/').includes('..')) return false;
+    const local = join(dist, route);
+    if (route.endsWith('/')) return isFile(join(local, 'index.html'));
+    return isFile(local) || (!/\.(md|html|txt)$/.test(route)
+      && (isFile(`${local}.html`) || isFile(join(local, 'index.html'))));
+  };
+  for (const [index, line] of contents.split('\n').entries()) {
+    const source = ruleSource(line);
+    if (!source || isDynamic(source)) continue;
+    const [, target, status = '302'] = line.trim().split(/\s+/);
+    const rule = { source, target, status, line: index + 1 };
+    if (!bySource.has(source)) bySource.set(source, rule);
+    if (status === '301') rules.push(rule);
+  }
+  const resolves = (target) => {
+    const visited = new Set();
+    let route = pathname(target);
+    while (!visited.has(route)) {
+      visited.add(route);
+      if (functionRoutes.has(route) && isFile(functionRoutes.get(route))) return true;
+      const rule = bySource.get(route);
+      if (!rule) return hasAsset(route);
+      route = pathname(rule.target);
+      if (rule.status === '200') return hasAsset(route);
+    }
+    return false;
+  };
+  for (const { line, source, target } of rules) {
+    if (!resolves(target)) throw new Error(`line ${line}: static 301 ${source} → ${target} does not resolve to a Pages asset or Function`);
+  }
+  return rules.length;
+}
+
 function generatedRules(routes) {
   const { dist, released, removed } = routes;
   const { versions, withSplats } = retiredSnapshots(dist, released);
@@ -73,7 +116,8 @@ function generatedRules(routes) {
 }
 
 try {
-  const redirects = join('.vitepress', 'dist', '_redirects');
+  const dist = join('.vitepress', 'dist');
+  const redirects = join(dist, '_redirects');
   if (!existsSync(redirects)) throw new Error(`${redirects} not found; run vitepress build first`);
   const checkOnly = process.argv[2] === '--check';
   const contents = checkOnly ? readFileSync(redirects, 'utf8') : groupRules([
@@ -81,7 +125,12 @@ try {
     ...generatedRules(readReleaseRoutes()),
   ]);
   const { dynamic, statics } = checkRuleBudget(contents);
-  if (!checkOnly) writeFileSync(redirects, contents);
+  if (checkOnly) {
+    const checked = checkStaticTargets(contents, dist);
+    console.log(`generate-redirects: verified ${checked} static 301 targets`);
+  } else {
+    writeFileSync(redirects, contents);
+  }
   console.log(`generate-redirects: ${statics + dynamic} rules in Pages order (${statics} static, ${dynamic} dynamic)`);
 } catch (error) {
   console.error(`generate-redirects: ${error.message}`);
