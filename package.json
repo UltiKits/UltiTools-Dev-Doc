@@ -1,4 +1,6 @@
 {
+  "name": "ultitools-dev-doc",
+  "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
