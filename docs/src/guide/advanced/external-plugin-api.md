@@ -6,7 +6,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 ## Quick Start
 
-To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. The template supports UltiTools 7.0.x and 7.1.x only. See [Template Selection](./ultikits-cli#template-selection).
+To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
 
 ### 1. Build dependency
 
@@ -35,7 +35,7 @@ api-version: '26.3'
 depend: [UltiTools]
 ```
 
-For an optional integration in `plugin.yml`, use `softdepend: [UltiTools]` instead. Check that UltiTools is enabled before entering code that uses its types; do not call `connect` unconditionally.
+For an optional integration in `plugin.yml`, use `softdepend: [UltiTools]` instead.
 
 For `paper-plugin.yml`, use [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependency-declaration):
 
@@ -51,7 +51,7 @@ dependencies:
 
 Keep `load: BEFORE` explicit. If you omit it, Paper does not guarantee that UltiTools loads before your plugin. If your plugin enables first, `connect` throws `IllegalStateException` with the message `Failed to connect plugin <name> to UltiTools`. `required: true` requires UltiTools to be installed; `join-classpath: true` lets your plugin access UltiTools classes.
 
-For an optional integration, set `required: false` in the `dependencies.server.UltiTools` entry of `paper-plugin.yml`.
+For an optional integration, set `required: false` in the `dependencies.server.UltiTools` entry of `paper-plugin.yml`. With either descriptor, check that UltiTools is enabled before entering code that uses its types; do not call `connect` unconditionally.
 
 In both descriptors, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`.
 
@@ -134,7 +134,7 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 
 As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. Replace `@Autowired UltiTools` used to obtain the framework plugin with `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 
-`getBeanNamesForType` belongs to the legacy container exposed by the deprecated adapter `getContext()` method. It is not part of the public `BeanRegistry`. In an external plugin, use `UltiToolsAPI.getBeanRegistry(this)` for manual registration and lookup.
+`getBeanNamesForType` belongs to the legacy container, not the public `BeanRegistry`. External plugins cannot obtain the adapter to call its deprecated `getContext()` through a public API. For manual registration and lookup, use `UltiToolsAPI.getBeanRegistry(this)`.
 
 Declare a component implementing the required command callback interface to inject your own handler. To obtain the connected plugin, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so use the plugin rather than implementing it in a component. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
 
