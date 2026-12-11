@@ -53,6 +53,14 @@ dependencies:
 
 如果接入 UltiTools 是可选的，请在 `paper-plugin.yml` 的 `dependencies.server.UltiTools` 条目中设置 `required: false`。无论使用哪种描述文件，都应先检查 UltiTools 是否已启用，再进入使用其类型的代码，不要无条件调用 `connect`。
 
+以下结果在 UltiTools 7.7.0 和 Paper 26.3 build 258 上测得。测试插件将集成代码放在独立的类中，只在 UltiTools 已启用时进入该代码。三种情况的依赖都声明了 `load: BEFORE` 和 `join-classpath: true`。
+
+| UltiTools | `required` | 实测结果 |
+| --- | --- | --- |
+| 已安装 | `false` | UltiTools 先启用，测试插件随后连接成功。正常停服时，组件的 `@PreDestroy` 已执行，连接在测试插件的 `onDisable()` 回调执行前已断开，UltiTools 本身之后才停用。另一次测试中，显式调用 `disconnect` 也执行了 `@PreDestroy` 并断开连接。 |
+| 未安装 | `false` | 同一插件独立启动和停用，独立命令可以执行，启动时的类加载记录中未出现其集成类。 |
+| 未安装 | `true` | Paper 报告 `UnknownDependencyException`，测试插件未启用，独立命令不可用。此前 Paper 已执行该插件的引导代码。 |
+
 两种描述文件中的 `api-version: '26.3'` 都是 Paper API 版本，不是 UltiTools 模块等级 `700`。
 
 如果 JAR 同时包含两种描述文件，Paper 26.3 使用 `paper-plugin.yml`，不读取 `plugin.yml` 作为第二份描述文件。请在 `paper-plugin.yml` 声明依赖；Paper 不会合并两份声明。
@@ -157,7 +165,15 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
-经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。如果在其中声明同一个标签，Paper 只会额外注册一个仅接受 `/<插件名>:<label>` 的 Bukkit 原生命令。不带命名空间的标签仍执行注解命令。
+经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。
+
+以下控制台结果在 UltiTools 7.7.0 和 Paper 26.3 build 258 上测得。同一外部插件先只使用注解命令，随后额外添加 Bukkit 的 `commands.d1dupe` 声明及执行器。
+
+| 控制台输入 | 仅注解命令 | 有 Bukkit 声明 |
+| --- | --- | --- |
+| `d1dupe` | 注解处理器执行一次 | 注解处理器执行一次 |
+| `ultitools:d1dupe` | 注解处理器执行一次 | 注解处理器执行一次 |
+| `d1commandprobe:d1dupe` | 未知命令 | Bukkit 处理器执行一次 |
 
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 

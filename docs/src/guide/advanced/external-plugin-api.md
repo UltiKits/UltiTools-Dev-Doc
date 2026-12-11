@@ -53,6 +53,14 @@ Keep `load: BEFORE` explicit. If you omit it, Paper does not guarantee that Ulti
 
 For an optional integration, set `required: false` in the `dependencies.server.UltiTools` entry of `paper-plugin.yml`. With either descriptor, check that UltiTools is enabled before entering code that uses its types; do not call `connect` unconditionally.
 
+The following outcomes were observed with UltiTools 7.7.0 and Paper 26.3 build 258. The test plugin kept its integration code in a separate class and entered it only when UltiTools was enabled. Its dependency declared `load: BEFORE` and `join-classpath: true` in all three cases.
+
+| UltiTools | `required` | Observed outcome |
+| --- | --- | --- |
+| Installed | `false` | UltiTools enabled first. The test plugin then connected successfully. During normal shutdown, its component's `@PreDestroy` ran and the connection was already closed when its `onDisable()` callback ran. UltiTools itself disabled later. In a separate run, an explicit `disconnect` also ran `@PreDestroy` and closed the connection. |
+| Not installed | `false` | The same plugin started and stopped on its own. Its standalone command ran, and no load of its integration classes was recorded in the startup trace. |
+| Not installed | `true` | Paper reported `UnknownDependencyException`; the test plugin did not enable and its standalone command was not available. Paper had already run its bootstrap code. |
+
 In both descriptors, `api-version: '26.3'` is the Paper API version, not the UltiTools module level `700`.
 
 If the JAR contains both descriptors, Paper 26.3 uses `paper-plugin.yml` and does not read `plugin.yml` as a second descriptor. Put the dependency in `paper-plugin.yml`; Paper does not merge the declarations.
@@ -157,7 +165,15 @@ As of v7.0.0, `connect` discovers and compiles commands; UltiTools hands the tre
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
-Commands registered through UltiTools use the `ultitools:` namespace, for example `/ultitools:<label>`, not the external plugin's name. You do not need to declare `commands:` in `plugin.yml`. Declaring the same label there only adds a separate native Bukkit command that responds to `/<plugin>:<label>` alone. The bare label still runs the annotation-based command.
+Commands registered through UltiTools use the `ultitools:` namespace, for example `/ultitools:<label>`, not the external plugin's name. You do not need to declare `commands:` in `plugin.yml`.
+
+The following console results were observed with UltiTools 7.7.0 and Paper 26.3 build 258. The same external plugin was tested with only its annotation command and then with an additional Bukkit `commands.d1dupe` declaration and executor.
+
+| Console input | Annotation only | With the Bukkit declaration |
+| --- | --- | --- |
+| `d1dupe` | Annotation handler once | Annotation handler once |
+| `ultitools:d1dupe` | Annotation handler once | Annotation handler once |
+| `d1commandprobe:d1dupe` | Unknown command | Bukkit handler once |
 
 An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
