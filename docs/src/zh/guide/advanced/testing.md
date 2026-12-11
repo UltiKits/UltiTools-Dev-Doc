@@ -288,6 +288,8 @@ class WelcomeCommandTest {
 
 自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
 
+如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制异常附在其中。否则，直接原因是 `TimeoutException`。
+
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
 
 ## 模块 bean 替换
@@ -497,7 +499,11 @@ class WelcomeServerIT {
 }
 ```
 
-`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项按区分大小写的子串匹配日志首行，不匹配堆栈帧。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项只匹配每条报告首行中区分大小写的子串。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+
+自 v7.7.1 起，如果探针无法标记待检查的日志终点，测试仍以探针诊断失败。`console.log` 中已记录且未被允许的错误会列在诊断的 `What happened`（发生了什么）部分；如果探针诊断有原始原因，它仍是直接原因。
+
+自 v7.7.1 起，`[Plugin] Error: status` 这类带标签的消息只有在 `ERROR` 或 `SEVERE` 级别才会成为报告首行。如果状态文本后紧跟堆栈帧，第一帧会成为报告首行，因此针对状态文本的允许项不会匹配这条报告。形似 Java 类名的文本（如 `[Plugin] ConfigError: status`）后面紧跟堆栈帧时，仍可能被报告为堆栈首行。记录异常时，把异常对象传给日志记录器，不要自行打印堆栈帧。
 
 自 v7.5.0 起，打包的外部插件可在 `paper-plugin.yml` 中用以下两种方式声明必需的 UltiTools 服务端依赖。新项目请使用当前格式：
 
@@ -563,7 +569,7 @@ class WelcomeWithCompanionIT {
 
 自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务端 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务端包时使用的 JVM。
 
-`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。
+`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。自 v7.7.1 起，无效的路径字符串会在创建运行目录或下载 Paper 之前使测试类的初始化失败，并报告 `ULTI-TEST-SERVER-002`。
 
 ### 网络访问与超时
 
@@ -581,6 +587,8 @@ class WelcomeWithCompanionIT {
 | 每次测试探针请求等待回复的时间（自 v7.7.0 起） | `ultitools.test.probeTimeoutSeconds` | 10 |
 
 探针超时必须为正整数秒。超时只结束测试对回复的等待，不会取消 Paper 内的操作。
+
+自 v7.7.1 起，无效的探针超时值会在创建运行目录或下载 Paper 之前使测试类的初始化失败，并报告 `ULTI-TEST-SERVER-002`。
 
 ## 跳过的测试与错误诊断
 
