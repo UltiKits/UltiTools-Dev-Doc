@@ -22,14 +22,11 @@ STATIC_BASE="${UPSTREAM_ORIGIN}/static/${UPSTREAM_GROUP}/${UPSTREAM_ARTIFACT}"
 # API, this is the only way it can identify and, if needed, contact us.
 USER_AGENT="UltiTools-Dev-Doc-indexer/1 (+https://github.com/UltiKits/UltiTools-Dev-Doc)"
 
-# Written to match docs/archive/'s directory names on `master` (v-prefix
-# stripped), NOT scraped from upstream's "all undiscovered versions" list.
-# Upstream has 28 versions, 27 undiscovered; iterating "everything upstream
-# doesn't have yet" would turn this into a bulk trigger against a free
-# third-party service for versions this site has no archive for and no
-# reader will ever reach (D-33, D-12). When a new archived version is added
-# to docs/archive/, this list must be updated by hand at the same time.
-BACKFILL_VERSIONS=(6.1.0 6.2.0 6.2.1 6.2.2 6.2.3 6.2.4 6.2.5 6.3.0 6.3.1 6.3.2 6.4.0 6.5.0 7.0.0 7.1.0 7.2.0 7.3.0 7.4.0 7.5.0 7.6.0)
+# Tracks each stable documentation release for Javadoc backfills, independently
+# of which versions retain pages in docs/archive/. Add each stable version by
+# hand (without the v prefix). Do not bulk-trigger indexing for other artifacts
+# from upstream's list of undiscovered versions.
+BACKFILL_VERSIONS=(6.1.0 6.2.0 6.2.1 6.2.2 6.2.3 6.2.4 6.2.5 6.3.0 6.3.1 6.3.2 6.4.0 6.5.0 7.0.0 7.1.0 7.2.0 7.3.0 7.4.0 7.5.0 7.6.0 7.7.0)
 
 # Overridable only so D-32's timeout path can be exercised in seconds
 # instead of the real 5-minute wait — that is the only reason these two

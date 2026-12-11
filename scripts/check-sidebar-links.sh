@@ -92,27 +92,6 @@ RUNTIME_ROUTE_EXEMPT=(
   '/api/6.2.5/index.html'
 )
 
-# Archived pages that were published without a sidebar entry and stay that
-# way, because archives are frozen. Exact paths, same reasoning as
-# RUNTIME_ROUTE_EXEMPT. These five Chinese-only version-wrapper pages are the
-# ones docs/public/_redirects already documents (their English counterpart
-# never existed); they were reachable only by in-page links.
-ARCHIVE_ORPHAN_EXEMPT=(
-  'docs/archive/v6.2.4/zh/guide/essentials/version-wrapper.md'
-  'docs/archive/v6.2.3/zh/guide/essentials/version-wrapper.md'
-  'docs/archive/v6.2.2/zh/guide/essentials/version-wrapper.md'
-  'docs/archive/v6.2.1/zh/guide/essentials/version-wrapper.md'
-  'docs/archive/v6.2.0/zh/guide/essentials/version-wrapper.md'
-)
-
-is_orphan_exempt() {
-  local val="$1" e
-  for e in "${ARCHIVE_ORPHAN_EXEMPT[@]}"; do
-    [ "$val" = "$e" ] && return 0
-  done
-  return 1
-}
-
 total=0
 bad=0
 self_check_failed=0
@@ -229,7 +208,6 @@ check_guide_constant() {
     if [ -n "$version" ] && [ -d "$root/guide" ]; then
       local page
       while IFS= read -r page; do
-        is_orphan_exempt "$(rel_path "$page")" && continue
         total=$((total + 1))
         if [ -z "${linked[$page]+x}" ]; then
           fail_line "$const_name -> $version -> $(rel_path "$page") has no entry in the mapped sidebar"

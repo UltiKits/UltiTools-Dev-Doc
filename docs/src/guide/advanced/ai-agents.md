@@ -25,7 +25,7 @@ The [7.1 templates](./ultikits-cli#scaffold-tests) for modules and external plug
 
 ## Full guides by version
 
-Use `https://dev.ultikits.com/v<version>/llms-full.txt` for English; insert `/zh` before the version for Chinese. For example, the Chinese guide for release `7.0.0` is `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`; the English guide for release `7.1.0` is `https://dev.ultikits.com/v7.1.0/llms-full.txt`. For a snapshot version, keep the `-SNAPSHOT` suffix rather than substituting the site's unversioned full guide. `/llms.txt` lists the available versions and languages.
+Use `https://dev.ultikits.com/v<version>/llms-full.txt` for English; insert `/zh` before the version for Chinese. For example, the Chinese guide for release `7.0.0` is `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`; the English guide for release `7.1.0` is `https://dev.ultikits.com/v7.1.0/llms-full.txt`. The `llms.txt` index and `llms-full.txt` guide for each stable release remain available at their versioned addresses, even after its pages leave the site. For a snapshot version, keep the `-SNAPSHOT` suffix rather than substituting the site's unversioned full guide. The root `/llms.txt` lists the versions and languages with pages on the site.
 
 ## Migration diagnostics
 
