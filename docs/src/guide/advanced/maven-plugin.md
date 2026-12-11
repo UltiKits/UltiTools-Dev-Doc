@@ -57,6 +57,8 @@ The next Maven plugin release after 2.1.0 will provide specific hints for the th
 
 `ultitools:withdraw` withdraws one published version. `ultitools:delete-module` deletes the module. Neither has a default phase. Both require a manage key and an exact confirmation. Keep the target version and confirmation out of shared Maven configuration; pass them explicitly on the command line after checking the target.
 
+A withdrawn version cannot be restored. A deleted module can be restored within 30 days of deletion with `ultikits modules restore <identifier>`.
+
 ```shell
 # Withdraw one published version.
 mvn ultitools:withdraw -Dultitools.withdrawVersion=1.2.3 -Dultitools.confirm=example-module@1.2.3
