@@ -6,7 +6,7 @@
 
 ## UltiCloud 协议 2.1.0 的历史 {#ulticloud-协议-2-1-0}
 
-UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.3.1 归档：面板集成](/zh/v6.3.1/guide/advanced/panel-integration.html#ulticloud-协议-2-1-0)，其中也有当时的[敏感命令](/zh/v6.3.1/guide/advanced/panel-integration.html#敏感命令)和[响应器注册](/zh/v6.3.1/guide/advanced/panel-integration.html#拥有一个请求-响应类型-panelresponderregistry)说明。下文说明框架处理哪些请求，不规定具体面板部署提供哪些控件。
+UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 归档：面板集成](/zh/v6.5.0/guide/advanced/panel-integration.html#ulticloud-协议-2-1-0)，其中也有当时的[敏感命令](/zh/v6.5.0/guide/advanced/panel-integration.html#敏感命令)和[响应器注册](/zh/v6.5.0/guide/advanced/panel-integration.html#拥有一个请求-响应类型-panelresponderregistry)说明。下文说明框架处理哪些请求，不规定具体面板部署提供哪些控件。
 
 ## 能力开关 {#能力开关}
 
