@@ -21,6 +21,7 @@
     "@vite-pwa/vitepress": "^2.0.6",
     "@viteplus/versions": "^2.3.0",
     "micromark": "^4.0.3",
+    "rollup": "4.68.0",
     "sass": "^1.108.2",
     "typescript": "7.0.2",
     "vitepress": "^2.0.0-alpha.21",

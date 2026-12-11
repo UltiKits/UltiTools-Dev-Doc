@@ -34,7 +34,13 @@ UltiTools 默认扫描模块主类所在的包及其子包。可用 `@UltiToolsM
 
 v7.2.0 之前各版本的打包要求见 [7.1.0 的已知限制](../release-notes/7.1.0#已知限制)。
 
-扫描时加载失败的类可能被跳过。逐类警告以方括号内的 `ULTI-` 错误码开头。错误码可以来自底层原因，例如 `[ULTI-6019]`。插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文：
+发现类或创建 Bean 时可能跳过某个类。对应的警告取决于跳过发生的阶段：
+
+- 组件扫描的警告默认以 `[ULTI-6017]` 开头。如果底层原因带有错误码，则使用该错误码，例如 `[ULTI-6019]`。
+- 配置扫描会输出不带错误码的 `could not load scanned class` 警告。
+- 创建 Bean 时会输出带错误码的 `Skipping bean` 警告。如果缺少服务端类，可能先输出一条含 `was skipped because server class` 且不带错误码的警告。
+
+插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文：
 
 ```text
 Module '<module or package>' skipped <count> class(es) that failed to load during startup and continued loading without them: <classes> -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release.

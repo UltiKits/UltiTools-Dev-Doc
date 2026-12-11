@@ -34,7 +34,13 @@ If a package named in `scanBasePackages` or `@ComponentScan` has no classes in t
 
 For version-specific packaging requirements before v7.2.0, see the [7.1.0 known limitations](../release-notes/7.1.0#known-limitations).
 
-A class that fails to load during discovery may be skipped. The per-class warning begins with an `ULTI-` code in brackets. The code can come from the underlying cause, for example `[ULTI-6019]`. The plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
+A class may be skipped during discovery or bean creation. Check the warning for the path that skipped it:
+
+- Component scanning starts the warning with `[ULTI-6017]` by default. The underlying cause can supply a different code, such as `[ULTI-6019]`.
+- Configuration scanning logs `could not load scanned class` without an error code.
+- Bean creation logs `Skipping bean` with an error code. If a server class is missing, an uncoded warning containing `was skipped because server class` can precede it.
+
+The plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
 
 ```text
 Module '<module or package>' skipped <count> class(es) that failed to load during startup and continued loading without them: <classes> -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release.
