@@ -218,13 +218,20 @@ test('the build command fails on persistent download errors and checksum mismatc
   assert.equal(existsSync(join(dist, '_llms')), false);
 });
 
-test('only the 404 HTML gets the same-origin version fallback, preserving query and fragment', async () => {
-  const { addVersion404Fallback } = await import('../.vitepress/config/version-404.mjs');
+test('only the 404 HTML gets the same-origin version fallback, preserving query and fragment', (context) => {
+  const { root, dist, asset } = fixture(context);
   const html = '<html><head></head><body></body></html>';
-  const render = (file) => addVersion404Fallback(html, file, '/dist', ['v6.5.0', 'v7.8.0-SNAPSHOT']);
-  assert.equal(render('/dist/index.html'), undefined);
-  assert.equal(render('/dist/guide/404.html'), undefined);
-  const script = render('/dist/404.html').match(/<script>([\s\S]+?)<\/script>/)[1];
+  asset('/404.html', html);
+  asset('/guide/404.html', html);
+  mkdirSync(join(root, '.vitepress/config'));
+  writeFileSync(join(root, '.vitepress/config/version-pages.generated.mjs'), "export const KNOWN_VERSIONS = ['v6.5.0', 'v7.8.0-SNAPSHOT'];\n");
+  const result = run(root, 'generate-version-404');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(dist, 'guide/404.html'), 'utf8'), html);
+  const rendered = readFileSync(join(dist, '404.html'), 'utf8');
+  assert.equal(run(root, 'generate-version-404').status, 0);
+  assert.equal(readFileSync(join(dist, '404.html'), 'utf8'), rendered);
+  const script = rendered.match(/<script[^>]*>([\s\S]+?)<\/script>/)[1];
   for (const [pathname, destination] of [
     ['/v6.3.0-SNAPSHOT/guide/introduction?view=all#usage', '/guide/introduction?view=all#usage'],
     ['/zh/v6.3.1-SNAPSHOT/guide/introduction', '/zh/guide/introduction'],

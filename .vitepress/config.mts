@@ -11,7 +11,6 @@ import { themeConfig } from "./config/theme.mjs";
 import { snapshotVersion } from "./config/sidebar-snapshot.generated.mjs";
 import { labelArchiveLocales } from "./config/locale.archive-labels.mjs";
 import { dropVersionRoutes } from "./config/version-routes.mjs";
-import { addVersion404Fallback } from "./config/version-404.mjs";
 import { fileURLToPath } from 'node:url'
 
 const locales = { ...localeZH, ...localeEN }
@@ -47,11 +46,6 @@ export default withPwa(
         // PWA 2 从站点配置读取 outDir；绝对路径避免相对 srcDir 再解析一层 docs/。
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         lastUpdated: true,
-        async transformHtml(html, file, { page, siteConfig }) {
-            if (page !== '404.md') return;
-            const { KNOWN_VERSIONS } = await import(new URL('./config/version-pages.generated.mjs', import.meta.url).href);
-            return addVersion404Fallback(html, file, siteConfig.outDir, KNOWN_VERSIONS);
-        },
         transformPageData({ relativePath, frontmatter }: PageData) {
             if (/(^|\/)guide\/reference\/errors\.md$/.test(relativePath)) {
                 frontmatter.outline ??= [2, 2];

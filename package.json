@@ -5,7 +5,7 @@
   },
   "scripts": {
     "dev": "node scripts/import-framework-bundle.mjs --current && node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && vitepress dev",
-    "build": "node scripts/import-framework-bundle.mjs --current && node scripts/generate-api-version.mjs && node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && node --max-old-space-size=5120 node_modules/vitepress/bin/vitepress.js build && node scripts/generate-llms-per-version.mjs && node scripts/fetch-released-llms.mjs && node scripts/generate-redirects.mjs",
+    "build": "node scripts/import-framework-bundle.mjs --current && node scripts/generate-api-version.mjs && node scripts/generate-snapshot-sidebar.mjs && node scripts/generate-version-pages.mjs && node --max-old-space-size=5120 node_modules/vitepress/bin/vitepress.js build && node scripts/generate-llms-per-version.mjs && node scripts/fetch-released-llms.mjs && node scripts/generate-redirects.mjs && node scripts/generate-version-404.mjs",
     "build:with-alpha": "node scripts/inject-alpha.mjs && npm run build",
     "clean:snapshot": "rm -rf docs/archive/v*-SNAPSHOT examples-snapshot .vitepress/config/.snapshot-source .vitepress/config/sidebar-snapshot.generated.mjs docs/public/snapshot-status.json",
     "preview": "vitepress preview",

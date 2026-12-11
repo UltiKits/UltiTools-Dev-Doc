@@ -1,0 +1,22 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const { KNOWN_VERSIONS } = await import(pathToFileURL(resolve('.vitepress/config/version-pages.generated.mjs')).href);
+const file = '.vitepress/dist/404.html';
+const html = readFileSync(file, 'utf8');
+if (!html.includes('</head>')) throw new Error(`Missing closing head in ${file}`);
+
+const versions = JSON.stringify(KNOWN_VERSIONS.filter((version) => /^v\d+\.\d+\.\d+(?:-SNAPSHOT)?$/.test(version)));
+const start = '<script id="version-404-fallback">';
+const script = `${start}
+  (() => {
+    const match = ${String(/^\/(zh\/)?(v\d+\.\d+\.\d+(?:-SNAPSHOT)?)\/(.*)$/)}.exec(location.pathname);
+    if (!match || ${versions}.includes(match[2])) return;
+    const rest = match[3];
+    if (rest.startsWith('/') || rest.includes('\\\\')) return;
+    location.replace('/' + (match[1] || '') + rest + location.search + location.hash);
+  })();
+</script>`;
+const clean = html.replace(/<script id="version-404-fallback">[\s\S]*?<\/script>/, '');
+writeFileSync(file, clean.replace('</head>', `${script}</head>`));
