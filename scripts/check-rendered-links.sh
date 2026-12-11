@@ -124,10 +124,10 @@ usage() {
   cat <<'USAGE' >&2
 用法: check-rendered-links.sh <--clean|--with-alpha>
 
-  --clean       断言干净检出（CI）那一侧的产物：六个已提交的归档版本，
+  --clean       断言干净检出（CI）那一侧的产物：只含已提交的归档版本，
                 且 dist 里不得有任何 v*-SNAPSHOT 目录。
                 本地复现方式：npm run clean:snapshot && npm run build
-  --with-alpha  断言本地 build:with-alpha 那一侧的产物：七个版本，
+  --with-alpha  断言本地 build:with-alpha 那一侧的产物：另含一个 SNAPSHOT，
                 外加 alpha 专有断言（commit 令牌、SNAPSHOT 覆盖数）。
 
 模式是必填的：SNAPSHOT 目录是 gitignore 的，本地与 CI 看到的版本集不同，
@@ -297,14 +297,14 @@ else
   fail "  zh_first observed=$link_zh_first expected>0 —— 上面那个零是假的：中文版本链接根本没发出来"
 fi
 
-# 上面那条只证明「没有 /zh/<版本>/ 这个坏形状」。它证明不了中文页发出的是对的形状：
+# 上面那条只证明「没有 /<版本>/zh/ 这个坏形状」。它证明不了中文页发出的是对的形状：
 # 一次把 locale 段整个丢掉的回归（中文页发出 /v6.2.4/guide/introduction.html）在它
 # 和 link_total 上都是绿的，然后在生产上 404。所以这里补一条正向形状断言，并且跑在
 # --clean 一侧——CI 每个 PR 跑的就是这一侧。
 
-zh_page="$DIST/zh/v6.2.1/guide/introduction.html"
+zh_page="$DIST/zh/guide/introduction.html"
 if [ ! -f "$zh_page" ]; then
-  fail "  中文归档样本页 observed=(不存在) expected=$zh_page"
+  fail "  中文当前版样本页 observed=(不存在) expected=$zh_page"
 else
   zh_rows_total="$({ grep -oE "$LINK_ATTR=\"[^\"]*\"" "$zh_page" || true; } | wc -l)"
   zh_rows_localised="$({ grep -oE "$LINK_ATTR=\"[^\"]*\"" "$zh_page" || true; } | { grep -c '/zh/' || true; })"
@@ -329,6 +329,66 @@ else
   else
     fail "  中文样本页的版本行形状 /zh/<版本>/… observed=$zh_rows_versioned expected>0 —— 只剩当前版本那一行了？"
   fi
+fi
+
+if python3 - "$DIST" <<'PY'
+from html.parser import HTMLParser
+from pathlib import Path
+import sys
+
+releases = 'https://github.com/UltiKits/UltiTools-Dev-Doc/releases'
+
+class SwitcherLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.switcher = None
+        self.menus = []
+        self.active_link = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'div':
+            self.depth += 1
+            if 'UtVersionSwitcher' in attrs.get('class', '').split():
+                self.switcher = self.depth
+                self.menus.append([])
+        if self.switcher is not None and tag == 'a':
+            self.active_link = [attrs.get('href'), '']
+            self.menus[-1].append(self.active_link)
+
+    def handle_data(self, data):
+        if self.active_link is not None:
+            self.active_link[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == 'a':
+            self.active_link = None
+        if tag == 'div':
+            if self.switcher == self.depth:
+                self.switcher = None
+            self.depth -= 1
+
+failed = False
+for prefix, label in (('', 'Older versions (download)'), ('zh/', '更早版本（下载）')):
+    page = Path(sys.argv[1], f'{prefix}guide/introduction.html')
+    html = page.read_text(encoding='utf-8')
+    parser = SwitcherLinks()
+    parser.feed(html)
+    menus = parser.menus
+    if (len(menus) != 1 or not menus[0] or menus[0][-1] != [releases, label] or
+            sum(href == releases for href, _ in menus[0]) != 1):
+        print(f'{page}: desktop switcher must end with one Releases download link: {label}')
+        failed = True
+    if f'data-ut-version-link="{releases}"' in html:
+        print(f'{page}: the download link must not be marked as a version row')
+        failed = True
+sys.exit(failed)
+PY
+then
+  pass "  中英文的桌面切换器末尾各有一个下载入口，不标记为版本行"
+else
+  fail "  版本切换器下载入口缺失、重复、位置或属性不正确"
 fi
 
 # VER-05：归档提示条自己的「去最新版」链接。它是提示条存在的理由，而在 04-04 之前
@@ -455,8 +515,8 @@ assert_active_version() {
   fi
 }
 
-assert_active_version "$DIST/v6.2.1/guide/introduction.html" "v6.2.1" "archived-en (v6.2.1/guide/introduction.html)"
-assert_active_version "$DIST/zh/v6.2.1/guide/introduction.html" "v6.2.1" "archived-zh (zh/v6.2.1/guide/introduction.html)"
+assert_active_version "$DIST/v6.5.0/guide/introduction.html" "v6.5.0" "archived-en (v6.5.0/guide/introduction.html)"
+assert_active_version "$DIST/zh/v6.5.0/guide/introduction.html" "v6.5.0" "archived-zh (zh/v6.5.0/guide/introduction.html)"
 assert_active_version "$DIST/guide/introduction.html" "$CURRENT_VERSION" "latest-en (guide/introduction.html)"
 
 old_switcher_total="$({ grep -rhoE "$OLD_SWITCHER_CLASS" "$DIST" --include='*.html' || true; } | wc -l)"
@@ -629,7 +689,7 @@ if [ "$MODE" = "--with-alpha" ]; then
   # 直接中止脚本，Ctrl-C 同样，两种情况都会把控制文件留在 docs/src 里——正是这条
   # 检查用来证明其干净的那棵树。下一次运行于是从上一次的残留里读出一个假的脏树。
   control_src="$(mktemp docs/src/.porcelain-control-XXXXXX)"
-  control_archive="$(mktemp docs/archive/v6.2.4/.porcelain-control-XXXXXX)"
+  control_archive="$(mktemp docs/archive/v6.5.0/.porcelain-control-XXXXXX)"
   trap 'rm -f "$control_src" "$control_archive"' EXIT INT TERM
   control_dirty="$(git status --porcelain -- $porcelain_paths | wc -l)"
   rm -f "$control_src" "$control_archive"

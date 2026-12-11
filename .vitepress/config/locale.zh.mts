@@ -1,7 +1,7 @@
 import type { LocaleConfig } from 'vitepress'
 import type { DefaultTheme } from 'vitepress/theme'
 import {navZH} from "./nav.zh.mjs";
-import {sidebarApiZH, sidebarGuideZH, sidebarGuideZH_v760, sidebarGuideZH_v750, sidebarGuideZH_v740, sidebarGuideZH_v730, sidebarGuideZH_v720, sidebarGuideZH_v710, sidebarGuideZH_v700, sidebarGuideZH_v650, sidebarGuideZH_v640, sidebarGuideZH_v632, sidebarGuideZH_v631, sidebarGuideZH_v630, sidebarGuideZH_v625, sidebarGuideZH_v624, sidebarGuideZH_v620, sidebarGuideZH_v610} from "./sidebar.zh.mjs";
+import {sidebarGuideZH, sidebarGuideZH_v650} from "./sidebar.zh.mjs";
 import {sidebarGuideSnapshotZH, sidebarApiSnapshotZH, snapshotVersion} from "./sidebar-snapshot.generated.mjs";
 import {archiveSidebarEntries} from "./archive-sidebars.mjs";
 import {textCN} from "./text.zh.mjs";
@@ -32,24 +32,8 @@ const localeZH: LocaleConfig<DefaultTheme.Config> = {
                 // It throws when a docs/archive/v* directory has no row.
                 ...archiveSidebarEntries({
                     guideConstants: {
-                        v760: sidebarGuideZH_v760,
-                        v750: sidebarGuideZH_v750,
-                        v740: sidebarGuideZH_v740,
-                        v730: sidebarGuideZH_v730,
-                        v720: sidebarGuideZH_v720,
-                        v710: sidebarGuideZH_v710,
-                        v700: sidebarGuideZH_v700,
                         v650: sidebarGuideZH_v650,
-                        v640: sidebarGuideZH_v640,
-                        v632: sidebarGuideZH_v632,
-                        v631: sidebarGuideZH_v631,
-                        v630: sidebarGuideZH_v630,
-                        v625: sidebarGuideZH_v625,
-                        v624: sidebarGuideZH_v624,
-                        v620: sidebarGuideZH_v620,
-                        v610: sidebarGuideZH_v610,
                     },
-                    apiShared: sidebarApiZH,
                     snapshotVersion,
                 }),
             },

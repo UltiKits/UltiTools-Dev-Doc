@@ -48,7 +48,7 @@ function packagePlan(dist, files, hashes, version, current) {
   if (Object.keys(pageHashes).length === 0) throw new Error(`${version}: no pages in hashmap.json`);
 
   const selected = new Set([...files].filter((path) => {
-    if (excluded.has(path) || pageChunk.test(path)) return false;
+    if (excluded.has(path) || path.startsWith('_llms/') || pageChunk.test(path)) return false;
     if (latest) return includesPage(path);
     return includesPage(path) || (!path.match(versionPrefix) && (path.startsWith('assets/') || (!path.includes('/') && !/\.(?:html|md)$/.test(path))));
   }));

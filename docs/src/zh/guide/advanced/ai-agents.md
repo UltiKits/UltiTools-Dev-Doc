@@ -25,7 +25,7 @@ CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已�
 
 ## 按版本访问线上全文
 
-用 `https://dev.ultikits.com/v<版本>/llms-full.txt` 访问英文全文，中文在版本前加 `/zh`。例如正式版 `7.0.0` 的中文地址是 `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`；正式版 `7.1.0` 的英文地址是 `https://dev.ultikits.com/v7.1.0/llms-full.txt`。查阅快照版本时，保留 `-SNAPSHOT` 后缀，不要用站点根目录的全文替代项目所用版本。`/llms.txt` 列出站点提供的版本与语言。
+用 `https://dev.ultikits.com/v<版本>/llms-full.txt` 访问英文全文，中文在版本前加 `/zh`。例如正式版 `7.0.0` 的中文地址是 `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`；正式版 `7.1.0` 的英文地址是 `https://dev.ultikits.com/v7.1.0/llms-full.txt`。每个正式版的 `llms.txt` 索引和 `llms-full.txt` 全文会保留在各自的版本地址，即使站点不再保留该版页面。查阅快照版本时，保留 `-SNAPSHOT` 后缀，不要用站点根目录的全文替代项目所用版本。根目录的 `/llms.txt` 列出站点仍保留页面的版本和语言。
 
 ## 迁移诊断
 

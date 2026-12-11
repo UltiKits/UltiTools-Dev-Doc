@@ -30,25 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ARCHIVE_SIDEBARS = Object.freeze({
-    'v7.6.0': Object.freeze({ guide: 'v760', api: null }),
-    'v7.5.0': Object.freeze({ guide: 'v750', api: null }),
-    'v7.4.0': Object.freeze({ guide: 'v740', api: null }),
-    'v7.3.0': Object.freeze({ guide: 'v730', api: null }),
-    'v7.2.0': Object.freeze({ guide: 'v720', api: null }),
-    'v7.1.0': Object.freeze({ guide: 'v710', api: null }),
-    'v7.0.0': Object.freeze({ guide: 'v700', api: null }),
     'v6.5.0': Object.freeze({ guide: 'v650', api: null }),
-    'v6.4.0': Object.freeze({ guide: 'v640', api: null }),
-    'v6.3.2': Object.freeze({ guide: 'v632', api: null }),
-    'v6.3.1': Object.freeze({ guide: 'v631', api: null }),
-    'v6.3.0': Object.freeze({ guide: 'v630', api: null }),
-    'v6.2.5': Object.freeze({ guide: 'v625', api: null }),
-    'v6.2.4': Object.freeze({ guide: 'v624', api: 'shared' }),
-    'v6.2.3': Object.freeze({ guide: 'v624', api: 'shared' }),
-    'v6.2.2': Object.freeze({ guide: 'v624', api: 'shared' }),
-    'v6.2.1': Object.freeze({ guide: 'v620', api: 'shared' }),
-    'v6.2.0': Object.freeze({ guide: 'v620', api: 'shared' }),
-    'v6.1.0': Object.freeze({ guide: 'v610', api: 'shared' }),
 });
 
 // The alpha snapshot directory that scripts/inject-alpha.mjs creates. It is
@@ -124,7 +106,7 @@ export function assertArchiveSidebarsComplete({ archiveDir = DEFAULT_ARCHIVE_DIR
 // Builds the `<version>/guide/` and `<version>/api/` sidebar entries for one
 // locale. guideConstants maps each guide suffix used in the table to that
 // locale's constant; an unknown suffix throws instead of rendering nothing.
-export function archiveSidebarEntries({ guideConstants, apiShared, snapshotVersion = null }) {
+export function archiveSidebarEntries({ guideConstants, apiShared = [], snapshotVersion = null }) {
     assertArchiveSidebarsComplete({ snapshotVersion });
     const entries = {};
     for (const [version, { guide, api }] of Object.entries(ARCHIVE_SIDEBARS)) {

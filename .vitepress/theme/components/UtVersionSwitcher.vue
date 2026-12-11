@@ -119,6 +119,10 @@ const rows = computed<VersionRow[]>(() =>
 
 const switchLabel = computed(() => (isZh.value ? '切换版本' : 'Switch version'));
 const badgeText = computed(() => (isZh.value ? '未发布' : 'Unreleased'));
+const olderVersionsLink = computed(() => ({
+  text: isZh.value ? '更早版本（下载）' : 'Older versions (download)',
+  link: 'https://github.com/UltiKits/UltiTools-Dev-Doc/releases'
+}));
 
 function toggle(): void {
   isOpen.value = !isOpen.value;
@@ -148,6 +152,7 @@ function toggle(): void {
           data-ut-unreleased-badge
         >{{ badgeText }}</span>
       </div>
+      <VPMenuLink :item="olderVersionsLink" />
     </div>
   </VPFlyout>
 
@@ -185,6 +190,7 @@ function toggle(): void {
           data-ut-unreleased-badge
         >{{ badgeText }}</span>
       </div>
+      <VPMenuLink :item="olderVersionsLink" />
     </div>
   </div>
 </template>
