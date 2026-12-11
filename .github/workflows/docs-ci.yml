@@ -63,6 +63,9 @@ jobs:
       - name: Test Markdown bundle grouping and rendering
         run: node --test scripts/test-llms-per-version.mjs
 
+      - name: Test retired documentation redirects and release bundle retrieval
+        run: node --test scripts/test-release-redirects.mjs
+
       - name: Test framework JAR documentation import
         run: node --test scripts/test-import-framework-bundle.mjs
 
@@ -540,10 +543,7 @@ jobs:
             echo "::error::live snapshot label $snap is redirected away"
             exit 1
           fi
-          if ! grep -qF '/v6.3.0-SNAPSHOT/* /:splat 301' .vitepress/dist/_redirects; then
-            echo "::error::retired snapshot redirects missing from dist/_redirects"
-            exit 1
-          fi
+          node scripts/snapshot-redirect-window.mjs
           if grep -rn '@/\.\./examples/' "docs/archive/$snap/"; then
             echo "::error::residual @/../examples/ reference found in injected tree after rewrite"
             exit 1
