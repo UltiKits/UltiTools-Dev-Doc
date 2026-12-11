@@ -6,7 +6,7 @@ With the [current device-code login](./cloud-login.md), `/ulticloud login` print
 
 ## UltiCloud protocol 2.1.0 history {#ulticloud-protocol-2-1-0}
 
-UltiTools 6.3.1 introduced the device-code login and protocol 2.1.0. See the [archived 6.3.1 panel guide](/v6.3.1/guide/advanced/panel-integration.html#ulticloud-protocol-2-1-0) for the original protocol changes, including [sensitive commands](/v6.3.1/guide/advanced/panel-integration.html#sensitive-commands) and [responder registration](/v6.3.1/guide/advanced/panel-integration.html#owning-a-request-response-type-panelresponderregistry). The sections below describe what the framework handles, not which controls a particular panel deployment exposes.
+UltiTools 6.3.1 introduced the device-code login and protocol 2.1.0. See the [archived 6.5.0 panel guide](/v6.5.0/guide/advanced/panel-integration.html#ulticloud-protocol-2-1-0) for the original protocol changes, including [sensitive commands](/v6.5.0/guide/advanced/panel-integration.html#sensitive-commands) and [responder registration](/v6.5.0/guide/advanced/panel-integration.html#owning-a-request-response-type-panelresponderregistry). The sections below describe what the framework handles, not which controls a particular panel deployment exposes.
 
 ## Capabilities {#capabilities}
 
