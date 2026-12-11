@@ -33,6 +33,8 @@ function fixture(context, { current = 'v7.7.0', kept = ['v6.5.0'], extra = [], p
   write(join(root, 'scripts/released-doc-versions.json'), JSON.stringify(releases));
   write(join(root, 'scripts/legacy-doc-pages.json'), JSON.stringify(legacy));
   write(join(root, 'docs/public/_redirects'), publicRules);
+  write(join(root, 'functions/api/index.js'));
+  write(join(root, 'functions/api/[[path]].js'));
   asset('/_redirects', publicRules);
   for (const version of kept) mkdirSync(join(root, 'docs/archive', version), { recursive: true });
   for (const version of [current, ...kept]) {
@@ -108,7 +110,10 @@ test('generated rules resolve all 1,301 legacy keys with extensionless, HTML and
         const resolved = resolve(rules, route);
         assert.ok(resolved !== route && hasAsset(dist, resolved), `${route} → ${resolved}`);
       }
-      if (page === 'guide/introduction') {
+      if (page === 'index') {
+        assert.deepEqual(firstRule(rules, `${prefix}.md`), [`${prefix}.md`, `${target || '/index'}.md`, '301']);
+        assert.ok(!rules.some(([source]) => source === `${prefix}/index.md`));
+      } else if (page === 'guide/introduction') {
         assert.equal(resolve(rules, `${prefix}/${page}`), `${target}/${page}`);
       } else if (page === 'guide/quick-start') {
         assert.equal(resolve(rules, `${prefix}/${page}`), `${target}/`);
@@ -161,7 +166,7 @@ test('ten latest retired SNAPSHOT labels get all three splats, and older labels 
 });
 
 test('handwritten and generated rules are stably grouped, with Markdown rewrites before any matching dynamic rule', (context) => {
-  const { root, dist, ...data } = fixture(context, { publicRules: [
+  const { root, dist, asset, ...data } = fixture(context, { publicRules: [
     '/en/* /:splat 301',
     '/javadoc /api/ 301',
     '/v6.1.0/:asset /guide/:asset 301',
@@ -170,7 +175,8 @@ test('handwritten and generated rules are stably grouped, with Markdown rewrites
     '/v6.1.0/zh/* /zh/v6.1.0/:splat 301',
     '',
   ].join('\n') });
-  installMockBundles(data);
+  asset('/guide/index.html');
+  installMockBundles({ asset, ...data });
   const result = run(root, 'generate-redirects');
   assert.equal(result.status, 0, result.stderr);
   const rules = readRules(dist);
@@ -189,7 +195,8 @@ test('handwritten and generated rules are stably grouped, with Markdown rewrites
   assert.equal(resolve(rules, '/v6.1.0/zh/guide/introduction'), '/zh/v6.5.0/guide/introduction');
   const redirects = join(dist, '_redirects');
   const contents = readFileSync(redirects, 'utf8');
-  assert.equal(run(root, 'generate-redirects', [], ['--check']).status, 0);
+  const checked = run(root, 'generate-redirects', [], ['--check']);
+  assert.equal(checked.status, 0, checked.stderr);
   assert.equal(run(root, 'generate-redirects').status, 0);
   assert.equal(readFileSync(redirects, 'utf8'), contents);
 });
@@ -204,6 +211,40 @@ test('the artifact check rejects an exact rule after a dynamic rule below the in
   assert.match(result.stderr, /line 3: static redirect \/late follows a dynamic redirect/);
   assert.equal(readFileSync(redirects, 'utf8'), contents);
 });
+
+test('the artifact check resolves HTML, Markdown, directory indexes, Functions and static rewrites', (context) => {
+  const { root, ...data } = fixture(context, { publicRules: [
+    '/javadoc /api/ 301',
+    '/zh/api/version-wrapper /api/version-wrapper 301',
+    '/old-extensionless /v6.5.0/guide/introduction 301',
+    '/old-html /v6.5.0/guide/introduction.html 301',
+    '/old-directory /v6.5.0 301',
+    '',
+  ].join('\n') });
+  installMockBundles(data);
+  const generated = run(root, 'generate-redirects');
+  assert.equal(generated.status, 0, generated.stderr);
+  const result = run(root, 'generate-redirects', [], ['--check']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /static 301 targets/);
+});
+
+for (const [label, target, followup] of [
+  ['nonexistent Markdown homepage', '/zh/v6.5.0/index.md'],
+  ['directory without an index', '/_llms/'],
+  ['missing rewritten asset', '/old-llms.txt', '/old-llms.txt /_llms/missing.txt 200'],
+  ['redirect loop', '/former', '/former /old 301'],
+  ['unknown API route', '/api/missing'],
+]) {
+  test(`the artifact check rejects ${label}`, (context) => {
+    const { root, dist, asset } = fixture(context);
+    mkdirSync(join(dist, '_llms'));
+    asset('/_redirects', [`/old ${target} 301`, followup || ''].join('\n'));
+    const result = run(root, 'generate-redirects', [], ['--check']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes(`line 1: static 301 /old → ${target}`), result.stderr);
+  });
+}
 
 for (const [kind, extraRules] of [
   ['dynamic', Array.from({ length: 90 }, (_, index) => `/extra${index}/* /:splat 301`)],
