@@ -367,7 +367,7 @@ As of v7.7.0, the framework flushes the temporary transaction record to disk bef
 ### Known limitations
 
 - As of v7.0.0, both install and update rely on atomic moves: the modules and transaction directories must be on the same file system.
-- The transaction directory is not flushed after replacement. A power loss or system crash can still lose the latest rename; use `/upm pending` to check the queue after restarting.
+- As of v7.7.0, only the temporary transaction record is flushed; the transaction directory is not flushed after replacement. A power loss or system crash can still lose the latest rename; use `/upm pending` to check the queue after restarting.
 
 ### Updates and uninstalls in 6.x
 

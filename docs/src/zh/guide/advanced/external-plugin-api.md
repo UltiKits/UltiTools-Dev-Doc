@@ -6,7 +6,7 @@
 
 ## 快速开始
 
-如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。支持的框架版本见[模板选择](./ultikits-cli#模板选择)。
+如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。该模板仅支持 UltiTools 7.0.x 和 7.1.x，参见[模板选择](./ultikits-cli#模板选择)。
 
 ### 1. 构建依赖
 
@@ -50,6 +50,8 @@ dependencies:
 ```
 
 不要省略 `load: BEFORE`。省略后，Paper 不保证 UltiTools 排在你的插件之前。如果你的插件先启用，`connect` 会抛出 `IllegalStateException`，消息为 `Failed to connect plugin <name> to UltiTools`。`required: true` 要求安装 UltiTools；`join-classpath: true` 让你的插件可以访问 UltiTools 的类。
+
+如果接入 UltiTools 是可选的，请在 `paper-plugin.yml` 的 `dependencies.server.UltiTools` 条目中设置 `required: false`。
 
 两种描述文件中的 `api-version: '26.3'` 都是 Paper API 版本，不是 UltiTools 模块等级 `700`。
 
@@ -131,6 +133,8 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 | `Scheduler`、`UiService` | 自 v7.2.0 起，每个连接获得自己的[调度器](./scheduled-tasks#调度器-api)和[界面服务](./ui-service)。 |
 
 自 v7.2.0 起，按类型查找回退到框架插件时，如果接入的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。若原先用 `@Autowired UltiTools` 取得框架插件，请改用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。
+
+`getBeanNamesForType` 属于旧版容器，由已弃用的适配器方法 `getContext()` 暴露，不属于公开的 `BeanRegistry` 接口。在外部插件中，请使用 `UltiToolsAPI.getBeanRegistry(this)` 手动注册和查找 Bean。
 
 要注入自己的命令处理器，请声明实现相应命令回调接口的组件。要取得接入的插件实例，请注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，请使用插件实例，不要让组件实现它。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
 

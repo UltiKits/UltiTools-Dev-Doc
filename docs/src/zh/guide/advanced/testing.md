@@ -575,7 +575,7 @@ class WelcomeWithCompanionIT {
 
 首次准备缓存需要访问 `fill.papermc.io`、Fill 返回的构件主机（目前是 `fill-data.papermc.io`）和 `piston-data.mojang.com`。缓存可用时不再需要这几处下载，但每个新的运行目录仍需访问 Paper 配置的 Maven Central 镜像，以取得框架运行库（默认主机 `maven-central.storage-download.googleapis.com`）。
 
-网络受限时，Paper 可能异步记录公钥获取错误。较早的构建可能显示线程名 `Yggdrasil Key Fetcher`。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。以 Paper 26.3 为例，使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`；`assertNoErrors()` 默认不会忽略它。
+网络受限时，Paper 可能记录公钥获取错误。较早的 Paper 版本可能使用不同的消息文本。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。例如，若首行包含 `Failed to request Minecraft Services public key`，请使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`。`assertNoErrors()` 默认不会忽略它。
 
 | 限制 | 设置 | 默认值（秒） |
 | --- | --- | ---: |
