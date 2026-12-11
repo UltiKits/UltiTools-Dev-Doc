@@ -577,6 +577,8 @@ class WelcomeWithCompanionIT {
 
 网络受限时，Paper 可能记录公钥获取错误。较早的 Paper 版本可能使用不同的消息文本。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。例如，若首行包含 `Failed to request Minecraft Services public key`，请使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`。`assertNoErrors()` 默认不会忽略它。
 
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 上，公钥请求收到 HTTP 503 时，日志记录了 `[Minecraft Services Discovery/ERROR]: Failed to request Minecraft Services public key`。该事件来自 `Minecraft Services Discovery` 线程，不是 `Server thread`。这次运行中 Paper 仍到达 `Done`，不能仅凭这条错误判断启动失败。
+
 | 限制 | 设置 | 默认值（秒） |
 | --- | --- | ---: |
 | 缓存准备完成后等待 Paper 就绪 | 注解 `startupTimeoutSeconds` | 180 |

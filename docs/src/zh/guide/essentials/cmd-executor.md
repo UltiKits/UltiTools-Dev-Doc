@@ -44,7 +44,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 框架把注解编译成字面量节点和类型化参数节点，在 `LifecycleEvents.COMMANDS` 事件中把命令树交给 Paper。框架不再通过反射构造 `PluginCommand`，也不修改 Bukkit 的私有命令表。
 
 - 模块扫描得到的执行器 Bean 会自动注册，除非模块通过 `@UltiToolsModule(cmdExecutor = false)` 关闭[自动注册](/zh/guide/advanced/auto-register)，或执行器设置 `manualRegister = true`。手动注册时，将执行器保留在模块容器中并设 `manualRegister = true`，在模块的 `registerSelf()` 中调用 `getCommandManager().register(this, ExampleCommand.class)`。管理器从容器中取 Bean；未标注 `@CmdExecutor` 的执行器不会注册。
-- [外部 Paper 插件](/zh/guide/advanced/external-plugin-api)应声明依赖，让 UltiTools 先启用，再在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。连接时的注册会将合格的 Bean 交给同一个 Paper 事件处理，正常启动时可赶上首次事件。这些注解命令无需在外部插件的 `plugin.yml` 中声明 `commands:`。手动注册方法仅适用于模块。
+- [外部 Paper 插件](/zh/guide/advanced/external-plugin-api)应声明依赖，让 UltiTools 先启用，再在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。连接时的注册会将合格的 Bean 交给同一个 Paper 事件处理，正常启动时可赶上首次事件。这些注解命令无需在外部插件的 `plugin.yml` 中声明 `commands:`。同时声明同名 Bukkit 命令时的实测调用结果见[命令注册](/zh/guide/advanced/external-plugin-api#命令注册)。手动注册方法仅适用于模块。
 - 两种所有者都可以提供实现 `com.ultikits.ultitools.command.BrigadierCommand` 的容器 Bean。`node()` 返回 `LiteralCommandNode<CommandSourceStack>`，每次注册调用一次；`aliases()` 和可返回 `null` 的 `description()` 可选。Bean 按实例去重。手写树需要自行检查权限和提供补全，不使用注解校验器、冷却或 `@CmdParam` 补全。指向所提供命令树以外的重定向目标不受卸载控制，也不会随实例替换而重新绑定；请通过下次命令事件或重启刷新。
 
 注册时可将模块描述作为消息目录中的路径解析；未解析时使用原文。外部执行器的描述直接使用原文。[外部插件消息 API](/zh/guide/advanced/external-plugin-api)不会让外部命令的描述或自动补全提示从外部目录解析。

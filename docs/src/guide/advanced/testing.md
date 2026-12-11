@@ -577,6 +577,8 @@ Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fi
 
 In restricted networks, Paper can log a public-key fetch error. Earlier Paper versions may use different wording. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test. For example, if the line contains `Failed to request Minecraft Services public key`, use `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`. `assertNoErrors()` does not ignore it by default.
 
+With UltiTools 7.7.0 and Paper 26.3 build 258, a public-key request that received HTTP 503 produced `[Minecraft Services Discovery/ERROR]: Failed to request Minecraft Services public key`. The event came from the `Minecraft Services Discovery` thread, not `Server thread`. Paper still reached `Done` in that run; the error alone was not a startup failure.
+
 | Limit | Setting | Default (seconds) |
 | --- | --- | ---: |
 | Wait for Paper readiness after cache preparation | Annotation `startupTimeoutSeconds` | 180 |

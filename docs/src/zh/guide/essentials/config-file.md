@@ -274,13 +274,17 @@ try {
 
 YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按拒绝处理。把映射写入一个值为 `null` 且带行内注释的条目（`foo: ~  # placeholder`）就是这样的排版。原因会给出键、失败的步骤和异常类名，例如 `the file cannot be written at autoreply.rules.foo: rendering the document failed (EmitterException)`。
 
-会使该文件所有写入都被拒绝的排版包括：只含空格的行、值后面的行尾空格、用多个空格对齐的行内注释、冒号后多于一个空格、流式方括号内侧的空格（`[ a ]`）、`---` 或 `...` 标记、缩进比下面的键更深的注释、同一文件中的两种缩进宽度，以及混用的换行符。框架和各模块自带的文件都没有这类排版。服主改掉警告指出的那一行（如果原因是“文件在读取后已被改动”，则先执行 `/ul reload`），再重做一次改动即可。
+以下排版可能导致写入被拒绝：只含空格的行、值后面的行尾空格、用多个空格对齐的行内注释、冒号后多于一个空格、流式方括号内侧的空格（`[ a ]`）、`---` 或 `...` 标记、缩进比下面的键更深的注释，以及同一文件中的两种缩进宽度。请改掉警告指出的那一行；如果原因是「文件在读取后已被改动」，则先执行 `/ul reload`，再重试。
+
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，只有待写入的键所在行使用 CRLF 时，`OperatorFiles.write` 成功将 `owned: old\r\n` 替换为 `owned: new\n`。其余行原本使用 LF，逐字节保留。另一项测试中，流式映射的同一行还有本次写入范围之外的键，只修改其中一个键被拒绝，文件未改变。
 
 补缺项时，框架可以保留未修改的块标量（`|`、`>`）原有写法、截断标记、行内注释和尾部空行。无法证明写入能保留原文时，框架拒绝写入；此时请手工添加键。
 
 0 字节文件、只有空行的文件和只含行首注释的文件视为空文件：启动时补入声明的键。只含空格的文件、含缩进注释的纯注释文件和只含 BOM 的文件按排版拒绝。
 
 自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串。要将文本设置留空，请写 `key: ''`。
+
+在相同版本的一次独立 `@ConfigEntity` 启动测试中，初始文件只有 `c:\n`。启动时追加了缺失的同级键及其声明的注释，原行保持不变。
 
 ### 读取器无法读取的排版
 
@@ -308,6 +312,12 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 ```
 
 结果为 `WRITTEN`、`UNCHANGED`、`FILE_CHANGED`（`read` 之后文件被改动）或 `REFUSED`（排版或锚点问题，闸门会记一条 WARNING）。列表中的每一项是一个完整的键，名字里含 `.` 也仍是一个键。`OperatorFiles` 从不创建、删除或重命名文件，也不用于 `@ConfigEntity` 文件。
+
+#### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
+
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，先用 `OperatorFiles.write` 把 `ItemStackUtils` 生成的 Base64 字符串写入服主管理的 YAML 文件，再重启服务器读回。用 `ItemStack.equals()` 比较时，钻石剑和由 3 个金锭组成的物品堆叠均与原值相等；钻石剑保留了名称、描述和持久数据。数组保留 4 个位置，原来的 `null` 和空的 `AIR` 位置都读为 `null`。在 Base64 字符串中插入一个 LF 不影响解码后的数组。
+
+如果直接把钻石剑对象而不是字符串传给 `OperatorFiles.write`，测试中抛出 `IllegalArgumentException`，文件逐字节保持不变。请先序列化物品，再传给 `OperatorFiles.write`。这次测试不涉及用 `@ConfigEntry` 声明的 `ItemStack` 字段。
 
 ### 选择性启用的崩溃安全 YAML 写入
 

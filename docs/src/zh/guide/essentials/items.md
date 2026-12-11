@@ -92,6 +92,8 @@ public class ShopItems {
 
 ## 存储物品
 
+使用 `OperatorFiles` 写入并重启读回的实测见 [YAML 中的 ItemStack 持久化](./config-file#itemstack-yaml-round-trip)。
+
 `com.ultikits.ultitools.utils.ItemStackUtils` 保留五个静态方法。输入缺失或转换失败时返回 `null`，每次失败都以 `SEVERE` 级别记录日志。
 
 | 方法 | 返回 |
