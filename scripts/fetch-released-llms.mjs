@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { readReleaseRoutes, releasedLlmsFiles } from './released-doc-routes.mjs';
 
 const BASE = 'https://github.com/UltiKits/UltiTools-Dev-Doc/releases/download';
-const RETRIES = 3;
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 
 async function downloadAsset(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
@@ -30,9 +30,9 @@ async function verifiedRelease(version, files, download) {
         return payload;
       }));
     } catch (error) {
-      if (attempt === RETRIES) throw new Error(`${version}: ${error.message}`, { cause: error });
-      console.warn(`fetch-released-llms: ${version}: ${error.message}; retry ${attempt + 1} of ${RETRIES}`);
-      await delay(250 * 2 ** attempt);
+      if (attempt === RETRY_DELAYS_MS.length) throw new Error(`${version}: ${error.message}`, { cause: error });
+      console.warn(`fetch-released-llms: ${version}: ${error.message}; retry ${attempt + 1} of ${RETRY_DELAYS_MS.length}`);
+      await delay(RETRY_DELAYS_MS[attempt]);
     }
   }
 }

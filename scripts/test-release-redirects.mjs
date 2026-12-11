@@ -110,7 +110,9 @@ test('generated rules resolve all 1,301 legacy keys with extensionless, HTML and
       if (page === 'guide/introduction') {
         assert.equal(resolve(rules, `${prefix}/${page}`), `${target}/${page}`);
       } else if (page === 'guide/quick-start') {
-        assert.deepEqual(firstRule(rules, `${prefix}/${page}.md`), [`${prefix}/${page}.md`, `${target}/`, '301']);
+        assert.equal(resolve(rules, `${prefix}/${page}`), `${target}/`);
+        assert.equal(resolve(rules, `${prefix}/${page}.html`), `${target}/`);
+        assert.deepEqual(firstRule(rules, `${prefix}/${page}.md`), [`${prefix}/${page}.md`, `${target || '/index'}.md`, '301']);
       }
     }
     for (const locale of locales) {
@@ -204,11 +206,18 @@ test('fully retained site makes no llms downloads', async (context) => {
 
 test('the build command fails on persistent download errors and checksum mismatches', (context) => {
   const { root, dist } = fixture(context, { kept: ['v6.5.0', ...archived.filter((entry) => entry !== 'v7.6.0')] });
-  const fakeFetch = (response) => `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async (url) => { ${response} }`)}`;
+  const fakeFetch = (response) => `data:text/javascript,${encodeURIComponent(`
+    import timers from 'node:timers/promises';
+    import { syncBuiltinESMExports } from 'node:module';
+    timers.setTimeout = async (milliseconds) => { console.error('delay:', milliseconds); };
+    syncBuiltinESMExports();
+    globalThis.fetch = async (url) => { ${response} };
+  `)}`;
   const unavailable = run(root, 'fetch-released-llms', ['--import', fakeFetch('return new Response(null, { status: 404 });')]);
   assert.notEqual(unavailable.status, 0);
   assert.match(unavailable.stderr, /v7\.6\.0.*404/);
   assert.equal((unavailable.stderr.match(/retry .* of 3/g) || []).length, 3);
+  assert.deepEqual(unavailable.stderr.match(/^delay: \d+$/gm), ['delay: 2000', 'delay: 5000', 'delay: 10000']);
 
   const sums = ['llms.en.txt', 'llms-full.en.txt', 'llms.zh.txt', 'llms-full.zh.txt']
     .map((name) => `${'0'.repeat(64)}  ${name}\n`).join('');

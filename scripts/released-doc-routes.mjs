@@ -62,7 +62,10 @@ export function removedVersionRules({ dist, archived, removed, legacy }) {
         const page = locale ? key.slice('zh/'.length) : key;
         if (page === 'index') continue;
         if (hasAsset(`${destination}/${page}.html`) && hasAsset(`${destination}/${page}.md`)) continue;
-        for (const extension of extensions) staticRules.push(`${source}/${page}${extension} ${destination}/ 301`);
+        for (const extension of extensions) {
+          const home = extension === '.md' ? homeMarkdown : `${destination}/`;
+          staticRules.push(`${source}/${page}${extension} ${home} 301`);
+        }
       }
       staticRules.push(`${source} ${destination}/ 301`, `${source}.md ${homeMarkdown} 301`);
       splats.push(`${source}/* ${destination}/:splat 301`);
