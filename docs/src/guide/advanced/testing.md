@@ -575,7 +575,7 @@ As of v7.7.0, `ultitools.test.paperJvmArgs` defaults to empty. Give it whitespac
 
 Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fill (currently `fill-data.papermc.io`), and `piston-data.mojang.com`. A warm cache avoids those downloads, but every fresh run directory needs Paper’s Maven Central mirror for framework runtime libraries (default `maven-central.storage-download.googleapis.com`).
 
-In restricted networks, Paper can log a public-key fetch error asynchronously. Older builds may show `Yggdrasil Key Fetcher` as the thread name. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test, for example `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")` on Paper 26.3. `assertNoErrors()` does not ignore it by default.
+In restricted networks, Paper can log a public-key fetch error. Earlier Paper versions may use different wording. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test. For example, if the line contains `Failed to request Minecraft Services public key`, use `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`. `assertNoErrors()` does not ignore it by default.
 
 | Limit | Setting | Default (seconds) |
 | --- | --- | ---: |

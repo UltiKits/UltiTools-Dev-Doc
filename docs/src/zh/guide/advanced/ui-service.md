@@ -338,7 +338,7 @@ public final class ArenaMenuExample {
 
 真实物品存放在 `SlotContainer` 中，在服务器线程上用 `ui.container(ContainerSpec)` 创建。网格用 `bind(slot, container, index, mode)` 或 `bindRange(...)` 把格子绑定到容器索引。`BindingMode.EDITABLE` 允许玩家放入和取出物品，受容器的 `TransferPolicy` 与状态约束；`BindingMode.VIEW` 拒绝一切操作。容器比界面活得久，可以同时由多个界面显示。
 
-自 v7.6.0 起，无论使用哪种手势，每次绑定格转移都会检查玩家当前打开的界面是否仍是同一个 `InventoryView` 对象（`isSameView`）。如果服务器分支每次调用 `getOpenInventory()` 都返回新的界面对象，框架会拒绝所有绑定格转移。
+自 v7.6.0 起，无论使用哪种手势，每次绑定格转移都会检查玩家当前打开的界面是否仍是同一个 `InventoryView` 对象（`isSameView`）。如果服务端分支每次调用 `getOpenInventory()` 都返回新的界面对象，框架会拒绝所有绑定格转移。
 
 | 规格 | 用途 |
 | --- | --- |

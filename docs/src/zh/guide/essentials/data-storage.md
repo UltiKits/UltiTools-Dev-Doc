@@ -6,7 +6,7 @@ UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块
 
 ## 后端选择
 
-在 UltiTools 的 `config.yml` 中将 `datasource.type` 设为 `sqlite`、`json` 或 `mysql`（区分大小写，不去除空格）。从服务器上的文件删除该键后，Bukkit 配置会使用随包默认值 `sqlite`。应用默认值后仍查不到值时，UltiTools 对缺失值的回退选项是 `json`。选用 MySQL 时还需将 `mysql.enable` 设为 `true`，填写 `mysql.host`、`mysql.port`、`mysql.username`、`mysql.password` 和 `mysql.database`，并事先创建数据库。修改后重启服务器；切换后端不迁移既有数据。模块自身的配置与服务器的存储选择不同，参见[配置文件](./config-file)。
+在 UltiTools 的 `config.yml` 中将 `datasource.type` 设为 `sqlite`、`json` 或 `mysql`（区分大小写，不去除空格）。从服务器上的文件删除该键后，Bukkit 配置会使用随包默认值 `sqlite`。选用 MySQL 时还需将 `mysql.enable` 设为 `true`，填写 `mysql.host`、`mysql.port`、`mysql.username`、`mysql.password` 和 `mysql.database`，并事先创建数据库。修改后重启服务器；切换后端不迁移既有数据。模块自身的配置与服务器的存储选择不同，参见[配置文件](./config-file)。
 
 MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`30000`）、`keepaliveTime`（`60000`）、`maxLifetime`（`1800000`）以毫秒为单位，`maximumPoolSize` 为 `8`，`connectionTestQuery` 为 `select 1`。预处理语句缓存选项是 `cachePrepStmts`（`true`）、`prepStmtCacheSize`（`250`）与 `prepStmtCacheSqlLimit`（`2048`）；括号内为随包配置值。
 
