@@ -525,10 +525,12 @@ This creates an `ultikits.json` file with interactive prompts:
 
 | Field | Description |
 |-------|-------------|
-| `identifyString` | Unique module identifier. 3-64 characters, lowercase letters, digits, `.` and `_`. Must start with a letter. |
+| `identifyString` | Unique module identifier. Use 1 to 64 characters and start with a lowercase ASCII letter. Each segment contains only lowercase ASCII letters and digits. A single `.` or `-` can separate nonempty segments. |
 | `name` | Display name shown on the marketplace. |
 | `shortDescription` | Brief description, max 200 characters. |
 | `categoryId` | Module category (see table below). |
+
+The identifier must match `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`. Valid examples include `x`, `ab`, `my.plugin` and `my-module`. The identifiers `my_plugin`, `a..b` and `a.b.` are invalid. For Java package names, follow the rules in [Interactive Prompts](#interactive-prompts).
 
 ### Categories
 
