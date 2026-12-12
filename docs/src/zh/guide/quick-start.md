@@ -98,7 +98,7 @@ api-version: 770
 source-language: en
 ```
 
-自 v7.0.0 起，`api-version` 是必填项。它是模块支持的最低 UltiTools API 级别，不是 Paper 版本，也不是模块自身的版本。框架接受 `700` 至自身 API 级别之间的整数，含两端。UltiTools `7.7.1` 的 API 级别为 `771`；本示例保留 `770`，以兼容 `7.7.0`。
+自 v7.0.0 起，`api-version` 是必填项。它是模块支持的最低 UltiTools API 级别，不是 Paper 版本，也不是模块自身的版本。框架接受 `700` 至自身 API 级别之间的整数，含两端。UltiTools `7.7.1` 的 API 级别为 `771`；本示例保留 `770`，以兼容 `7.7.0`。 如果目标版本号有多位数字的段，请按[模块版本规范](./advanced/module-versioning#按-api-级别选择版本)核对目标正式版的实际 API 级别。
 
 ### 模块主类
 
