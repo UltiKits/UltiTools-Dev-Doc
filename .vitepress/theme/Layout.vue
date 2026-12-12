@@ -553,6 +553,24 @@ if (inBrowser) {
     display: none;
 }
 
+/* Keep titles and blocks aligned even when 40rem differs from the plugin's 640px. */
+.VPDoc {
+    --ut-code-margin: 0px;
+}
+
+@media (width < 40rem) {
+    .VPDoc {
+        --ut-code-margin: -16px;
+    }
+}
+
+.VPDoc .vp-doc div[class*="language-"],
+.VPDoc .vp-doc .vp-block,
+.VPDoc .vp-code-block-title-bar,
+.VPDoc .vp-code-group .tabs {
+    margin-inline: var(--ut-code-margin);
+}
+
 /* 适配移动端 */
 @media (max-width: 959px) {
     .VPDoc {
