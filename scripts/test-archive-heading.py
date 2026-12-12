@@ -28,6 +28,23 @@ def check_code_width(browser):
     page.close()
 
 
+def check_title_width(browser):
+    page = browser.new_page(viewport={"width": 600, "height": 844})
+    page.route("https://**", lambda route: route.abort())
+    # Media queries use the browser default font size, independent of page CSS.
+    page.context.new_cdp_session(page).send("Page.setFontSizes", {"fontSizes": {"standard": 14}})
+    for locale in ("", "zh/"):
+        path = f"/{locale}v6.5.0/guide/quick-start.html"
+        page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+        page.locator(".vp-code-block-title-bar").first.wait_for()
+        page.evaluate("document.fonts.ready")
+        assert page.evaluate("matchMedia('(min-width: 40rem)').matches")
+        actual = page.evaluate("document.documentElement.scrollWidth")
+        if actual > 600:
+            yield f"{path} at 600px with 14px default: document width {actual}px"
+    page.close()
+
+
 def check_heading(browser, locale, heading, width):
     page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=True)
     page.goto(f"http://localhost:4173/{locale}v6.5.0/", wait_until="domcontentloaded")
@@ -55,5 +72,6 @@ with sync_playwright() as playwright:
     check_heading(browser, "zh/", "同步发布", 320)
     check_heading(browser, "", "Synchronous", 390)
     code_failures = list(check_code_width(browser))
+    code_failures.extend(check_title_width(browser))
     assert not code_failures, "\n" + "\n".join(code_failures)
     browser.close()

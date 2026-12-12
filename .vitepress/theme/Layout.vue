@@ -553,8 +553,14 @@ if (inBrowser) {
 @media (width < 40rem) {
     .VPDoc .vp-doc div[class*="language-"],
     .VPDoc .vp-doc .vp-block,
-    .VPDoc .vp-code-block-title-bar,
     .VPDoc .vp-code-group .tabs {
+        margin-inline: -16px;
+    }
+}
+
+/* The group icons plugin switches title margins at a fixed pixel width. */
+@media (width < 640px) {
+    .VPDoc .vp-code-block-title-bar {
         margin-inline: -16px;
     }
 }
