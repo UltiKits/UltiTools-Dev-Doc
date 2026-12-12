@@ -36,9 +36,22 @@ def check_page_width(browser, locale, scheme):
         for width, font in ((320, 16), (390, 16), (768, 16), (320, 24)):
             page.set_viewport_size({"width": width, "height": 844})
             page.evaluate("size => document.documentElement.style.fontSize = size", f"{font}px")
+            case = f"{path} {scheme} {width}px at {font}px root"
             actual = page.evaluate("document.documentElement.scrollWidth")
             if actual > width:
-                yield f"{path} {scheme} {width}px at {font}px root: document width {actual}px"
+                yield f"{case}: document width {actual}px"
+            grid = page.locator(".VPTeamMembers > .container")
+            fits, rows = grid.evaluate("""grid => {
+                const bounds = grid.getBoundingClientRect()
+                const cards = [...grid.querySelectorAll('.VPTeamMembersItem')]
+                    .map(card => card.getBoundingClientRect())
+                return [cards.length === 4 && cards.every(card =>
+                    card.width > 0 && card.height > 0 &&
+                    card.left >= bounds.left && card.right <= bounds.right),
+                    new Set(cards.map(card => card.top)).size]
+            }""")
+            if not fits or (width < 768 and rows < 2):
+                yield f"{case}: four cards fit={fits}, rows={rows}"
     page.close()
 
 
