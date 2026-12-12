@@ -24,8 +24,11 @@ test('Chinese archive search finds the synchronous event section for 线程', ()
   const html = readFileSync(new URL(page, dist), 'utf8');
   assert.match(html, /id="同步发布"[^]*?处理器在调用线程上按优先级顺序执行/);
   const index = loadLocalSearchIndex(indexes.get('zh/v6.5.0'));
-  const hits = index.search('线程').filter(hit => hit.id === `/${page}#同步发布`);
-  assert.equal(hits.length, 1, 'Expected one 线程 hit for 同步发布');
+  const hits = index.search('线程');
+  // VPLocalSearchBox displays only the first 16 results.
+  const rank = hits.findIndex(hit => hit.id === `/${page}#同步发布`) + 1;
+  assert.ok(rank > 0 && rank <= 16,
+    `Expected 同步发布 in the first 16 results for 线程, got ${rank || 'no match'} of ${hits.length}`);
 });
 
 test('each search index contains only its own language and version', () => {
