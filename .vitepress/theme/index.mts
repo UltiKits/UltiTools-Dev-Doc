@@ -10,10 +10,8 @@ import { enhanceAppWithTabs } from 'vitepress-plugin-tabs/client'
 import giscusTalk from 'vitepress-plugin-comment-with-giscus'
 import vitepressBackToTop from 'vitepress-plugin-back-to-top'
 import vitepressNprogress from 'vitepress-plugin-nprogress'
-import codeblocksFold from 'vitepress-plugin-codeblocks-fold'
 import imageViewer from 'vitepress-plugin-image-viewer';
 
-import 'vitepress-plugin-codeblocks-fold/style/index.scss';
 import 'vitepress-plugin-back-to-top/dist/style.css'
 import 'vitepress-plugin-nprogress/lib/css/index.css'
 import '@nolebase/vitepress-plugin-highlight-targeted-heading/client/style.css'
@@ -51,7 +49,6 @@ export default {
         const { frontmatter } = useData();
         const route = useRoute();
 
-        codeblocksFold({ route, frontmatter }, false, 400);
         imageViewer(route);
 
         // The one giscus setup for the whole site (Layout.vue used to run a second
