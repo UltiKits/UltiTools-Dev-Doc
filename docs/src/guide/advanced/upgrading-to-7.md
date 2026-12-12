@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.0 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.1 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.1 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.0 stay binary compatible, so no further API changes are required after migrating. This binary compatibility covers non-experimental public API; `@ApiStatus.Experimental` APIs may be changed or removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.1 stay binary compatible, so no further API changes are required after migrating. This binary compatibility covers non-experimental public API; `@ApiStatus.Experimental` APIs may be changed or removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -438,7 +438,7 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 
 ## Behavior changes in 7.1 through 7.7 {#later-changes}
 
-7.1.0 through 7.7.0 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.7.1 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -496,6 +496,15 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 - UltiTools refuses an entire module if a declared embedded data pack has a root `pack.mcmeta` containing `filter`, even when its value is empty. If the module only needs to remove a vanilla recipe, call `Bukkit.removeRecipe` at runtime instead.
 - Scanned executors with composed class-level `@CmdExecutor` and `@CmdTarget` annotations, including inherited declarations, now use the same sender checks as directly annotated executors. A command mapping can narrow the sender type but cannot widen or switch it. If a mapping violates this rule, the scanner refuses to register the entire command class and logs `ULTI-4018`.
 - After UltiTools stops, an external caller requesting the event bus or a data operator gets `IllegalStateException` instead of a null-pointer failure.
+
+### 7.7.1
+
+Upgrading from 7.7.0 requires a framework JAR replacement and server restart, not a data migration, configuration rewrite, or API change. See the [7.7.1 release notes](../release-notes/7.7.1) for the complete list of changes.
+
+- Module authors who intentionally register commands, listeners, and `@ConfigEntity` classes by hand can add `@EnableAutoRegister(cmdExecutor = false, eventListener = false, config = false)` to keep manual registration without the new `ULTI-6000` warning. External plugins using `UltiToolsAPI.connect(this)` are unaffected.
+- Module and external plugin containers remove all local type bindings to a singleton when its last registered name is rebound to another instance. A remaining name preserves those bindings. Bean creation refused after a lookup in `@PostConstruct` encounters a closing container is logged at `INFO`, even when the lookup uses another container.
+- YAML writes refuse to move a standalone comment attached to a block-list item when the list length stays the same. If you need to make such an edit, edit the unchanged file by hand and reload it as appropriate.
+- In real-server tests, a tagged status message such as `[Plugin] Error: status` logged below `ERROR` or `SEVERE` no longer opens an error entry. If stack frames immediately follow the log record, the first frame opens the entry and an allow-list item for the status text no longer matches it. Pass the exception object to the logger rather than printing stack frames yourself.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
