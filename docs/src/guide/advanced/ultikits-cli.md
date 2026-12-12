@@ -525,12 +525,14 @@ This creates an `ultikits.json` file with interactive prompts:
 
 | Field | Description |
 |-------|-------------|
-| `identifyString` | Unique module identifier. Use 1 to 64 characters and start with a lowercase ASCII letter. Each segment contains only lowercase ASCII letters and digits. A single `.` or `-` can separate nonempty segments. |
+| `identifyString` | Unique module identifier for publishing to UltiCloud. Use 1 to 64 characters and start with a lowercase ASCII letter. Each segment contains only lowercase ASCII letters and digits. A single `.` or `-` can separate nonempty segments. |
 | `name` | Display name shown on the marketplace. |
 | `shortDescription` | Brief description, max 200 characters. |
 | `categoryId` | Module category (see table below). |
 
 The identifier must match `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`. Valid examples include `x`, `ab`, `my.plugin` and `my-module`. The identifiers `my_plugin`, `a..b` and `a.b.` are invalid. For Java package names, follow the rules in [Interactive Prompts](#interactive-prompts).
+
+In CLI 3.0.0 and 3.1.0, the `ultikits init` prompt requires 3 to 64 characters, accepts underscores and rejects hyphens. At the prompt, use an identifier that also meets the UltiCloud rules, such as `my.plugin`. For an identifier with one or two characters or a hyphen, set `identifyString` directly in `ultikits.json` or pass it with `ultikits publish --id`.
 
 ### Categories
 

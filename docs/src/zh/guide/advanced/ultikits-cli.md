@@ -525,12 +525,14 @@ ultikits init
 
 | 字段 | 说明 |
 |------|------|
-| `identifyString` | 模块唯一标识符。长度为 1 至 64 个字符，以 ASCII 小写字母开头。每段只含 ASCII 小写字母和数字，非空段之间可用一个 `.` 或 `-` 分隔。 |
+| `identifyString` | UltiCloud 发布用的唯一模块标识符。长度为 1 至 64 个字符，以 ASCII 小写字母开头。每段只含 ASCII 小写字母和数字，非空段之间可用一个 `.` 或 `-` 分隔。 |
 | `name` | 在市场中显示的名称。 |
 | `shortDescription` | 简短描述，最多 200 个字符。 |
 | `categoryId` | 模块分类（见下表）。 |
 
 标识符须符合 `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`。可用的示例有 `x`、`ab`、`my.plugin` 和 `my-module`；`my_plugin`、`a..b` 和 `a.b.` 均无效。Java 包名使用[交互提示](#交互提示)中的命名规则。
+
+CLI 3.0.0 和 3.1.0 的 `ultikits init` 提示要求 3 至 64 个字符，接受下划线，但不接受连字符。使用该提示时，请填写同时符合 UltiCloud 规则的标识符，例如 `my.plugin`。如果标识符只有一两个字符或含连字符，请直接在 `ultikits.json` 中设置 `identifyString`，或通过 `ultikits publish --id` 指定。
 
 ### 分类
 
