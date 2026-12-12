@@ -24,7 +24,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@Table("audit_log")
+@Table("audit_entry")
 public class AuditEntry extends AuditableDataEntity<String> {
     @Column("action")
     private String action;
