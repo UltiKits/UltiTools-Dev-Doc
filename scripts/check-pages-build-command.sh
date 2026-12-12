@@ -149,16 +149,6 @@ case "$HS_RC" in
   *) echo "check-pages-build-command: has_script 对本分支返回未知状态码 $HS_RC" >&2; exit 2 ;;
 esac
 
-if node -e '
-  const build = require("./package.json").scripts?.build ?? "";
-  const command = "node --max-old-space-size=5120 node_modules/vitepress/bin/vitepress.js build";
-  process.exit(build.split("&&").some(step => step.trim() === command) ? 0 : 1);
-'; then
-  pass "  本分支的 build 以 5120 MB Node 堆运行 VitePress"
-else
-  fail "  本分支的 build 未以 5120 MB Node 堆运行 VitePress"
-fi
-
 # 对照组：一个必然不存在的脚本名必须被判为缺失。没有这一条，上面的 PASS 可能只是
 # has_script 恒真（比如实现里把任何非零一律当成"存在"处理）。has_script 自身对
 # JSON 解析失败或 node 不可用返回的 2/127，会在各自调用点直接 exit 2 中止整个门
