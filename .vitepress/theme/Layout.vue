@@ -481,6 +481,10 @@ if (inBrowser) {
     box-sizing: border-box;
 }
 
+.vp-doc .VPTeamMembers.small > .container {
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
 .VPDoc > .container {
     position: relative;
     height: 100%;

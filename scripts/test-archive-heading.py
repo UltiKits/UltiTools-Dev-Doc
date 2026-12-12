@@ -33,11 +33,12 @@ def check_page_width(browser, locale, scheme):
         page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
         page.locator(".VPTeamMembersItem").first.wait_for()
         page.evaluate("document.fonts.ready")
-        for width in (320, 390, 768):
+        for width, font in ((320, 16), (390, 16), (768, 16), (320, 24)):
             page.set_viewport_size({"width": width, "height": 844})
+            page.evaluate("size => document.documentElement.style.fontSize = size", f"{font}px")
             actual = page.evaluate("document.documentElement.scrollWidth")
             if actual > width:
-                yield f"{path} {scheme} {width}px: document width {actual}px"
+                yield f"{path} {scheme} {width}px at {font}px root: document width {actual}px"
     page.close()
 
 
