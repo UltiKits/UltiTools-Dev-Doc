@@ -90,7 +90,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 
 在 SQLite 和 MySQL 中，`AuditEntry` 使用 `audit_entry` 表，事务示例中的 `AuditLogEntity` 使用 `audit_log` 表。两个实体所需的列不同。
 
-如果你沿用了旧示例中的表名 `audit_log`，请先停止写入，备份数据库并检查表中的列。如果表中只有 `AuditEntry` 的记录（含 `action` 和 `details` 列），请在启动新版模块前执行 `ALTER TABLE audit_log RENAME TO audit_entry`。如果表中只有 `AuditLogEntity` 的记录（含 `message` 和 `timestamp` 列），请保留原表名。
+如果你沿用了旧示例中的表名 `audit_log`，请在启动新版模块前停止写入并备份数据库。即使是空表，也要检查列结构。在这两组列中，如果只有 `AuditEntry` 的 `action` 和 `details`，请执行 `ALTER TABLE audit_log RENAME TO audit_entry`。如果只有 `AuditLogEntity` 的 `message` 和 `timestamp`，请保留原表名。
 
 如果表中同时有这两组列，请找出属于 `AuditEntry` 的记录，将其复制到列与该实体对应的独立表 `audit_entry` 中。核对复制后的数据，再按 ID 从 `audit_log` 中移除已核实的这些记录。确认两张表的记录数分别与迁移前对应实体的记录数一致。
 
