@@ -158,7 +158,19 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` 指定列名，可与 Java 字段名不同；查询时请使用映射列名。`@Column.type` 默认是 `VARCHAR(255)`，用于 SQL 建表，在 JSON 后端不控制字段类型。SQL 后端映射标注过的字段（包括继承字段），把非简单值写成 JSON 文本，不支持按内部字段查询。JSON 文件则由 Gson 序列化，以 Java 字段名为键；操作器把映射列名转回字段名，普通条件也能查询嵌套路径。为了跨后端可用，查询字段应使用简单类型与映射列名。
 
+在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 可以把已赋值的集合、映射和嵌套对象写成 JSON 文本。读取实体时，SQL 读取器将这段文本作为字符串交给 Gson，未将其解码为数组或对象，因此读取失败。
+
+这类字段可以映射为 `String`，例如 `@Column(value = "tags", type = "TEXT") private String tagsJson;`。保存前序列化（例如 `tagsJson = gson.toJson(tags)`），读取后反序列化（例如 `gson.fromJson(tagsJson, new TypeToken<List<String>>() {}.getType())`）。选择能容纳最大序列化值的 SQL 列类型。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
+
 在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本储存，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
+
+### SQL 架构升级
+
+在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取，未映射到结果中的字段保留其 Java 初始值。插入、整实体更新以及引用缺失列的查询会失败。
+
+升级前，停止写入并备份数据库。先在包含旧数据的数据库副本上检查列是否存在，再对缺少该列的表执行 `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)`（请替换为实际表名）。确认旧数据仍可读取，并用新版模块测试插入、更新和按新列查询。对正式数据库执行升级时，请在启动新版模块之前完成并验证这项变更。
+
+你可以使用数据库工具或手动通过 JDBC 执行这项变更。UltiTools 的建表逻辑不会代为执行此迁移。通过 `JdbcTransactionManager.getConnection()` 获取连接时，如果当前没有事务，请在使用后关闭新取得的连接。如果已有事务，请让事务管理器负责提交、回滚和关闭其连接。MySQL 的 `ALTER TABLE` 会隐式提交，不能靠事务回滚这项变更。
 
 ## CRUD 操作
 
@@ -390,11 +402,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 - 上述三种 `WhereCondition` 字面比较对字母大小写和重音的处理取决于后端：SQLite 只忽略 ASCII 字母的大小写；MySQL 按框架建表时使用的 `utf8mb3_general_ci` 排序规则比较，同时忽略大小写和重音（`é` 能匹配 `e`）；JSON 精确比较。
 - `GREATER` 和 `LESS` 用于 `byte`、`short`、`int`、`long`、`float` 或 `double` 字段（或其包装类型）时，在 SQLite 和 JSON 上按该字段类型的数值比较。请以该类型的数字传值（`10`，而不是 `"10"`）：在 MySQL 上字符串值按文本比较，于是 `"10"` 排在 `"2"` 之前。在 SQLite 上，列保持默认 `VARCHAR(255)` 类型时同样按类型比较，整数保持 64 位精度，所存的值按读回时的值比较：`0.1f` 这样的 `float` 既不大于也不小于 `0.1f`。这种按读回值的比较只适用于有限数字的值；超出 `double` 范围的数字以及任何文本都按绑定时的值比较。无穷大或 NaN 值会被拒绝（见下文“null 与非有限条件值”）。
 - 在 MySQL 上，留在默认文本列中的数值字段按双精度比较，在 ±9,007,199,254,740,992（2^53）以内精确，超出则只是近似。需要精确结果时，请为该列声明数值 `type`，例如 `BIGINT`。在 JSON 上按 `double` 比较，超出 2^53 时同样是近似的。
-- 已知限制：在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 可以把已赋值的集合、映射和嵌套对象写成 JSON 文本。读取实体时，SQL 读取器将这段文本作为字符串交给 Gson，未将其解码为数组或对象，因此读取失败。
-
-这类字段可以映射为 `String`，例如 `@Column(value = "tags", type = "TEXT") private String tagsJson;`。保存前序列化（例如 `tagsJson = gson.toJson(tags)`），读取后反序列化（例如 `gson.fromJson(tagsJson, new TypeToken<List<String>>() {}.getType())`）。选择能容纳最大序列化值的 SQL 列类型。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
-
-在 SQLite 上，默认列中的 `double` 只保存 15 位有效数字，因此 `1/3.0` 读回和比较都按 `0.333333333333333`；要保留全部数字，请声明 `type = "DOUBLE"`。手工写入数值字段列的非数字文本，在 SQLite 上按其开头的数字比较（`'abc'` 为 0，`'12abc'` 为 12），JSON 则按文本比较。在 SQLite 上，与所存 `float` 前 15 位有效数字相同、之后才不同的任何数值（例如 10^15 及以上的整数如 `(1L << 53) + 1`，或有 16 位及以上有效数字的小数）会被视为与它相等，默认列和 `REAL` 列都如此；对 `float` 字段请传 `float` 值。
+- 已知限制：在 SQLite 上，默认列中的 `double` 只保存 15 位有效数字，因此 `1/3.0` 读回和比较都按 `0.333333333333333`；要保留全部数字，请声明 `type = "DOUBLE"`。手工写入数值字段列的非数字文本，在 SQLite 上按其开头的数字比较（`'abc'` 为 0，`'12abc'` 为 12），JSON 则按文本比较。在 SQLite 上，与所存 `float` 前 15 位有效数字相同、之后才不同的任何数值（例如 10^15 及以上的整数如 `(1L << 53) + 1`，或有 16 位及以上有效数字的小数）会被视为与它相等，默认列和 `REAL` 列都如此；对 `float` 字段请传 `float` 值。
 
 #### null 与非有限条件值
 

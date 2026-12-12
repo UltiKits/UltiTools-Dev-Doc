@@ -164,6 +164,14 @@ For these fields, map a `String` such as `@Column(value = "tags", type = "TEXT")
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
 
+### SQL Schema Upgrades
+
+In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only when the table is absent. Adding `@Column("world") String world` leaves existing tables unchanged. Old rows can still be read, with fields missing from the result retaining their Java initial values. Inserts, full-entity updates, and queries that refer to the missing column fail.
+
+Before upgrading, stop writes and back up the database. On a copy containing old data, check whether the column exists and run `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)` on a table that lacks it (substitute your table name). Verify that existing rows are still readable, then test inserts, updates, and queries on the new column with the new module. Apply and verify the same change on the live database before starting the new module.
+
+You can apply this change with a database tool or manually through JDBC. UltiTools table creation leaves this migration to you. When calling `JdbcTransactionManager.getConnection()` without an active transaction, close the acquired connection after use. With an active transaction, leave commit, rollback, and closing its connection to the manager. MySQL implicitly commits `ALTER TABLE`, so a transaction cannot roll back this change.
+
 ## CRUD Operations
 
 UltiTools encapsulates a semantic CRUD operation API. You only need to call the corresponding method to complete the addition, deletion, modification and query of the data.
