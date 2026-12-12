@@ -48,6 +48,8 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/InterestService.java
 
+批量读取账户后、写入利息前，购买操作可能改变余额。任务通过批量读取取得账户 ID，再逐个读取当前余额，并用[条件更新](/zh/guide/essentials/data-storage#条件更新)仅在余额仍匹配时写入。任务跳过已删除的账户，每个账户最多尝试三次，三次写入都冲突时记录警告。如果你给实体增加了其他可变字段，也要把这些字段的旧值加入条件，因为更新会写回整个实体。
+
 需要用结果访问 Bukkit 时，把这部分提交到对应的[调度上下文](#调度器-api)，例如对单个玩家用 `scheduler.entity(player).run(...)`。
 
 ## 绑定到配置项的时间 {#绑定到配置项的时间}

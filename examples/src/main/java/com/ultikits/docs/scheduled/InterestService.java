@@ -1,23 +1,12 @@
 package com.ultikits.docs.scheduled;
 
 import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
-import com.ultikits.ultitools.annotations.*;
-import com.ultikits.ultitools.aop.ExceptionHandler;
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.annotations.Scheduled;
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.entities.WhereCondition;
 import com.ultikits.ultitools.interfaces.DataOperator;
 import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
-
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.lang.reflect.Method;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class InterestService {
@@ -29,14 +18,26 @@ public class InterestService {
     public void distributeInterest() {
         DataOperator<AccountEntity> dataOperator =
             plugin.getDataOperator(AccountEntity.class);
-        List<AccountEntity> accounts = dataOperator.getAll();
-        for (AccountEntity account : accounts) {
-            account.setBalance(account.getBalance() * 1.01);
-            try {
-                dataOperator.update(account);
-            } catch (IllegalAccessException e) {
-                Bukkit.getLogger().warning("Failed to update account: " + e.getMessage());
+        for (AccountEntity account : dataOperator.getAll()) {
+            applyInterest(dataOperator, account.getId());
+        }
+    }
+
+    private void applyInterest(DataOperator<AccountEntity> dataOperator, String accountId) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            AccountEntity current = dataOperator.getById(accountId);
+            if (current == null) {
+                return;
+            }
+
+            double balance = current.getBalance();
+            current.setBalance(balance * 1.01);
+            if (dataOperator.updateIf(current,
+                    WhereCondition.builder().column("balance").value(balance).build())) {
+                return;
             }
         }
+
+        Bukkit.getLogger().warning("Interest skipped after 3 conflicting updates for account " + accountId);
     }
 }
