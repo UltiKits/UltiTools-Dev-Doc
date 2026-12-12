@@ -549,6 +549,16 @@ if (inBrowser) {
     display: none;
 }
 
+/* Match the mobile container padding while VitePress uses full-width code blocks. */
+@media (width < 40rem) {
+    .VPDoc .vp-doc div[class*="language-"],
+    .VPDoc .vp-doc .vp-block,
+    .VPDoc .vp-code-block-title-bar,
+    .VPDoc .vp-code-group .tabs {
+        margin-inline: -16px;
+    }
+}
+
 /* 适配移动端 */
 @media (max-width: 959px) {
     .VPDoc {

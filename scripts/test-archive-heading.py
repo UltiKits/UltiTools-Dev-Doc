@@ -4,6 +4,30 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 
+def check_code_width(browser):
+    page = browser.new_page()
+    page.route("https://**", lambda route: route.abort())
+    for locale in ("", "zh/"):
+        for version in ("", "v6.5.0/"):
+            path = f"/{locale}{version}guide/quick-start.html"
+            page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+            blocks = page.locator(".vp-doc div[class*='language-'] pre")
+            block = blocks.first
+            block.locator("code").evaluate("code => code.textContent = 'x'.repeat(200)")
+            page.evaluate("document.fonts.ready")
+            for width in (320, 390, 768):
+                page.set_viewport_size({"width": width, "height": 844})
+                actual = page.evaluate("document.documentElement.scrollWidth")
+                if actual > width:
+                    yield f"{path} at {width}px: document width {actual}px"
+                if not block.evaluate("""pre => {
+                    pre.scrollLeft = 10
+                    return pre.scrollLeft > 0 && ['auto', 'scroll'].includes(getComputedStyle(pre).overflowX)
+                }"""):
+                    yield f"{path} at {width}px: no scrollable long line"
+    page.close()
+
+
 def check_heading(browser, locale, heading, width):
     page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=True)
     page.goto(f"http://localhost:4173/{locale}v6.5.0/", wait_until="domcontentloaded")
@@ -30,4 +54,6 @@ with sync_playwright() as playwright:
     check_heading(browser, "zh/", "同步发布", 390)
     check_heading(browser, "zh/", "同步发布", 320)
     check_heading(browser, "", "Synchronous", 390)
+    code_failures = list(check_code_width(browser))
+    assert not code_failures, "\n" + "\n".join(code_failures)
     browser.close()
