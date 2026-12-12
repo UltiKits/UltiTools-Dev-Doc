@@ -1,7 +1,6 @@
 import {readdirSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {DefaultTheme} from "vitepress/theme";
-import {renderForSearch} from "./archive-locale-search.mjs";
 
 // Archived versions, read the same way @viteplus/versions builds its version
 // list: every directory under docs/archive (including v6.3.0-SNAPSHOT when
@@ -45,10 +44,7 @@ const themeConfig: DefaultTheme.Config = {
     search: {
         provider: 'local',
         options: {
-            locales: searchLocales,
-            // Archived pages of a non-root locale (zh/v6.2.4/...) get their own
-            // per-version index here; see archive-locale-search.mts.
-            _render: renderForSearch
+            locales: searchLocales
         }
     }
 }
