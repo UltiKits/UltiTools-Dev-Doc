@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { loadLocalSearchIndex } from 'vitepress/dist/client/theme-default/support/local-search.js';
+
+// Follow the built search box's locale imports, since chunk names are hashed.
+const dist = new URL('../.vitepress/dist/', import.meta.url);
+const chunks = new URL('assets/chunks/', dist);
+const box = readdirSync(chunks).find(name => name.startsWith('VPLocalSearchBox.'));
+const script = readFileSync(new URL(box, chunks), 'utf8');
+const imports = script.matchAll(/"?(zh\/v6\.5\.0|v6\.5\.0|root|zh)"?:\(\)=>[^,]*?import\([`'"](.+?)[`'"]\)/g);
+const indexes = new Map();
+for (const [, locale, file] of imports) {
+  indexes.set(locale, (await import(new URL(file, chunks))).default);
+}
+
+test('Chinese archive search finds the synchronous event section for 线程', () => {
+  const page = 'zh/v6.5.0/guide/advanced/module-eventbus.html';
+  const html = readFileSync(new URL(page, dist), 'utf8');
+  assert.match(html, /id="同步发布"[^]*?处理器在调用线程上按优先级顺序执行/);
+  const index = loadLocalSearchIndex(indexes.get('zh/v6.5.0'));
+  const hits = index.search('线程').filter(hit => hit.id === `/${page}#同步发布`);
+  assert.equal(hits.length, 1, 'Expected one 线程 hit for 同步发布');
+});
+
+test('each search index contains only its own language and version', () => {
+  for (const locale of ['root', 'zh', 'v6.5.0', 'zh/v6.5.0']) {
+    const ids = Object.values(JSON.parse(indexes.get(locale)).documentIds);
+    assert.ok(ids.length > 0, locale);
+    for (const id of ids) {
+      const route = id.match(/^\/((?:zh\/)?v[\d.]+|zh)\//)?.[1] ?? 'root';
+      assert.equal(route, locale, id);
+    }
+  }
+});
