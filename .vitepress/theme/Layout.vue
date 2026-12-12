@@ -481,7 +481,11 @@ if (inBrowser) {
     box-sizing: border-box;
 }
 
-.VPDoc .container {
+.vp-doc .VPTeamMembers.small > .container {
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
+.VPDoc > .container {
     position: relative;
     height: 100%;
     overflow-y: auto;
@@ -557,7 +561,7 @@ if (inBrowser) {
         overflow: visible;
     }
 
-    .VPDoc .container {
+    .VPDoc > .container {
         height: auto;
         overflow: visible;
         padding: 16px;
