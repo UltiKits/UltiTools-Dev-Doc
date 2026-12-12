@@ -24,8 +24,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # sidebar 入口覆盖检查的豁免清单。加豁免必须改这里、走 PR（01-CONTEXT.md D-06）——
-# 豁免不得为了消掉一次失败而悄悄扩充。当前只有一条：
-SIDEBAR_EXEMPT="index.md" # 站点首页由 nav 承载入口，不进 sidebar，中英两侧同理
+# 豁免不得为了消掉一次失败而悄悄扩充。当前有两条：
+#   index.md                  站点首页由 nav 承载入口，不进 sidebar，中英两侧同理。
+#   guide/essentials/i18n.md  旧文本体系迁移页已并入 6.x 迁移指南，保留为存根是因为
+#                             冻结的归档页仍以绝对路径链接该 URL。存根不是导航入口。
+SIDEBAR_EXEMPT="$(printf '%s\n' index.md guide/essentials/i18n.md)"
 
 parity_status=0
 

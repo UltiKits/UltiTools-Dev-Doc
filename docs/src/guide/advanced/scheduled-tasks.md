@@ -1,6 +1,6 @@
 # Scheduled Tasks
 
-This guide describes scheduling as of v7.0.0. For 6.x examples, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/scheduled-tasks.html). For changes to existing code, see [Scheduling and declarative GUI in the upgrade guide](upgrading-to-7#scheduler-and-screens).
+This guide describes scheduling as of v7.0.0. For 6.x examples, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/scheduled-tasks.html).
 
 Use `@Scheduled` for tasks attached to managed beans. Use an injected `com.ultikits.ultitools.scheduling.Scheduler` to submit work directly.
 
@@ -132,7 +132,7 @@ Reload leaves already dispatched bodies alone. Slow bodies from separate trigger
 
 ### Required `api-version`
 
-The 7.0 module descriptor must declare an integer `api-version` of at least `700` and no higher than the running framework’s API level, whether or not the module uses bindings. See the [upgrade guide](upgrading-to-7).
+The 7.0 module descriptor must declare an integer `api-version` of at least `700` and no higher than the running framework’s API level, whether or not the module uses bindings.
 
 ::: tip Binding a cooldown
 `@CmdCD` accepts the same kind of binding for command cooldowns, see [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key).
@@ -195,7 +195,7 @@ For these `TaskContext` overloads and `Ticks` helpers, module authors must decla
 
 A failure thrown by one execution of a repeating task is logged with the owner's name and does not stop repetition. A one-shot task that throws ends `FAILED`. Failure to submit a subsequent delivery can also end a repeating task; this is distinct from a failure in the current body.
 
-As of v7.0.0, a one-shot task submitted through `run`, `runLater` or `execute` that throws also logs exactly one WARNING, `[UltiTools-API] Error executing scheduled task of <owner>`, with the original exception and its stack trace, as the Bukkit scheduler did in 6.x. Its `completion()` still fails with that exception. A failing `supply` is reported only through its future and logs nothing, unless the future was cancelled after the task started; that otherwise unobservable failure is logged once.
+As of v7.0.0, a one-shot task submitted through `run`, `runLater` or `execute` that throws also logs exactly one WARNING, `[UltiTools-API] Error executing scheduled task of <owner>`, with the original exception and its stack trace. Its `completion()` still fails with that exception. A failing `supply` is reported only through its future and logs nothing, unless the future was cancelled after the task started; that otherwise unobservable failure is logged once.
 
 As documented in v7.3.0, those body-failure rules also apply to an `Error` thrown by the task: it does not escape the delivery callback. An `Error` submitting the initial delivery instead propagates to the submitting caller.
 
@@ -249,7 +249,7 @@ As of v7.0.0, the framework schedules its own background and main-thread work on
 - **Threading for callbacks.** Handlers of `PanelMessageEvent` run on the main thread through the framework's `global()` context. A panel responder still runs on a framework worker thread; see [Panel Integration](/guide/advanced/panel-integration).
 
 ::: warning Known limitations
-A positive `datasource.flushRate` sets the JSON flush period in wall-clock seconds; a missing value or `0` uses `10` seconds, and a negative value disables periodic flushing and triggers one startup warning (6.x flushed once). Normal shutdown still attempts a final checkpoint. Calling `delayTeleport` twice for one player starts two countdowns, as in 6.x.
+A positive `datasource.flushRate` sets the JSON flush period in wall-clock seconds; a missing value or `0` uses `10` seconds, and a negative value disables periodic flushing and triggers one startup warning. Normal shutdown still attempts a final checkpoint. Calling `delayTeleport` twice for one player starts two countdowns.
 :::
 
 As of v7.0.0, async command bodies (`@RunAsync`, `@AsyncCommand`) and the command timeout watcher run on the framework scheduler; during module unload the framework waits for bodies still running; see [Command Executor](../essentials/cmd-executor). The framework’s startup messages also use its `global()` context.

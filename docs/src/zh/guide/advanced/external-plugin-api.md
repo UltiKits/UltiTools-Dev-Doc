@@ -1,12 +1,12 @@
 # 外部插件 API
 
-本指南说明自 v7.0.0 起在 Paper 26.3、Java 25 上使用的 API。已有 6.x 插件可先查阅[升级指南](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
+本指南说明自 v7.0.0 起在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
 
 外部插件仍是普通 `JavaPlugin`，由 Paper 从 `plugins/` 目录加载，不由 UltiTools 作为模块加载。连接后，插件组件可以使用 UltiTools 的依赖注入、命令、数据等功能，无需继承 `UltiToolsPlugin`。
 
 ## 快速开始
 
-如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。支持的框架版本见[模板选择](./ultikits-cli#模板选择)。
+如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。在 CLI 3.1.0 中，该模板仅支持 UltiTools 7.0.x 和 7.1.x，参见[模板选择](./ultikits-cli#模板选择)。
 
 ### 1. 构建依赖
 
@@ -14,7 +14,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.7.0</version>
+    <version>7.7.1</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -35,7 +35,7 @@ api-version: '26.3'
 depend: [UltiTools]
 ```
 
-在 `plugin.yml` 中，只有可选集成才改用 `softdepend: [UltiTools]`。先检查 UltiTools 是否已启用，再进入使用其类型的代码，不要无条件调用 `connect`。
+在 `plugin.yml` 中，只有可选集成才改用 `softdepend: [UltiTools]`。
 
 使用 `paper-plugin.yml` 时，填写 [`dependencies.server`](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/#dependency-declaration)：
 
@@ -50,6 +50,16 @@ dependencies:
 ```
 
 不要省略 `load: BEFORE`。省略后，Paper 不保证 UltiTools 排在你的插件之前。如果你的插件先启用，`connect` 会抛出 `IllegalStateException`，消息为 `Failed to connect plugin <name> to UltiTools`。`required: true` 要求安装 UltiTools；`join-classpath: true` 让你的插件可以访问 UltiTools 的类。
+
+如果接入 UltiTools 是可选的，请在 `paper-plugin.yml` 的 `dependencies.server.UltiTools` 条目中设置 `required: false`。无论使用哪种描述文件，都应先检查 UltiTools 是否已启用，再进入使用其类型的代码，不要无条件调用 `connect`。
+
+以下结果在 UltiTools 7.7.0 和 Paper 26.3 build 258 上测得。测试插件将集成代码放在独立的类中，只在 UltiTools 已启用时进入该代码。三种情况的依赖都声明了 `load: BEFORE` 和 `join-classpath: true`。
+
+| UltiTools | `required` | 实测结果 |
+| --- | --- | --- |
+| 已安装 | `false` | UltiTools 先启用，测试插件随后连接成功。正常停服时，组件的 `@PreDestroy` 已执行，连接在测试插件的 `onDisable()` 回调执行前已断开，UltiTools 本身之后才停用。另一次测试中，显式调用 `disconnect` 也执行了 `@PreDestroy` 并断开连接。 |
+| 未安装 | `false` | 同一插件独立启动和停用，独立命令可以执行，启动时的类加载记录中未出现其集成类。 |
+| 未安装 | `true` | Paper 报告 `UnknownDependencyException`，测试插件未启用，独立命令不可用。此前 Paper 已执行该插件的引导代码。 |
 
 两种描述文件中的 `api-version: '26.3'` 都是 Paper API 版本，不是 UltiTools 模块等级 `700`。
 
@@ -67,7 +77,7 @@ UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。登记抛
 
 登记失败时，UltiTools 撤销框架已做的登记，包括只完成一部分的步骤，再释放容器与数据作用域。清理失败以附带异常的形式保留在原始失败上，重试前请检查这些异常。框架不会回滚插件代码自身的副作用。只在连接调用之外用 `isConnected` 查询状态，不要在 Bean 初始化器中把它当作就绪信号。
 
-自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突与 v7.0.0 相同，仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
+自 v7.1.0 起，实体归属或数据目录冲突会在创建任何组件前终止连接。消息命名空间冲突仍在组件扫描前终止连接，不打开存储，也不创建插件数据目录。若在扫描过程中才失败（例如服务需要代理，但类是 `final`），存储可能已经打开。
 
 请在服务器主线程调用 `disconnect`。自 v7.3.0 起，从其他线程调用会先抛出 `IllegalStateException`，不释放任何资源，即使插件已断开。插件仍启用时，异步任务可用 `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))` 请求断开。不要在断开流程需要等待退出的异步框架命令里同步等待断开。
 
@@ -122,28 +132,19 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 | 构造器参数或字段的类型 | 注入结果 |
 |---|---|
-| `Plugin`、`PluginBase` | 调用 `connect` 的插件实例。v7.0.0 通常返回 UltiTools。 |
-| `JavaPlugin`、插件主类、实际运行类 | 同一个插件实例。原来注入 `JavaPlugin` 或主类的代码不需要改。 |
-| 插件主类与 `JavaPlugin` 之间自定义的基类 | 同一个插件实例。v7.0.0 不能注入未绑定的中间基类。 |
-| `CommandExecutor`、`TabExecutor`、`TabCompleter` | 自 v7.2.0 起，只在插件自己的容器中查找实现该接口的组件。未找到时，可选依赖保持缺失，必需依赖注入失败。v7.1.0 中，这些类型可能回退到 UltiTools。 |
-| `LifecycleEventOwner`、`Namespaced` | 自 v7.2.0 起，优先注入匹配的本地组件；没有时注入接入的插件实例。v7.1.0 在没有本地组件时可能返回 UltiTools。 |
-| `UltiTools`（具体类） | 自 v7.2.0 起，按类型查找不再回退到框架插件。没有匹配的本地组件时，可选依赖保持未注入，必需依赖使连接失败。 |
+| `Plugin`、`PluginBase` | 调用 `connect` 的插件实例。 |
+| `JavaPlugin`、插件主类、实际运行类 | 同一个插件实例。 |
+| 插件主类与 `JavaPlugin` 之间自定义的基类 | 同一个插件实例。 |
+| `CommandExecutor`、`TabExecutor`、`TabCompleter` | 自 v7.2.0 起，只在插件自己的容器中查找实现该接口的组件。未找到时，可选依赖保持缺失，必需依赖注入失败。 |
+| `LifecycleEventOwner`、`Namespaced` | 自 v7.2.0 起，优先注入匹配的本地组件；没有时注入接入的插件实例。 |
+| `UltiTools`（具体类） | 自 v7.2.0 起，框架插件不作为按类型查找的回退。没有匹配的本地组件时，可选依赖保持未注入，必需依赖使连接失败。 |
 | `Scheduler`、`UiService` | 自 v7.2.0 起，每个连接获得自己的[调度器](./scheduled-tasks#调度器-api)和[界面服务](./ui-service)。 |
 
-自 v7.2.0 起，按类型查找回退到框架插件时，如果接入的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。若原先用 `@Autowired UltiTools` 取得框架插件，请改用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。
+自 v7.2.0 起，按类型查找回退到框架插件时，如果接入的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。需要框架插件时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")` 取得。
+
+`getBeanNamesForType` 属于旧版容器，不属于公开的 `BeanRegistry` 接口。通过公开 API，外部插件无法取得适配器来调用其已弃用的 `getContext()`。如需手动注册和查找 Bean，请使用 `UltiToolsAPI.getBeanRegistry(this)`。
 
 要注入自己的命令处理器，请声明实现相应命令回调接口的组件。要取得接入的插件实例，请注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，请使用插件实例，不要让组件实现它。`@Bean` 创建的对象按实际具体类登记，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
-
-### 从 v7.0.0 升级
-
-检查使用注入的 `Plugin` 或 `PluginBase` 的代码。用它注册的任务和监听器现在归你的插件。`new NamespacedKey(plugin, key)` 使用你的插件名作为命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用你自己的插件数据目录。
-
-如果你的插件在 v7.0.0 下把数据写到了 UltiTools 名下，升级不会删除或自动迁移这些数据，启动时也没有迁移提示。请自行迁移：
-
-- 先读新命名空间的键，仅当它不存在时才读 `ultitools:<key>`。找到旧值后，把它写入新键并保存持有该数据的对象。不要删除旧键。
-- 停服并备份。只把你自己的文件从 `plugins/UltiTools/` 移到你的数据目录，只把 `plugins/UltiTools/config.yml` 中属于你的设置复制到你的配置文件。不要移动整个目录或替换 UltiTools 的配置文件。
-
-完整步骤和持久数据的 Java 迁移示例见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
 
 ## 命令注册
 
@@ -153,7 +154,15 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
-经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。如果在其中声明同一个标签，Paper 只会额外注册一个仅接受 `/<插件名>:<label>` 的 Bukkit 原生命令。不带命名空间的标签仍执行注解命令。
+经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。
+
+以下控制台结果在 UltiTools 7.7.0 和 Paper 26.3 build 258 上测得。同一外部插件先只使用注解命令，随后额外添加 Bukkit 的 `commands.d1dupe` 声明及执行器。
+
+| 控制台输入 | 仅注解命令 | 有 Bukkit 声明 |
+| --- | --- | --- |
+| `d1dupe` | 注解处理器执行一次 | 注解处理器执行一次 |
+| `ultitools:d1dupe` | 注解处理器执行一次 | 注解处理器执行一次 |
+| `d1commandprobe:d1dupe` | 未知命令 | Bukkit 处理器执行一次 |
 
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
@@ -185,7 +194,7 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 可在受管服务的方法上使用 `@Transactional`，通过注入的 Bean 调用，不要自行 `new` 服务。框架为外部插件的数据作用域接入事务管理器，适用与模块相同的[代理和事务规则](/zh/guide/advanced/transactions)。
 
-自 v7.1.0 起，外部插件在扫描组件前就已具备数据作用域和切面。即使某个服务因为 `@Configuration` 类注入它而在扫描时就被创建，通过它调用方法时，`@Transactional` 也能按规则回滚，`@ExceptionCatch` 也能返回配置的兜底值。v7.0.0 会忽略这些早期实例上的两个注解。扫描时创建的组件也可以在初始化方法中为插件自己的实体获取数据操作器。
+自 v7.1.0 起，外部插件在扫描组件前就已具备数据作用域和切面。即使某个服务因为 `@Configuration` 类注入它而在扫描时就被创建，通过它调用方法时，`@Transactional` 也能按规则回滚，`@ExceptionCatch` 也能返回配置的兜底值。扫描时创建的组件也可以在初始化方法中为插件自己的实体获取数据操作器。
 
 如果这类服务有需要拦截的方法，但服务类是 `final`、`sealed` 或只有私有构造器，`connect` 会失败。让类可以被继承、目标方法可以被覆写，并提供至少一个非私有构造器；如果不需要拦截，就移除相应注解。Kotlin 类和 Lombok `@Value` 类默认都是 `final`。
 
@@ -233,7 +242,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 ## 外部插件自己的消息文件 {#external-plugin-messages}
 
-自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。v7.0.0 不从解压的类目录启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
+自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
 
 有随包消息目录时，注入的 `Messages` 绑定到插件名规范化后的命名空间。例如，`MyExternalPlugin` 中的 `messages.key("greet.welcome")` 得到 `myexternalplugin:greet.welcome`。命名空间被 UltiTools、已加载模块或另一个外部消息目录占用时，框架拒绝连接；后到的模块也不能接管已有的外部消息目录。没有合规的随包语言文件时，不为插件加载目录或创建消息文件夹，Bean 继承框架的 `Messages` 实例，但其命名空间不作保证。要渲染框架消息，应使用显式键，例如 `MessageKey.of("ultitools", "ul.help")`。
 
@@ -265,13 +274,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.7.0 依赖。7.7 测试包不能与 7.6.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.7.1 依赖。7.7 测试包不能与 7.6.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.7.0</version>
+    <version>7.7.1</version>
     <scope>test</scope>
 </dependency>
 ```

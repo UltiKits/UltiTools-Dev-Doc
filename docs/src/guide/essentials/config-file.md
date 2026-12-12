@@ -1,6 +1,6 @@
 # Configuration
 
-This guide describes configuration in UltiTools-API 7.x. For 6.x, see the [archived v6.5.0 configuration guide](/v6.5.0/guide/essentials/config-file.html); to move a module forward, see [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7).
+This guide describes configuration in UltiTools-API 7.x. For 6.x, see the [archived v6.5.0 configuration guide](/v6.5.0/guide/essentials/config-file.html).
 
 ## Create a YAML configuration file
 
@@ -220,7 +220,7 @@ As of v7.0.0, texts in the new `messages/<locale>.yml` catalogues are not custom
 
 ### `save()`
 
-`saveConfig(path, type)` saves only a configuration entity registered for that path in the current module. As of v7.0.0, if the path has never been registered, `saveConfig` throws `IllegalStateException` naming the module and path, even if the file exists on disk. It does not create, register or write any file. If the registered entity is not an instance of the requested type, `saveConfig` throws `ClassCastException` naming the module, path, requested type and registered entity type. As of v7.1.0, the missing registration reports `ULTI-5018` and the type mismatch reports `ULTI-5019`. Register the entity before saving, or call `save()` directly on the registered entity you already hold. If your 6.x code caught `NullPointerException` for a missing registration, register the entity first, or check that `getConfig(path, type)` returns non-null before saving. Do not catch `IllegalStateException` to test for a registration: `saveConfig` throws the same type when it is called off the server thread.
+`saveConfig(path, type)` saves only a configuration entity registered for that path in the current module. As of v7.0.0, if the path has never been registered, `saveConfig` throws `IllegalStateException` naming the module and path, even if the file exists on disk. It does not create, register or write any file. If the registered entity is not an instance of the requested type, `saveConfig` throws `ClassCastException` naming the module, path, requested type and registered entity type. As of v7.1.0, the missing registration reports `ULTI-5018` and the type mismatch reports `ULTI-5019`. Register the entity before saving, or call `save()` directly on the registered entity you already hold. Do not catch `IllegalStateException` to test for a registration: `saveConfig` throws the same type when it is called off the server thread.
 
 `save()` writes only the settings the module changed since the last load or save, and only where the file still holds the value it was read with. A setting declared as a `Map` is written entry by entry; a list, or a Bukkit value such as a `Location` or `Vector`, is written whole or not at all. A save never inserts a key the file lacks, never rewrites a comment and never removes a map entry the module did not remove.
 
@@ -275,13 +275,19 @@ A write is refused when the file cannot be read or parsed, uses YAML anchors, al
 
 A runtime failure of the YAML library while a write is applied, rendered or checked is a refusal too. Writing a map into an entry that holds `null` with an inline comment (`foo: ~  # placeholder`) is one such layout. The reason names the keys, the step that failed and the failure's class, for example `the file cannot be written at autoreply.rules.foo: rendering the document failed (EmitterException)`.
 
-Layouts that refuse every write to the file include a line of only spaces, a trailing space after a value, an inline comment aligned with several spaces, more than one space after a colon, spaces inside flow brackets (`[ a ]`), a `---` or `...` marker, a comment indented deeper than the key below it, two indentation widths in one file and mixed line endings. None of the files the framework and its modules ship has such a layout. The operator fixes the named line, or runs `/ul reload` after "the file changed since it was read", and repeats the change.
+A write can be refused for layouts such as a line of only spaces, a trailing space after a value, an inline comment aligned with several spaces, more than one space after a colon, spaces inside flow brackets (`[ a ]`), a `---` or `...` marker, a comment indented deeper than the key below it, or two indentation widths in one file. Fix the named line, or run `/ul reload` after "the file changed since it was read", then try the change again.
+
+In UltiTools 7.7.0, when a line outside the write has a different line ending from the file's first line, the writer refuses the change rather than normalizing that line.
+
+In a test with UltiTools 7.7.0 and Paper 26.3 build 258, `OperatorFiles.write` replaced `owned: old\r\n` with `owned: new\n` when the only CRLF was on the key being written. The other lines already used LF and stayed byte for byte unchanged. In a separate test, changing just one key on a flow-map line that also contained a key outside the write was refused, and the file stayed unchanged.
 
 When appending missing keys, the framework can keep an unchanged block scalar (`|` or `>`) with its spelling, chomping indicator, inline comment and trailing blank lines intact. If it cannot prove the write preserves the original text, it refuses; add the key by hand in that case.
 
 A 0-byte file, a file of blank lines and a file of comments at the start of their lines count as empty: start-up inserts the declared keys. A file of spaces, a comment-only file with an indented comment and a file holding only a byte-order mark are refused as layouts.
 
-Since v6.3.2, the framework can insert a missing setting directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). Actual shared-line conflicts are still refused. A key with no value reads as `null`, not an empty string. To leave a text setting blank, write `key: ''`.
+Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string. To leave a text setting blank, write `key: ''`.
+
+In a separate `@ConfigEntity` startup test on UltiTools 7.7.0 and Paper 26.3 build 258, the file began with only `c:\n`. Startup appended the missing sibling and its declared comment, leaving the original line unchanged.
 
 ### Layouts the reader cannot read
 
@@ -309,6 +315,14 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 ```
 
 The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `read`) or `REFUSED` (a layout or anchors, with the gate's WARNING). Each key in the list is one whole key, so a name containing `.` stays one key. `OperatorFiles` never creates, deletes or renames a file and is not for `@ConfigEntity` files.
+
+As of UltiTools 7.7.1, `OperatorFiles.write` can still throw `NullPointerException` for a key path created with `List.of(...)` (known issue [#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above.
+
+#### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
+
+On UltiTools 7.7.0 and Paper 26.3 build 258, a test wrote the Base64 strings from `ItemStackUtils` to an operator-managed YAML file with `OperatorFiles.write` and read them back after restarting the server. The diamond sword and the stack of three gold ingots each matched their input by `ItemStack.equals()`; the sword kept its name, lore and persistent data. The array kept its four positions, with both the original `null` and the empty AIR slot read back as `null`. Inserting one LF in the Base64 string did not change the decoded array.
+
+Passing the sword itself to `OperatorFiles.write` instead of a string threw `IllegalArgumentException` and left the file byte for byte unchanged. Serialize the item before passing it to `OperatorFiles.write`. This test did not cover a typed `ItemStack` field declared with `@ConfigEntry`.
 
 ### Opt-in crash-safe YAML writes
 
@@ -355,7 +369,7 @@ After interruption, stop the server and competing writers, then inspect the targ
 
 Ordinary configuration writes and `OperatorFiles.write` can fall back to an in-place write with a backup; the opt-in helper above never uses that fallback.
 
-Comments on individual list items are kept only while the list keeps its length — the same as Bukkit, which keeps none.
+Comments on individual list items can be kept only if the list keeps its length. Bukkit does not preserve list-item comments. As of v7.7.1, if an edit to a same-length block list would move a standalone comment attached to a list item, the write is refused and the file stays unchanged.
 
 Writes first force a same-directory temporary, then replace atomically. Only unsupported atomic move, EBUSY/cross-device or permitted temporary-creation refusal allows backed in-place fallback. As of v6.3.0 the backup is named `<file>.ultitools-backup-<16 hex>` and is forced before the target is opened; a backup this server run wrote for the same file, still holding what it wrote, is refreshed from the current target through a forced temporary and atomic replacement. An operator's own `<file>.bak` is never read, written or deleted. A backup refusal leaves target and previous backup untouched. As of v6.3.0, if the in-place write then fails after the target was opened (a write that stops part-way, or a failed force), the framework first writes the target's previous bytes back from the backup and removes the backup. Only then does the `IOException` reach the caller, so the file holds what it held before the write. A panel batch puts back every file it opened the same way and fails.
 
@@ -393,4 +407,4 @@ On a module reload failure, the shipped console messages are `Module '<module>' 
 
 As of v7.3.0, if you create or edit a file after the framework's startup write check, or a later I/O error prevents the write, startup still uses the prepared configuration and does not revisit which components were registered. This applies to modules and to external plugins using `UltiToolsAPI.connect(this)`. The framework does not overwrite a newer operator file. Check the warning, resolve the write problem or confirm the settings on disk, and restart to use those settings.
 
-Neither ordinary config writes nor the opt-in crash-safe helper provides a crash-safe multi-file transaction. Do not edit the same files through uncoordinated writers at the same time. For historical YAML parser limitations on 6.x, see the archived guide linked at the top.
+Neither ordinary config writes nor the opt-in crash-safe helper provides a crash-safe multi-file transaction. Do not edit the same files through uncoordinated writers at the same time.

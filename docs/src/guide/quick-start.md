@@ -12,7 +12,7 @@ If you are building a regular Paper `JavaPlugin` instead of a module, start with
 
 As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.7 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
-Download the framework JAR from the [v7.7.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.0/UltiTools-API-7.7.0.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
+Download the framework JAR from the [v7.7.1 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.1) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.1/UltiTools-API-7.7.1.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
 
 ## Project Setup
 
@@ -34,7 +34,7 @@ src/main/
 
 ### Maven Build
 
-Use this `pom.xml` to build against UltiTools-API 7.7.0. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
+Use this `pom.xml` to build against UltiTools-API 7.7.1. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -45,7 +45,7 @@ Use this `pom.xml` to build against UltiTools-API 7.7.0. The `provided` dependen
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.7.0</ultitools.version>
+    <ultitools.version>7.7.1</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -98,7 +98,7 @@ api-version: 770
 source-language: en
 ```
 
-As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. The API level for UltiTools `7.7.0` is `770`.
+As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.7.1` has API level `771`; this example keeps `770` to support `7.7.0` as well.
 
 ### Module Entry Point
 
@@ -159,7 +159,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## Player-Facing Text
 
-As of v7.0.0, `Messages` and `messages/<locale>.yml` are the only text system. Put these UTF-8 catalogues under `src/main/resources/`. `messages.key("command.hello")` refers to the module's own key; the catalogue value uses MiniMessage to colour the greeting. By default (`language: auto`), a player sees the greeting in their client language if the module has a matching catalogue; otherwise UltiTools tries the fallback language. See [Messages and Languages](/guide/essentials/messages) and [Legacy Text Migration](/guide/essentials/i18n).
+As of v7.0.0, `Messages` and `messages/<locale>.yml` are the only text system. Put these UTF-8 catalogues under `src/main/resources/`. `messages.key("command.hello")` refers to the module's own key; the catalogue value uses MiniMessage to colour the greeting. By default (`language: auto`), a player sees the greeting in their client language if the module has a matching catalogue; otherwise UltiTools tries the fallback language. See [Messages and Languages](/guide/essentials/messages).
 
 ```yaml
 # src/main/resources/messages/en.yml
@@ -195,4 +195,4 @@ After startup, run `ul list` in the server console (or `/ul list` as an operator
 
 ## 6.x Documentation
 
-For a project targeting 6.x, use the [archived v6.5.0 quick start](/v6.5.0/guide/quick-start.html) and the [older-server guide](/guide/advanced/older-servers). To move an existing module to 7.0, see the [upgrade guide](/guide/advanced/upgrading-to-7).
+For a project targeting 6.x, use the [archived v6.5.0 quick start](/v6.5.0/guide/quick-start.html) and the [older-server guide](/guide/advanced/older-servers). To move an existing 6.x module, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).

@@ -519,22 +519,27 @@ jobs:
       - name: Install dependencies with npm ci
         run: npm ci
 
-      - name: Build site with alpha content injected
+      - name: Inject alpha unless a PR runs during a framework release
+        id: alpha-injection
         # alpha 自己的 CI 用严格模式：注入的 SNAPSHOT 取不到文档包时直接失败，
         # 让缺陷在 alpha 上暴露。master 的正式站构建不设这个变量，缺包时写占位并警告。
         env:
           FRAMEWORK_BUNDLE_STRICT: ${{ (github.base_ref == 'alpha' || github.ref_name == 'alpha') && '1' || '' }}
           ALPHA_REPO: ${{ github.base_ref == 'alpha' && github.repository || '' }}
           ALPHA_COMMIT: ${{ github.base_ref == 'alpha' && github.sha || '' }}
-        run: npm run build:with-alpha
+        run: node scripts/inject-alpha-ci.mjs
+
+      - name: Build site
+        run: npm run build
 
       - name: Check versioned Markdown bundles including SNAPSHOT
-        run: node scripts/check-llms-per-version.mjs --with-alpha
+        run: node scripts/check-llms-per-version.mjs ${{ steps.alpha-injection.outputs.injected == 'true' && '--with-alpha' || '' }}
 
       - name: Check rendered page anchors including SNAPSHOT
         run: python3 scripts/check-rendered-anchors.py
 
       - name: Assert SNAPSHOT artifact exists with zero residual snippet references
+        if: steps.alpha-injection.outputs.injected == 'true'
         run: |
           # The label is derived from the framework's main-branch pom.xml at
           # injection time; snapshot-version.mjs exits non-zero when it is absent.
@@ -555,7 +560,7 @@ jobs:
           echo "build-with-alpha: SNAPSHOT artifact present, zero residual snippet references"
 
       - name: Assert rendered version-state notice bar, switcher links, unreleased badge and injection boundary (injected side)
-        run: bash scripts/check-rendered-links.sh --with-alpha
+        run: bash scripts/check-rendered-links.sh ${{ steps.alpha-injection.outputs.injected == 'true' && '--with-alpha' || '--clean' }}
 
       - name: Assert injected build retains the rescue worker and manifest
         run: |
@@ -603,7 +608,8 @@ jobs:
       - name: Install dependencies with npm ci
         run: npm ci
 
-      - name: Build master with the pinned alpha content (legacy ref lookup uses the local checkout)
+      - name: Inject the pinned alpha content unless the framework is in a release window
+        id: alpha-injection
         env:
           # Require the same bundle availability as build-with-alpha on alpha.
           # A difference between jobs then points to the toolchain, not fallback text.
@@ -613,8 +619,14 @@ jobs:
             GIT_CONFIG_COUNT=1 \
             GIT_CONFIG_KEY_0="url.$GITHUB_WORKSPACE/candidate/.git.insteadOf" \
             GIT_CONFIG_VALUE_0="https://github.com/$ALPHA_REPO.git" \
-            npm run build:with-alpha
-          bash ../candidate/scripts/check-alpha-merge.sh --injected
+            node ../candidate/scripts/inject-alpha-ci.mjs
+
+      - name: Build with master's toolchain
+        run: npm run build
+
+      - name: Verify the injected commit
+        if: steps.alpha-injection.outputs.injected == 'true'
+        run: bash ../candidate/scripts/check-alpha-merge.sh --injected
 
   pages-build-command:
     name: Pages build command exists on both branches

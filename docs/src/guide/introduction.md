@@ -14,7 +14,7 @@ UltiTools is a Paper plugin that loads modules and provides the APIs they use. A
 
 As of v7.0.0, the framework targets Paper 26.3 (build 258) with Java 25. Older Paper versions and plain Spigot are not supported targets. To build a 7.0 module, use JDK 25 and Maven; the module template compiles with `--release 25`.
 
-As of v7.0.0, rebuild existing modules against UltiTools-API 7.0 and the target Paper. The module JAR's root `plugin.yml` must declare an integer `api-version` from `700` through the running framework's API level, inclusive. Editing that field alone does not make an old JAR compatible. See the [upgrade guide](/guide/advanced/upgrading-to-7) if you are migrating a module.
+Every module JAR must declare an integer `api-version` from `700` through the running framework's API level, inclusive, in its root `plugin.yml`.
 
 ## Module APIs
 
@@ -24,7 +24,7 @@ Start with [Quick Start](/guide/quick-start) to build a module, install it on a 
 
 ## 6.x Documentation
 
-If you are working with 6.x, see the [archived v6.5.0 introduction](/v6.5.0/guide/introduction.html) and the [older-server archive note](/guide/advanced/older-servers). That compatibility guidance does not apply to 7.0.
+If you are working with 6.x, see the [archived v6.5.0 introduction](/v6.5.0/guide/introduction.html) and the [older-server archive note](/guide/advanced/older-servers). That compatibility guidance does not apply to 7.0. To move a module forward, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).
 
 ## The Team
 

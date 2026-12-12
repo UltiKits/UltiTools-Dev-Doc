@@ -1,6 +1,6 @@
 # 配置文件
 
-本页介绍 UltiTools-API 7.x 的配置。使用 6.x 时，请参阅[归档的 v6.5.0 配置指南](/zh/v6.5.0/guide/essentials/config-file.html)；升级时请参阅[从 6.x 升级到 7.0](/zh/guide/advanced/upgrading-to-7)。
+本页介绍 UltiTools-API 7.x 的配置。使用 6.x 时，请参阅[归档的 v6.5.0 配置指南](/zh/v6.5.0/guide/essentials/config-file.html)。
 
 ## 创建 YAML 配置文件
 
@@ -219,7 +219,7 @@ UltiTools 提供了校验注解来防止无效的配置值。详情请参阅[配
 
 ### `save()`
 
-`saveConfig(path, type)` 只保存当前模块中按该路径登记的配置实体。自 v7.0.0 起，如果该路径从未登记，即使磁盘上已有同名文件，也会抛出 `IllegalStateException`，异常消息会指出模块和路径。此时不会创建、登记或写入任何文件。如果已登记的实体不是请求类型的实例，则抛出 `ClassCastException`，异常消息会指出模块、路径、请求类型和已登记实体的类型。自 v7.1.0 起，路径未登记时报 `ULTI-5018`，类型不匹配时报 `ULTI-5019`。先登记配置实体再保存；若已持有登记过的实体，也可以直接调用它的 `save()`。如果 6.x 代码曾为处理缺少登记而捕获 `NullPointerException`，请先登记实体，或在保存前确认 `getConfig(path, type)` 的返回值不是 `null`。不要用捕获 `IllegalStateException` 来判断是否已登记：不在服务器线程调用 `saveConfig` 时抛出的也是这个类型。
+`saveConfig(path, type)` 只保存当前模块中按该路径登记的配置实体。自 v7.0.0 起，如果该路径从未登记，即使磁盘上已有同名文件，也会抛出 `IllegalStateException`，异常消息会指出模块和路径。此时不会创建、登记或写入任何文件。如果已登记的实体不是请求类型的实例，则抛出 `ClassCastException`，异常消息会指出模块、路径、请求类型和已登记实体的类型。自 v7.1.0 起，路径未登记时报 `ULTI-5018`，类型不匹配时报 `ULTI-5019`。先登记配置实体再保存；若已持有登记过的实体，也可以直接调用它的 `save()`。不要用捕获 `IllegalStateException` 来判断是否已登记：不在服务器线程调用 `saveConfig` 时抛出的也是这个类型。
 
 `save()` 只写模块自上次加载或保存以来改过的设置，并且只在文件该处仍是读取时的值时才写。声明为 `Map` 的设置按条目写入；列表，以及 `Location`、`Vector` 这类 Bukkit 值，要么整体写入，要么不写。保存从不补入文件缺少的键，从不改写注释，也从不删除模块没有删除的映射条目。
 
@@ -274,13 +274,19 @@ try {
 
 YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按拒绝处理。把映射写入一个值为 `null` 且带行内注释的条目（`foo: ~  # placeholder`）就是这样的排版。原因会给出键、失败的步骤和异常类名，例如 `the file cannot be written at autoreply.rules.foo: rendering the document failed (EmitterException)`。
 
-会使该文件所有写入都被拒绝的排版包括：只含空格的行、值后面的行尾空格、用多个空格对齐的行内注释、冒号后多于一个空格、流式方括号内侧的空格（`[ a ]`）、`---` 或 `...` 标记、缩进比下面的键更深的注释、同一文件中的两种缩进宽度，以及混用的换行符。框架和各模块自带的文件都没有这类排版。服主改掉警告指出的那一行（如果原因是“文件在读取后已被改动”，则先执行 `/ul reload`），再重做一次改动即可。
+以下排版可能导致写入被拒绝：只含空格的行、值后面的行尾空格、用多个空格对齐的行内注释、冒号后多于一个空格、流式方括号内侧的空格（`[ a ]`）、`---` 或 `...` 标记、缩进比下面的键更深的注释，以及同一文件中的两种缩进宽度。请改掉警告指出的那一行；如果原因是「文件在读取后已被改动」，则先执行 `/ul reload`，再重试。
+
+在 UltiTools 7.7.0 中，如果本次写入范围之外的某一行的行尾与文件第一行的行尾不同，框架会拒绝修改，不会统一该行的行尾。
+
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，只有待写入的键所在行使用 CRLF 时，`OperatorFiles.write` 成功将 `owned: old\r\n` 替换为 `owned: new\n`。其余行原本使用 LF，逐字节保留。另一项测试中，流式映射的同一行还有本次写入范围之外的键，只修改其中一个键被拒绝，文件未改变。
 
 补缺项时，框架可以保留未修改的块标量（`|`、`>`）原有写法、截断标记、行内注释和尾部空行。无法证明写入能保留原文时，框架拒绝写入；此时请手工添加键。
 
 0 字节文件、只有空行的文件和只含行首注释的文件视为空文件：启动时补入声明的键。只含空格的文件、含缩进注释的纯注释文件和只含 BOM 的文件按排版拒绝。
 
-自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的设置。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。真正的共用行冲突仍会被拒绝。没有值的键会读为 `null`，不是空字符串。要将文本设置留空，请写 `key: ''`。
+自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串。要将文本设置留空，请写 `key: ''`。
+
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的另一项 `@ConfigEntity` 启动测试中，初始文件只有 `c:\n`。启动时追加了缺失的同级键及其声明的注释，原行保持不变。
 
 ### 读取器无法读取的排版
 
@@ -308,6 +314,14 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 ```
 
 结果为 `WRITTEN`、`UNCHANGED`、`FILE_CHANGED`（`read` 之后文件被改动）或 `REFUSED`（排版或锚点问题，闸门会记一条 WARNING）。列表中的每一项是一个完整的键，名字里含 `.` 也仍是一个键。`OperatorFiles` 从不创建、删除或重命名文件，也不用于 `@ConfigEntity` 文件。
+
+截至 UltiTools 7.7.1，`OperatorFiles.write` 接收 `List.of(...)` 构造的键路径时仍可能抛出 `NullPointerException`（已知问题 [#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)）；请像上面的示例一样使用 `Arrays.asList(...)`。
+
+#### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
+
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，先用 `OperatorFiles.write` 把 `ItemStackUtils` 生成的 Base64 字符串写入服主管理的 YAML 文件，再重启服务器读回。用 `ItemStack.equals()` 比较时，钻石剑和由 3 个金锭组成的物品堆叠均与原值相等；钻石剑保留了名称、描述和持久数据。数组保留 4 个位置，原来的 `null` 和空的 `AIR` 位置都读为 `null`。在 Base64 字符串中插入一个 LF 不影响解码后的数组。
+
+如果直接把钻石剑对象而不是字符串传给 `OperatorFiles.write`，测试中抛出 `IllegalArgumentException`，文件逐字节保持不变。请先序列化物品，再传给 `OperatorFiles.write`。这次测试不涉及用 `@ConfigEntry` 声明的 `ItemStack` 字段。
 
 ### 选择性启用的崩溃安全 YAML 写入
 
@@ -354,7 +368,7 @@ OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
 
 普通配置写入和 `OperatorFiles.write` 可以回退到备份后原地写入；上文的选择性入口不使用这种回退。
 
-单个列表项的注释仅在列表长度不变时保留；Bukkit 则完全不保留列表项注释。
+单个列表项的注释只有在列表长度不变时才可能保留；Bukkit 不保留列表项注释。自 v7.7.1 起，如果修改块状列表时长度不变，但写入会移动列表项的独立注释，框架会拒绝写入，文件保持不变。
 
 先强制同步同目录临时文件，再原子替换。仅不支持原子移动、EBUSY/跨设备或允许的临时创建拒绝走备份后原地写。备份文件名为 `<file>.ultitools-backup-<16 位十六进制>`，在打开目标前同步；本次运行已为同一文件写过、且内容未变的备份，先从当前目标通过同步临时文件和原子替换刷新。服主自己的 `<file>.bak` 不会被读取、写入或删除。备份失败保持目标和旧备份。如果之后的原地写在打开目标后失败（写到一半中断，或 force 失败），框架先从备份写回目标原来的字节并删除备份，然后才把 `IOException` 交给调用方，因此文件保持写入前的内容。面板批次以同样方式放回它打开过的每个文件，并报告失败。
 
@@ -392,4 +406,4 @@ UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 
 自 v7.3.0 起，框架启动时的写入检查通过后，如果您创建或修改了同名文件，或后续 I/O 错误导致写入失败，本次启动仍使用准备好的配置，不改变组件注册结果。模块和调用 `UltiToolsAPI.connect(this)` 的外部插件均如此。框架不会覆盖运营者更新的文件。请查看告警、修复写入问题或确认磁盘上的配置，然后重启使其生效。
 
-普通写入和选择性启用的崩溃安全写入都不承诺跨文件的崩溃安全事务。请勿让外部进程与服务器同时写同一文件。需要留在 6.x 的模块，可在页首链接的归档指南查阅旧版 YAML 解析限制。
+普通写入和选择性启用的崩溃安全写入都不承诺跨文件的崩溃安全事务。请勿让外部进程与服务器同时写同一文件。

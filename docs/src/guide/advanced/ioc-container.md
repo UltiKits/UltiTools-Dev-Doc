@@ -8,15 +8,19 @@ As of v7.0.0, the module container is assembled during plugin enable, not during
 
 Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers.
 
-As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later. External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds; a request without a connection throws `IllegalStateException`.
-
-`UltiToolsPlugin#getContext()` and `ExternalPluginAdapter#getContext()` are deprecated for removal (`forRemoval = true`) as of v7.6.0, but retain their signatures. `BeanRegistry` has no public equivalent for `containsBean` or `getBeanNamesForType`. Move supported registration and lookup to `BeanRegistry` and avoid relying on those container methods.
-
 As of v7.0.0, obtain the framework `NotificationService` by its interface (`com.ultikits.ultitools.services.NotificationService`), through injection or `getBean(NotificationService.class)`. The old name aliases are gone. The framework creates and caches the service on first type lookup.
 
 As of v7.2.0, by-type injection of Bukkit's `CommandExecutor`, `TabExecutor` and `TabCompleter` uses only matching components in the module's own container. It does not use the framework's plugin instance through the parent. If there is no match, optional dependencies stay absent and required injection fails. Inject the module's main class to obtain the running module instance.
 
 ## Bean registration
+
+### Bean registry
+
+As of v7.6.0, `com.ultikits.ultitools.context.BeanRegistry` is the public interface for manual registration and lookup. Modules call `getBeanRegistry()` in `registerSelf()` or later and use the registry only while the module is loaded.
+
+External plugins call `UltiToolsAPI.getBeanRegistry(this)` after `UltiToolsAPI.connect(this)` succeeds. Use the registry only until disconnection starts. Do not use a saved reference during or after disconnection; get a new registry after reconnecting. As of v7.7.0, the accessor throws `IllegalStateException` while connecting or disconnecting and reports which phase is in progress. It also throws when the plugin is not connected.
+
+For module authors, `UltiToolsPlugin#getContext()` has been deprecated for removal (`forRemoval = true`) since v7.6.0, but retains its signature. External plugins use the public registry entry point above; `connect()` does not return the adapter for the connection. `BeanRegistry` has no public equivalent for `containsBean` or `getBeanNamesForType`. Move supported registration and lookup to `BeanRegistry` and avoid relying on those container methods.
 
 ### Automatic scanning
 
@@ -32,7 +36,13 @@ If a package named in `scanBasePackages` or `@ComponentScan` has no classes in t
 
 For version-specific packaging requirements before v7.2.0, see the [7.1.0 known limitations](../release-notes/7.1.0#known-limitations).
 
-A class that fails to load during discovery may be skipped. The per-class warning begins `Failed to load scanned class: `; the plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
+A class may be skipped during discovery or bean creation. Check the warning for the path that skipped it:
+
+- Component scanning starts the warning with `[ULTI-6017]` by default. The underlying cause can supply a different code, such as `[ULTI-6019]`.
+- Configuration scanning logs `could not load scanned class` without an error code.
+- Bean creation logs `Skipping bean` with an error code. If a server class is missing, an uncoded warning containing `was skipped because server class` can precede it.
+
+The plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
 
 ```text
 Module '<module or package>' skipped <count> class(es) that failed to load during startup and continued loading without them: <classes> -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release.
@@ -67,6 +77,8 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 - `registerBean(Class, Object...)` registers a definition for the container to construct, just as component scanning registers definitions. Use these paths for classes that need container-created proxies. Register before consumers first need the dependency; `registerSelf()` runs after the initial assembly.
 
 Scanned definitions and definitions registered through `registerBean` are singleton by default, so lookups reuse the instance in that container. `BeanRegistry` does not support configuring prototype scope (a new instance on each lookup).
+
+As of v7.7.1, replacing a singleton's last registered name with a binding to another instance removes all local type bindings to the old instance. If another name still points to the old instance, its type bindings are kept.
 
 `registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, each container serializes first-time singleton creation and its callbacks without holding the lock that protects its published bindings. This applies to module and external plugin registries alike. Other threads can look up already published beans during initialization. The new binding is not visible until initialization succeeds.
 
@@ -136,7 +148,7 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance.
 
-As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. To let the container construct the proxy, return `null` from `existingInstance` and use `constructorCandidates` if you need to restrict constructor selection.
+As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. If no extension supplies an instance, the container constructs the bean itself and creates a proxy only if it has a matching AOP advisor. To leave construction to the container, return `null` from `existingInstance`; use `constructorCandidates` if you need to restrict constructor selection.
 
 As of v7.5.0, if the supplied object is a singleton already managed by this container or an ancestor, the new singleton name is an alias for the instance its owner published. The alias does not trigger another lifecycle pass.
 
@@ -181,11 +193,13 @@ Use `@PostConstruct` to initialize a managed bean after field injection and `@Pr
 
 Initialization runs when the bean is assembled, not on every lookup. An exception from `@PostConstruct` fails that assembly.
 
+As of v7.7.1, if a lookup in `@PostConstruct` encounters a closing container and bean creation is refused, the refusal is logged at `INFO`, including when the lookup is in another container.
+
 ::: info Singleton aliases as of v7.4.0
 Registering an instance already managed by the same container binds another name to that exact object, including when a `@Bean` method returns it. The alias does not change an existing type binding or rerun bean post-processors, field injection, or `@PostConstruct`.
 :::
 
-As of v7.4.0, a named singleton supplier is invoked on the first `getBean(name)` that resolves that binding. A new instance becomes managed when that lookup publishes it. Passing the managed instance to `registerSingleton` creates only an alias. As of v7.6.0, when an internal named supplier returns an ancestor-owned singleton, the new name is an alias for the ancestor's published instance. Closing the child does not destroy that instance. To replace an exact type binding, use `registerType`.
+A named singleton supplier is invoked on the first `getBean(name)` that resolves that binding. As of v7.4.0, a new instance becomes managed when that lookup publishes it. Passing the managed instance to `registerSingleton` creates only an alias. As of v7.6.0, when an internal named supplier returns an ancestor-owned singleton, the new name is an alias for the ancestor's published instance. Closing the child does not destroy that instance. To replace an exact type binding, use `registerType`.
 
 As of v7.5.0, concurrent `registerSingleton` calls with the same new object in one container assemble it only once if the first assembly succeeds. If a bean post-processor replaces a singleton, registering either the original object or the replacement adds an alias for the published replacement. This applies to module containers and to external plugin containers created by `UltiToolsAPI.connect`, including when an `@Bean` method returns the original object.
 

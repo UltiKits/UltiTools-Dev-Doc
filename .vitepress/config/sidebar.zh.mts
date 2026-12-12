@@ -47,10 +47,6 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'essentials/query-dsl'
             },
             {
-                text: '旧文本体系迁移',
-                link: 'essentials/i18n'
-            },
-            {
                 text: '消息与语言（7.0）',
                 link: 'essentials/messages'
             },
@@ -205,7 +201,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/module-versioning'
             },
             {
-                text: '从 6.x 升级到 7.0',
+                text: 'UltiTools 6.x 迁移',
                 link: 'advanced/upgrading-to-7'
             }
         ]
@@ -270,6 +266,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '更新说明',
         items: [
+            {
+                text: '7.7.1',
+                link: 'release-notes/7.7.1'
+            },
             {
                 text: '7.7.0',
                 link: 'release-notes/7.7.0'

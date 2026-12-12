@@ -20,8 +20,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.7.0</ultitools.version>
-    <ultitools.testkit.version>7.7.0</ultitools.testkit.version>
+    <ultitools.version>7.7.1</ultitools.version>
+    <ultitools.testkit.version>7.7.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -288,6 +288,8 @@ class WelcomeCommandTest {
 
 自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
 
+如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制异常附在其中。否则，直接原因是 `TimeoutException`。
+
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
 
 ## 模块 bean 替换
@@ -385,7 +387,7 @@ class WelcomeConfigTest {
 // ...
 ```
 
-模块通过公开的 `getDataOperator` 访问真实的 SQLite 文件。文件位于临时服务器根目录下，每个模块各用一份。已连接的外部插件使用 `UltiToolsAPI.getDataOperator`，传入连接时的插件实例和归它所有的实体。模块打成 JAR 后，框架扫描整个 JAR 中的 `@Table` 实体。v7.0.0 不扫描类目录中的实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内自动发现实体。扫描包由 `scanBasePackages` 等扫描设置指定，默认是主类所在包及其子包。在主类所在的输出目录中访问未登记、没有已知归属的 `@Table` 实体时，如果它在所有扫描包及其子包之外，`ULTI-3010` 会列出扫描包，并说明模块 JAR 会被全量扫描。把自己的实体移入列出的任一扫描包，或将它追加到 `@UltiToolsModule(additionalEntities = {MyEntity.class})`，保留已有条目。如果实体在其他输出目录（如 `target/test-classes`）中且没有已知归属，报错只建议使用所属模块公开的服务或 EventBus，不给扫描包建议。同一测试类的各方法共用数据；需要独立状态时，使用不同记录或通过数据 API 清理。另一个测试类从空数据开始。这样的测试验证的是 SQLite，不是 MySQL 或 JSON 后端。
+模块通过公开的 `getDataOperator` 访问真实的 SQLite 文件。文件位于临时服务器根目录下，每个模块各用一份。已连接的外部插件使用 `UltiToolsAPI.getDataOperator`，传入连接时的插件实例和归它所有的实体。模块打成 JAR 后，框架扫描整个 JAR 中的 `@Table` 实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内自动发现实体。扫描包由 `scanBasePackages` 等扫描设置指定，默认是主类所在包及其子包。在主类所在的输出目录中访问未登记、没有已知归属的 `@Table` 实体时，如果它在所有扫描包及其子包之外，`ULTI-3010` 会列出扫描包，并说明模块 JAR 会被全量扫描。把自己的实体移入列出的任一扫描包，或将它追加到 `@UltiToolsModule(additionalEntities = {MyEntity.class})`，保留已有条目。如果实体在其他输出目录（如 `target/test-classes`）中且没有已知归属，报错只建议使用所属模块公开的服务或 EventBus，不给扫描包建议。同一测试类的各方法共用数据；需要独立状态时，使用不同记录或通过数据 API 清理。另一个测试类从空数据开始。这样的测试验证的是 SQLite，不是 MySQL 或 JSON 后端。
 
 ## 与真服务器的差异
 
@@ -497,7 +499,11 @@ class WelcomeServerIT {
 }
 ```
 
-`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项按区分大小写的子串匹配日志首行，不匹配堆栈帧。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项只匹配每条报告首行中区分大小写的子串。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+
+自 v7.7.1 起，如果探针无法标记待检查的日志终点，测试仍以探针诊断失败。`console.log` 中已记录且未被允许的错误会列在诊断的 `What happened`（发生了什么）部分；如果探针诊断有原始原因，它仍是直接原因。
+
+自 v7.7.1 起，低于 `ERROR` 或 `SEVERE` 级别的带标签消息（如 `[Plugin] Error: status`）不会成为错误条目的首行。如果该日志记录后紧跟堆栈帧，第一帧会成为首行，因此针对状态文本的允许项不会匹配该条目。`ERROR` 或 `SEVERE` 级别的记录仍会作为首行。形似 Java 类名的文本（如 `[Plugin] ConfigError: status`）后面紧跟堆栈帧时，仍可能成为首行。记录异常时，把异常对象传给日志记录器，不要自行打印堆栈帧。
 
 自 v7.5.0 起，打包的外部插件可在 `paper-plugin.yml` 中用以下两种方式声明必需的 UltiTools 服务端依赖。新项目请使用当前格式：
 
@@ -563,13 +569,15 @@ class WelcomeWithCompanionIT {
 
 自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务端 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务端包时使用的 JVM。
 
-`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。
+`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。自 v7.7.1 起，无效的路径字符串会在创建运行目录或下载 Paper 之前使测试类的初始化失败，并报告 `ULTI-TEST-SERVER-002`。
 
 ### 网络访问与超时
 
 首次准备缓存需要访问 `fill.papermc.io`、Fill 返回的构件主机（目前是 `fill-data.papermc.io`）和 `piston-data.mojang.com`。缓存可用时不再需要这几处下载，但每个新的运行目录仍需访问 Paper 配置的 Maven Central 镜像，以取得框架运行库（默认主机 `maven-central.storage-download.googleapis.com`）。
 
-网络受限时，Paper 可能异步记录公钥获取错误。较早的构建可能显示线程名 `Yggdrasil Key Fetcher`。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。以 Paper 26.3 为例，使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`；`assertNoErrors()` 默认不会忽略它。
+网络受限时，Paper 可能记录公钥获取错误。较早的 Paper 版本可能使用不同的消息文本。如果测试有意不访问 Minecraft Services，请核对 `console.log` 中该错误的首行，只在受影响的测试中放行这条消息。例如，若首行包含 `Failed to request Minecraft Services public key`，请使用 `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`。`assertNoErrors()` 默认不会忽略它。
+
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 上，公钥请求收到 HTTP 503 时，日志记录了 `[Minecraft Services Discovery/ERROR]: Failed to request Minecraft Services public key`。该事件来自 `Minecraft Services Discovery` 线程，不是 `Server thread`。这次运行中 Paper 仍到达 `Done`，不能仅凭这条错误判断启动失败。
 
 | 限制 | 设置 | 默认值（秒） |
 | --- | --- | ---: |
@@ -581,6 +589,8 @@ class WelcomeWithCompanionIT {
 | 每次测试探针请求等待回复的时间（自 v7.7.0 起） | `ultitools.test.probeTimeoutSeconds` | 10 |
 
 探针超时必须为正整数秒。超时只结束测试对回复的等待，不会取消 Paper 内的操作。
+
+自 v7.7.1 起，无效的探针超时值会在创建运行目录或下载 Paper 之前使测试类的初始化失败，并报告 `ULTI-TEST-SERVER-002`。
 
 ## 跳过的测试与错误诊断
 

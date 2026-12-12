@@ -26,7 +26,7 @@ USER_AGENT="UltiTools-Dev-Doc-indexer/1 (+https://github.com/UltiKits/UltiTools-
 # of which versions retain pages in docs/archive/. Add each stable version by
 # hand (without the v prefix). Do not bulk-trigger indexing for other artifacts
 # from upstream's list of undiscovered versions.
-BACKFILL_VERSIONS=(6.1.0 6.2.0 6.2.1 6.2.2 6.2.3 6.2.4 6.2.5 6.3.0 6.3.1 6.3.2 6.4.0 6.5.0 7.0.0 7.1.0 7.2.0 7.3.0 7.4.0 7.5.0 7.6.0 7.7.0)
+BACKFILL_VERSIONS=(6.1.0 6.2.0 6.2.1 6.2.2 6.2.3 6.2.4 6.2.5 6.3.0 6.3.1 6.3.2 6.4.0 6.5.0 7.0.0 7.1.0 7.2.0 7.3.0 7.4.0 7.5.0 7.6.0 7.7.0 7.7.1)
 
 # Overridable only so D-32's timeout path can be exercised in seconds
 # instead of the real 5-minute wait — that is the only reason these two

@@ -2,10 +2,6 @@
 
 As of v7.0.0, modules show screens to players through the framework's `UiService` (package `com.ultikits.ultitools.ui`). As of v7.2.0, connected external plugins can use it too. You describe what you want to show or ask as an intent. The service picks a backend that can display it, a Paper dialog or a chest inventory, and returns a `UiSession` whose result says how the screen ended. The [declarative GUI](/guide/advanced/declarative-gui) builds its pages on the same service.
 
-::: info As of v7.0.0
-6.x has no `UiService`. For the 6.x screen classes, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/gui.html).
-:::
-
 ## Obtaining the service
 
 Inject the service by its interface type:
@@ -64,7 +60,7 @@ Treat every result other than `Completed(true)` as "not confirmed". `UiResult.va
 
 ### Chat confirmation {#chat-confirmation}
 
-The `Confirm` above is the only confirmation the framework offers as of v7.0.0. The 6.x chat confirmation (`Confirm.chat(...)`, `ChatConfirm`) and the chest confirmation (`BaseConfirmationPage`, `Confirm.gui(...)`) are removed. A module that wants a "click in chat" prompt writes it itself with Adventure's `ClickEvent.callback`. Import `java.util.UUID`, `org.bukkit.entity.Player`, `net.kyori.adventure.text.Component`, `net.kyori.adventure.text.format.NamedTextColor` and `net.kyori.adventure.text.event.ClickCallback` / `ClickEvent`. Given a target `Player player` and `Runnable onConfirm` / `onCancel`:
+The `Confirm` above is the only confirmation the framework offers. A module that wants a "click in chat" prompt writes it itself with Adventure's `ClickEvent.callback`. Import `java.util.UUID`, `org.bukkit.entity.Player`, `net.kyori.adventure.text.Component`, `net.kyori.adventure.text.format.NamedTextColor` and `net.kyori.adventure.text.event.ClickCallback` / `ClickEvent`. Given a target `Player player` and `Runnable onConfirm` / `onCancel`:
 
 ```java
 UUID target = player.getUniqueId();
@@ -414,4 +410,3 @@ Keep the connections and thread pools your `ContainerStore` uses open until `onU
 - Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again.
 - When the framework rejects a click, the client first draws its own prediction and the server then corrects it, so the picture can flicker. This is part of the game protocol. Other viewers of the same container see a change one tick later than the player who made it.
 - During an actual module unload or reload, or when an external plugin disconnects on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. This warning does not mean the server crashed; check the store that did not answer. Paper prints no such warning while the server is stopping.
-- The declarative engine now hands `Grid` snapshots to the `UiService` instead of inheriting obliviate's `Gui`. Modules with 6.x screens must be migrated and rebuilt against 7.0; see [Declarative GUI](/guide/advanced/declarative-gui). The legacy chest pages and both old confirmation widgets (chest and chat) are removed too; see [Chat confirmation](#chat-confirmation) and [Legacy chest pages and confirmation widgets in 7.0](/guide/advanced/upgrading-to-7#chest-and-confirmation).

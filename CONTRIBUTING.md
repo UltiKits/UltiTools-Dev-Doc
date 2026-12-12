@@ -50,7 +50,9 @@
 - 新增指向未发布 API 的 `<<< @/../examples/...` 引用。`examples/` 编译的是 Maven Central 上的正式版，这类引用在 `alpha` 上就会让 `examples-ci.yml` 变红。
 - 改动 `versionsConfig.current` 或 `examples/pom.xml` 的 `<ultitools.version>`。这两个值与 Maven Central 的最新正式版构成三元等式，由 `scripts/check-version-consistency.sh` 守着，只在发版时一起推进。
 
-正式站构建使用 `master` 的工具链，将 `alpha` 的页面注入为 SNAPSHOT 文档。若页面依赖构建脚本、npm 依赖、VitePress 配置、主题组件或 `scripts/alpha-script-pages.txt` 的改动，先把工具链改动合入 `master`，立即同步回 `alpha`，再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
+正式站构建使用 `master` 的工具链，将 `alpha` 的页面注入为 SNAPSHOT 文档。工具链改动合入 `master` 后，立即同步回 `alpha`。若页面依赖构建脚本、npm 依赖、VitePress 配置、主题组件或 `scripts/alpha-script-pages.txt` 的改动，完成同步后再将页面合入 `alpha`。目标为 `alpha` 的 PR 会运行 `Alpha builds on master's toolchain` 检查，用 `master` 的工具链构建该 PR 的页面。
+
+框架 `main` 的版本号处于正式版与下一 SNAPSHOT 之间时，PR 检查不注入 SNAPSHOT。`Alpha builds on master's toolchain` 此时不验证 PR 页面，只构建 `master` 自身的内容；PR 页面仍通过自身工具链执行构建和链接检查。此回退仅用于 PR 检查，分支推送检查和正式站部署仍要求 SNAPSHOT。
 
 ## Framework release preparation (as of v6.3.0)
 
@@ -115,6 +117,10 @@ Documentation preparation targets `alpha`; `master` remains the released site. K
 2. 从同一提交复制中英侧栏，在 `sidebar.en.mts` 和 `sidebar.zh.mts` 新增并导出 `sidebarGuideEN_v781` 和 `sidebarGuideZH_v781`，更新两个语言配置的参数以及 `archive-sidebars.mjs` 的映射。已有旧大版本归档（如 `v6.5.0`）不变。
 3. 用 `scripts/check-archive-examples.sh` 检查归档中的引用只使用冻结的示例，且目标文件均存在。检查不验证快照来源，侧栏、页面和示例仍须来自同一正式版提交。
 
+不要手工修改错误码和迁移指南的生成内容引用行。归档时，`--freeze` 只展开脚本识别的四条中英文引用。
+
+改名标题或切分归档后，运行 `npm run build`，再运行 `python3 scripts/check-rendered-anchors.py` 检查构建产物。归档页面中的 `/guide/...#heading` 和 `/zh/guide/...#heading` 仍指向当前版本；`scripts/archive-version.sh` 不会改写这类链接。若链接应指向当前版本，更新片段标识；若应指向历史行为，改为相应归档版本的页面和锚点。只修复链接，不改动归档的 API 行为说明。修改后重新构建并检查。
+
 ## 构建
 
 ```bash
@@ -126,6 +132,10 @@ npm run dev
 **用 npm，不要用 pnpm。** `package-lock.json` 是唯一可信的锁，它把 `markdown-it` 钉在 14.1.1。Cloudflare Pages 的构建镜像装的是 pnpm 8.7.1，读不懂 lockfileVersion 9.0 的 pnpm 锁文件时会静默降级成无锁安装，把 `markdown-it` 解析到 15.0.0，而 `@nolebase/markdown-it-bi-directional-links` 仍在 import 旧版才有的路径，构建随即失败。
 
 **不要写成 `vitepress build docs`。** 传路径参数会改变 root 并找不到配置文件。裸跑 `npm run build`。
+
+### 框架文档包缓存
+
+构建将验证通过的框架 JAR 缓存在 `.vitepress/cache/framework-bundles/`。正式版 JAR 不会过期；SNAPSHOT 每次构建都会解析 Maven 元数据，只复用时间戳版本匹配的 JAR。需要重新下载时，删除 `.vitepress/cache/framework-bundles/` 后重新构建。
 
 ### 机器易读文档
 

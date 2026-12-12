@@ -44,7 +44,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 The framework compiles literal and typed argument nodes from the annotations and hands the tree to Paper during `LifecycleEvents.COMMANDS`. It does not create `PluginCommand` by reflection or edit Bukkit's private command map.
 
 - A module's scanned executor beans register automatically unless the module disables [auto-registration](/guide/advanced/auto-register) with `@UltiToolsModule(cmdExecutor = false)` or the executor sets `manualRegister = true`. For a manually managed executor, keep it in the module container and use `getCommandManager().register(this, ExampleCommand.class)` in the module's `registerSelf()`; set `manualRegister = true` on that executor. The manager retrieves the bean from the container. An executor without `@CmdExecutor` is not registered.
-- For an [external Paper plugin](/guide/advanced/external-plugin-api), call `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`, with the dependency declared so UltiTools is already enabled. The connection registers eligible beans for the same Paper event, including the initial event in normal startup. These annotation commands do not need a `commands:` entry in the external plugin's `plugin.yml`. The manual registration method is for modules only.
+- For an [external Paper plugin](/guide/advanced/external-plugin-api), call `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`, with the dependency declared so UltiTools is already enabled. The connection registers eligible beans for the same Paper event, including the initial event in normal startup. These annotation commands do not need a `commands:` entry in the external plugin's `plugin.yml`. See [command registration](/guide/advanced/external-plugin-api#command-registration) for the measured routing when the plugin also declares a same-named Bukkit command. The manual registration method is for modules only.
 - Either owner can supply a container bean implementing `com.ultikits.ultitools.command.BrigadierCommand`. Implement `node()` to return a `LiteralCommandNode<CommandSourceStack>`; it is called once per registration. `aliases()` and nullable `description()` are optional. Beans are deduplicated by identity. Supply your own access checks and completion: handwritten trees do not receive annotation validators, cooldowns or `@CmdParam` completion. Redirect targets outside the supplied tree are not controlled by unload and do not rebind with a replacement; use the next commands event or restart to refresh them.
 
 For a module, a description path can resolve through its message catalogue at registration; otherwise the description is used as written. An external executor's description is used as written. The [external plugin message API](/guide/advanced/external-plugin-api) does not make external descriptions or automatic completion hints resolve through an external catalogue.
@@ -82,26 +82,9 @@ A compilation failure rolls back only the failing module or external plugin conn
 
 For a rejected format, `<detail>` is `<class>#<method> [<format>]: <reason>`. For `ULTI-4016`, parameters with different names give the reason `competing parameter '<name>' with '<sibling>' in <sibling method>`. As of v7.1.0, if the names match but the types or the greedy form differ, the reason shows both types, for example `competing parameter 'n' (java.lang.String) with 'n' (int) in count`. A greedy parameter has `, greedy` after its type. Other format errors include `duplicate path with <other method>` and `greedy parameter must be last: <part>`.
 
-As of v7.1.0, a compilation failure that carries no specific diagnostic code uses `ULTI-4022` (`Command registration failed`); in v7.0.0, every command compilation failure was logged without a code and thrown as `ULTI-4006`. The framework's own compilation checks always report a specific code, so ordinary command declarations do not reach this fallback. Other exceptions thrown while a hand-written tree is built are not reported this way. For `ULTI-4022`, `<detail>` is `executor <class>: <cause message>`, and the thrown registration exception keeps the original exception as its cause. The advice is:
+As of v7.1.0, a compilation failure that carries no specific diagnostic code uses `ULTI-4022` (`Command registration failed`). The framework's own compilation checks always report a specific code, so ordinary command declarations do not reach this fallback. Other exceptions thrown while a hand-written tree is built are not reported this way. For `ULTI-4022`, `<detail>` is `executor <class>: <cause message>`, and the thrown registration exception keeps the original exception as its cause. The advice is:
 
 `How to fix: Fix the command tree that the named executor declares, using the cause below; every command of this owner has been unregistered.`
-
-### Migrating from 6.x {#migrating-from-6-x}
-
-Rebuild against 7.0 and follow the [upgrade guide](/guide/advanced/upgrading-to-7); changing `api-version` alone is insufficient.
-
-| 6.x API | 7.0 replacement |
-|---|---|
-| Bukkit `TabExecutor`, `onCommand`, `onTabComplete`; `matchMethod`, `parseParameters`, `validateParameterCount`, `parseParameterValue` | Typed mappings on `BaseCommandExecutor`; no replacement string matcher. |
-| `AbstractCommand`, `AbstractTabExecutor`, `AbstractPlayerCommandExecutor`, `AbstractConsoleCommandExecutor` | `BaseCommandExecutor` with `@CmdTarget`, or `BrigadierCommand`. |
-| `suggest(Player, Command, String[])`, `suggest(CommandSender, Command, String[])` | `suggest(CommandSender, String, String[])`. |
-| `CommandContext.getCommand()` and builder `command(...)` | `getCommandName()` and `commandName(String)`; `getParsedParams()` now returns `Map<String, Object>`, and `getParam` and `getParamValue` return `Object`. |
-| `CommandManager.register` taking `Class<? extends CommandExecutor>`; `registerCoreCommand(CommandExecutor)` | `Class<? extends BaseCommandExecutor>`; `registerCoreCommand(BaseCommandExecutor)`. |
-| `unregister(String)`; `getPluginByCommand(Command)` | Release commands with the owning module or external plugin; `getPluginByLabel(String)` queries module ownership by primary, alias or namespaced spelling (returns `null` for core or external commands). |
-| `CommandTabCompletionDispatch`; `TabCompletionManager.suggest(Player, Command, String[])`, `createContext(Player, Command, String[])`, `suggestFirstArgs` | Brigadier supplies literals; use context-based provider calls. `TabCompletionContext.getCommand()` becomes `getCommandName()`. No candidates means an empty result, including for console or RCON. |
-| `WorldParser`, `GameModeParser`, `LocationParser`, `EnchantmentParser`, implicit built-in registry entries | Native argument mappings; register a custom `TypeParser` explicitly only for otherwise unmapped types. |
-
-`getMappings`, `handleHelp`, `getHelpCommand`, `createDefaultValidatorChain`, `executeCommand` and `buildMethodParams` remain. See the framework's [compatibility policy](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#command-engine-as-of-700).
 
 ## Arguments
 
@@ -110,13 +93,13 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | Java type | Input and value |
 |---|---|
 | `String` | One whitespace-delimited token, including non-ASCII text; double quotes group a value such as `"a b"`. An unterminated quote does not parse. |
-| `int`, `long`, `float`, `double`, `boolean` and their boxed types | Brigadier's corresponding argument types. Boolean accepts only `true` and `false`, not 6.x's silent conversion of `yes` to `false`. |
+| `int`, `long`, `float`, `double`, `boolean` and their boxed types | Brigadier's corresponding argument types. Boolean accepts only `true` and `false`. |
 | `short`, `byte` and their boxed types | Integer argument constrained to the Java type's range. |
-| `Player` | Paper player selector resolved for the source. A missing player is refused rather than passed as `null` as in 6.5.0. |
+| `Player` | Paper player selector resolved for the source. A missing player is refused. |
 | `OfflinePlayer` | Player-name token resolved by Bukkit; suggests online names. |
 | `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. |
-| `Material` | Lowercase resource key such as `minecraft:diamond`, not `DIAMOND`. |
-| `Location` | Paper fine position `x y z` in the source's world, including relative coordinates; not `world,x,y,z`. |
+| `Material` | Lowercase resource key such as `minecraft:diamond`. |
+| `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.

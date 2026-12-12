@@ -20,8 +20,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.7.0</ultitools.version>
-    <ultitools.testkit.version>7.7.0</ultitools.testkit.version>
+    <ultitools.version>7.7.1</ultitools.version>
+    <ultitools.testkit.version>7.7.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -288,6 +288,8 @@ For either project kind, `TestTime.advanceTicks` advances the mock scheduler on 
 
 As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
 
+If any such failure was observed, the `AssertionError` uses the first task exception as its cause and attaches the `TimeoutException` as a suppressed exception. Otherwise, the `TimeoutException` is the cause.
+
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
 
 ## Module bean replacements
@@ -385,7 +387,7 @@ The kit stages new YAML for the listed module before loading it, so startup cond
 // ...
 ```
 
-A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. A packaged module is scanned for `@Table` entities across the entire JAR. In v7.0.0 the framework does not scan a class directory for entities. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages, selected by `scanBasePackages` or other scan settings. The default is the main class's package and subpackages. For an unregistered `@Table` entity with no known owner in the main class's output directory but outside all scanned packages and their subpackages, `ULTI-3010` lists the scan packages and says that a module JAR is scanned in full. Move your entity under one of the listed packages or add it to `@UltiToolsModule(additionalEntities = {MyEntity.class})`, keeping existing entries. If the entity is in a different output directory, such as `target/test-classes`, and has no known owner, the refusal recommends the owning module's exposed service or the EventBus, without package advice. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
+A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. A packaged module is scanned for `@Table` entities across the entire JAR. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages, selected by `scanBasePackages` or other scan settings. The default is the main class's package and subpackages. For an unregistered `@Table` entity with no known owner in the main class's output directory but outside all scanned packages and their subpackages, `ULTI-3010` lists the scan packages and says that a module JAR is scanned in full. Move your entity under one of the listed packages or add it to `@UltiToolsModule(additionalEntities = {MyEntity.class})`, keeping existing entries. If the entity is in a different output directory, such as `target/test-classes`, and has no known owner, the refusal recommends the owning module's exposed service or the EventBus, without package advice. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
 
 ## Differences from a real server
 
@@ -497,7 +499,11 @@ class WelcomeServerIT {
 }
 ```
 
-`RealServer.console` returns synchronous plain-text replies to the console sender, not broadcasts or later async output. `assertNoErrors()` checks console errors and exception traces since startup. Allow-list entries match case-sensitive substrings on the opening line, not a stack frame. Inspect `console.log` and `results.jsonl` in the fresh run directory under `target/ultitools-server/<class>/`; Failsafe also writes its usual report.
+`RealServer.console` returns synchronous plain-text replies to the console sender, not broadcasts or later async output. `assertNoErrors()` checks console errors and exception traces since startup. Allow-list entries match case-sensitive substrings on the opening line only. Inspect `console.log` and `results.jsonl` in the fresh run directory under `target/ultitools-server/<class>/`; Failsafe also writes its usual report.
+
+As of v7.7.1, if the probe cannot mark the end of the log being checked, the test still fails with the probe diagnostic. Any unallowed errors already present in `console.log` appear in its “What happened” section, and the probe's original cause, if any, remains the direct cause.
+
+As of v7.7.1, a tagged message such as `[Plugin] Error: status` logged below `ERROR` or `SEVERE` does not open an error entry. If stack frames immediately follow that log record, the first frame opens the entry, so an allow-list entry for the status text does not match it. `ERROR` and `SEVERE` records still open entries. Text shaped like a Java class name, such as `[Plugin] ConfigError: status`, can still be reported as a header when followed by a frame. When logging exceptions, pass the exception object to the logger instead of printing your own stack frames.
 
 As of v7.5.0, a packaged external plugin with `paper-plugin.yml` can declare the required UltiTools server dependency in either form. Use the current form for new projects:
 
@@ -563,13 +569,15 @@ Supply those dependencies before running the examples. The additional JAR’s ow
 
 As of v7.7.0, `ultitools.test.paperJvmArgs` defaults to empty. Give it whitespace-separated arguments such as `-Xms512m -Xmx1g` to configure only the Paper server JVM. The test kit does not use a shell to parse the value: quoting and arguments containing whitespace are not supported. This does not affect the test JVM or the Paperclip bundle-preparation JVM.
 
-`ultitools.test.paperCacheDirectory` sets the cache root for the Paper launcher and bundle. It defaults to `${user.home}/.cache/ultitools-testkit/paper`. Relative paths resolve against the test JVM's working directory.
+`ultitools.test.paperCacheDirectory` sets the cache root for the Paper launcher and bundle. It defaults to `${user.home}/.cache/ultitools-testkit/paper`. Relative paths resolve against the test JVM's working directory. As of v7.7.1, an invalid path string fails class setup with `ULTI-TEST-SERVER-002` before a run directory is created or Paper is downloaded.
 
 ### Network access and timeouts
 
 Preparing a cold cache needs `fill.papermc.io`, the artifact host returned by Fill (currently `fill-data.papermc.io`), and `piston-data.mojang.com`. A warm cache avoids those downloads, but every fresh run directory needs Paper’s Maven Central mirror for framework runtime libraries (default `maven-central.storage-download.googleapis.com`).
 
-In restricted networks, Paper can log a public-key fetch error asynchronously. Older builds may show `Yggdrasil Key Fetcher` as the thread name. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test, for example `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")` on Paper 26.3. `assertNoErrors()` does not ignore it by default.
+In restricted networks, Paper can log a public-key fetch error. Earlier Paper versions may use different wording. For a test that deliberately runs without access to Minecraft Services, confirm the opening line in `console.log` and allow that message only on the affected test. For example, if the line contains `Failed to request Minecraft Services public key`, use `@UltiToolsServerTest(allowedErrors = "Failed to request Minecraft Services public key")`. `assertNoErrors()` does not ignore it by default.
+
+With UltiTools 7.7.0 and Paper 26.3 build 258, a public-key request that received HTTP 503 produced `[Minecraft Services Discovery/ERROR]: Failed to request Minecraft Services public key`. The event came from the `Minecraft Services Discovery` thread, not `Server thread`. Paper still reached `Done` in that run; the error alone was not a startup failure.
 
 | Limit | Setting | Default (seconds) |
 | --- | --- | ---: |
@@ -581,6 +589,8 @@ In restricted networks, Paper can log a public-key fetch error asynchronously. O
 | Reply wait per test probe request (as of v7.7.0) | `ultitools.test.probeTimeoutSeconds` | 10 |
 
 The probe timeout must be a positive integer in seconds. It limits how long the test waits for the reply but does not cancel the operation in Paper.
+
+As of v7.7.1, an invalid probe timeout fails class setup with `ULTI-TEST-SERVER-002` before a run directory is created or Paper is downloaded.
 
 ## Skipped tests and diagnostics
 

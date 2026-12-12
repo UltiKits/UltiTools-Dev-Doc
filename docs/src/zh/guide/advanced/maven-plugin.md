@@ -57,6 +57,8 @@ Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上
 
 `ultitools:withdraw` 撤回一个已发布版本；`ultitools:delete-module` 删除模块。两者都没有默认生命周期阶段，都需要管理密钥和完全匹配的确认字符串。不要在共享 Maven 配置中填写目标版本和确认字符串；核对目标后在命令行显式传入。
 
+已撤回的版本不能恢复。模块删除后 30 天内，可用 `ultikits modules restore <identifier>` 恢复。
+
 ```shell
 # 撤回一个已发布版本。
 mvn ultitools:withdraw -Dultitools.withdrawVersion=1.2.3 -Dultitools.confirm=example-module@1.2.3

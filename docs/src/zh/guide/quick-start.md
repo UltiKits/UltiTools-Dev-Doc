@@ -12,7 +12,7 @@ footer: false
 
 自 v7.0.0 起，使用 JDK 25 和 Maven 构建模块。在符合[框架目标环境](/zh/guide/introduction#运行环境)的服务器上运行 UltiTools 7.7 来测试模块。将 UltiTools 框架 JAR 放在服务器的 `plugins/` 目录；模块 JAR 的安装目录不同，见下文。[Paper 下载页](https://papermc.io/downloads/paper)提供最新构建；如需复现 Paper 26.3 build 258 环境，请打开[官方构建记录](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258)，按 `downloads.server:default.url` 下载 JAR。启动框架时需要联网解析运行库，除非这些库已缓存。
 
-从 [GitHub 的 v7.7.0 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.0)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.0/UltiTools-API-7.7.0.jar)下载框架 JAR。这个 JAR 是 Paper 插件。声明 API 级别 `770` 的模块需要 UltiTools 7.7.0 或更高版本。
+从 [GitHub 的 v7.7.1 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.1)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.1/UltiTools-API-7.7.1.jar)下载框架 JAR。这个 JAR 是 Paper 插件。声明 API 级别 `770` 的模块需要 UltiTools 7.7.0 或更高版本。
 
 ## 项目创建
 
@@ -34,7 +34,7 @@ src/main/
 
 ### Maven 构建配置
 
-使用下面的 `pom.xml` 对 UltiTools-API 7.7.0 构建模块。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
+使用下面的 `pom.xml` 对 UltiTools-API 7.7.1 构建模块。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -45,7 +45,7 @@ src/main/
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.7.0</ultitools.version>
+    <ultitools.version>7.7.1</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -98,7 +98,7 @@ api-version: 770
 source-language: en
 ```
 
-自 v7.0.0 起，`api-version` 是必填项。它是模块支持的最低 UltiTools API 级别，不是 Paper 版本，也不是模块自身的版本。框架接受 `700` 至自身 API 级别之间的整数，含两端。UltiTools `7.7.0` 的 API 级别为 `770`。
+自 v7.0.0 起，`api-version` 是必填项。它是模块支持的最低 UltiTools API 级别，不是 Paper 版本，也不是模块自身的版本。框架接受 `700` 至自身 API 级别之间的整数，含两端。UltiTools `7.7.1` 的 API 级别为 `771`；本示例保留 `770`，以兼容 `7.7.0`。
 
 ### 模块主类
 
@@ -159,7 +159,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## 玩家可见文本
 
-自 v7.0.0 起，`Messages` 和 `messages/<locale>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)和[旧文本迁移](/zh/guide/essentials/i18n)。
+自 v7.0.0 起，`Messages` 和 `messages/<locale>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
 
 ```yaml
 # src/main/resources/messages/en.yml
@@ -195,4 +195,4 @@ Maven 生成 `target/HelloModule-1.0.0.jar`。安装本地构建时，先停止�
 
 ## 6.x 文档
 
-面向 6.x 的项目请参阅[归档的 v6.5.0 快速开始](/zh/v6.5.0/guide/quick-start.html)和[旧服务器指南](/zh/guide/advanced/older-servers)。如果要将已有模块迁到 7.0，请参阅[升级指南](/zh/guide/advanced/upgrading-to-7)。
+面向 6.x 的项目请参阅[归档的 v6.5.0 快速开始](/zh/v6.5.0/guide/quick-start.html)和[旧服务器指南](/zh/guide/advanced/older-servers)。已有 6.x 模块的迁移步骤见[UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。

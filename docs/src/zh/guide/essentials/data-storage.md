@@ -1,12 +1,12 @@
 # 数据储存
 
-本页描述自 v7.0.0 起的行为，参见[发布说明](../release-notes/7.0.0)和[升级指南](../advanced/upgrading-to-7)。使用 6.x 时请查阅 [v6.5.0 数据储存归档](/zh/v6.5.0/guide/essentials/data-storage.html)。
+本页描述自 v7.0.0 起的行为，参见[发布说明](../release-notes/7.0.0)。使用 6.x 时请查阅 [v6.5.0 数据储存归档](/zh/v6.5.0/guide/essentials/data-storage.html)。
 
 UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块或外部插件定义并登记实体，再用 `DataOperator<T>` 显式读写；服主选择全服后端。
 
 ## 后端选择
 
-在 UltiTools 的 `config.yml` 中将 `datasource.type` 设为 `sqlite`、`json` 或 `mysql`（区分大小写，不去除空格）。从服务器上的文件删除该键后，Bukkit 配置会使用随包默认值 `sqlite`。应用默认值后仍查不到值时，UltiTools 对缺失值的回退选项是 `json`。选用 MySQL 时还需将 `mysql.enable` 设为 `true`，填写 `mysql.host`、`mysql.port`、`mysql.username`、`mysql.password` 和 `mysql.database`，并事先创建数据库。修改后重启服务器；切换后端不迁移既有数据。模块自身的配置与服务器的存储选择不同，参见[配置文件](./config-file)。
+在 UltiTools 的 `config.yml` 中将 `datasource.type` 设为 `sqlite`、`json` 或 `mysql`（区分大小写，不去除空格）。从服务器上的文件删除该键后，Bukkit 配置会使用随包默认值 `sqlite`。选用 MySQL 时还需将 `mysql.enable` 设为 `true`，填写 `mysql.host`、`mysql.port`、`mysql.username`、`mysql.password` 和 `mysql.database`，并事先创建数据库。修改后重启服务器；切换后端不迁移既有数据。模块自身的配置与服务器的存储选择不同，参见[配置文件](./config-file)。
 
 MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`30000`）、`keepaliveTime`（`60000`）、`maxLifetime`（`1800000`）以毫秒为单位，`maximumPoolSize` 为 `8`，`connectionTestQuery` 为 `select 1`。预处理语句缓存选项是 `cachePrepStmts`（`true`）、`prepStmtCacheSize`（`250`）与 `prepStmtCacheSqlLimit`（`2048`）；括号内为随包配置值。
 
@@ -57,7 +57,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。v7.0.0 不扫描类目录中的实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会登记从其他位置解析出的同名类。
+将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会登记从其他位置解析出的同名类。
 
 `BaseDataEntity<String>` 自带 `@Column("id")` 字段。`insert` 遇到空 ID 时，在 `onCreate()` 之前用 `setId` 填入 UUID 字符串；SQL 的 `id` 是主键，写入时从 `getId()` 取值，JSON 用 `getId()` 定位记录并命名文件。不要重新声明 `id` 字段；如果覆写其访问器，确保写入和读取使用同一个 ID。
 
@@ -470,4 +470,4 @@ dataOperator.transaction(() -> {
 
 ## 物品存档
 
-自 v7.0.0 起，`ItemStackUtils` 将 Paper 物品字节编码为 Base64 后写入；读取仍接受 6.x 工具写出的旧 Bukkit 对象流，也接受换行的 Base64。6.x 读不了 7.0 新写出的格式。保留五个公开方法：`serializeItems`、`deserializeItems`、`serializeItem`、`deserializeItem` 和 `isValidSerialized`。数组读取保留空槽为 `null`；单物品读取返回 `null` 可能是空槽，也可能是读取失败。只读取可信的服务器数据。转换失败时以 `SEVERE` 记录 `Failed to serialize ItemStack array` 或 `Failed to deserialize ItemStack array` 并返回 `null`。升级前备份物品和背包存档，不要在读取失败后用空背包覆盖原数据。详见[物品构造和存储](../advanced/upgrading-to-7#item-migration)。
+自 v7.0.0 起，`ItemStackUtils` 将 Paper 物品字节编码为 Base64 后写入；读取仍接受旧版 Bukkit 对象流，也接受换行的 Base64。保留五个公开方法：`serializeItems`、`deserializeItems`、`serializeItem`、`deserializeItem` 和 `isValidSerialized`。数组读取保留空槽为 `null`；单物品读取返回 `null` 可能是空槽，也可能是读取失败。只读取可信的服务器数据。转换失败时以 `SEVERE` 记录 `Failed to serialize ItemStack array` 或 `Failed to deserialize ItemStack array` 并返回 `null`。

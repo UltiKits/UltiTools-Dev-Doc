@@ -1,12 +1,12 @@
 # Data Storage
 
-This page describes behaviour as of v7.0.0; see the [release notes](../release-notes/7.0.0) and the [upgrade guide](../advanced/upgrading-to-7). For 6.x, see the [v6.5.0 data storage archive](/v6.5.0/guide/essentials/data-storage.html).
+This page describes behaviour as of v7.0.0; see the [release notes](../release-notes/7.0.0). For 6.x, see the [v6.5.0 data storage archive](/v6.5.0/guide/essentials/data-storage.html).
 
 UltiTools provides one entity API for MySQL, SQLite and JSON. A module or external plugin defines and registers its entities, then explicitly reads and writes them through a `DataOperator<T>`. The server operator selects the backend for the whole server.
 
 ## Backend Selection
 
-In the UltiTools `config.yml`, set `datasource.type` to `sqlite`, `json`, or `mysql` (case-sensitive; whitespace is not trimmed). If you remove the key from the server's file, Bukkit's configuration uses the bundled default `sqlite`. The framework's `json` fallback for a missing value applies if the lookup still returns no value after applying defaults. For MySQL, also set `mysql.enable` to `true`, set `mysql.host`, `mysql.port`, `mysql.username`, `mysql.password`, and `mysql.database`, and create the database beforehand. Restart after changing this configuration. Switching backends does not move existing data. The storage choice is separate from your module's own [configuration files](./config-file).
+In the UltiTools `config.yml`, set `datasource.type` to `sqlite`, `json`, or `mysql` (case-sensitive; whitespace is not trimmed). If you remove the key from the server's file, Bukkit's configuration uses the bundled default `sqlite`. For MySQL, also set `mysql.enable` to `true`, set `mysql.host`, `mysql.port`, `mysql.username`, `mysql.password`, and `mysql.database`, and create the database beforehand. Restart after changing this configuration. Switching backends does not move existing data. The storage choice is separate from your module's own [configuration files](./config-file).
 
 The shipped MySQL pool settings under `mysql` are `connectionTimeout` (`30000`), `keepaliveTime` (`60000`), and `maxLifetime` (`1800000`) in milliseconds, `maximumPoolSize` (`8`), and `connectionTestQuery` (`select 1`). Prepared-statement settings are `cachePrepStmts` (`true`), `prepStmtCacheSize` (`250`), and `prepStmtCacheSqlLimit` (`2048`).
 
@@ -57,7 +57,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-Package `PlayerNote` in the owning module's JAR. During enable, UltiTools [registers the entity in the module's data scope](#entity-registration) by scanning the entire JAR for `@Table`; this scan does not register the entity as an IoC bean and is independent of `scanBasePackages`. In v7.0.0, class directories are not scanned for entities. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages (the main class's package and subpackages by default). As of v7.2.0, [discovery checks the class's code source](../advanced/ioc-container#automatic-scanning), so a same-named class resolved from a different location is not registered by the scan.
+Package `PlayerNote` in the owning module's JAR. During enable, UltiTools [registers the entity in the module's data scope](#entity-registration) by scanning the entire JAR for `@Table`; this scan does not register the entity as an IoC bean and is independent of `scanBasePackages`. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages (the main class's package and subpackages by default). As of v7.2.0, [discovery checks the class's code source](../advanced/ioc-container#automatic-scanning), so a same-named class resolved from a different location is not registered by the scan.
 
 `BaseDataEntity<String>` declares an `@Column("id")` field. On `insert`, a null ID is filled through `setId` with a UUID string before `onCreate()`. In SQL, `id` is the primary key and is written from `getId()`; JSON uses `getId()` to key the entry and name its file. Do not redeclare the `id` field. If you override its accessors, ensure they report the same ID on write and read.
 
@@ -470,4 +470,4 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 
 ## Stored Items
 
-As of v7.0.0, `ItemStackUtils` writes Base64-encoded Paper item bytes. It still reads the legacy Bukkit object streams written by its 6.x counterpart and accepts line-wrapped Base64, but 6.x cannot read the new writes. The five public methods remain available: `serializeItems`, `deserializeItems`, `serializeItem`, `deserializeItem`, and `isValidSerialized`. The array reader preserves empty slots as `null`; the single-item reader can return `null` for either an empty slot or a failed read. Read only trusted server data. A conversion failure logs `Failed to serialize ItemStack array` or `Failed to deserialize ItemStack array` at `SEVERE` and returns `null`. Back up item strings and inventories before upgrading, and do not replace data that failed to load with an empty inventory. See [Item construction and storage](../advanced/upgrading-to-7#item-migration).
+As of v7.0.0, `ItemStackUtils` writes Base64-encoded Paper item bytes. It still reads legacy Bukkit object streams and accepts line-wrapped Base64. The five public methods remain available: `serializeItems`, `deserializeItems`, `serializeItem`, `deserializeItem`, and `isValidSerialized`. The array reader preserves empty slots as `null`; the single-item reader can return `null` for either an empty slot or a failed read. Read only trusted server data. A conversion failure logs `Failed to serialize ItemStack array` or `Failed to deserialize ItemStack array` at `SEVERE` and returns `null`.

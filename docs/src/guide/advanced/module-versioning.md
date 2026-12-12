@@ -83,7 +83,7 @@ A module declares the framework as `provided`:
 
 The scope of the first point matters. It describes statically linked references in one direction and is not a general guarantee: a later framework release can still remove or reshape something the module uses, and anything reached by reflection was never covered, because the compiler did not record it.
 
-A pin that lags the latest release is therefore the normal state rather than drift to be corrected. Raise it only when the module actually starts using a newer API; moving to v7.0.0 is a new API baseline and requires rebuilding 6.x modules, as described in [Build target and module admission](./upgrading-to-7#build-target).
+A pin that lags the latest release is therefore the normal state rather than drift to be corrected. Raise it only when the module actually starts using a newer API; moving to v7.0.0 is a new API baseline and requires rebuilding 6.x modules.
 
 ### The pin and `api-version`
 
@@ -126,7 +126,7 @@ A successful build is not hard to get, because this check only covers what the s
 
 The cost only arrives if you publish the raised pin: building against a newer framework may record newer descriptors, which means raising `api-version` as well, which leaves behind every server still on the older framework. Raising the pin is therefore useful as a check and poor as a fix. Raise it in a throwaway build, see what fails to compile, migrate away from those APIs, then decide separately whether the released pin should move.
 
-For APIs that carry deprecation notices, follow those notices and migrate before the removal is released. For public APIs removed in v7.0.0, see the [upgrade table](./upgrading-to-7#removed-public-apis).
+For APIs that carry deprecation notices, follow those notices and migrate before the removal is released.
 
 ::: tip Reading a deprecation notice for its deadline
 As of v6.3.0, every `@Deprecated(forRemoval = true)` member carries a machine-checked `{@removeIn X.Y.Z}` javadoc tag naming the concrete removal version.
@@ -134,17 +134,12 @@ A build-time check fails the framework's own CI if the member is still declared 
 See [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md) for every currently `ANNOUNCED` removal and its deadline in one place.
 :::
 
-### Modules from 6.x to 7.0 {#modules-6x-to-7}
+### 7.0 API baseline {#modules-6x-to-7}
 
-For migration and rebuild steps, see [Upgrading from 6.x to 7.0](./upgrading-to-7).
+For migration and rebuild steps, see [Migrating from UltiTools 6.x](./upgrading-to-7).
 
-### Native item and sound APIs in 7.0
-
-See [Native items and sounds](./upgrading-to-7#items-and-sounds) for alternatives to the old item material and sound APIs.
-
-### Legacy chest pages and confirmation widgets in 7.0 {#legacy-chest-removal}
-
-For replacements and dependencies, see [Legacy chest pages and confirmation widgets](./upgrading-to-7#chest-and-confirmation).
+<span id="native-item-and-sound-apis-in-7-0"></span>
+<span id="legacy-chest-removal"></span>
 
 ### Changed descriptors
 
@@ -354,18 +349,20 @@ On restart, the framework processes removals before applying installs and update
 
 As of v7.3.0, the restart check compares the JAR's byte size and SHA-256. Queuing the uninstall reads the JAR without changing its modification time. Changing only the timestamp, for example with `touch` or by restoring a byte-identical copy, does not cancel the uninstall. If the framework cannot read the metadata or contents needed to check the JAR, it leaves the file in place and retries on the next start.
 
-As of v7.7.0, `/upm uninstall` scans and hashes the installed JARs on a worker thread, then replies on the server thread. `/upm update all` replies with the ordered results together after the staging attempts finish.
+As of v7.7.0, `/upm uninstall` scans and hashes the installed JARs on a worker thread, then replies on the server thread. As of v7.7.1, `/upm update all` announces each module when it starts staging its update. The ordered results still appear together after staging finishes.
 
 An install or update is kept only if the module loads from the target JAR at the expected version. Otherwise the framework rolls back the change: it removes a newly installed JAR from the modules directory or restores the previous JAR for an update, and reports the result in the start-up log. A failed bootstrap hook also triggers rollback for a new install. If a JAR is held open and cannot be removed, the log warns you and recovery continues at the next start.
 
 If start-up is interrupted, the framework uses the retained transaction record to finish or roll back the change at the next start. An unconfirmed install or update does not count as successful. Entries marked as failed remain visible in `/upm pending` but cannot be revoked; the next change request for that module reports the earlier failure. Entries that require operator action cannot be revoked either; check the files named in the start-up log.
+
+As of v7.7.1, newly recorded failures also include a plain-English reason with file names only. A server downgraded to v7.6 can show that reason in `/upm pending` and in the panel. On v7.7.1, the pending list skips records whose message key was made invalid by a manual edit, without hiding the other records.
 
 As of v7.7.0, the framework flushes the temporary transaction record to disk before atomically replacing the saved record. Older versions in the 7.x series replace the file without flushing it first.
 
 ### Known limitations
 
 - As of v7.0.0, both install and update rely on atomic moves: the modules and transaction directories must be on the same file system.
-- The transaction directory is not flushed after replacement. A power loss or system crash can still lose the latest rename; use `/upm pending` to check the queue after restarting.
+- As of v7.7.0, only the temporary transaction record is flushed; the transaction directory is not flushed after replacement. A power loss or system crash can still lose the latest rename; use `/upm pending` to check the queue after restarting.
 
 ### Updates and uninstalls in 6.x
 

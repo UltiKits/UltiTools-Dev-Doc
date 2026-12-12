@@ -5,17 +5,17 @@
 `@ApiStatus.Experimental` 标记至少还会保留一个版本，等待运行这些被重写机制的真实服务器给出反馈。
 :::
 
-## 7.0 的变化 <Badge type="tip" text="v7.0.0+" />
+## 7.0 的变化 {#_7-0-的变化}
 
 ::: info 自 v7.0.0 起
-声明式引擎不再继承 obliviate 的 `Gui`，也不再直接写入物品栏。每次构建都会产生整个界面的不可变 `Grid` 快照，并交给模块的 `UiService`，由它负责显示、点击分发和关闭结果。该包仍标记为 `@ApiStatus.Experimental`。
+每次构建都会产生整个界面的不可变 `Grid` 快照，并交给模块的 `UiService`，由它负责显示、点击分发和关闭结果。该包仍标记为 `@ApiStatus.Experimental`。
 :::
 
-自 v7.0.0 起框架只提供一个箱子页面基类 `DeclarativeGui`：`BaseInventoryPage`、`BasePaginationPage` 和 `BaseConfirmationPage` 已删除。分页用保存页码的 `State` 加显示当前切片的 `GridView` 完成；确认改用[界面服务](/zh/guide/advanced/ui-service#notice-and-confirm)的 `Confirm`。旧页面见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/gui.html)。
+`DeclarativeGui` 是箱子页面基类。分页用保存页码的 `State` 加显示当前切片的 `GridView` 完成；确认改用[界面服务](/zh/guide/advanced/ui-service#notice-and-confirm)的 `Confirm`。
 
 引擎目前只在内存版界面服务上验证过，尚未在真实服务器上验证。
 
-**构造。** 传入模块自己注入的 `UiService`、[`Scheduler`](/zh/guide/advanced/scheduled-tasks#调度器-api) 和 `Text` 标题；行数固定为 1 到 6，不再有 `InventoryType` 构造器：
+**构造。** 传入模块自己注入的 `UiService`、[`Scheduler`](/zh/guide/advanced/scheduled-tasks#调度器-api) 和 `Text` 标题；行数固定为 1 到 6：
 
 ```java
 public class ShopPage extends DeclarativeGui {
@@ -39,7 +39,7 @@ public class ShopPage extends DeclarativeGui {
 
 **打开。** `open()` 同步构建第一帧，通过 `UiService` 显示，并返回 `GridSession`。它必须在观看者所属线程上调用，否则抛出 `IllegalStateException`；页面已打开时再次调用会返回同一个会话。标题和行数在构造后不能更改，要改标题请打开新的页面实例。自 v7.3.0 起，前一个会话已选定关闭原因但还未交付结果时，再次调用 `open()` 会抛出 `IllegalStateException`，而不是返回已结束的会话。请在结果交付后回到观看者所属线程重新打开。
 
-**组件。** `ItemDisplay.builder` 接收 `ItemSpec`（见[物品与物品存储](/zh/guide/essentials/items)）；`TextButton` 的名称和说明使用 `Text`。`onClick(GridAction)` 收到 `GridClick`（观看者、槽位、点击类型和会话），`onClick(Runnable)` 仍可用。`IconWrapper`、`RenderNodeDiffer`、`DiffResult` 已删除，`getPlayer()` 改为 `viewer()`。旧的打开、点击和物品栏关闭钩子，改为在 `build` 中描述内容、把动作放在组件上，以及 `onGuiClose(UiResult<Ack>)`。新增的 `ItemSlotArea` 把已有容器的下标绑定到网格：默认只读（`VIEW`），允许移动物品必须显式 `.mode(BindingMode.EDITABLE)`。
+**组件。** `ItemDisplay.builder` 接收 `ItemSpec`（见[物品与物品存储](/zh/guide/essentials/items)）；`TextButton` 的名称和说明使用 `Text`。`onClick(GridAction)` 收到 `GridClick`（观看者、槽位、点击类型和会话），`onClick(Runnable)` 仍可用。在 `build` 中描述内容，把动作放在组件上；需要关闭结果时实现 `onGuiClose(UiResult<Ack>)`，观看者通过 `viewer()` 取得。`ItemSlotArea` 把已有容器的下标绑定到网格：默认只读（`VIEW`），允许移动物品必须显式 `.mode(BindingMode.EDITABLE)`。
 
 **重新渲染。** `setState(Runnable)` 先在调用线程上立即执行你的动作，然后请求重建。重建总是在之后的某个 tick、在观看者的实体上下文中执行；重建执行前到达的多个请求合并为一帧，构建过程中发出的请求在构建结束后补发，不会重入。一帧中排入的工作在下一帧执行。构建成功后，引擎把完整网格发给会话，由后端决定改写哪些槽位。来自后台线程的结果，请先用 `scheduler.entity(player).run(...)` 切回观看者线程，再修改状态。
 
@@ -55,7 +55,7 @@ UltiTools 的声明式 GUI 框架引入了 UI = f(State) 的理念：
 *   响应式 (Reactive): 当数据（状态）发生变化时，界面会自动更新。
 
 ### 核心优势
-*   自动更新: 你不需要自己写格子。6.x 及以前，框架对组件树做 Diff，只更新发生变化的 Slot。自 v7.0.0 起，引擎发送完整的网格快照，由界面后端决定重写哪些 Slot。
+*   自动更新: 你不需要自己写格子。自 v7.0.0 起，引擎发送完整的网格快照，由界面后端决定重写哪些 Slot。
 *   状态管理: 内置类似 React/Flutter 的状态管理机制，轻松处理分页、多选、动态刷新等逻辑。
 *   无需手动监听: 点击事件直接绑定在组件上，无需在全局 Listener 中通过 Slot 判断逻辑。
 
