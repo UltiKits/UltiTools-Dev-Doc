@@ -503,7 +503,7 @@ class WelcomeServerIT {
 
 As of v7.7.1, if the probe cannot mark the end of the log being checked, the test still fails with the probe diagnostic. Any unallowed errors already present in `console.log` appear in its “What happened” section, and the probe's original cause, if any, remains the direct cause.
 
-As of v7.7.1, a tagged message such as `[Plugin] Error: status` does not open an entry unless logged at `ERROR` or `SEVERE`. If stack frames immediately follow the status text, the first frame opens the entry, so an allow-list entry for the status text does not match it. Text shaped like a Java class name, such as `[Plugin] ConfigError: status`, can still be reported as a header when followed by a frame. When logging exceptions, pass the exception object to the logger instead of printing your own stack frames.
+As of v7.7.1, a tagged message such as `[Plugin] Error: status` logged below `ERROR` or `SEVERE` does not open an error entry. If stack frames immediately follow that log record, the first frame opens the entry, so an allow-list entry for the status text does not match it. `ERROR` and `SEVERE` records still open entries. Text shaped like a Java class name, such as `[Plugin] ConfigError: status`, can still be reported as a header when followed by a frame. When logging exceptions, pass the exception object to the logger instead of printing your own stack frames.
 
 As of v7.5.0, a packaged external plugin with `paper-plugin.yml` can declare the required UltiTools server dependency in either form. Use the current form for new projects:
 
