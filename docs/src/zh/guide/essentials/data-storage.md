@@ -88,6 +88,10 @@ public class PlayerNote extends BaseDataEntity<String> {
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/AuditEntry.java
 
+在 SQLite 和 MySQL 中，`AuditEntry` 使用 `audit_entry` 表，事务示例中的 `AuditLogEntity` 使用 `audit_log` 表。两个实体所需的列不同。
+
+如果你沿用了旧示例中的表名 `audit_log`，请先停止写入，备份数据库并检查表中的列。如果表中只有 `AuditEntry` 的记录（含 `action` 和 `details` 列），请在启动新版模块前执行 `ALTER TABLE audit_log RENAME TO audit_entry`。如果表中只有 `AuditLogEntity` 的记录（含 `message` 和 `timestamp` 列），请保留原表名。如果两种记录都有，请将 `AuditEntry` 的记录复制到列与该实体对应的独立表 `audit_entry` 中，并核对复制后的数据。
+
 `AuditableDataEntity<String>` 继承了 `BaseDataEntity<String>`，自动管理以下字段：
 
 | 字段 | 类型 | 说明 |
