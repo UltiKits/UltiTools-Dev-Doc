@@ -158,7 +158,19 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` specifies the column name, which can differ from the Java field name. Use the mapped column name in queries. `@Column.type` defaults to `VARCHAR(255)` and is used in the SQL table definition; it does not control JSON types. The SQL stores map annotated fields, including inherited fields, and store non-simple values as JSON text without querying inside them. JSON files use Gson's Java field names; the operator translates mapped column names to those fields. Ordinary JSON conditions can also query nested paths. For portable queries, use simple field types and mapped column names.
 
+In UltiTools-API 7.7.1, SQLite and MySQL can write populated collections, maps, and nested objects as JSON text. Entity reads fail when the SQL reader passes that text to Gson as a string instead of decoding it as an array or object.
+
+For these fields, map a `String` such as `@Column(value = "tags", type = "TEXT") private String tagsJson;`. Serialize before saving (for example, `tagsJson = gson.toJson(tags)`) and deserialize after loading (for example, `gson.fromJson(tagsJson, new TypeToken<List<String>>() {}.getType())`). Choose a SQL column type that can hold the largest serialized value. On MySQL, use `MEDIUMTEXT` if `TEXT` is too small.
+
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
+
+### SQL Schema Upgrades
+
+In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only when the table is absent. Adding `@Column("world") String world` leaves existing tables unchanged. Old rows can still be read. A missing column supplies no value for that field, so its value depends on how Gson constructs the entity. Inserts, full-entity updates, and queries that refer to the missing column fail.
+
+Before upgrading, stop writes and back up the database. On a copy containing old data, check whether the column exists and run `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)` on a table that lacks it (substitute your table name). If existing rows need a specific default value, backfill it explicitly during the migration. Verify that existing rows are still readable, then test inserts, updates, and queries on the new column with the new module. Apply and verify the same change on the live database before starting the new module.
+
+You can apply this change with a database tool or manually through JDBC. UltiTools table creation leaves this migration to you. When calling `JdbcTransactionManager.getConnection()` without an active transaction, close the acquired connection after use. With an active transaction, leave commit, rollback, and closing its connection to the manager. MySQL implicitly commits `ALTER TABLE`, so a transaction cannot roll back this change.
 
 ## CRUD Operations
 

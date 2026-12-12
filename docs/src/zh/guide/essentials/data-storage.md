@@ -158,7 +158,19 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` 指定列名，可与 Java 字段名不同；查询时请使用映射列名。`@Column.type` 默认是 `VARCHAR(255)`，用于 SQL 建表，在 JSON 后端不控制字段类型。SQL 后端映射标注过的字段（包括继承字段），把非简单值写成 JSON 文本，不支持按内部字段查询。JSON 文件则由 Gson 序列化，以 Java 字段名为键；操作器把映射列名转回字段名，普通条件也能查询嵌套路径。为了跨后端可用，查询字段应使用简单类型与映射列名。
 
+在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 可以把已赋值的集合、映射和嵌套对象写成 JSON 文本。读取实体时，SQL 读取器将这段文本作为字符串交给 Gson，未将其解码为数组或对象，因此读取失败。
+
+这类字段可以映射为 `String`，例如 `@Column(value = "tags", type = "TEXT") private String tagsJson;`。保存前序列化（例如 `tagsJson = gson.toJson(tags)`），读取后反序列化（例如 `gson.fromJson(tagsJson, new TypeToken<List<String>>() {}.getType())`）。选择能容纳最大序列化值的 SQL 列类型。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
+
 在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本储存，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
+
+### SQL 架构升级
+
+在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
+
+升级前，停止写入并备份数据库。先在包含旧数据的数据库副本上检查列是否存在，再对缺少该列的表执行 `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)`（请替换为实际表名）。如果旧行需要特定的默认值，请在迁移时显式填入。确认旧数据仍可读取，并用新版模块测试插入、更新和按新列查询。对正式数据库执行升级时，请在启动新版模块之前完成并验证这项变更。
+
+你可以使用数据库工具或手动通过 JDBC 执行这项变更。UltiTools 的建表逻辑不会代为执行此迁移。通过 `JdbcTransactionManager.getConnection()` 获取连接时，如果当前没有事务，请在使用后关闭新取得的连接。如果已有事务，请让事务管理器负责提交、回滚和关闭其连接。MySQL 的 `ALTER TABLE` 会隐式提交，不能靠事务回滚这项变更。
 
 ## CRUD 操作
 
