@@ -123,6 +123,13 @@ jobs:
       - name: Assert native registration and manifest artifacts
         run: node scripts/check-pwa-artifacts.mjs
 
+      # 同样折进这个既有 job：只读上面 build 写出的 .vitepress/dist，不另付一次
+      # 构建。它守的是主题贴在导航栏上的那几条样式与上游 DOM 的对应关系：上游
+      # 改类名或改插槽位置时 CSS 不会报错，只会静默命中不到元素，页面上退回旧
+      # 外观而其余检查全绿（2026-11-14 的 VitePress 2 升级就是这样）。
+      - name: Assert the nav bar contract (search button class, switcher slot, title override)
+        run: node scripts/check-nav-bar-contract.mjs
+
   bilingual-parity:
     name: Bilingual page tree and sidebar coverage
     runs-on: ubuntu-latest
