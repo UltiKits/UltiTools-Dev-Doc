@@ -84,9 +84,7 @@ jobs:
       - name: Build site with dead-link checking
         run: npm run build
 
-      # PR #471 adds the test and may land after this workflow change.
       - name: Test archived heading visibility on phones
-        if: hashFiles('scripts/test-archive-heading.py') != ''
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps chromium

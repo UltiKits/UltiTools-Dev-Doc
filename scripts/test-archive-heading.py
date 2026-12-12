@@ -4,6 +4,76 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 
+def check_code_width(browser):
+    page = browser.new_page()
+    page.route("https://**", lambda route: route.abort())
+    for locale in ("", "zh/"):
+        for version in ("", "v6.5.0/"):
+            path = f"/{locale}{version}guide/quick-start.html"
+            page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+            blocks = page.locator(".vp-doc div[class*='language-'] pre")
+            block = blocks.first
+            block.locator("code").evaluate("code => code.textContent = 'x'.repeat(200)")
+            page.evaluate("document.fonts.ready")
+            for width in (320, 390, 768):
+                page.set_viewport_size({"width": width, "height": 844})
+                actual = page.evaluate("document.documentElement.scrollWidth")
+                if actual > width:
+                    yield f"{path} at {width}px: document width {actual}px"
+                if not block.evaluate("""pre => {
+                    pre.scrollLeft = 10
+                    return pre.scrollLeft > 0 && ['auto', 'scroll'].includes(getComputedStyle(pre).overflowX)
+                }"""):
+                    yield f"{path} at {width}px: no scrollable long line"
+    page.close()
+
+
+def check_title_width(browser):
+    for font in (14, 16, 20):
+        page = browser.new_page()
+        page.route("https://**", lambda route: route.abort())
+        # Media queries use the browser default font size, independent of page CSS.
+        session = page.context.new_cdp_session(page)
+        session.send("Page.setFontSizes", {"fontSizes": {"standard": font}})
+        for locale in ("", "zh/"):
+            for version in ("", "v6.5.0/"):
+                path = f"/{locale}{version}guide/advanced/ioc-container.html"
+                page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+                bars = page.locator(".vp-code-block-title-bar")
+                bars.first.wait_for()
+                page.evaluate("document.fonts.ready")
+                for width in (590, 600, 620, 639, 640, 650, 700, 799, 801):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    assert page.evaluate("matchMedia('(min-width: 40rem)').matches") == (width >= 40 * font)
+                    actual = page.evaluate("document.documentElement.scrollWidth")
+                    case = f"{path} at {width}px with {font}px default"
+                    if actual > width:
+                        yield f"{case}: document width {actual}px"
+                    mismatch = bars.evaluate_all("""bars => {
+                        for (const bar of bars) {
+                            const title = bar.getBoundingClientRect()
+                            const code = bar.nextElementSibling.getBoundingClientRect()
+                            if (title.left !== code.left || title.right !== code.right)
+                                return [title.left, title.right, code.left, code.right]
+                        }
+                    }""")
+                    if mismatch:
+                        yield f"{case}: title {mismatch[:2]}, code {mismatch[2:]}"
+                # Simulate a later theme default to check that both margins are explicit.
+                page.add_style_tag(content="""
+                    .vp-code-block-title-bar, .vp-doc div[class*="language-"] {
+                        margin-inline: -24px;
+                    }
+                """)
+                if not bars.evaluate_all("""bars => bars.every(bar =>
+                    [bar, bar.nextElementSibling].every(el => {
+                        const style = getComputedStyle(el)
+                        return style.marginLeft === '0px' && style.marginRight === '0px'
+                    }))"""):
+                    yield f"{case}: later theme margins overrode the wide layout"
+        page.close()
+
+
 def check_heading(browser, locale, heading, width):
     page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=True)
     page.goto(f"http://localhost:4173/{locale}v6.5.0/", wait_until="domcontentloaded")
@@ -25,9 +95,47 @@ def check_heading(browser, locale, heading, width):
     page.close()
 
 
+def check_page_width(browser, locale, scheme):
+    page = browser.new_page(color_scheme=scheme)
+    page.route("https://**", lambda route: route.abort())
+    for version in ("", "v6.5.0/"):
+        path = f"/{locale}{version}guide/introduction.html"
+        page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+        page.locator(".VPTeamMembersItem").first.wait_for()
+        page.evaluate("document.fonts.ready")
+        for width, font in ((320, 16), (390, 16), (768, 16), (320, 24)):
+            page.set_viewport_size({"width": width, "height": 844})
+            page.evaluate("size => document.documentElement.style.fontSize = size", f"{font}px")
+            case = f"{path} {scheme} {width}px at {font}px root"
+            actual = page.evaluate("document.documentElement.scrollWidth")
+            if actual > width:
+                yield f"{case}: document width {actual}px"
+            grid = page.locator(".VPTeamMembers > .container")
+            fits, rows = grid.evaluate("""grid => {
+                const bounds = grid.getBoundingClientRect()
+                const cards = [...grid.querySelectorAll('.VPTeamMembersItem')]
+                    .map(card => card.getBoundingClientRect())
+                return [cards.length === 4 && cards.every(card =>
+                    card.width > 0 && card.height > 0 &&
+                    card.left >= bounds.left && card.right <= bounds.right),
+                    new Set(cards.map(card => card.top)).size]
+            }""")
+            if not fits or (width < 768 and rows < 2):
+                yield f"{case}: four cards fit={fits}, rows={rows}"
+    page.close()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    failures = []
+    for locale in ("", "zh/"):
+        for scheme in ("light", "dark"):
+            failures.extend(check_page_width(browser, locale, scheme))
+    assert not failures, "\n" + "\n".join(failures)
     check_heading(browser, "zh/", "同步发布", 390)
     check_heading(browser, "zh/", "同步发布", 320)
     check_heading(browser, "", "Synchronous", 390)
+    code_failures = list(check_code_width(browser))
+    code_failures.extend(check_title_width(browser))
+    assert not code_failures, "\n" + "\n".join(code_failures)
     browser.close()
