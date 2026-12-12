@@ -1,5 +1,7 @@
 """Run with Python Playwright and Chromium against npm run preview."""
+import runpy
 import shutil
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -31,3 +33,8 @@ with sync_playwright() as playwright:
     check_heading(browser, "zh/", "同步发布", 320)
     check_heading(browser, "", "Synchronous", 390)
     browser.close()
+
+# PR #475 may land after this change. Reuse the running preview when it does.
+navbar = Path(__file__).with_name("test-navbar.py")
+if navbar.is_file():
+    runpy.run_path(str(navbar), run_name="__main__")
