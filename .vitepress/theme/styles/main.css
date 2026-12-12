@@ -281,6 +281,11 @@ html:has(.VersionNoticeBar) {
     border-bottom-color: var(--vp-c-gutter);
 }
 
+/* VitePress closes the dropdown only when the link itself receives the tap. */
+.VPLocalNavOutlineDropdown .outline-link > bdi {
+    pointer-events: none;
+}
+
 #nprogress .bar {
     box-shadow: 0 0 12px 1px var(--vp-c-brand);
 }
