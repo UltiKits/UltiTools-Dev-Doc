@@ -25,6 +25,36 @@ def check_heading(browser, locale, heading, width):
     page.close()
 
 
+def check_outline(browser, locale):
+    page = browser.new_page(has_touch=True)
+    page.route("https://**", lambda route: route.abort())
+    for version in ("", "v6.5.0/"):
+        for guide in ("quick-start", "advanced/ioc-container", "advanced/module-eventbus"):
+            path = f"/{locale}{version}guide/{guide}.html"
+            for width in (360, 390, 430):
+                page.set_viewport_size({"width": width, "height": 844})
+                page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+                dropdown = page.locator(".VPLocalNavOutlineDropdown")
+                dropdown.locator("button[aria-expanded]").tap()
+                items = dropdown.locator(".items")
+                items.wait_for()
+                items.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
+                blocked = items.evaluate("""panel => {
+                    const links = [...panel.querySelectorAll('.outline-link')]
+                    if (!links.length) return ['missing outline']
+                    return links.filter(link => {
+                        const rect = link.getBoundingClientRect()
+                        if (rect.bottom > panel.getBoundingClientRect().bottom)
+                            panel.scrollTop += rect.height
+                        const {x, y, width, height} = link.getBoundingClientRect()
+                        return !link.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+                    }).map(link => link.hash)
+                }""")
+                if blocked:
+                    yield f"{path} at {width}px: blocked {blocked}"
+    page.close()
+
+
 def check_page_width(browser, locale, scheme):
     page = browser.new_page(color_scheme=scheme)
     page.route("https://**", lambda route: route.abort())
@@ -59,6 +89,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
     failures = []
     for locale in ("", "zh/"):
+        failures.extend(check_outline(browser, locale))
         for scheme in ("light", "dark"):
             failures.extend(check_page_width(browser, locale, scheme))
     assert not failures, "\n" + "\n".join(failures)

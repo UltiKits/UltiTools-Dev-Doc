@@ -188,6 +188,12 @@ html:has(.VersionNoticeBar) {
     }
 }
 
+/* The local nav includes the measured notice height in its top padding. */
+html:has(.VersionNoticeBar) .VPLocalNavOutlineDropdown .items {
+    top: 100%;
+    max-height: calc(var(--vp-vh, 100vh) - 100% - 1rem);
+}
+
 /* Height of the tab row (SecondNavBar) itself, and nothing else. This is the
    single source of truth for that height — --vp-layout-top-height above
    carries only the notice bar's height. The two are different kinds of
