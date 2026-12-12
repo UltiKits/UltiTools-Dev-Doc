@@ -369,7 +369,7 @@ After interruption, stop the server and competing writers, then inspect the targ
 
 Ordinary configuration writes and `OperatorFiles.write` can fall back to an in-place write with a backup; the opt-in helper above never uses that fallback.
 
-Comments on individual list items are kept only while the list keeps its length — the same as Bukkit, which keeps none.
+Comments on individual list items can be kept only if the list keeps its length. Bukkit does not preserve list-item comments. As of v7.7.1, if an edit to a same-length block list would move a standalone comment attached to a list item, the write is refused and the file stays unchanged.
 
 Writes first force a same-directory temporary, then replace atomically. Only unsupported atomic move, EBUSY/cross-device or permitted temporary-creation refusal allows backed in-place fallback. As of v6.3.0 the backup is named `<file>.ultitools-backup-<16 hex>` and is forced before the target is opened; a backup this server run wrote for the same file, still holding what it wrote, is refreshed from the current target through a forced temporary and atomic replacement. An operator's own `<file>.bak` is never read, written or deleted. A backup refusal leaves target and previous backup untouched. As of v6.3.0, if the in-place write then fails after the target was opened (a write that stops part-way, or a failed force), the framework first writes the target's previous bytes back from the backup and removes the backup. Only then does the `IOException` reach the caller, so the file holds what it held before the write. A panel batch puts back every file it opened the same way and fails.
 

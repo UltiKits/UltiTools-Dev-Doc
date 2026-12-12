@@ -78,6 +78,8 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 Scanned definitions and definitions registered through `registerBean` are singleton by default, so lookups reuse the instance in that container. `BeanRegistry` does not support configuring prototype scope (a new instance on each lookup).
 
+As of v7.7.1, replacing a singleton's last registered name with a binding to another instance removes all local type bindings to the old instance. If another name still points to the old instance, its type bindings are kept.
+
 `registerSingleton` runs bean post-processors and `@PostConstruct` synchronously on the calling thread. As of v7.6.0, each container serializes first-time singleton creation and its callbacks without holding the lock that protects its published bindings. This applies to module and external plugin registries alike. Other threads can look up already published beans during initialization. The new binding is not visible until initialization succeeds.
 
 While the container creates a singleton from its definition, a lookup of that singleton from another thread waits for creation to finish. In v7.5, it could return an early reference before initialization finished.
@@ -146,7 +148,7 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance.
 
-As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. To let the container construct the proxy, return `null` from `existingInstance` and use `constructorCandidates` if you need to restrict constructor selection.
+As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. If no extension supplies an instance, the container constructs the bean itself and creates a proxy only if it has a matching AOP advisor. To leave construction to the container, return `null` from `existingInstance`; use `constructorCandidates` if you need to restrict constructor selection.
 
 As of v7.5.0, if the supplied object is a singleton already managed by this container or an ancestor, the new singleton name is an alias for the instance its owner published. The alias does not trigger another lifecycle pass.
 
@@ -190,6 +192,8 @@ Use `@PostConstruct` to initialize a managed bean after field injection and `@Pr
 ### @PostConstruct
 
 Initialization runs when the bean is assembled, not on every lookup. An exception from `@PostConstruct` fails that assembly.
+
+As of v7.7.1, if a lookup in `@PostConstruct` encounters a closing container and bean creation is refused, the refusal is logged at `INFO`, including when the lookup is in another container.
 
 ::: info Singleton aliases as of v7.4.0
 Registering an instance already managed by the same container binds another name to that exact object, including when a `@Bean` method returns it. The alias does not change an existing type binding or rerun bean post-processors, field injection, or `@PostConstruct`.

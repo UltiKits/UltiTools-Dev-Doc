@@ -78,6 +78,8 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 扫描所得和通过 `registerBean` 注册的 Bean 定义默认是单例，同一容器内的查找会复用实例。`BeanRegistry` 不支持配置原型作用域（每次查找都创建新实例）。
 
+自 v7.7.1 起，将单例的最后一个注册名称改绑到另一实例时，容器会移除旧实例在本容器中的全部类型绑定。如果仍有其他名称指向旧实例，则保留其类型绑定。
+
 `registerSingleton` 一直在调用线程上同步执行 Bean 后处理器和 `@PostConstruct`。自 v7.6.0 起，每个容器串行创建新单例并执行回调，期间不持有保护已发布绑定的锁。模块和外部插件的注册表都遵循此规则。初始化期间，其他线程仍可查找已发布的 Bean。初始化成功后，其他线程才能查到新的绑定。
 
 容器按定义创建单例时，如果另一线程查找该单例，会等到创建完成。v7.5 的查找可能提前拿到尚未初始化完成的实例。
@@ -146,7 +148,7 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 `existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
 
-自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。要让容器构造代理，请让 `existingInstance` 返回 `null`。如果需要限制构造器的选择，可使用 `constructorCandidates`。
+自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。如果没有扩展提供实例，容器自行构造 Bean，且仅在有匹配的 AOP 通知器时创建代理。要把构造交给容器，请让 `existingInstance` 返回 `null`；如需限制构造器的选择，可使用 `constructorCandidates`。
 
 自 v7.5.0 起，如果提供的对象已经是本容器或上级容器管理的单例，新的单例名称只是所属容器发布的实例的别名。注册别名不会再次执行生命周期回调。
 
@@ -190,6 +192,8 @@ private MyPlugin plugin;
 ### @PostConstruct
 
 初始化在 Bean 组装时执行，而不是每次查找都执行。`@PostConstruct` 抛出异常会导致本次组装失败。
+
+自 v7.7.1 起，如果 `@PostConstruct` 内查找 Bean 时遇到容器正在关闭，并因此拒绝创建 Bean，框架会以 `INFO` 记录，即使查找发生在另一个容器。
 
 ::: info 自 v7.4.0 起的单例别名
 同一容器再次注册已托管的实例时，只会给该对象绑定另一个名称；`@Bean` 方法返回该对象时也是如此。注册别名不会改变已有的类型绑定，也不会重新运行 Bean 后处理器、字段注入或 `@PostConstruct`。

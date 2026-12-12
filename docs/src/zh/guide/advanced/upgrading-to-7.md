@@ -493,9 +493,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 ### 7.7.0
 
 - 外部插件只能在连接完成后、断开开始前取得 Bean 注册表。断开期间调用 `UltiToolsAPI.getBeanRegistry(plugin)` 会抛出 `IllegalStateException`；清理阶段需要的 Bean，请在断开开始前取得。
-- Bean 实例化扩展为带 AOP 注解的 Bean 提供未经代理的实例时，框架记录一次警告，切面逻辑仍不会在该实例上执行。从 `existingInstance` 返回 `null`，让容器构造代理。容器关闭而拒绝创建 Bean 时，日志级别由 `SEVERE` 改为 `INFO`。
+- Bean 实例化扩展为带 AOP 注解的 Bean 提供未经代理的实例时，框架记录一次警告，切面逻辑仍不会在该实例上执行。从 `existingInstance` 返回 `null` 可将构造交给容器；容器仅在有匹配的 AOP 通知器时创建代理。容器关闭而拒绝创建 Bean 时，日志级别由 `SEVERE` 改为 `INFO`。
 - 模块声明的内嵌数据包若在根目录 `pack.mcmeta` 中含有 `filter`（即使值为空），整个模块会被拒绝加载。只需要移除原版配方时，改在运行时调用 `Bukkit.removeRecipe`。
-- 扫描到的执行器把 `@CmdExecutor` 和 `@CmdTarget` 写在类级组合注解中时（包括继承的声明），现在与直接标注的执行器执行相同的发送者校验；命令映射只能缩小发送者类型，不能扩大或切换。
+- 扫描到的执行器把 `@CmdExecutor` 和 `@CmdTarget` 写在类级组合注解中时（包括继承的声明），现在与直接标注的执行器执行相同的发送者校验；命令映射只能缩小发送者类型，不能扩大或切换。如果有映射违反此规则，扫描器会拒绝注册整个命令类，并记录 `ULTI-4018`。
 - UltiTools 停止后，外部调用者请求事件总线或数据操作器会收到 `IllegalStateException`，不再是空指针异常。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
