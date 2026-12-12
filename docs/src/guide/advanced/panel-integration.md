@@ -45,7 +45,7 @@ The framework hands panel command dispatch to its scheduler's `global()` context
 
 `command.result` contains the immediate feedback captured during dispatch in `data.output` on success. When dispatch is refused, captured feedback is returned in the `command_failed` error's `message` instead. Immediate feedback is not also echoed to the console. Later feedback from the capturing sender goes to the console for up to ten minutes after the result, not into that result. The framework logs a separate audit echo. The message body after the logger prefix is `[Remote command] > <command>` in English and `[远程命令] > <command>` in Chinese. With `language: auto`, framework command feedback uses `fallback-language` for panel senders.
 
-As of v7.0.0, synchronous framework command bodies run on the global tick thread. `@RunAsync` and `@AsyncCommand` bodies use the framework's `async()` context; their later replies are not part of dispatch's immediate result. The panel command handler trims the input before dispatch. If you dispatch commands yourself, trim the input as well: a literal with a trailing space can fail in the new parser before recovery runs. See [7.0 command migration](/guide/advanced/upgrading-to-7#command-migration).
+As of v7.0.0, synchronous framework command bodies run on the global tick thread. `@RunAsync` and `@AsyncCommand` bodies use the framework's `async()` context; their later replies are not part of dispatch's immediate result. The panel command handler trims the input before dispatch. If you dispatch commands yourself, trim the input as well: a literal with a trailing space can fail in the new parser before recovery runs.
 
 ## Pending module changes {#pending-module-changes}
 
@@ -130,7 +130,7 @@ This example assumes the module identifier is `example`; `CompletableFuture` is 
 
 The responder receives a copy of `params`, with `actor` replaced by the request's separate, validated actor object. Return a future of a JSON value; completion with `null` is success with `data: null`, while returning no future, throwing or failing the future is an error. A missing responder yields `module_not_found`; a missed deadline yields `deadline_exceeded`. A result is sent only on the admitting connection, not redirected after reconnect.
 
-Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state. See [7.0 scheduling](/guide/advanced/upgrading-to-7#scheduler-and-screens).
+Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state.
 
 ### External plugins {#external-plugins}
 

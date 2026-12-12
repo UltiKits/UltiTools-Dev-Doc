@@ -51,8 +51,4 @@ If another connection displaces this server three times in a row, UltiTools stop
 
 See [Panel Integration](/guide/advanced/panel-integration#capabilities) for the defaults under `ultipanel.capabilities` in `plugins/UltiTools/config.yml`. `/ul reload` can renegotiate the offered capabilities but does not apply pending module changes or reload module JARs.
 
-`CloudAuthManager` is internal. Modules that need to link a player use the [player-link API](/guide/advanced/player-link), not the server login command or the former `UltiCloudRequests` API. See [Sensitive commands](/guide/advanced/panel-integration#sensitive-commands) for command argument redaction.
-
-## 6.x history
-
-For the device-code transition in 6.3.1, see the [archived 6.5.0 cloud login guide](/v6.5.0/guide/advanced/cloud-login.html). For a module moving to 7.0, see [Upgrading to 7.0](/guide/advanced/upgrading-to-7).
+`CloudAuthManager` is internal. Modules that need to link a player use the [player-link API](/guide/advanced/player-link), not the server login command. See [Sensitive commands](/guide/advanced/panel-integration#sensitive-commands) for command argument redaction.

@@ -120,7 +120,3 @@ public class TokenConverter implements ConfigConverter<Token> {
     }
 }
 ```
-
-## 旧解析器迁移
-
-7.0 不提供 `@ConfigEntry(parser = ...)`。删掉该参数；自定义转换改成扫描包中的 `@ConfigConverterFor`，基本类型和普通映射直接使用内置转换。其他迁移步骤见[从 6.x 升级到 7.0](/zh/guide/advanced/upgrading-to-7)。写入保护与重载规则见[配置文件](/zh/guide/essentials/config-file)。

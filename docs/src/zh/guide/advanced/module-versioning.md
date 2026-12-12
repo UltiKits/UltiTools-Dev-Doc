@@ -83,7 +83,7 @@ CI 会对 `src/main` 的注释与 javadoc、workflow 文件与一个测试包强
 
 第一条的适用范围需要注意。它描述的是静态链接的引用在一个方向上的情况，不是一条普遍保证：之后的框架版本仍然可能移除或者修改模块正在使用的内容，而通过反射访问的内容从一开始就不在这条保证的范围内，因为编译器没有记录它们。
 
-因此 pin 落后于最新正式版属于正常状态，不是需要修正的偏差。只在模块确实开始使用新 API 时才提高 pin；但升级到 v7.0.0 是新的 API 基线，6.x 模块必须重新构建，见[构建目标与模块准入](./upgrading-to-7#build-target)。
+因此 pin 落后于最新正式版属于正常状态，不是需要修正的偏差。只在模块确实开始使用新 API 时才提高 pin；但升级到 v7.0.0 是新的 API 基线，6.x 模块必须重新构建。
 
 ### pin 与 `api-version`
 
@@ -126,7 +126,7 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 只有在发布提高后的 pin 时才会产生代价：针对更新的框架构建可能记录更新的描述符，这意味着需要同时提高 `api-version`，而那会让仍在使用旧版框架的服务器无法升级。因此提高 pin 适合用来做检查，不适合用来做修复：在一次临时构建中提高 pin，观察哪些地方编译不通过，从这些 API 迁移出去，然后单独决定正式发布使用的 pin 是否需要变动。
 
-对于带有废弃通告的 API，应关注通告，在移除正式发布之前完成迁移。针对 v7.0.0 删除的公开 API，请查阅[升级对照表](./upgrading-to-7#removed-public-apis)。
+对于带有废弃通告的 API，应关注通告，在移除正式发布之前完成迁移。
 
 ::: tip 从废弃通告里读出移除期限
 自 v6.3.0 起，框架里每一个 `@Deprecated(forRemoval = true)` 成员都携带一个 `{@removeIn X.Y.Z}` javadoc 标签，指明移除会落在哪个具体版本。
@@ -134,17 +134,12 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 完整列表见框架仓库的 [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)，一次性查看所有 `ANNOUNCED` 状态的移除项及其期限。
 :::
 
-### 6.x 模块升到 7.0 {#modules-6x-to-7}
+### 7.0 的 API 基线 {#modules-6x-to-7}
 
-迁移与重新构建的步骤见[从 6.x 升级到 7.0](./upgrading-to-7)。
+迁移与重新构建的步骤见[UltiTools 6.x 迁移](./upgrading-to-7)。
 
-### 7.0 原生物品与音效 API
-
-材质与音效的替代方式见[原生物品与音效](./upgrading-to-7#items-and-sounds)。
-
-### 7.0 中的旧箱子页面与确认组件 {#legacy-chest-removal}
-
-替代组件和依赖见[旧箱子页面与确认组件](./upgrading-to-7#chest-and-confirmation)。
+<span id="_7-0-原生物品与音效-api"></span>
+<span id="legacy-chest-removal"></span>
 
 ### 描述符变更
 

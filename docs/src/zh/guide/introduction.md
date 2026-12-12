@@ -14,7 +14,7 @@ UltiTools 是一个 Paper 插件，负责加载模块，并提供模块使用的
 
 自 v7.0.0 起，框架的目标环境为 Paper 26.3（build 258）和 Java 25。不支持更早的 Paper 版本或普通 Spigot。构建 7.0 模块需要 JDK 25 和 Maven，模块模板使用 `--release 25` 编译。
 
-自 v7.0.0 起，已有模块须针对 UltiTools-API 7.0 和目标 Paper 重新构建。模块 JAR 根目录的 `plugin.yml` 必须声明整数 `api-version`，取值范围为 `700` 至运行中的框架 API 级别，含两端。只改这个字段不能让旧 JAR 兼容。迁移模块时，请参阅[升级指南](/zh/guide/advanced/upgrading-to-7)。
+每个模块 JAR 根目录的 `plugin.yml` 都必须声明整数 `api-version`，取值范围为 `700` 至运行中的框架 API 级别，含两端。
 
 ## 模块 API
 
@@ -24,7 +24,7 @@ UltiTools 提供[依赖注入](/zh/guide/advanced/ioc-container)、[配置](/zh/
 
 ## 6.x 文档
 
-如果你仍在使用 6.x，请参阅[归档的 v6.5.0 简介](/zh/v6.5.0/guide/introduction.html)和[旧服务器归档说明](/zh/guide/advanced/older-servers)。这些兼容说明不适用于 7.0。
+如果你仍在使用 6.x，请参阅[归档的 v6.5.0 简介](/zh/v6.5.0/guide/introduction.html)和[旧服务器归档说明](/zh/guide/advanced/older-servers)。这些兼容说明不适用于 7.0。模块迁移步骤见[UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。
 
 ## 鸣谢列表
 

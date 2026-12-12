@@ -49,10 +49,6 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'essentials/query-dsl'
             },
             {
-                text: 'Legacy Text Migration',
-                link: 'essentials/i18n'
-            },
-            {
                 text: 'Messages and Languages (7.0)',
                 link: 'essentials/messages'
             },
@@ -207,7 +203,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/module-versioning'
             },
             {
-                text: 'Upgrading from 6.x to 7.0',
+                text: 'Migrating from UltiTools 6.x',
                 link: 'advanced/upgrading-to-7'
             }
         ]

@@ -81,8 +81,6 @@ ultikits logout     # Remove stored credentials
 
 `ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 accepts only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
-To upgrade an existing 6.x module, see [Upgrading from 6.x to 7.0](/guide/advanced/upgrading-to-7).
-
 ```bash
 ultikits create
 ```
@@ -617,9 +615,9 @@ As of v6.3.0, UltiCloud reads `api-version` from the root `plugin.yml` of the JA
 api-version: 700
 ```
 
-From 6.3.0 through the rest of 6.x, servers request levels from 630 up to their own API level; older frameworks request only levels below 630. As of v7.0.0, server requests use `minApiLevel=700`, and `/upm install` and `/upm update` accept only integer declarations from 700 up to the framework's level.
+Server requests use `minApiLevel=700`, and `/upm install` and `/upm update` accept only integer declarations from 700 up to the framework's level.
 
-The scaffold writes the integer for the UltiTools-API version you select: `7.0.0` and `7.0.0-SNAPSHOT` both yield `700`, while `7.0.1` yields `701`. The framework refuses to load the module if the framework's API level is below the module's declared level. Changing only `api-version` does not make a 6.x module run on 7.0; rebuild it against UltiTools-API 7.0. See [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level).
+The scaffold writes the integer for the UltiTools-API version you select: `7.0.0` and `7.0.0-SNAPSHOT` both yield `700`, while `7.0.1` yields `701`. The framework refuses to load the module if the framework's API level is below the module's declared level. See [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level).
 
 A JAR whose root `plugin.yml` does not declare an integer `api-version` is refused when it is uploaded: the version is not published and stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
 

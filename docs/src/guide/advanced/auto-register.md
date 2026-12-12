@@ -49,10 +49,6 @@ public class PluginMain extends UltiToolsPlugin {
 }
 ```
 
-::: warning Language declarations removed (as of v7.0.0)
-Remove legacy language annotations and the language attribute on `@UltiToolsModule`. Ship `messages/<locale>.yml` as described in [Legacy Text Migration](/guide/essentials/i18n).
-:::
-
 ## @EnableAutoRegister
 
 ::: info Connector constructor as of v6.3.0

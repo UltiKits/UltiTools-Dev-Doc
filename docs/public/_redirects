@@ -49,3 +49,7 @@
 /v6.2.2/zh/* /zh/v6.2.2/:splat 301
 /v6.2.3/zh/* /zh/v6.2.3/:splat 301
 /v6.2.4/zh/* /zh/v6.2.4/:splat 301
+
+# 旧文本体系迁移页已并入「UltiTools 6.x 迁移」。
+/guide/essentials/i18n /guide/advanced/upgrading-to-7 301
+/zh/guide/essentials/i18n /zh/guide/advanced/upgrading-to-7 301

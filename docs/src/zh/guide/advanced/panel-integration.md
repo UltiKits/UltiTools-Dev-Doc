@@ -45,7 +45,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 成功时，`command.result` 的 `data.output` 包含分派期间捕获的即时反馈。分派被拒绝时，捕获的反馈改放在 `command_failed` 错误的 `message` 中。即时反馈不会同时回显到控制台。捕获式发送者收到的后续反馈会在结果发出后最多十分钟内转发给控制台，不会补到命令结果里。框架另写审计回显。日志前缀之后的消息正文在英文中为 `[Remote command] > <command>`，在中文中为 `[远程命令] > <command>`。在 `language: auto` 下，面板发送者收到的框架命令反馈使用 `fallback-language`。
 
-自 v7.0.0 起，框架的同步命令方法体在全局 tick 线程上运行。`@RunAsync` 和 `@AsyncCommand` 方法体使用框架的 `async()` 上下文，之后的回复不属于分派的即时结果。面板命令处理器会在分派前去掉输入两端的空白。如果你自行分派命令，也应先去掉这些空白：带尾随空格的字面量命令可能在进入恢复逻辑之前就被新解析器拒绝。见 [7.0 命令迁移](/zh/guide/advanced/upgrading-to-7#command-migration)。
+自 v7.0.0 起，框架的同步命令方法体在全局 tick 线程上运行。`@RunAsync` 和 `@AsyncCommand` 方法体使用框架的 `async()` 上下文，之后的回复不属于分派的即时结果。面板命令处理器会在分派前去掉输入两端的空白。如果你自行分派命令，也应先去掉这些空白：带尾随空格的字面量命令可能在进入恢复逻辑之前就被新解析器拒绝。
 
 ## 待生效的模块变更 {#pending-module-changes}
 
@@ -130,7 +130,7 @@ public boolean registerSelf() {
 
 响应器收到 `params` 的副本，其中 `actor` 由请求中单独提供并经校验的操作者对象替换。返回一个包含 JSON 值的 future；以 `null` 完成表示成功，结果为 `data: null`，而不返回 future、抛出异常或以异常完成都算失败。找不到响应器时返回 `module_not_found`，超过期限时返回 `deadline_exceeded`。响应只在接收该请求的连接上发出，不会在重连后转发到新连接。
 
-响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。见 [7.0 调度](/zh/guide/advanced/upgrading-to-7#scheduler-and-screens)。
+响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。
 
 ### 外部插件 {#external-plugins}
 

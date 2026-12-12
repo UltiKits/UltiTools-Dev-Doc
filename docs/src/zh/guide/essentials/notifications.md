@@ -2,10 +2,6 @@
 
 自 v7.0.0 起，框架的 `NotificationService`（包 `com.ultikits.ultitools.services`）向单个玩家发送简短通知：聊天消息、标题、动作栏，或一条会自行减少并消失的 Boss 栏。所有文字都是[文本引擎](/zh/guide/essentials/messages)的 `Text`，按收件玩家的语言渲染。
 
-::: warning 自 v7.0.0 起
-下列通知方法使用 v7.0.0 引入的 API。6.x 使用 `String` 文本、`int` 秒数与 tick、Bukkit 音效，方法返回 `boolean`；参见 [7.0 的通知服务](/zh/guide/advanced/upgrading-to-7#notifications-migration)。
-:::
-
 ## 获取服务
 
 框架以接口类型注册一个共享实例，请按该类型注入：
@@ -27,7 +23,7 @@ public class ArenaNotices {
 
 自 v7.6.0 起，不使用注入的模块可以调用 `getBeanRegistry().getBean(NotificationService.class)`。外部插件可以在 `UltiToolsAPI.connect(this)` 成功后调用 `UltiToolsAPI.getBeanRegistry(this).getBean(NotificationService.class)`。
 
-查找时始终使用 `NotificationService`：实现类 `InMemoryNotificationService` 在第一次按接口查找时才创建，按实现类查找或按类型扫描都找不到它。6.x 的 Bean 名称 `inMemoryNotificationService` 和接口全限定类名字符串已不存在。
+查找时始终使用 `NotificationService`：实现类 `InMemoryNotificationService` 在第一次按接口查找时才创建，按实现类查找或按类型扫描都找不到它。
 
 ## 方法
 
@@ -115,4 +111,3 @@ Boss 栏从满格开始，在给定的 `Duration` 内减少到空后消失。较
 
 - 玩家仍在线时通过插件管理器或 `/reload` 禁用框架，已显示的 Boss 栏会一直保留到玩家重新连接。请改为重启服务器。
 - 框架调度器关闭后再提交 Boss 栏，会以 `RejectedExecutionException` 被拒绝。
-- 针对 6.x 编译的模块与本服务不保持二进制兼容。请迁移调用并针对 7.0 重新构建。
