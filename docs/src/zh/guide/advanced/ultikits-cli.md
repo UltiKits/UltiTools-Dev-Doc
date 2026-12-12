@@ -129,7 +129,7 @@ CLI 还会尝试初始化 Git 仓库，但不会创建空的 `src/test/java` 目
 
 生成的 `pom.xml` 设置了编译参数 `--release 25`，并包含测试依赖。请安装 JDK 25 或更高版本，并用它运行 Maven。只有所选 UltiTools-API 版本以 `-SNAPSHOT` 结尾时，才会添加 Maven Central 快照仓库。
 
-模块描述文件 `plugin.yml` 中的 `api-version` 是不带引号的整数。CLI 将所选框架版本的三段数字拼接起来，不计后缀：`7.0.0-SNAPSHOT` 生成 `api-version: 700`，`7.0.1` 则生成 `api-version: 701`。
+模块描述文件 `plugin.yml` 中的 `api-version` 是不带引号的整数。CLI 会忽略后缀，例如 `7.0.0-SNAPSHOT` 生成 `700`，`7.0.1` 生成 `701`。发布前，按[模块的 API 级别](#模块的-api-级别)核对生成的级别。
 
 `messages/en.yml` 和 `messages/zh.yml` 使用相同的示例消息键，值用 MiniMessage 编写。描述文件将源语言设为 `source-language: en`。用法见[消息与语言](/zh/guide/essentials/messages)。
 
@@ -617,7 +617,7 @@ api-version: 700
 
 服务器请求使用 `minApiLevel=700`，`/upm install` 和 `/upm update` 只接受从 700 到框架自身级别的整数声明。
 
-脚手架按你选的 UltiTools-API 版本写入对应的整数：`7.0.0` 和 `7.0.0-SNAPSHOT` 对应 `700`，`7.0.1` 对应 `701`。服务器上的框架 API 级别低于模块声明的级别时，框架会拒绝加载该模块。见[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)。
+脚手架会根据你选择的版本生成级别。版本号各段为一位数字时，拼接可以保持版本顺序。任意一段有多位数字时，请按[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)核对目标正式版的实际 API 级别。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
 
 根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 会在上传时被拒绝：版本不会发布，仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
 

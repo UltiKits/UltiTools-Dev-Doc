@@ -98,7 +98,7 @@ api-version: 770
 source-language: en
 ```
 
-As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.7.1` has API level `771`; this example keeps `770` to support `7.7.0` as well.
+As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.7.1` has API level `771`; this example keeps `770` to support `7.7.0` as well. If any part of your target version has multiple digits, verify the target release’s actual API level as described in [Module Versioning](./advanced/module-versioning#version-selection-by-api-level).
 
 ### Module Entry Point
 
