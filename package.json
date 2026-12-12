@@ -23,8 +23,8 @@
     "@vite-pwa/vitepress": "^2.0.6",
     "@viteplus/versions": "^2.3.0",
     "micromark": "^4.0.3",
-    "rollup": "4.68.0",
-    "sass": "^1.108.2",
+    "rollup": "4.70.1",
+    "sass": "^1.109.0",
     "typescript": "7.0.2",
     "vitepress": "^2.0.0-alpha.21",
     "vitepress-plugin-group-icons": "^1.8.1",
@@ -39,7 +39,7 @@
     "vitepress-plugin-image-viewer": "^1.1.3",
     "vitepress-plugin-nprogress": "^0.1.1",
     "vitepress-plugin-tabs": "^0.9.1",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "overrides": {
     "react": "^18.3.1",
