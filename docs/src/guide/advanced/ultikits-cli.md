@@ -129,7 +129,7 @@ The CLI also attempts to initialize a Git repository. It does not create an empt
 
 The generated `pom.xml` sets the compiler option `--release 25` and includes test dependencies. Install JDK 25 or later and use it to run Maven. The POM adds the Maven Central snapshot repository only if the selected UltiTools-API version ends in `-SNAPSHOT`.
 
-The module descriptor `plugin.yml` contains an unquoted integer `api-version`. The CLI joins the three numeric parts of the selected framework version, ignoring the suffix: `7.0.0-SNAPSHOT` yields `api-version: 700`, while `7.0.1` yields `api-version: 701`.
+The module descriptor `plugin.yml` contains an unquoted integer `api-version`. The CLI ignores the suffix, so `7.0.0-SNAPSHOT` yields `700` and `7.0.1` yields `701`. Before publishing, verify [the module’s API level](#the-module-s-api-level).
 
 `messages/en.yml` and `messages/zh.yml` contain matching sample message keys with MiniMessage values. The descriptor sets `source-language: en`. See [Messages](/guide/essentials/messages) for how to use the catalogues.
 
@@ -525,10 +525,14 @@ This creates an `ultikits.json` file with interactive prompts:
 
 | Field | Description |
 |-------|-------------|
-| `identifyString` | Unique module identifier. 3-64 characters, lowercase letters, digits, `.` and `_`. Must start with a letter. |
+| `identifyString` | Unique module identifier for publishing to UltiCloud. Use 1 to 64 characters and start with a lowercase ASCII letter. Each segment contains only lowercase ASCII letters and digits. A single `.` or `-` can separate nonempty segments. |
 | `name` | Display name shown on the marketplace. |
 | `shortDescription` | Brief description, max 200 characters. |
 | `categoryId` | Module category (see table below). |
+
+The identifier must match `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`. Valid examples include `x`, `ab`, `my.plugin` and `my-module`. The identifiers `my_plugin`, `a..b` and `a.b.` are invalid. For Java package names, follow the rules in [Interactive Prompts](#interactive-prompts).
+
+In CLI 3.0.0 and 3.1.0, the `ultikits init` prompt requires 3 to 64 characters, accepts underscores and rejects hyphens. At the prompt, use an identifier that also meets the UltiCloud rules, such as `my.plugin`. For an identifier with one or two characters or a hyphen, set `identifyString` directly in `ultikits.json` or pass it with `ultikits publish --id`.
 
 ### Categories
 
@@ -617,7 +621,7 @@ api-version: 700
 
 Server requests use `minApiLevel=700`, and `/upm install` and `/upm update` accept only integer declarations from 700 up to the framework's level.
 
-The scaffold writes the integer for the UltiTools-API version you select: `7.0.0` and `7.0.0-SNAPSHOT` both yield `700`, while `7.0.1` yields `701`. The framework refuses to load the module if the framework's API level is below the module's declared level. See [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level).
+The scaffold generates a level from the selected version. Joining the version parts preserves their order when each part is one digit. If any part has multiple digits, verify the target release’s actual API level as described in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level). The framework refuses to load a module whose declared level exceeds the framework’s own level.
 
 A JAR whose root `plugin.yml` does not declare an integer `api-version` is refused when it is uploaded: the version is not published and stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
 
