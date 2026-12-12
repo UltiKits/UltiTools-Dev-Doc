@@ -84,6 +84,18 @@ jobs:
       - name: Build site with dead-link checking
         run: npm run build
 
+      # PR #471 adds the test and may land after this workflow change.
+      - name: Test archived heading visibility on phones
+        if: hashFiles('scripts/test-archive-heading.py') != ''
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          node_modules/.bin/vitepress preview &
+          preview_pid=$!
+          trap 'kill "$preview_pid" || true' EXIT
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://localhost:4173/ -o /dev/null
+          python3 scripts/test-archive-heading.py
+
       - name: Check Pages redirect order and limits
         run: node scripts/generate-redirects.mjs --check
 
