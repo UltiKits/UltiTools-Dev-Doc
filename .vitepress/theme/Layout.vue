@@ -481,7 +481,7 @@ if (inBrowser) {
     box-sizing: border-box;
 }
 
-.VPDoc .container {
+.VPDoc > .container {
     position: relative;
     height: 100%;
     overflow-y: auto;
@@ -557,7 +557,7 @@ if (inBrowser) {
         overflow: visible;
     }
 
-    .VPDoc .container {
+    .VPDoc > .container {
         height: auto;
         overflow: visible;
         padding: 16px;

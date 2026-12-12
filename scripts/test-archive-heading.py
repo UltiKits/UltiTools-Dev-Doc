@@ -25,8 +25,29 @@ def check_heading(browser, locale, heading, width):
     page.close()
 
 
+def check_page_width(browser, locale, scheme):
+    page = browser.new_page(color_scheme=scheme)
+    page.route("https://**", lambda route: route.abort())
+    for version in ("", "v6.5.0/"):
+        path = f"/{locale}{version}guide/introduction.html"
+        page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+        page.locator(".VPTeamMembersItem").first.wait_for()
+        page.evaluate("document.fonts.ready")
+        for width in (320, 390, 768):
+            page.set_viewport_size({"width": width, "height": 844})
+            actual = page.evaluate("document.documentElement.scrollWidth")
+            if actual > width:
+                yield f"{path} {scheme} {width}px: document width {actual}px"
+    page.close()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    failures = []
+    for locale in ("", "zh/"):
+        for scheme in ("light", "dark"):
+            failures.extend(check_page_width(browser, locale, scheme))
+    assert not failures, "\n" + "\n".join(failures)
     check_heading(browser, "zh/", "同步发布", 390)
     check_heading(browser, "zh/", "同步发布", 320)
     check_heading(browser, "", "Synchronous", 390)
