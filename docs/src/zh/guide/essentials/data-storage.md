@@ -92,6 +92,8 @@ public class PlayerNote extends BaseDataEntity<String> {
 
 如果你沿用了旧示例中的表名 `audit_log`，请先停止写入，备份数据库并检查表中的列。如果表中只有 `AuditEntry` 的记录（含 `action` 和 `details` 列），请在启动新版模块前执行 `ALTER TABLE audit_log RENAME TO audit_entry`。如果表中只有 `AuditLogEntity` 的记录（含 `message` 和 `timestamp` 列），请保留原表名。如果两种记录都有，请将 `AuditEntry` 的记录复制到列与该实体对应的独立表 `audit_entry` 中，并核对复制后的数据。
 
+如果使用 JSON 储存，请在更新模块前正常关闭服务器并备份数据。只将 `audit_log/` 中属于 `AuditEntry` 的文件移到同级目录 `audit_entry/`，将 `AuditLogEntity` 的文件留在 `audit_log/` 中。重启后，确认两个实体都能按 ID 读取各自的记录。
+
 `AuditableDataEntity<String>` 继承了 `BaseDataEntity<String>`，自动管理以下字段：
 
 | 字段 | 类型 | 说明 |

@@ -92,6 +92,8 @@ In SQLite and MySQL, `AuditEntry` uses `audit_entry`, while the transaction exam
 
 If you used `audit_log` for an earlier example, stop writes, back up the database and check the table's columns. If it holds only `AuditEntry` records (`action` and `details`), run `ALTER TABLE audit_log RENAME TO audit_entry` before starting the updated module. If it belongs to `AuditLogEntity` (`message` and `timestamp`), keep its name. If the table holds both kinds of records, copy the `AuditEntry` rows into a separate `audit_entry` table with the matching columns and verify the copied data.
 
+For JSON storage, shut down the server normally and back up the data before updating the module. Move only the `AuditEntry` files from `audit_log/` to `audit_entry/` in the same parent directory. Leave `AuditLogEntity` files in `audit_log/`. After restarting, check that each entity can read its own records by ID.
+
 `AuditableDataEntity<String>` extends `BaseDataEntity<String>` and automatically manages:
 
 | Field | Type | Description |
