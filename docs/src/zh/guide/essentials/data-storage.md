@@ -166,9 +166,9 @@ if (entry != null && entry.wasModified()) {
 
 ### SQL 架构升级
 
-在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取，未映射到结果中的字段保留其 Java 初始值。插入、整实体更新以及引用缺失列的查询会失败。
+在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
 
-升级前，停止写入并备份数据库。先在包含旧数据的数据库副本上检查列是否存在，再对缺少该列的表执行 `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)`（请替换为实际表名）。确认旧数据仍可读取，并用新版模块测试插入、更新和按新列查询。对正式数据库执行升级时，请在启动新版模块之前完成并验证这项变更。
+升级前，停止写入并备份数据库。先在包含旧数据的数据库副本上检查列是否存在，再对缺少该列的表执行 `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)`（请替换为实际表名）。如果旧行需要特定的默认值，请在迁移时显式填入。确认旧数据仍可读取，并用新版模块测试插入、更新和按新列查询。对正式数据库执行升级时，请在启动新版模块之前完成并验证这项变更。
 
 你可以使用数据库工具或手动通过 JDBC 执行这项变更。UltiTools 的建表逻辑不会代为执行此迁移。通过 `JdbcTransactionManager.getConnection()` 获取连接时，如果当前没有事务，请在使用后关闭新取得的连接。如果已有事务，请让事务管理器负责提交、回滚和关闭其连接。MySQL 的 `ALTER TABLE` 会隐式提交，不能靠事务回滚这项变更。
 
