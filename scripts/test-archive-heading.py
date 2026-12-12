@@ -29,20 +29,37 @@ def check_code_width(browser):
 
 
 def check_title_width(browser):
-    page = browser.new_page(viewport={"width": 600, "height": 844})
-    page.route("https://**", lambda route: route.abort())
-    # Media queries use the browser default font size, independent of page CSS.
-    page.context.new_cdp_session(page).send("Page.setFontSizes", {"fontSizes": {"standard": 14}})
-    for locale in ("", "zh/"):
-        path = f"/{locale}v6.5.0/guide/quick-start.html"
-        page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
-        page.locator(".vp-code-block-title-bar").first.wait_for()
-        page.evaluate("document.fonts.ready")
-        assert page.evaluate("matchMedia('(min-width: 40rem)').matches")
-        actual = page.evaluate("document.documentElement.scrollWidth")
-        if actual > 600:
-            yield f"{path} at 600px with 14px default: document width {actual}px"
-    page.close()
+    for font in (14, 16, 20):
+        page = browser.new_page()
+        page.route("https://**", lambda route: route.abort())
+        # Media queries use the browser default font size, independent of page CSS.
+        session = page.context.new_cdp_session(page)
+        session.send("Page.setFontSizes", {"fontSizes": {"standard": font}})
+        for locale in ("", "zh/"):
+            for version in ("", "v6.5.0/"):
+                path = f"/{locale}{version}guide/advanced/ioc-container.html"
+                page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+                bars = page.locator(".vp-code-block-title-bar")
+                bars.first.wait_for()
+                page.evaluate("document.fonts.ready")
+                for width in (590, 600, 639, 640, 650):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    assert page.evaluate("matchMedia('(min-width: 40rem)').matches") == (width >= 40 * font)
+                    actual = page.evaluate("document.documentElement.scrollWidth")
+                    case = f"{path} at {width}px with {font}px default"
+                    if actual > width:
+                        yield f"{case}: document width {actual}px"
+                    mismatch = bars.evaluate_all("""bars => {
+                        for (const bar of bars) {
+                            const title = bar.getBoundingClientRect()
+                            const code = bar.nextElementSibling.getBoundingClientRect()
+                            if (title.left !== code.left || title.right !== code.right)
+                                return [title.left, title.right, code.left, code.right]
+                        }
+                    }""")
+                    if mismatch:
+                        yield f"{case}: title {mismatch[:2]}, code {mismatch[2:]}"
+        page.close()
 
 
 def check_heading(browser, locale, heading, width):
