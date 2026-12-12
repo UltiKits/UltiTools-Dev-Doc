@@ -42,7 +42,7 @@ def check_title_width(browser):
                 bars = page.locator(".vp-code-block-title-bar")
                 bars.first.wait_for()
                 page.evaluate("document.fonts.ready")
-                for width in (590, 600, 639, 640, 650):
+                for width in (590, 600, 620, 639, 640, 650, 700, 799, 801):
                     page.set_viewport_size({"width": width, "height": 844})
                     assert page.evaluate("matchMedia('(min-width: 40rem)').matches") == (width >= 40 * font)
                     actual = page.evaluate("document.documentElement.scrollWidth")
@@ -59,6 +59,18 @@ def check_title_width(browser):
                     }""")
                     if mismatch:
                         yield f"{case}: title {mismatch[:2]}, code {mismatch[2:]}"
+                # Simulate a later theme default to check that both margins are explicit.
+                page.add_style_tag(content="""
+                    .vp-code-block-title-bar, .vp-doc div[class*="language-"] {
+                        margin-inline: -24px;
+                    }
+                """)
+                if not bars.evaluate_all("""bars => bars.every(bar =>
+                    [bar, bar.nextElementSibling].every(el => {
+                        const style = getComputedStyle(el)
+                        return style.marginLeft === '0px' && style.marginRight === '0px'
+                    }))"""):
+                    yield f"{case}: later theme margins overrode the wide layout"
         page.close()
 
 

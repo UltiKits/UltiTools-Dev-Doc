@@ -549,19 +549,22 @@ if (inBrowser) {
     display: none;
 }
 
-/* Override the plugin's fixed 640px breakpoint so titles follow their code blocks. */
-.VPDoc .vp-code-block-title-bar {
-    margin-inline: 0;
+/* Keep titles and blocks aligned even when 40rem differs from the plugin's 640px. */
+.VPDoc {
+    --ut-code-margin: 0px;
 }
 
-/* Match the mobile container padding while VitePress uses full-width code blocks. */
 @media (width < 40rem) {
-    .VPDoc .vp-doc div[class*="language-"],
-    .VPDoc .vp-doc .vp-block,
-    .VPDoc .vp-code-block-title-bar,
-    .VPDoc .vp-code-group .tabs {
-        margin-inline: -16px;
+    .VPDoc {
+        --ut-code-margin: -16px;
     }
+}
+
+.VPDoc .vp-doc div[class*="language-"],
+.VPDoc .vp-doc .vp-block,
+.VPDoc .vp-code-block-title-bar,
+.VPDoc .vp-code-group .tabs {
+    margin-inline: var(--ut-code-margin);
 }
 
 /* 适配移动端 */
