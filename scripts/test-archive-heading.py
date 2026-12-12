@@ -74,6 +74,27 @@ def check_title_width(browser):
         page.close()
 
 
+def check_outline_tap(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.route("https://**", lambda route: route.abort())
+    for locale in ("", "zh/"):
+        for version in ("", "v6.5.0/"):
+            path = f"/{locale}{version}guide/quick-start.html"
+            page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+            dropdown = page.locator(".VPLocalNavOutlineDropdown")
+            button = dropdown.locator("button[aria-expanded]")
+            button.tap()
+            dropdown.locator(".items:not(.flyout-enter-active)").wait_for()
+            link = dropdown.locator(".outline-link").nth(3)
+            expected = link.evaluate("link => link.href")
+            box = link.locator("bdi").bounding_box()
+            page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.wait_for_url(expected)
+            if button.get_attribute("aria-expanded") != "false":
+                yield f"{path}: reached {expected} but outline stayed open"
+    page.close()
+
+
 def check_heading(browser, locale, heading, width):
     page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=True)
     page.goto(f"http://localhost:4173/{locale}v6.5.0/", wait_until="domcontentloaded")
@@ -166,7 +187,7 @@ def check_page_width(browser, locale, scheme):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
-    failures = []
+    failures = list(check_outline_tap(browser))
     for locale in ("", "zh/"):
         failures.extend(check_outline(browser, locale))
         for scheme in ("light", "dark"):
