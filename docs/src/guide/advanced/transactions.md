@@ -224,6 +224,10 @@ Example with `REQUIRES_NEW`:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AuditService.java
 
+With the default SQLite backend in UltiTools-API 7.7.1, an outer transaction that has already written to the database file can block the audit insert with `SQLITE_BUSY`, even when the audit table is different. An outer read can also block the audit commit under SQLite's default rollback-journal mode. Suspending the caller keeps its connection and locks in place, so `NOT_SUPPORTED` can encounter the same contention.
+
+Use `REQUIRED` if the audit and business changes should commit or roll back together. For a separate outcome on SQLite, call the managed audit service after the outer transaction has committed or rolled back and released its locks. The audit then commits separately, and a successfully committed audit survives the business rollback if you call it after that rollback.
+
 A joined method uses the outer scope's `isolation`, `readOnly` and `timeout`, but applies its own rollback rules. If a failure matches those rules, or a nested programmatic callback throws, the transaction becomes rollback-only even if the caller catches the failure. The transaction stays active; subsequent writes remain in it. The outermost commit rolls it back and throws `UnexpectedRollbackException`.
 
 When the same method also uses `@ExceptionCatch`, the transaction interceptor runs outside it. If the inner interceptor turns the exception into a normal return, the outer interceptor does not roll back because of that exception; a rollback-only mark already set still takes effect.

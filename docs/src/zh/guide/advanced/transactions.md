@@ -224,6 +224,10 @@ public class EconomyService {
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AuditService.java
 
+在 UltiTools-API 7.7.1 默认使用的 SQLite 后端上，如果外层事务已经写入数据库文件，即使审计使用另一张表，插入也可能因 `SQLITE_BUSY` 失败。在 SQLite 默认的回滚日志模式下，外层事务的读取也可能阻塞审计事务提交。挂起调用方时，其连接和锁仍然保留，因此 `NOT_SUPPORTED` 也可能遇到同样的锁竞争。
+
+如果审计记录应与业务变更一起提交或回滚，请使用 `REQUIRED`。如果在 SQLite 上需要独立的结果，请等外层事务提交或回滚并释放锁后，再调用容器管理的审计服务。此时审计单独提交，如果在业务回滚后调用，成功提交的审计记录仍会保留。
+
 加入方沿用外层的 `isolation`、`readOnly` 和 `timeout`，但仍使用自己的回滚规则。异常命中这些规则，或嵌套的编程式回调向外抛出异常时，即使调用方捕获异常，事务也会标记为仅回滚。事务不会立即结束，后续写入仍属于它。最外层尝试提交时会回滚并抛出 `UnexpectedRollbackException`。
 
 同一方法还用了 `@ExceptionCatch` 时，事务拦截器在外层。如果内层把异常转换成正常返回，外层便不会按该异常触发回滚；但事务已有的仅回滚标记仍然有效。
