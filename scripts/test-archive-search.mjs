@@ -8,9 +8,14 @@ const dist = new URL('../.vitepress/dist/', import.meta.url);
 const chunks = new URL('assets/chunks/', dist);
 const box = readdirSync(chunks).find(name => name.startsWith('VPLocalSearchBox.'));
 const script = readFileSync(new URL(box, chunks), 'utf8');
-const imports = script.matchAll(/"?(zh\/v6\.5\.0|v6\.5\.0|root|zh)"?:\(\)=>[^,]*?import\([`'"](.+?)[`'"]\)/g);
+const archives = readdirSync(new URL('../docs/archive/', import.meta.url), { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .flatMap(({ name }) => [name, `zh/${name}`]);
+const locales = new Set(['root', 'zh', ...archives]);
+const imports = script.matchAll(/"?([\w.\/-]+)"?:\(\)=>[^,]*?import\([`'"](.+?)[`'"]\)/g);
 const indexes = new Map();
 for (const [, locale, file] of imports) {
+  if (!locales.has(locale)) continue;
   indexes.set(locale, (await import(new URL(file, chunks))).default);
 }
 
@@ -24,11 +29,12 @@ test('Chinese archive search finds the synchronous event section for 线程', ()
 });
 
 test('each search index contains only its own language and version', () => {
-  for (const locale of ['root', 'zh', 'v6.5.0', 'zh/v6.5.0']) {
+  for (const locale of locales) {
+    assert.ok(indexes.has(locale), `Missing search index for ${locale}`);
     const ids = Object.values(JSON.parse(indexes.get(locale)).documentIds);
     assert.ok(ids.length > 0, locale);
     for (const id of ids) {
-      const route = id.match(/^\/((?:zh\/)?v[\d.]+|zh)\//)?.[1] ?? 'root';
+      const route = id.match(/^\/((?:zh\/)?v[\d.]+(?:-SNAPSHOT)?|zh)\//)?.[1] ?? 'root';
       assert.equal(route, locale, id);
     }
   }
