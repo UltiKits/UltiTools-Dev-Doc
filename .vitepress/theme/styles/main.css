@@ -191,7 +191,12 @@ html:has(.VersionNoticeBar) {
 /* The local nav includes the measured notice height in its top padding. */
 html:has(.VersionNoticeBar) .VPLocalNavOutlineDropdown .items {
     top: 100%;
-    max-height: calc(var(--vp-vh, 100vh) - 100% - 1rem);
+}
+
+/* VitePress measures --vp-vh only when toggling the outline. Reserve the
+   main nav and the full local nav as the viewport changes while open. */
+.VPLocalNav .VPLocalNavOutlineDropdown .items {
+    max-height: calc(100dvh - var(--vp-nav-height) - 100% - 1rem);
 }
 
 /* Height of the tab row (SecondNavBar) itself, and nothing else. This is the

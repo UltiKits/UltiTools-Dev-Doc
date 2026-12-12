@@ -25,6 +25,21 @@ def check_heading(browser, locale, heading, width):
     page.close()
 
 
+def blocked_entries(items):
+    return items.evaluate("""panel => {
+        panel.scrollTop = 0
+        const links = [...panel.querySelectorAll('.outline-link')]
+        if (!links.length) return ['missing outline']
+        return links.filter(link => {
+            const rect = link.getBoundingClientRect()
+            if (rect.bottom > panel.getBoundingClientRect().bottom)
+                panel.scrollTop += rect.height
+            const {x, y, width, height} = link.getBoundingClientRect()
+            return !link.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        }).map(link => link.hash)
+    }""")
+
+
 def check_outline(browser, locale):
     page = browser.new_page(has_touch=True)
     page.route("https://**", lambda route: route.abort())
@@ -36,22 +51,16 @@ def check_outline(browser, locale):
                 page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
                 dropdown = page.locator(".VPLocalNavOutlineDropdown")
                 dropdown.locator("button[aria-expanded]").tap()
-                items = dropdown.locator(".items")
+                items = dropdown.locator(".items:not(.flyout-enter-active)")
                 items.wait_for()
-                items.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
-                blocked = items.evaluate("""panel => {
-                    const links = [...panel.querySelectorAll('.outline-link')]
-                    if (!links.length) return ['missing outline']
-                    return links.filter(link => {
-                        const rect = link.getBoundingClientRect()
-                        if (rect.bottom > panel.getBoundingClientRect().bottom)
-                            panel.scrollTop += rect.height
-                        const {x, y, width, height} = link.getBoundingClientRect()
-                        return !link.contains(document.elementFromPoint(x + width / 2, y + height / 2))
-                    }).map(link => link.hash)
-                }""")
-                if blocked:
+                if blocked := blocked_entries(items):
                     yield f"{path} at {width}px: blocked {blocked}"
+                if width == 390:
+                    # Rotate without reopening the outline or reloading the page.
+                    page.set_viewport_size({"width": 844, "height": 390})
+                    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                    if blocked := blocked_entries(items):
+                        yield f"{path} after rotation: blocked {blocked}"
     page.close()
 
 
