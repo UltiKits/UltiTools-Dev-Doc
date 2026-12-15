@@ -25,6 +25,8 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`30000`）、
 
 MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>`。SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
 
+自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
+
 ## 创建实体类
 
 ### BaseDataEntity
@@ -168,7 +170,9 @@ if (entry != null && entry.wasModified()) {
 
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 可以把已赋值的集合、映射和嵌套对象写成 JSON 文本。读取实体时，SQL 读取器将这段文本作为字符串交给 Gson，未将其解码为数组或对象，因此读取失败。
 
-这类字段可以映射为 `String`，例如 `@Column(value = "tags", type = "TEXT") private String tagsJson;`。保存前序列化（例如 `tagsJson = gson.toJson(tags)`），读取后反序列化（例如 `gson.fromJson(tagsJson, new TypeToken<List<String>>() {}.getType())`）。选择能容纳最大序列化值的 SQL 列类型。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
+自 v7.7.2 起，SQLite 和 MySQL 能将 JSON 文本还原为集合、映射、嵌套对象和 Gson 树字段。在 7.7.1 上，请使用映射的 `String` 字段自行序列化和反序列化。对于 `JsonElement` 或 `JsonPrimitive`，重新保存前请核实 `true` 等旧的裸值是否是预期类型，因为这段文本既可能是字符串，也可能是 JSON 字面量。新写入会为原本会改变类型或值的字符串添加引号。请为引号和转义预留空间，必要时单独加宽现有的 MySQL 列。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
+
+自 v7.7.2 起，JSON、SQLite 和 MySQL 会保留引用字段显式存储的空值，即使该字段有初始值。旧 JSON 文件中缺失的属性以及基本类型字段的空值，会保留 Gson 构造对象时的值。若依赖字段初始值，请提供无参构造器。如果新增的 SQL 列在旧行中是 `NULL`，请显式补填所需的值，不要依赖 Java 字段初始值。
 
 在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本储存，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
 
@@ -176,9 +180,11 @@ if (entry != null && entry.wasModified()) {
 
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
 
-升级前，停止写入并备份数据库。先在包含旧数据的数据库副本上检查列是否存在，再对缺少该列的表执行 `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)`（请替换为实际表名）。如果旧行需要特定的默认值，请在迁移时显式填入。确认旧数据仍可读取，并用新版模块测试插入、更新和按新列查询。对正式数据库执行升级时，请在启动新版模块之前完成并验证这项变更。
+自 v7.7.2 起，打开数据操作器时会检查并添加缺失的映射列。数据库账号需要有修改表结构的权限。添加失败时，操作器不会打开，并报告表名和列名。现有列不会被重命名、修改或删除。新增列应允许空值，或通过 `@Column(type = ...)` 为旧行指定 SQL `DEFAULT`；Java 字段初始值不是数据库默认值。SQLite 会在同一存储的活动事务中初始化表结构，并随该事务回滚。
 
-你可以使用数据库工具或手动通过 JDBC 执行这项变更。UltiTools 的建表逻辑不会代为执行此迁移。通过 `JdbcTransactionManager.getConnection()` 获取连接时，如果当前没有事务，请在使用后关闭新取得的连接。如果已有事务，请让事务管理器负责提交、回滚和关闭其连接。MySQL 的 `ALTER TABLE` 会隐式提交，不能靠事务回滚这项变更。
+如果需要手工加列，例如服务器账号没有权限，请先停止写入并备份。使用数据库工具或 JDBC 在副本上添加缺失列、按需补填旧行，并验证旧数据和新写入后再对正式数据库执行。没有活动事务时，通过 `JdbcTransactionManager.getConnection()` 获取的连接用完后须关闭；事务中的连接由事务管理器负责。MySQL 的 `ALTER TABLE` 会隐式提交。
+
+自 v7.7.2 起，MySQL 新表使用 `utf8mb4_unicode_520_ci`，现有表保留原有排序规则。选择列宽时请检查索引大小限制（默认 `VARCHAR(255)` 主键最多需要 1,020 字节）及 65,535 字节的行大小上限。若要存储 20,000 个四字节字符，可使用 `MEDIUMTEXT` 等类型。转换已有表前，请先备份、检查新排序规则下的唯一键冲突，并安排可能需要重建表的停机时间。如要执行转换，请在 `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;` 中换上实际表名。
 
 ## CRUD 操作
 
@@ -220,6 +226,8 @@ public class PlayerNoteStore {
 
 请在框架为所属模块分配数据作用域后，从模块中调用 `new PlayerNoteStore(this)`，不要在模块构造函数中调用。把 `addNote` 返回的 ID 传给 `findNote`；找不到该 ID 的记录时返回 `null`。请在所属插件的生命周期内使用操作器，不要把旧模块实例的操作器交给替换后的实例。参见 [`UltiToolsPlugin#getDataOperator` 源码](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L729)。
 
+自 v7.7.2 起，在同一个模块或外部插件中并发获取同一个 SQLite 或 MySQL 数据操作器时，如果另一个调用方正在初始化操作器，本次获取可能抛出 `DataAccessException`。如果存储仍处于打开状态，请待初始化完成后重试；初始化失败时，下次获取会重新尝试。
+
 ### 实体登记 {#entity-registration}
 
 - 模块启用时，框架会自动登记模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充登记；内置扫描仍然执行。
@@ -253,6 +261,8 @@ dataOperator.insert(entity);
 ```
 
 `insert` 不是按 ID 覆盖：已有相同 ID 时，SQL 插入失败，JSON 保留已有记录。请用 `update` 修改既有记录。
+
+自 v7.7.2 起，SQLite 和 MySQL 原样写入字符串 ID。带类型的条件和按列更新使用与实体写入相同的值表示，也可以直接传入存储的文本。旧版已转义的 ID 不会改变。确需修复时，请停止写入并备份，根据可信原始值核实存储的 ID，并检查数据库排序规则下的键冲突。在事务中只重命名已确认的键及其引用，并在提交前验证查找结果。
 
 ### 查询
 
@@ -303,6 +313,8 @@ UserData entity = dataOperator.query()
 ```
 :::
 
+自 v7.7.2 起，SQLite 或 MySQL 的 `exist(conditions)`、`exist(entity)` 或只含等值条件的 `Query.exists()` 遇到 SQL 查询错误时，会抛出保留 SQL 原因的 `DataAccessException`。实体的 ID 为空时仍返回 `false`，不发起查询。如果操作依赖某行不存在，请等到重试成功并确认没有匹配后再执行。
+
 ### 更新
 
 更新单个字段：
@@ -324,6 +336,10 @@ try {
 
 该重载声明了受检异常 `IllegalAccessException`，调用方需要声明或捕获它。
 
+自 v7.7.2 起，`update(column, value, id)` 只接受非主键字段；在 SQL 后端请传入已映射的列名。如需改用新 ID，请先以未使用的 ID 插入，确认成功后再删除旧行。如果 JSON 文件的非空 ID 与文件名不一致，请先备份并修正，再打开表。
+
+自 v7.7.2 起，SQLite 和 MySQL 在更新实体或检查其是否存在时，对在同一数据源、同一张表中加载或插入的实例使用存储键。查询删除使用 `onLoad()` 前读取到的键。复制为其他键时请用新实例；对已加载实例按另一个键插入会被拒绝。插入使用 `getId()`，回滚会恢复原有绑定。未绑定的实例使用 `getId()`；显式传入 ID 的方法使用该 ID。请先修复缺少存储键的旧行，再更新或删除它们。
+
 读取返回的实体与已储存的数据彼此独立，插入后继续修改原对象也不会改变储存内容。修改字段后必须显式写回。
 
 `update(T)`、`update(column, value, id)`、`delById` 与 `updateAll` 拒绝 `null` ID，抛出 `DataAccessException`；`updateAll` 在写入之前检查全部实体。
@@ -337,6 +353,8 @@ if (dataOperator.updateCounted(entity) == 0) {
 ```
 
 框架之外的 `DataOperator` 实现如果没有覆写 `updateCounted`，按更新之前是否存在具有该 id 的行计数。
+
+自 v7.7.2 起，如果启动时报告某条旧 SQLite 数据行没有可用的存储键，且其派生 ID 已由另一行占用，请先备份数据库。先在备份上验证某个直接条件只匹配目标行，再将该条件传给 `del(WhereCondition...)`，不要按冲突的派生 ID 删除。
 
 ### 条件更新
 
@@ -462,6 +480,8 @@ dataOperator.transaction(() -> {
 调用方收到原来的异常；事务被标记为仅回滚时收到 `UnexpectedRollbackException`。`transaction(...)` 中抛出的 `Error` 会使事务回滚（JSON 引擎丢弃暂存的写入），并原样抛出同一个实例。
 
 ## JSON 存储的取舍
+
+自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和日志请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
 
 - Windows 和 macOS 上的持久性覆盖服务器进程崩溃，不保证断电或操作系统崩溃后最后几次完整提交不丢失。请按需要的保证选择存储与备份，不要把 Linux 行为推广为跨平台断电保证。
 - 有改动的提交在提交线程上同步强制刷新日志，该线程常是服务器主线程。世界保存等磁盘争用可能增加 tick 延迟；频繁事务选择 JSON 时应计入这一成本。

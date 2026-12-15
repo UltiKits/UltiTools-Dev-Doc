@@ -24,6 +24,8 @@
 
 ### 自动扫描
 
+自 v7.7.2 起，在每个模块或已接入的外部插件中，不同的扫描组件必须使用不同的 Bean 名称。名称冲突会导致模块启动或插件接入失败。请显式指定 `@Service` 或 `@Component` 的名称，并更新按名称注入的位置。重复发现同一个类和通过编程方式显式替换 Bean 仍然可以使用。
+
 UltiTools 默认扫描模块主类所在的包及其子包。可用 `@UltiToolsModule(scanBasePackages = {"com.example.module"})` 指定扫描包，也可以通过 `scanBasePackageClasses` 指定标记类所在的包。框架也支持 `@ComponentScan`。
 
 `@Component`、`@Service`、`@EventListener` 和 `@Configuration` 位于 `com.ultikits.ultitools.annotations`，`@CmdExecutor` 位于 `com.ultikits.ultitools.annotations.command`。扫描也识别通过 `@Component` 组合的注解。`@Component` 和 `@Service` 的 `String value` 指定 Bean 名，默认是 `""`，此时使用类的简单名并将首字母转为小写。`@Service` 还提供 `int priority`，默认为 `0`。
@@ -147,6 +149,10 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 ```
 
 `existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
+
+自 v7.7.2 起，对于容器构造的 Bean，如果 `@Transactional` 或 `@ExceptionCatch` 只写在接口方法上，解析器会在首次解析时发出警告，通常是在启动时或首次使用惰性 Bean 时。若需要拦截，请把注解写在实现方法上；必要时重写接口的默认方法。通过 `registerSingleton` 提供的现成实例（包括 `@Bean` 工厂方法的返回值）不经过此检查。
+
+并发解析 Bean 类之前，先完成 AOP 通知器和不可用注解的注册。v7.7.2 补充说明了这条规则，行为不变。
 
 自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。如果没有扩展提供实例，容器自行构造 Bean，且仅在有匹配的 AOP 通知器时创建代理。要把构造交给容器，请让 `existingInstance` 返回 `null`；如需限制构造器的选择，可使用 `constructorCandidates`。
 

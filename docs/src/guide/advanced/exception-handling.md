@@ -95,6 +95,8 @@ For a primitive-returning method, return a non-null value from a named or global
 
 ## Method Requirements
 
+As of v7.7.2, the container warns when `@ExceptionCatch` is present only on an interface method. Annotate the implementation method, overriding an interface default method if needed. See [IoC Container](./ioc-container) for when the warning runs.
+
 `@ExceptionCatch` requires a bean created and proxied by the IoC container. A virtual call from the bean to its own overridable method can also be intercepted: the proxy is the bean instance.
 
 ```java

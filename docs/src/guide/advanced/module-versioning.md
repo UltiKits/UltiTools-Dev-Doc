@@ -343,6 +343,12 @@ Uninstall replaces a pending update. If a module is only waiting to be installed
 
 When changes are pending, each OP gets one reminder on joining per server run. Adding or replacing a change can trigger another reminder the next time that OP joins; it does not notify OPs who stay online. At each OP's first join after a restart, they also get a summary if changes were handled at that start. Run `/upm pending` for the individual results.
 
+As of v7.7.2, two modules with different known identifiers keep separate pending changes even if their names match. If `/upm revoke` matches several pending changes, it revokes none and lists the matches. Retry with a unique name, identifier or staged JAR filename. Likewise, if `/upm uninstall` matches multiple modules that are waiting to install, it leaves all installs and downloads intact. Retry with a unique name or identifier. Tab suggestions for `/upm revoke` may be empty on first use or briefly show older names while a worker refreshes them.
+
+As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
+
+As of v7.7.2, RCON receives an immediate acknowledgement for `/upm list`, `install`, `versions`, `uninstall`, `update` and `pending`. Read the full result in the server console. If a player disconnects before an asynchronous result arrives, it goes to the server console instead.
+
 ### Application and recovery at start-up
 
 As of v7.0.0, install and update stage downloads in `.ultikits/upm-transactions/` under the server root and check the JAR's module identity, version and API level without modifying the modules directory. A new install in 6.x could overwrite a file of the same name. In 7.0, if that file already exists, a new install is refused before downloading or queuing anything, and the file is left untouched. Move or delete it before retrying. If a conflicting file appears after queuing, start-up leaves it in place and records the failed install.
@@ -360,6 +366,8 @@ If start-up is interrupted, the framework uses the retained transaction record t
 As of v7.7.1, newly recorded failures also include a plain-English reason with file names only. A server downgraded to v7.6 can show that reason in `/upm pending` and in the panel. On v7.7.1, the pending list skips records whose message key was made invalid by a manual edit, without hiding the other records.
 
 As of v7.7.0, the framework flushes the temporary transaction record to disk before atomically replacing the saved record. Older versions in the 7.x series replace the file without flushing it first.
+
+As of v7.7.2, if an update swaps JARs but start-up cannot save its record, the framework tries to restore the old JAR before loading. It reports any failure to restore it. If a pending record for the same module is unreadable, restore access and check `/upm pending` before retrying the change. If start-up warns that an uninstall record could not be cleared, restore write access to the transaction directory and clear the pending uninstall before restoring the JAR. Otherwise a later start may delete a byte-identical copy again.
 
 ### Known limitations
 

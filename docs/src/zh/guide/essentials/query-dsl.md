@@ -62,7 +62,9 @@ List<HomeEntity> homes = dataOperator.query()
     .list();
 ```
 
-`like` 在内存中使用 Java 正则表达式的 `(?i)` 模式，把 `%` 替换为 `.*`、`_` 替换为 `.`，其余字符仍按正则解释。这不是 SQL `LIKE`；用作字面量的正则元字符需要转义。
+自 v7.7.2 起，`like` 在读取和删除时匹配完整的非空值。`%` 匹配零个或多个字符，`_` 匹配一个字符，两者都可以匹配换行。其他字符（包括反斜杠）都按字面匹配。JSON、SQLite 和 MySQL 只忽略 ASCII 字母的大小写，不受数据库排序规则影响。
+
+自 v7.7.2 起，JSON 文本等值比较会区分 `"007"` 和 `"7"`。需要按数值比较时请使用数值字段。所有条件必须匹配同一存储行，不受实体的相等规则或条件顺序影响。`id` 与 `getById` 使用同一个键，即使实体 ID 是从其他字段计算的。请确保序列化及生命周期回调不会改变派生 ID。
 
 范围比较把 `null` 排在非空值之前，两个 `null` 相等；标准的有限数值按精确值比较（浮点值按其实际二进制值），而不是统一转成 `double`。内置后端拒绝 `eq(null)` 及以 `NaN`、无穷大为条件值的 `eq`。`eq(null)` 并不表示 `IS NULL`。
 
@@ -129,6 +131,8 @@ int deleted = dataOperator.query()
 ```
 
 构建器有状态，独立查询请重新调用 `query()`。`delete()` 先检查所选行的 ID；若任一 ID 为 `null`，会在删除任何行之前抛出 `DataAccessException`（`ULTI-3007`）。异常原文为 `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
+
+自 v7.7.2 起，缺少过滤条件或条件不完整时，`delete()` 会在删除前拒绝调用。每次比较要有各自的 `where(column)` 或 `and(column)`，并使用映射列和非空操作数。排序、限制条数和偏移量不算过滤条件。缺少可选条件时请跳过删除。没有条件的 `list()` 仍返回所有行。如确实需要清空表，先用 `getAll()` 读取一次所有行；任一 ID 为空就停止，否则对检查过的 ID 逐个调用 `delById`。在内置后端上，如果需要原子性，将读取、检查和删除放在同一个 `DataOperator.transaction(...)` 中。
 
 内置后端对按 ID 找到的实体调用 `onDelete()`；其他写入方先删掉的行不计入结果。删除不会在写入时重新检查原查询条件，也不会自动为整批开启事务。第三方操作器的默认计数以删除前后的存在性检查估算。
 

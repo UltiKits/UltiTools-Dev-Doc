@@ -245,6 +245,8 @@ As of v7.0.0, the framework schedules its own background and main-thread work on
 | Update check, periodic JSON flush (`datasource.flushRate`), credential revoke on panel logout | `async()` |
 | `PanelMessageEvent` publish, PlaceholderAPI expansion download on join, the start-up economy report, panel power actions, telemetry and metrics hand-offs | `global()` |
 
+As of v7.7.2, joins share one pending download per missing PlaceholderAPI expansion. Existing expansion JARs are left alone. Scheduling a download does not itself trigger a global PlaceholderAPI reload. If the new JAR only arrives after the roughly one-minute check, an administrator may need to reload PlaceholderAPI.
+
 - **Delayed teleport.** The countdown runs on the player's entity context and ends as soon as the player leaves the server. The move check reads player positions on the main thread, no longer from an async thread.
 - **Failures.** A framework one-shot task that throws logs the WARNING described in [Submitting tasks](#submitting-tasks), naming `UltiTools`. Log records emitted inside a framework scheduler task are attributed as a scheduled task named `Scheduler`; records from a `BukkitRunnable` keep their `BukkitRunnable` attribution.
 - **Lifetime.** `/ul reload` neither cancels nor restarts framework work; repeating framework tasks keep running once each. A module unload does not touch it. Framework work is cancelled when UltiTools is disabled, after every module has been unloaded. A panel message that arrives while UltiTools is disabling is dropped with one `FINE` log line instead of being scheduled.

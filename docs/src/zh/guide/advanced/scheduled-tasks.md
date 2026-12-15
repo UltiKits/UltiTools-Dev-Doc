@@ -245,6 +245,8 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 | 更新检查、JSON 周期落盘（`datasource.flushRate`）、面板登出时吊销凭据 | `async()` |
 | 发布 `PanelMessageEvent`、玩家加入时下载 PlaceholderAPI 扩展、启动时的经济状态报告、面板电源操作、遥测与统计数据的交接 | `global()` |
 
+自 v7.7.2 起，玩家加入时会共用每个缺失 PlaceholderAPI 扩展的一次下载。框架不改动已有的扩展 JAR，只安排下载不会触发 PlaceholderAPI 的全局重载。如果新 JAR 在约一分钟的检查结束后才下载完成，服主可能需要手动重载 PlaceholderAPI。
+
 - **延迟传送。** 倒计时运行在该玩家的实体上下文中，玩家离开服务器时立即结束。移动检查在主线程上读取玩家位置，不再在异步线程上读取。
 - **失败。** 框架的一次性任务抛出异常时，记录[提交任务](#提交任务)中所述的 WARNING，所属者为 `UltiTools`。在框架调度器任务中产生的日志记录，归因为名为 `Scheduler` 的定时任务；来自 `BukkitRunnable` 的记录仍归因为 `BukkitRunnable`。
 - **生命周期。** `/ul reload` 不会取消或重启框架的工作，框架的重复任务仍各自只运行一份。卸载模块不影响它们。UltiTools 被禁用时，在所有模块卸载之后取消框架的工作。UltiTools 正在禁用时到达的面板消息不再调度，只记录一条 `FINE` 日志后丢弃。

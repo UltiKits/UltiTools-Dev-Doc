@@ -62,7 +62,9 @@ List<HomeEntity> homes = dataOperator.query()
     .list();
 ```
 
-`like` uses Java regular expressions in memory with the `(?i)` flag. It replaces `%` with `.*` and `_` with `.`, leaving other characters to be interpreted as regex syntax. This is not SQL `LIKE`; escape regex metacharacters that should be literal.
+As of v7.7.2, `like` matches the entire non-null value for reads and deletes. `%` matches zero or more characters and `_` matches exactly one, including line breaks. All other characters, including backslashes, are literal. JSON, SQLite and MySQL ignore case only for ASCII letters, regardless of database collation.
+
+As of v7.7.2, JSON text equality keeps `"007"` distinct from `"7"`. Use a numeric field for numeric equality. Every condition must match the same stored row, regardless of entity equality or condition order. `id` refers to the same key as `getById`, including for entities with a derived ID. Keep derived IDs stable across serialization and lifecycle callbacks.
 
 Range comparisons treat `null` as lower than non-null values and two nulls as equal. Standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
 
@@ -129,6 +131,8 @@ int deleted = dataOperator.query()
 ```
 
 The builder is stateful; call `query()` again for an independent query. `delete()` checks all selected IDs first and throws `DataAccessException` (`ULTI-3007`) before deleting anything if any ID is `null`. The exception message is `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
+
+As of v7.7.2, `delete()` refuses an absent or incomplete filter before deleting anything. Give each comparison its own `where(column)` or `and(column)` with a mapped column and a non-null operand. An order, limit or offset isn't a filter. Skip the delete when an optional filter is absent. Unfiltered `list()` still returns all rows. To clear a table intentionally, read the rows once with `getAll()`, stop if any ID is null, then call `delById` for each checked ID. Use one `DataOperator.transaction(...)` for the read, checks and deletes when you need atomicity on the built-in backends.
 
 Built-in backends call `onDelete()` on an entity found by ID; a row already removed by another writer is not counted. Deletion does not recheck the original filters at write time or start a transaction for the batch. With a third-party operator using the default fallback, the count is estimated by checking existence before and after deletion.
 

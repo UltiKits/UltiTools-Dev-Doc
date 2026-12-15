@@ -360,6 +360,8 @@ The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)
 
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too. Transfer policies and refusal callbacks must not alter the viewer's inventory or cursor during a gesture: the engine may overwrite those changes when it publishes its own copies.
 
+As of v7.7.2, each stack in an `Undelivered` callback or `Delivery` result respects the item's stack-size limit. Several stacks can represent one contributor's returned items. Sum similar stacks within that contributor's batch when you need totals. `ContainerChanges` still uses aggregate counts.
+
 #### Optional storage gestures {#optional-storage-gestures}
 
 As of v7.4.0, module authors and connected external plugins can enable extra chest gestures per storage container. Add `allowGestures(...)` to the `ContainerSpec.storage(...)` builder with one or more `ContainerSpec.StorageGesture` values. By default, all three gestures stay disabled. Template containers cannot enable them.

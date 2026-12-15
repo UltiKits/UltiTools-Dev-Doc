@@ -180,6 +180,8 @@ public class EconomyService {
 
 ### 前置条件
 
+自 v7.7.2 起，如果 `@Transactional` 只写在接口方法上，容器会发出警告。请把注解写在实现方法上，必要时重写接口的默认方法。警告的触发时机见 [IoC 容器](./ioc-container)。
+
 让容器创建 Bean，例如扫描带 `@Service` 或 `@Component` 的类。容器会在注入依赖之前实例化 Byte Buddy 生成的子类。请调用托管实例，而不是自行 `new`；登记已经构造好的实例不会把它变成事务代理。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PaymentService.java
@@ -224,9 +226,9 @@ public class EconomyService {
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AuditService.java
 
-在 UltiTools-API 7.7.1 默认使用的 SQLite 后端上，如果外层事务已经写入数据库文件，即使审计使用另一张表，插入也可能因 `SQLITE_BUSY` 失败。在 SQLite 默认的回滚日志模式下，外层事务的读取也可能阻塞审计事务提交。挂起调用方时，其连接和锁仍然保留，因此 `NOT_SUPPORTED` 也可能遇到同样的锁竞争。
+自 v7.7.2 起，SQLite 打开数据库时请求使用预写日志（WAL）。在 WAL 模式下，外层读事务挂起时，独立写入仍可提交。读取方保留原快照，可能需要结束事务后再写入。如果 SQLite 拒绝启用 WAL，警告会列出数据库及其当前日志模式；在回滚日志模式下，挂起的读事务仍可能阻塞独立写入。
 
-如果审计记录应与业务变更一起提交或回滚，请使用 `REQUIRED`。在 SQLite 上，请在业务事务开始前调用一次 `plugin.getDataOperator(AuditLogEntity.class)` 获取审计操作器。首次创建操作器时会通过独立连接初始化表，如果业务事务已经持有写锁，初始化可能被阻塞。如果在 SQLite 上需要独立的结果，请等外层事务提交或回滚并释放锁后，再调用容器管理的审计服务。此时审计单独提交，如果在业务回滚后调用，成功提交的审计记录仍会保留。
+自 v7.7.2 起，同一线程上的 `REQUIRES_NEW` 或 `NOT_SUPPORTED` 写入如果与被挂起的调用方冲突，会在 SQLite 上立即失败，即使两者访问同一数据库内的不同表。如果审计记录应与业务变更一起提交或回滚，请使用 `REQUIRED`。如果需要独立提交，请等外层事务结束并释放锁后，再调用由容器管理的审计服务。
 
 加入方沿用外层的 `isolation`、`readOnly` 和 `timeout`，但仍使用自己的回滚规则。异常命中这些规则，或嵌套的编程式回调向外抛出异常时，即使调用方捕获异常，事务也会标记为仅回滚。事务不会立即结束，后续写入仍属于它。最外层尝试提交时会回滚并抛出 `UnexpectedRollbackException`。
 
