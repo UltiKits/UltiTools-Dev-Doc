@@ -317,7 +317,7 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 结果为 `WRITTEN`、`UNCHANGED`、`FILE_CHANGED`（`read` 之后文件被改动）或 `REFUSED`（排版或锚点问题，闸门会记一条 WARNING）。列表中的每一项是一个完整的键，名字里含 `.` 也仍是一个键。`OperatorFiles` 从不创建、删除或重命名文件，也不用于 `@ConfigEntity` 文件。
 
-截至 UltiTools 7.7.1，`OperatorFiles.write` 接收 `List.of(...)` 构造的键路径时仍可能抛出 `NullPointerException`（已知问题 [#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)）；请像上面的示例一样使用 `Arrays.asList(...)`。
+自 v7.7.2 起，`OperatorFiles.write` 支持 `List.of(...)` 构造的不可变键路径。在 v7.7.1 中，传入这类路径可能抛出 `NullPointerException`（[#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)）；如果仍需支持该版本，请像上面的示例一样使用 `Arrays.asList(...)`。
 
 #### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
 
