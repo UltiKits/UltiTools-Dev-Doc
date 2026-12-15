@@ -47,6 +47,8 @@ As of v6.3.0, a module declaring several missing `depends` targets at once is na
 
 As of v6.3.0, when one start has both a missing dependency and an independent cycle, the modules refused are the declaring module, the modules that require it through `depends`, the cycle members and every module ordered after them. The console names the missing dependency, each cycle as a `Loop:` path and every module that did not load on a `Not loaded:` line. A cycle with no missing dependency is refused as before.
 
+As of v7.7.2, failed registration of a required module also skips its direct and transitive hard dependents. Normal shutdown unregisters modules in reverse registration order. With the default loader, the required module remains available until dependent modules have finished their unregister hooks and managed destruction callbacks.
+
 ## A required server plugin is missing
 
 As of v7.5.0, registration from a class directory uses the same `plugin.yml` for dependency checks and bundled resources. A descriptor next to the compiled classes takes precedence. Otherwise the classpath must contain exactly one descriptor in a resource directory whose `main:` names the module class. Use one module per resource output directory: the extractor copies eligible defaults from the entire selected directory. It skips symbolic links and can stop copying when it cannot read an entry. This registration path is for modules, not ordinary Paper plugins.

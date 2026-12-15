@@ -61,6 +61,8 @@ As of v7.7.0, new failure reasons use the server's configured language and inclu
 
 Module configuration edits are distinct from raw file writes. The module configuration handler hands its work to `global()` and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
 
+As of v7.7.2, when a setting and a key inside it both pass validation in one panel save, the framework rejects the whole save without writing. A child edit that fails validation does not block an otherwise valid parent edit. For repeated edits to the same key, the last accepted value wins.
+
 ## Remote action log and live logs {#live-log-stream}
 
 The framework records remote command decisions in the remote action log, separate from the command's reply and the live log stream. The active file is `plugins/UltiTools/security/action.log.0`, relative to the server root. The bundled action log rotation settings are `ultipanel.logging.action-log.max-size-bytes: 1048576` and `ultipanel.logging.action-log.max-files: 5`; there is no disable switch for the action log. As of v7.7.1, `/ul reload` applies changes to both rotation settings without a server restart.
@@ -68,6 +70,8 @@ The framework records remote command decisions in the remote action log, separat
 As of v7.7.0, a remote teleport that exceeds its 25-second reply deadline is recorded as `UNKNOWN` in the action log. The deadline does not cancel the teleport. Its eventual success or failure is logged separately and does not produce a second panel reply.
 
 The `logs` capability controls forwarding of live console lines. Forwarded lines retain their rendered language; the framework does not translate them again. As of v7.7.0, the bundled `config.yml` omits the unused `ultipanel.logging.batch` keys. Existing values remain ignored. The cloud stream still sends `log.lines` roughly once a second or when a batch fills. The default levels are `info`, `warning` and `error`; there are no configured logger exclusions by default. As of v7.7.1, `/ul reload` applies `ultipanel.logging.levels` to the active live stream and `ultipanel.logging.excluded-loggers` to both live logs and log-based error reporting. Use the server log as the authoritative local record, not the live stream.
+
+As of v7.7.2, the startup backlog replays oldest first using capacity left by live logging. Sustained live traffic may delay replay. Closing or replacing the connection discards any remaining backlog. Java log messages use indexed parameters such as `{0}` and resource bundles; percent signs are literal.
 
 The stream is not redacted in general. It forwards console lines as the server printed them, including player command lines with their arguments, such as `<player> issued server command: /login <password>`. Only a command registered as sensitive has its arguments replaced with `***` (see [Sensitive commands](#sensitive-commands)). The bundled `config.yml` sets `ultipanel.capabilities.logs: true`; set it to `false` if the panel must not receive console lines.
 
@@ -88,6 +92,8 @@ As of v7.6.0, when the 200-report queue first rejects an error report, the colle
 As of v7.7.0, the periodic deduplication reset also reports any pending drops when the same rate limit permits. The reset runs every five minutes by default, so a burst's pending count can be logged even when no further report arrives and no batch is drained.
 
 As of v7.5.0, an unresolved command cooldown still logs its failure, but produces only one error report with module attribution when the executor belongs to a loaded module.
+
+As of v7.7.2, repeats after delivery count toward the next deduplication window, subject to sampling and queue limits. Under `ultipanel.logging.error-reporting`, use unquoted YAML numbers: positive 32-bit integers for `max-errors-per-batch` and `dedup-window-seconds`, a non-negative 32-bit integer for `sample-after-count`, and a number in `[0, 1]` for `sample-rate`. Invalid values keep the last valid setting or the startup defaults (`10`, `300`, `10` and `0.1`, respectively). An invalid deduplication window leaves all collector settings unchanged.
 
 ## Sensitive commands {#sensitive-commands}
 

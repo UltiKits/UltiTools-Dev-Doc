@@ -129,7 +129,7 @@ CLI 还会尝试初始化 Git 仓库，但不会创建空的 `src/test/java` 目
 
 生成的 `pom.xml` 设置了编译参数 `--release 25`，并包含测试依赖。请安装 JDK 25 或更高版本，并用它运行 Maven。只有所选 UltiTools-API 版本以 `-SNAPSHOT` 结尾时，才会添加 Maven Central 快照仓库。
 
-模块描述文件 `plugin.yml` 中的 `api-version` 是不带引号的整数。CLI 将所选框架版本的三段数字拼接起来，不计后缀：`7.0.0-SNAPSHOT` 生成 `api-version: 700`，`7.0.1` 则生成 `api-version: 701`。
+模块描述文件 `plugin.yml` 中的 `api-version` 是不带引号的整数。CLI 会忽略后缀，例如 `7.0.0-SNAPSHOT` 生成 `700`，`7.0.1` 生成 `701`。发布前，按[模块的 API 级别](#模块的-api-级别)核对生成的级别。
 
 `messages/en.yml` 和 `messages/zh.yml` 使用相同的示例消息键，值用 MiniMessage 编写。描述文件将源语言设为 `source-language: en`。用法见[消息与语言](/zh/guide/essentials/messages)。
 
@@ -525,10 +525,14 @@ ultikits init
 
 | 字段 | 说明 |
 |------|------|
-| `identifyString` | 模块唯一标识符。3-64 个字符，小写字母、数字、`.` 和 `_`，必须以字母开头。 |
+| `identifyString` | UltiCloud 发布用的唯一模块标识符。长度为 1 至 64 个字符，以 ASCII 小写字母开头。每段只含 ASCII 小写字母和数字，非空段之间可用一个 `.` 或 `-` 分隔。 |
 | `name` | 在市场中显示的名称。 |
 | `shortDescription` | 简短描述，最多 200 个字符。 |
 | `categoryId` | 模块分类（见下表）。 |
+
+标识符须符合 `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`。可用的示例有 `x`、`ab`、`my.plugin` 和 `my-module`；`my_plugin`、`a..b` 和 `a.b.` 均无效。Java 包名使用[交互提示](#交互提示)中的命名规则。
+
+CLI 3.0.0 和 3.1.0 的 `ultikits init` 提示要求 3 至 64 个字符，接受下划线，但不接受连字符。使用该提示时，请填写同时符合 UltiCloud 规则的标识符，例如 `my.plugin`。如果标识符只有一两个字符或含连字符，请直接在 `ultikits.json` 中设置 `identifyString`，或通过 `ultikits publish --id` 指定。
 
 ### 分类
 
@@ -617,7 +621,7 @@ api-version: 700
 
 服务器请求使用 `minApiLevel=700`，`/upm install` 和 `/upm update` 只接受从 700 到框架自身级别的整数声明。
 
-脚手架按你选的 UltiTools-API 版本写入对应的整数：`7.0.0` 和 `7.0.0-SNAPSHOT` 对应 `700`，`7.0.1` 对应 `701`。服务器上的框架 API 级别低于模块声明的级别时，框架会拒绝加载该模块。见[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)。
+脚手架会根据你选择的版本生成级别。版本号各段为一位数字时，拼接可以保持版本顺序。任意一段有多位数字时，请按[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)核对目标正式版的实际 API 级别。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
 
 根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 会在上传时被拒绝：版本不会发布，仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
 

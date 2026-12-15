@@ -180,6 +180,8 @@ public class EconomyService {
 
 ### 前置条件
 
+自 v7.7.2 起，如果 `@Transactional` 只写在接口方法上，容器会发出警告。请把注解写在实现方法上，必要时重写接口的默认方法。警告的触发时机见 [IoC 容器](./ioc-container)。
+
 让容器创建 Bean，例如扫描带 `@Service` 或 `@Component` 的类。容器会在注入依赖之前实例化 Byte Buddy 生成的子类。请调用托管实例，而不是自行 `new`；登记已经构造好的实例不会把它变成事务代理。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PaymentService.java
@@ -223,6 +225,10 @@ public class EconomyService {
 使用 `REQUIRES_NEW` 的例子：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AuditService.java
+
+自 v7.7.2 起，SQLite 打开数据库时请求使用预写日志（WAL）。在 WAL 模式下，外层读事务挂起时，独立写入仍可提交。读取方保留原快照，可能需要结束事务后再写入。如果 SQLite 拒绝启用 WAL，警告会列出数据库及其当前日志模式；在回滚日志模式下，挂起的读事务仍可能阻塞独立写入。
+
+自 v7.7.2 起，同一线程上的 `REQUIRES_NEW` 或 `NOT_SUPPORTED` 写入如果与被挂起的调用方冲突，会在 SQLite 上立即失败，即使两者访问同一数据库内的不同表。如果审计记录应与业务变更一起提交或回滚，请使用 `REQUIRED`。如果需要独立提交，请等外层事务结束并释放锁后，再调用由容器管理的审计服务。
 
 加入方沿用外层的 `isolation`、`readOnly` 和 `timeout`，但仍使用自己的回滚规则。异常命中这些规则，或嵌套的编程式回调向外抛出异常时，即使调用方捕获异常，事务也会标记为仅回滚。事务不会立即结束，后续写入仍属于它。最外层尝试提交时会回滚并抛出 `UnexpectedRollbackException`。
 

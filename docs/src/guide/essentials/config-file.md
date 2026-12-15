@@ -155,6 +155,8 @@ As of v7.3.0, the framework reads configuration and bundled module defaults befo
 
 A module's `save()` calls on its own configuration during loading (for example, in `@PostConstruct`) also wait for binding validation. They are discarded if validation refuses the load. After loading, `save()` still writes immediately. Defaults are published before `registerSelf()` runs, so returning `false` or throwing there does not undo files already written.
 
+As of v7.7.2, bundled module files not bound to a configuration entity are available on disk when service constructors run. Entity-bound defaults still wait for validation. If startup fails before validation completes, the framework removes unchanged unbound copies created by that attempt. After validation, committed files remain on disk if `registerSelf()` returns `false` or throws. An external plugin that needs a bundled template should continue to call `saveResource` before `UltiToolsAPI.connect(this)`.
+
 Initialization, reload and ConfigManager registry operations are server-thread confined while a server runs. As of v7.1.0, off-thread calls report `ULTI-5014`. Off-thread void operations warn and do nothing; registry getters, JSON readers/writers warn and throw `IllegalStateException`. Panel update/upload/reconnect callbacks queue their complete operation on the server thread and reply after it runs. Entity monitors serialize persistence, but your own asynchronous field mutation is not protected by those monitors. Schedule module mutations/reloads on the server thread.
 
 `UltiToolsPlugin#getConfig(Class<T>)` returns the entity, not a mutable Bukkit YAML object. `isPresentInFile("entry.path")` checks the key in the last load, not the current field value; explicit null and undeclared keys count. It does not establish presence if the file could not be read or parsed. Change the declared field and use the entity’s `save()` or the module’s `saveConfig(String path, Class<T> type)` to persist it; both declare `throws IOException`.
@@ -316,7 +318,7 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `read`) or `REFUSED` (a layout or anchors, with the gate's WARNING). Each key in the list is one whole key, so a name containing `.` stays one key. `OperatorFiles` never creates, deletes or renames a file and is not for `@ConfigEntity` files.
 
-As of UltiTools 7.7.1, `OperatorFiles.write` can still throw `NullPointerException` for a key path created with `List.of(...)` (known issue [#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above.
+As of v7.7.2, `OperatorFiles.write` accepts immutable key paths created with `List.of(...)`. In v7.7.1, passing such a path could throw `NullPointerException` ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support that version.
 
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 

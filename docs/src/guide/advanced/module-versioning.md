@@ -286,6 +286,8 @@ Which versions a server is offered and installs depends on the framework it runs
 | UltiTools-API 6.3.0 through 6.x | `api-version` from 630 up to the framework's own API level (630 for 6.3.0) |
 | UltiTools-API before 6.3.0 | `api-version` below 630 only |
 
+Set `api-version` to the API level of the oldest framework release your module requires. Joining single-digit version parts preserves version order. With multi-digit parts, joining can reverse the order (`7.7.10` yields `7710`, but comes before `7.8.0`, which yields `780`) or give two versions the same level (`7.1.10` and `7.11.0` both yield `7110`). These numbers illustrate the limitation of joining digits. If the release notes omit the API level, call [`UltiTools.getPluginVersion()`](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.7.1/src/main/java/com/ultikits/ultitools/UltiTools.java#L297-L315) from module or external plugin code after the target framework loads to read its level.
+
 A server on 6.3.0 through 6.x sends its level (`apiLevel`, and `minApiLevel=630`) when it looks up a module's versions: in 6.3.0 with every catalogue request, as of v6.3.1 only on the module versions route. A framework before 6.3.0 sends none, and UltiCloud treats such a request as coming from a framework before 6.3.0, so released 6.2.x servers are not offered a 6.3.0 build. This applies to `/upm install`, `/upm install <module> <version>`, `/upm versions`, `/upm update` and the update check at start-up. The update check reports only a version this server can install and never mentions one that needs a newer UltiTools-API. `/upm list` still lists every module in the catalogue; Install on a module with no compatible version replies with the reason.
 
 From v6.3.2 through the rest of 6.x, `/upm check`, `/upm update <module>` and `/upm update all` reply `Update check still running; try again in a few seconds.` until the startup check completes, including before its manager exists. They do not consume partial results; update commands download and stage nothing during this time. These commands read the completed startup result, not a new check: wait for completion and retry. A completed check with failed lookups instead reports `Update check incomplete: could not confirm the latest version of <names>.`.
@@ -341,6 +343,12 @@ Uninstall replaces a pending update. If a module is only waiting to be installed
 
 When changes are pending, each OP gets one reminder on joining per server run. Adding or replacing a change can trigger another reminder the next time that OP joins; it does not notify OPs who stay online. At each OP's first join after a restart, they also get a summary if changes were handled at that start. Run `/upm pending` for the individual results.
 
+As of v7.7.2, two modules with different known identifiers keep separate pending changes even if their names match. If `/upm revoke` matches several pending changes, it revokes none and lists the matches. Retry with a unique name, identifier or staged JAR filename. Likewise, if `/upm uninstall` matches multiple modules that are waiting to install, it leaves all installs and downloads intact. Retry with a unique name or identifier. Tab suggestions for `/upm revoke` may be empty on first use or briefly show older names while a worker refreshes them.
+
+As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
+
+As of v7.7.2, RCON receives an immediate acknowledgement for `/upm list`, `install`, `versions`, `uninstall`, `update` and `pending`. Read the full result in the server console. If a player disconnects before an asynchronous result arrives, it goes to the server console instead.
+
 ### Application and recovery at start-up
 
 As of v7.0.0, install and update stage downloads in `.ultikits/upm-transactions/` under the server root and check the JAR's module identity, version and API level without modifying the modules directory. A new install in 6.x could overwrite a file of the same name. In 7.0, if that file already exists, a new install is refused before downloading or queuing anything, and the file is left untouched. Move or delete it before retrying. If a conflicting file appears after queuing, start-up leaves it in place and records the failed install.
@@ -358,6 +366,8 @@ If start-up is interrupted, the framework uses the retained transaction record t
 As of v7.7.1, newly recorded failures also include a plain-English reason with file names only. A server downgraded to v7.6 can show that reason in `/upm pending` and in the panel. On v7.7.1, the pending list skips records whose message key was made invalid by a manual edit, without hiding the other records.
 
 As of v7.7.0, the framework flushes the temporary transaction record to disk before atomically replacing the saved record. Older versions in the 7.x series replace the file without flushing it first.
+
+As of v7.7.2, if an update swaps JARs but start-up cannot save its record, the framework tries to restore the old JAR before loading. It reports any failure to restore it. If a pending record for the same module is unreadable, restore access and check `/upm pending` before retrying the change. If start-up warns that an uninstall record could not be cleared, restore write access to the transaction directory and clear the pending uninstall before restoring the JAR. Otherwise a later start may delete a byte-identical copy again.
 
 ### Known limitations
 

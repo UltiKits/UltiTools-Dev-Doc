@@ -95,6 +95,8 @@
 
 ## 方法要求
 
+自 v7.7.2 起，如果 `@ExceptionCatch` 只写在接口方法上，容器会发出警告。请把注解写在实现方法上，必要时重写接口的默认方法。警告的触发时机见 [IoC 容器](./ioc-container)。
+
 `@ExceptionCatch` 要求 Bean 由 IoC 容器创建并代理。代理就是 Bean 实例，因此 Bean 内部对自身可覆盖方法的虚调用也能被拦截。
 
 ```java

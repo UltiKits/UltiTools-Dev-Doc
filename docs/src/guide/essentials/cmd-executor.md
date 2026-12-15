@@ -53,6 +53,8 @@ For a module, a description path can resolve through its message catalogue at re
 
 Paper has already received the tree shape after the initial commands event. Unregistering the owner hides its tree and blocks execution. A genuinely registered replacement with the same signature can rebind the existing shape. A new root or a replacement with a different signature waits for `/minecraft:reload` or a restart.
 
+As of v7.7.2, after a module or plugin reconnects, handwritten commands with changed argument settings or custom parsers wait for the next Paper commands event. Even if you reuse a parser instance, register it again on reconnect. Use `/minecraft:reload` or restart to activate the new tree; `/ul reload` does not register command trees.
+
 As of v7.1.0, the command declaration diagnostics on this page have three lines: `What happened:` describes the event, `How to fix:` gives the advice for that code, and `Where to read:` points to its documentation in the UltiTools-API JAR. The late-registration warning below is shown in full; subsequent examples show only the first line.
 
 ```text
@@ -156,6 +158,8 @@ A sender who can use the root can confirm that a guessed subcommand exists and l
 As of v7.4.0, missing-permission diagnosis checks only the token structure of parameters backed by a `TypeParser`; it does not call the parser or validate the token's meaning. A permission reply therefore does not prove the value would be accepted during execution.
 
 A live permission change does not refresh the client tree automatically; reconnect or run `/minecraft:reload`. Execution checks access live.
+
+As of v7.7.2, Paper no longer shows operator confirmation for an ordinary command just because it requires a player. If a root or intermediate prefix can itself execute an operator-only action, the client can still prompt before it reaches an ordinary subcommand. Put the operator action under a separate literal to keep ordinary paths independent.
 
 ### Framework replies
 

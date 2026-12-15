@@ -48,6 +48,8 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/InterestService.java
 
+批量读取账户后、写入利息前，购买操作可能改变余额。任务通过批量读取取得账户 ID，再逐个读取当前余额，并用[条件更新](/zh/guide/essentials/data-storage#条件更新)仅在余额仍匹配时写入。任务跳过已删除的账户，每个账户最多尝试三次，三次写入都冲突时记录警告。如果你给实体增加了其他可变字段，也要把这些字段的旧值加入条件，因为更新会写回整个实体。
+
 需要用结果访问 Bukkit 时，把这部分提交到对应的[调度上下文](#调度器-api)，例如对单个玩家用 `scheduler.entity(player).run(...)`。
 
 ## 绑定到配置项的时间 {#绑定到配置项的时间}
@@ -242,6 +244,8 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 | 取消延迟传送的移动检查 | `global()` |
 | 更新检查、JSON 周期落盘（`datasource.flushRate`）、面板登出时吊销凭据 | `async()` |
 | 发布 `PanelMessageEvent`、玩家加入时下载 PlaceholderAPI 扩展、启动时的经济状态报告、面板电源操作、遥测与统计数据的交接 | `global()` |
+
+自 v7.7.2 起，玩家加入时会共用每个缺失 PlaceholderAPI 扩展的一次下载。框架不改动已有的扩展 JAR，只安排下载不会触发 PlaceholderAPI 的全局重载。如果新 JAR 在约一分钟的检查结束后才下载完成，服主可能需要手动重载 PlaceholderAPI。
 
 - **延迟传送。** 倒计时运行在该玩家的实体上下文中，玩家离开服务器时立即结束。移动检查在主线程上读取玩家位置，不再在异步线程上读取。
 - **失败。** 框架的一次性任务抛出异常时，记录[提交任务](#提交任务)中所述的 WARNING，所属者为 `UltiTools`。在框架调度器任务中产生的日志记录，归因为名为 `Scheduler` 的定时任务；来自 `BukkitRunnable` 的记录仍归因为 `BukkitRunnable`。

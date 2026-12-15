@@ -160,6 +160,8 @@ GridView.<ItemSpec>builder()
 
 用 `StatefulWidget` 保存可独立重建的组件状态。
 
+自 v7.7.2 起，如果一次已调度的构建失败，对仍挂载的组件再次调用 `setState` 会请求构建新一帧。构建失败本身不会触发重试。
+
 ### 示例：简单的计数器
 
 <<< @/../examples/src/main/java/com/ultikits/docs/declarative/CounterWidget.java
@@ -189,6 +191,10 @@ ItemDisplay.builder(shopItem.display())
     .key(SlotKey.of(shopItem.id()))
     .build();
 ```
+
+自 v7.7.2 起，有键的 `RenderNode` 按键比较，无键节点按槽位比较。有键节点与无键节点不相等。需要比较位置时，请直接比较 `getSlotIndex()`。调用 `removeChild` 时请传入实际的子节点实例；传入相等的另一实例不会移除它。
+
+自 v7.7.2 起，不能再次添加已有父节点的节点，即使父节点不变。调用 `addChild` 前，请先将它从原父节点移除。清空父节点的子节点也会解除它们的关联。
 
 ### 6.2 导航与路由 (Navigation)
 ::: tip 压入路由会调度重绘 <Badge type="tip" text="v6.3.0+" />

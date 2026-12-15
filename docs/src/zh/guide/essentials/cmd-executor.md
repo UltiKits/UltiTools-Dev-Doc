@@ -51,6 +51,8 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 
 ### 启动后注册的命令
 
+自 v7.7.2 起，模块或插件重新接入后，如果手写命令的参数设置或自定义解析器发生变化，要等到下一次 Paper 命令事件才会启用。即使复用同一个解析器实例，也要在重新接入时再次注册。可用 `/minecraft:reload` 或重启启用新命令树；`/ul reload` 不注册命令树。
+
 首次命令事件后，Paper 已收到命令树结构。注销所有者会隐藏其命令树并阻止执行。实际注册签名相同的替换实例时，可重新绑定到已有结构。新根命令或签名不同的替换命令要等到 `/minecraft:reload` 或重启才可用。
 
 自 v7.1.0 起，本页所列的命令声明诊断分三行：`What happened:` 描述具体情况，`How to fix:` 给出该错误码的修复建议，`Where to read:` 指向 UltiTools-API JAR 内的错误码文档。以下是启动后注册命令的完整警告；后续示例只列首行。
@@ -156,6 +158,8 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 自 v7.4.0 起，缺权限诊断只检查 `TypeParser` 参数的输入格式，不调用解析器，也不检查值的含义。收到缺权限提示不代表该值在执行时会通过解析。
 
 在线修改权限不会自动刷新客户端命令树，可重新登录或执行 `/minecraft:reload`；执行时始终检查当前权限。
+
+自 v7.7.2 起，Paper 不再仅因为普通命令要求由玩家执行，就弹出管理员操作确认。如果根路径或中间路径本身可执行仅管理员能用的操作，客户端在到达普通子命令前仍可能弹出确认。请把管理员操作放到独立的字面量路径下，使普通路径不受影响。
 
 ### 框架回复
 

@@ -48,6 +48,8 @@ Set `async = true` for work that does not access thread-unsafe Bukkit state, suc
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/InterestService.java
 
+A purchase can change a balance between the bulk read and the interest write. The task uses the bulk read to find account IDs, then reads each current balance and uses a [conditional update](/guide/essentials/data-storage#conditional-update) to write only if that balance still matches. It skips deleted accounts, tries up to three times per account, and logs a warning if all three writes conflict. If you add other mutable fields to the entity, include their previous values in the conditions because the update writes the whole entity.
+
 If the result requires Bukkit access, submit that part to the matching [scheduler context](#scheduler-api), for example `scheduler.entity(player).run(...)` for one player.
 
 ## Config-Bound Timing {#config-bound-timing}
@@ -242,6 +244,8 @@ As of v7.0.0, the framework schedules its own background and main-thread work on
 | Move check that cancels a delayed teleport | `global()` |
 | Update check, periodic JSON flush (`datasource.flushRate`), credential revoke on panel logout | `async()` |
 | `PanelMessageEvent` publish, PlaceholderAPI expansion download on join, the start-up economy report, panel power actions, telemetry and metrics hand-offs | `global()` |
+
+As of v7.7.2, joins share one pending download per missing PlaceholderAPI expansion. Existing expansion JARs are left alone. Scheduling a download does not itself trigger a global PlaceholderAPI reload. If the new JAR only arrives after the roughly one-minute check, an administrator may need to reload PlaceholderAPI.
 
 - **Delayed teleport.** The countdown runs on the player's entity context and ends as soon as the player leaves the server. The move check reads player positions on the main thread, no longer from an async thread.
 - **Failures.** A framework one-shot task that throws logs the WARNING described in [Submitting tasks](#submitting-tasks), naming `UltiTools`. Log records emitted inside a framework scheduler task are attributed as a scheduled task named `Scheduler`; records from a `BukkitRunnable` keep their `BukkitRunnable` attribution.

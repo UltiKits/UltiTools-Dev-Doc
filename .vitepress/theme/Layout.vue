@@ -481,7 +481,11 @@ if (inBrowser) {
     box-sizing: border-box;
 }
 
-.VPDoc .container {
+.vp-doc .VPTeamMembers.small > .container {
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
+.VPDoc > .container {
     position: relative;
     height: 100%;
     overflow-y: auto;
@@ -549,6 +553,24 @@ if (inBrowser) {
     display: none;
 }
 
+/* Keep titles and blocks aligned even when 40rem differs from the plugin's 640px. */
+.VPDoc {
+    --ut-code-margin: 0px;
+}
+
+@media (width < 40rem) {
+    .VPDoc {
+        --ut-code-margin: -16px;
+    }
+}
+
+.VPDoc .vp-doc div[class*="language-"],
+.VPDoc .vp-doc .vp-block,
+.VPDoc .vp-code-block-title-bar,
+.VPDoc .vp-code-group .tabs {
+    margin-inline: var(--ut-code-margin);
+}
+
 /* 适配移动端 */
 @media (max-width: 959px) {
     .VPDoc {
@@ -557,7 +579,7 @@ if (inBrowser) {
         overflow: visible;
     }
 
-    .VPDoc .container {
+    .VPDoc > .container {
         height: auto;
         overflow: visible;
         padding: 16px;
@@ -651,47 +673,18 @@ if (inBrowser) {
     .VPNavBar.has-sidebar .content-body>.nav-version-switcher {
         margin-left: 0;
     }
-}
 
-/* 有侧栏时把标题放回文档流，宽度收成内容宽度。
-   VitePress 默认把标题做成 272px 宽的绝对定位块，正好盖住侧栏那一列，内容区
-   也预留同样的 padding-left；于是放在 nav-bar-content-before 的版本切换器会
-   被推到标题框右缘，与标题文字之间空出约 116px（1440px 视口实测：文字止于
-   155.5px，切换器起于 272px），看上去像被标题挤出去了。收窄之后标题只占自己
-   的宽度，切换器紧接其后，搜索框等也从标题右缘排起。
-   侧栏与正文卡片由 .VPSidebar / .VPDoc 各自定位，不读标题的这一列，不受影响；
-   导航栏底部那条 1px 分隔线收窄后仍是整条连续，实测 y=64 一整行都是
-   #2e2e32，标题右缘之外没有断口。
-   上游这三条规则都带 scoped 属性选择器（≥1440px 那条还改写宽度），故用
-   !important 覆盖，与本文件既有的覆盖写法一致。 */
-@media (min-width: 960px) {
+    /* Let the title fit its text instead of reserving the sidebar column. */
     .VPNavBar.has-sidebar .container>.title {
-        position: static !important;
-        width: max-content !important;
-        max-width: none !important;
-        padding-right: 16px !important;
-    }
-
-    .VPNavBar.has-sidebar .content {
-        padding-left: 0 !important;
+        min-width: 0;
+        max-width: none;
+        padding-right: 16px;
     }
 }
 
-/* 搜索按钮的底色。
-   上游 VPNavBarSearchButton.vue 在 >=768px 给 .DocSearch-Button 铺
-   var(--vp-c-bg-alt)；本站主题把 --vp-c-bg-alt 设成与 --vp-c-bg 相同的
-   #000000 / #ffffff，这层底色于是与导航栏同色，按钮只剩图标、文字与 ⌘K 的
-   描边。改用主题的 default-soft：深色是 rgba(101,117,133,0.16)，叠在黑色
-   导航栏上约 #101315；浅色是 rgba(142,150,170,0.14)，叠在白色上约 #eff0f3。
-   搜索按钮因此成为一块与导航栏分开的输入框。
-   hover 时上游把 background 重置回 --vp-c-bg-alt，这里一并按住，只保留它
-   那条品牌蓝描边。<768px 不动：那一档按钮是 48×55 的纯图标，本来就不铺底。 */
-@media (min-width: 768px) {
-    .VPNavBar .VPNavBarSearch .DocSearch-Button {
-        background-color: var(--vp-c-default-soft);
-    }
-
-    .VPNavBar .VPNavBarSearch .DocSearch-Button:hover {
+/* The icon-only search button stays transparent on small screens. */
+@media (min-width: 48rem) {
+    .VPNavBar .VPNavBarSearch .VPNavBarSearchButton {
         background-color: var(--vp-c-default-soft);
     }
 }

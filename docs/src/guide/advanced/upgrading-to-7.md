@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.1 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.1 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.2 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.2 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.1 stay binary compatible, so no further API changes are required after migrating. This binary compatibility covers non-experimental public API; `@ApiStatus.Experimental` APIs may be changed or removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.2 stay binary compatible for non-experimental public API. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -438,7 +438,7 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 
 ## Behavior changes in 7.1 through 7.7 {#later-changes}
 
-7.1.0 through 7.7.1 remove no public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.7.2 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -505,6 +505,10 @@ Upgrading from 7.7.0 requires a framework JAR replacement and server restart, no
 - Module and external plugin containers remove all local type bindings to a singleton when its last registered name is rebound to another instance. A remaining name preserves those bindings. Bean creation refused after a lookup in `@PostConstruct` encounters a closing container is logged at `INFO`, even when the lookup uses another container.
 - YAML writes refuse to move a standalone comment attached to a block-list item when the list length stays the same. If you need to make such an edit, edit the unchanged file by hand and reload it as appropriate.
 - In real-server tests, a tagged status message such as `[Plugin] Error: status` logged below `ERROR` or `SEVERE` no longer opens an error entry. If stack frames immediately follow the log record, the first frame opens the entry and an allow-list item for the status text no longer matches it. Pass the exception object to the logger rather than printing stack frames yourself.
+
+### 7.7.2
+
+When upgrading from 7.7.1, replace the framework JAR at the next server restart. Module authors do not need to raise `api-version`; external plugins keep the same dependency declaration and connection call. Before upgrading, check the [7.7.2 release notes](../release-notes/7.7.2) for behavior changes that may require changes to storage code, component registration, or use of the experimental `RenderNode` API.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

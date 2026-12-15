@@ -21,6 +21,8 @@ enableWarp: true
 
 如果无法取得所属模块或插件，或无法确定其配置目录，框架会记录警告，并按条件满足继续扫描。中英文环境下，警告均以 `@ConditionalOnConfig on <class> could not be evaluated:` 开头，以 `Registering by default (fail-open).` 结尾。这和 YAML 文件缺失不同：文件缺失时，先按 `false` 处理，再应用 `negate`。
 
+自 v7.7.2 起，继承组件身份的子类也会继承声明组件的类上的 `@ConditionalOnConfig`，除非子类声明自己的条件。如果子类应当独立注册，请在子类上显式声明组件注解。重载会报告这些条件的变化；请重启服务器以应用变化。
+
 ## 重载漂移报告 <Badge type="tip" text="v6.3.0+" />
 
 组件扫描决定注册哪些组件。执行 `/ul reload` 或 `/ul reload <名称>` 时，框架对照当前文件检查已记录的启动判定，但不会因此创建或移除组件。自 v7.2.0 起，已连接的外部插件也适用此行为，包括调用 `UltiToolsAPI.reload(this)` 时。已记录的判定结果发生变化，或检查本身失败时，会记录警告。重载成功不表示已注册的组件集合发生了变化。
