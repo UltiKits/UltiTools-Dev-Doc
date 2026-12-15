@@ -172,6 +172,8 @@ GridView.<ItemSpec>builder()
 
 Use a `StatefulWidget` when a widget needs its own state and can rebuild independently.
 
+As of v7.7.2, after a scheduled build fails, a later `setState` on a mounted widget requests a new frame. The failure itself does not trigger a retry.
+
 ### Example: simple counter
 
 <<< @/../examples/src/main/java/com/ultikits/docs/declarative/CounterWidget.java
@@ -203,6 +205,10 @@ ItemDisplay.builder(shopItem.display())
     .key(SlotKey.of(shopItem.id()))
     .build();
 ```
+
+As of v7.7.2, keyed `RenderNode`s compare by key and unkeyed nodes compare by slot. A keyed node never equals an unkeyed node. To compare positions use `getSlotIndex()` directly. Pass the actual child instance to `removeChild`; an equal but distinct node does not remove it.
+
+As of v7.7.2, an attached node cannot be added again, even to its current parent. Remove it from that parent before calling `addChild`. Clearing the parent's children also detaches them.
 
 ### 6.2 Navigation & routing
 

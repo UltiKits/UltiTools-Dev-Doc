@@ -21,6 +21,8 @@ As of v7.2.0, the condition also evaluates when an [external plugin connects](./
 
 If the evaluator cannot resolve the owning module or plugin or its configuration directory, it logs a warning and lets scanning proceed as though the condition passed. In either locale the warning begins `@ConditionalOnConfig on <class> could not be evaluated:` and ends `Registering by default (fail-open).` This differs from a missing YAML file, which is treated as `false` before applying `negate`.
 
+As of v7.7.2, a subclass that inherits component status also inherits the declaring component's `@ConditionalOnConfig` unless it declares its own condition. Give the subclass its own component annotation if it should register independently. Reload reports changes to these conditions; restart to apply them.
+
 ## Reload Drift Reporting <Badge type="tip" text="v6.3.0+" />
 
 The component scan decides what to register. `/ul reload` or `/ul reload <name>` compares the recorded startup decisions with the current files, but never creates or removes components in response. As of v7.2.0, this also applies to connected external plugins, including when reloaded through `UltiToolsAPI.reload(this)`. The drift check warns when a recorded decision changes or when the check itself fails. A successful reload does not mean that the registered component set changed.

@@ -24,6 +24,8 @@ For module authors, `UltiToolsPlugin#getContext()` has been deprecated for remov
 
 ### Automatic scanning
 
+As of v7.7.2, distinct scanned classes must have distinct bean names in each module or connected external plugin. A collision fails its startup or connection. Use explicit `@Service` or `@Component` names and update named injection sites. Rediscovering the same class or explicitly replacing a bean programmatically is still allowed.
+
 By default, UltiTools scans the module main class's package and its subpackages. Set `@UltiToolsModule(scanBasePackages = {"com.example.module"})` to choose packages instead. `scanBasePackageClasses` selects packages by marker class; `@ComponentScan` is also supported.
 
 `@Component`, `@Service`, `@EventListener` and `@Configuration` are in `com.ultikits.ultitools.annotations`; `@CmdExecutor` is in `com.ultikits.ultitools.annotations.command`. The scanner also recognizes annotations composed with `@Component`. `@Component` and `@Service` accept a `String value` for the bean name; it defaults to `""`, which leaves the default name (the class's simple name with its first letter lowercased). `@Service` also takes `int priority`, default `0`.
@@ -147,6 +149,10 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 ```
 
 The first non-null `existingInstance` result must be assignable to the declared bean type. The container uses it without constructing a replacement and still performs field injection and lifecycle callbacks for a new bean. It does not create an AOP proxy for a supplied instance, so annotations such as `@Transactional` and `@ExceptionCatch` do not apply advice to an unproxied instance.
+
+As of v7.7.2, for beans the container constructs, the resolver warns on first resolution if `@Transactional` or `@ExceptionCatch` appears only on an interface method. This usually happens at startup or on first use for a lazy bean. Put the annotation on the implementation method to request interception, overriding an interface default method if necessary. Prebuilt instances supplied through `registerSingleton`, including `@Bean` factory results, bypass this check.
+
+As of v7.7.2, the existing concurrency rule still applies: finish registering AOP advisors and unavailable annotations before resolving bean classes concurrently.
 
 As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. If no extension supplies an instance, the container constructs the bean itself and creates a proxy only if it has a matching AOP advisor. To leave construction to the container, return `null` from `existingInstance`; use `constructorCandidates` if you need to restrict constructor selection.
 

@@ -25,6 +25,8 @@ Player data will be read from and written to the '<store>' store. Data is not sh
 
 A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
 
+As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
+
 ## Create Entity Class
 
 ### BaseDataEntity
@@ -168,7 +170,9 @@ if (entry != null && entry.wasModified()) {
 
 In UltiTools-API 7.7.1, SQLite and MySQL can write populated collections, maps, and nested objects as JSON text. Entity reads fail when the SQL reader passes that text to Gson as a string instead of decoding it as an array or object.
 
-For these fields, map a `String` such as `@Column(value = "tags", type = "TEXT") private String tagsJson;`. Serialize before saving (for example, `tagsJson = gson.toJson(tags)`) and deserialize after loading (for example, `gson.fromJson(tagsJson, new TypeToken<List<String>>() {}.getType())`). Choose a SQL column type that can hold the largest serialized value. On MySQL, use `MEDIUMTEXT` if `TEXT` is too small.
+As of v7.7.2, SQLite and MySQL decode JSON text back into collections, maps, nested objects and Gson tree fields. On 7.7.1, use a mapped `String` and serialize and deserialize it yourself. For `JsonElement` or `JsonPrimitive`, verify old bare values such as `true` before resaving: that text may represent either a string or a JSON literal. New writes quote strings that would otherwise change type or value. Allow space for quotes and escapes, and widen existing MySQL columns separately where needed. On MySQL, use `MEDIUMTEXT` if `TEXT` is too small.
+
+As of v7.7.2, JSON, SQLite and MySQL preserve explicitly stored nulls in reference fields, even when the field has an initializer. Missing properties in older JSON files and nulls for primitive fields leave the value Gson constructed. Supply a no-argument constructor if you rely on initializers. If an added SQL column contains `NULL` for existing rows, backfill the intended values rather than relying on a Java initializer.
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
 
@@ -176,9 +180,11 @@ On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric fie
 
 In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only when the table is absent. Adding `@Column("world") String world` leaves existing tables unchanged. Old rows can still be read. A missing column supplies no value for that field, so its value depends on how Gson constructs the entity. Inserts, full-entity updates, and queries that refer to the missing column fail.
 
-Before upgrading, stop writes and back up the database. On a copy containing old data, check whether the column exists and run `ALTER TABLE account_data ADD COLUMN world VARCHAR(255)` on a table that lacks it (substitute your table name). If existing rows need a specific default value, backfill it explicitly during the migration. Verify that existing rows are still readable, then test inserts, updates, and queries on the new column with the new module. Apply and verify the same change on the live database before starting the new module.
+As of v7.7.2, opening an operator checks for missing mapped columns and adds them. The database account must be allowed to add columns; if an addition fails, opening the operator fails and reports the table and column. Existing columns are never renamed, changed or dropped. Make a new column nullable or specify a SQL `DEFAULT` for existing rows in `@Column(type = ...)`; a Java initializer is not a SQL default. On SQLite, schema initialization joins an active transaction for the same store and rolls back with it.
 
-You can apply this change with a database tool or manually through JDBC. UltiTools table creation leaves this migration to you. When calling `JdbcTransactionManager.getConnection()` without an active transaction, close the acquired connection after use. With an active transaction, leave commit, rollback, and closing its connection to the manager. MySQL implicitly commits `ALTER TABLE`, so a transaction cannot roll back this change.
+If you add columns yourself, for example when the server account lacks permission, stop writes and back up the database first. On a copy, add the missing column with a database tool or JDBC, backfill values as needed and verify existing rows and new writes before repeating the change on production. With no active transaction, close a connection acquired through `JdbcTransactionManager.getConnection()` after use. In an active transaction, the manager owns its connection. MySQL implicitly commits `ALTER TABLE`.
+
+As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables retain their collation. Check index limits (the default `VARCHAR(255)` primary key can take 1,020 bytes) and the 65,535-byte row limit when choosing column widths. Use a type such as `MEDIUMTEXT` for 20,000 four-byte characters. Before converting an existing table, back it up, check for unique key collisions under the new collation, and schedule downtime for a possible rebuild. For a planned conversion, substitute the table name in `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;`.
 
 ## CRUD Operations
 
@@ -220,6 +226,8 @@ public class PlayerNoteStore {
 
 Create `new PlayerNoteStore(this)` from the owning module after the framework has assigned its data scope, not in the module constructor. Pass the ID returned by `addNote` to `findNote`; it returns `null` if no record has that ID. Use the operator within the owning plugin's lifetime; do not pass it from an old module instance to its replacement. See [`UltiToolsPlugin#getDataOperator`](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.2.0/src/main/java/com/ultikits/ultitools/abstracts/UltiToolsPlugin.java#L729).
 
+As of v7.7.2, when two callers request the same SQLite or MySQL operator for one module or external plugin, a caller can receive `DataAccessException` while the other initializes it. Retry after initialization finishes if the store is still open. If initialization failed, the next lookup starts a new attempt.
+
 ### Entity Registration {#entity-registration}
 
 - On enable, the framework automatically registers loadable `@Table` classes packaged in the module's own JAR. If an entity your module owns is in a separate library JAR, add it with `@UltiToolsModule(additionalEntities = {UserData.class})` on the main class. The automatic scan still runs.
@@ -253,6 +261,8 @@ dataOperator.insert(entity);
 ```
 
 `insert` is not an upsert: a duplicate ID fails the SQL insert, whereas JSON keeps the existing entry. Use `update` to change an existing entry.
+
+As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 
 ### Query
 
@@ -303,6 +313,8 @@ UserData entity = dataOperator.query()
 ```
 :::
 
+As of v7.7.2, a failed SQLite or MySQL query in `exist(conditions)`, `exist(entity)` or equality-only `Query.exists()` throws `DataAccessException` with the SQL cause. An entity with a null ID still returns `false` without a query. If an action depends on there being no row, defer it until a successful retry confirms absence.
+
 ### Update
 
 Update a single field:
@@ -324,6 +336,10 @@ try {
 
 This overload declares `throws IllegalAccessException`, so the calling method must declare or catch it.
 
+As of v7.7.2, `update(column, value, id)` accepts only non-key fields; on SQL backends use a mapped column. To change an ID, insert a new row using an unused ID, verify the insert, then delete the old row. Back up and reconcile any JSON file whose non-null ID does not match its filename before reopening the table.
+
+As of v7.7.2, SQLite and MySQL use the stored key for entity updates and existence checks on instances loaded or inserted in the same data source and table. Query deletes use the key captured before `onLoad()`. Use a fresh instance to copy a loaded row under a different key; reinserting the loaded instance under another key is refused. Insertion uses `getId()`, and rollback restores any previous binding. Unbound instances use `getId()`; explicit ID arguments select that ID. Repair legacy rows with missing stored keys before updating or deleting them.
+
 Entities returned by reads are detached from storage, and later changes to the object passed to `insert` do not change stored data. Write field changes back explicitly.
 
 `update(T)`, `update(column, value, id)`, `delById`, and `updateAll` reject a null ID with `DataAccessException`. `updateAll` checks all input entities before writing.
@@ -337,6 +353,8 @@ if (dataOperator.updateCounted(entity) == 0) {
 ```
 
 A `DataOperator` implementation outside the framework that does not override `updateCounted` is counted by whether a row with the id exists before its `update`.
+
+As of v7.7.2, if startup reports that a legacy SQLite row without a usable stored key has a derived ID already held by another row, back up the database before cleanup. Verify on the backup that a direct condition matches only the intended row. Use that condition with `del(WhereCondition...)`, not a deletion addressed by the conflicting derived ID.
 
 ### Conditional Update
 
@@ -462,6 +480,8 @@ A transaction whose own failure path fails never ends in an implicit commit ([#6
 The caller gets the original exception, or `UnexpectedRollbackException` for a rollback-only transaction. An `Error` thrown inside `transaction(...)` rolls the transaction back (the JSON engine discards the staged writes) and is rethrown as the same instance.
 
 ## JSON Storage Trade-offs
+
+As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep backups under a different suffix, and use real directories and regular files rather than symbolic links for tables, rows and journals. A missing table directory is allowed; if an existing directory cannot be listed, restore access before reopening. Only recorded deletes remove row files, including when you call `gc()`. If a write would replace an unreadable row, stop the server, repair or move that file, then restart and retry.
 
 - On Windows and macOS, durability covers a server-process crash, not loss of the last whole commits after power loss or an OS crash. Choose storage and backups for the guarantee you need; do not infer a cross-platform power-loss guarantee from Linux behavior.
 - A changed commit forces its journal synchronously on the committing thread, often the server main thread. Disk contention, including world saves, can therefore add tick latency; account for this when choosing JSON for frequent transactions.

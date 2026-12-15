@@ -360,6 +360,8 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 自 v7.3.0 起，若保护插件拒绝生成掉落物，相应物品计入 `Delivery.undelivered()` 而非 `Delivery.dropped()`。归还存储物品时，`UndeliveredHandler` 也会收到这些物品。传输策略与拒绝回调执行期间不得修改观看者的物品栏或光标；引擎写回自己的副本时可能覆盖这些修改。
 
+自 v7.7.2 起，`Undelivered` 回调及 `Delivery` 结果中的每一堆物品都符合该物品的堆叠上限。同一贡献者的返还物品可能拆成多堆。如需总数，请在该贡献者的批次内加总同类物品。`ContainerChanges` 仍使用汇总数量。
+
 #### 可选的存储手势 {#optional-storage-gestures}
 
 自 v7.4.0 起，模块作者和已连接的外部插件可以按存储容器开启额外的箱子手势。在 `ContainerSpec.storage(...)` 的构建器上调用 `allowGestures(...)`，传入一个或多个 `ContainerSpec.StorageGesture` 枚举值。三种手势默认均关闭，模板容器不能开启。
