@@ -152,7 +152,7 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 自 v7.7.2 起，对于容器构造的 Bean，如果 `@Transactional` 或 `@ExceptionCatch` 只写在接口方法上，解析器会在首次解析时发出警告，通常是在启动时或首次使用惰性 Bean 时。若需要拦截，请把注解写在实现方法上；必要时重写接口的默认方法。通过 `registerSingleton` 提供的现成实例（包括 `@Bean` 工厂方法的返回值）不经过此检查。
 
-v7.7.2 的 AOP 通知器并发配置规则不变：并发解析 Bean 类之前，先完成通知器及不可用注解的注册。
+并发解析 Bean 类之前，先完成 AOP 通知器和不可用注解的注册。v7.7.2 补充说明了这条规则，行为不变。
 
 自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。如果没有扩展提供实例，容器自行构造 Bean，且仅在有匹配的 AOP 通知器时创建代理。要把构造交给容器，请让 `existingInstance` 返回 `null`；如需限制构造器的选择，可使用 `constructorCandidates`。
 

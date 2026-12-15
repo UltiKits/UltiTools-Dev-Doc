@@ -170,7 +170,7 @@ if (entry != null && entry.wasModified()) {
 
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 可以把已赋值的集合、映射和嵌套对象写成 JSON 文本。读取实体时，SQL 读取器将这段文本作为字符串交给 Gson，未将其解码为数组或对象，因此读取失败。
 
-自 v7.7.2 起，SQLite 和 MySQL 能将 JSON 文本还原为集合、映射、嵌套对象和 Gson 树字段。在 7.7.1 上，请使用映射的 `String` 字段自行序列化和反序列化。对于 `JsonElement` 或 `JsonPrimitive`，重新保存前请核实 `true` 等旧的裸值是否是预期类型，因为这段文本既可能是字符串，也可能是 JSON 字面量。新写入会为原本会改变类型或值的字符串添加引号。请为引号和转义预留空间，必要时单独加宽现有的 MySQL 列。如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
+自 v7.7.2 起，SQLite 和 MySQL 能将 JSON 文本还原为集合、映射、嵌套对象和 Gson 树字段。在 7.7.1 上，请使用映射的 `String` 字段自行序列化和反序列化。对于 `JsonElement` 或 `JsonPrimitive`，重新保存前请核实 `true` 等旧的裸值是否是预期类型，因为这段文本既可能是字符串，也可能是 JSON 字面量。新写入会为原本会改变类型或值的字符串添加引号。请为引号和转义预留空间，必要时单独加宽现有的 MySQL 列。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
 
 自 v7.7.2 起，JSON、SQLite 和 MySQL 会保留引用字段显式存储的空值，即使该字段有初始值。旧 JSON 文件中缺失的属性以及基本类型字段的空值，会保留 Gson 构造对象时的值。若依赖字段初始值，请提供无参构造器。如果新增的 SQL 列在旧行中是 `NULL`，请显式补填所需的值，不要依赖 Java 字段初始值。
 
@@ -354,7 +354,7 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 框架之外的 `DataOperator` 实现如果没有覆写 `updateCounted`，按更新之前是否存在具有该 id 的行计数。
 
-对于 v7.7.2 上的旧 SQLite 数据，如果启动时报告某行没有可用的存储键，且其派生 ID 已由另一行占用，请先备份数据库。先在备份上验证某个直接条件只匹配目标行，再将该条件传给 `del(WhereCondition...)`，不要按冲突的派生 ID 删除。
+自 v7.7.2 起，如果启动时报告某条旧 SQLite 数据行没有可用的存储键，且其派生 ID 已由另一行占用，请先备份数据库。先在备份上验证某个直接条件只匹配目标行，再将该条件传给 `del(WhereCondition...)`，不要按冲突的派生 ID 删除。
 
 ### 条件更新
 

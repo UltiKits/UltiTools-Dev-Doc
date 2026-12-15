@@ -152,7 +152,7 @@ The first non-null `existingInstance` result must be assignable to the declared 
 
 As of v7.7.2, for beans the container constructs, the resolver warns on first resolution if `@Transactional` or `@ExceptionCatch` appears only on an interface method. This usually happens at startup or on first use for a lazy bean. Put the annotation on the implementation method to request interception, overriding an interface default method if necessary. Prebuilt instances supplied through `registerSingleton`, including `@Bean` factory results, bypass this check.
 
-As of v7.7.2, the existing concurrency rule still applies: finish registering AOP advisors and unavailable annotations before resolving bean classes concurrently.
+Finish registering AOP advisors and unavailable annotations before resolving bean classes concurrently. The v7.7.2 clarification does not change this rule.
 
 As of v7.7.0, the container logs one warning per bean name when an extension supplies a new, unproxied instance that requests AOP advice. The instance is still used. If no extension supplies an instance, the container constructs the bean itself and creates a proxy only if it has a matching AOP advisor. To leave construction to the container, return `null` from `existingInstance`; use `constructorCandidates` if you need to restrict constructor selection.
 
