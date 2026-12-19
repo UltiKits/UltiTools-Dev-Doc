@@ -46,10 +46,16 @@ CI 会对 `src/main` 的注释与 javadoc、workflow 文件与一个测试包强
 | 使用方 | 用途 |
 |---|---|
 | `PluginManager.hasNewerVersionLoaded` | 代码通过 `PluginManager#register(...)` 再注册一个已加载模块（同一个主类）的实例时，比较两个版本，拒绝较旧的那个 |
-| `PluginManager.unregisterSupersededVersions` | 同样是这种情况下，正在注册的实例更新时，卸载被它取代的已加载版本。自 v6.3.0 起走完整的卸载流程，卸载失败会记在旧版本名下，不影响新版本继续加载。同样自 v6.3.0 起，旧版本的面板 responder、EventBus 处理器和补全器在新实例刷新容器、运行 `registerSelf()` 之前就被释放，所以新实例可以注册旧版本占用的面板消息类型；新实例随后加载失败时，这些登记会还给旧版本，旧版本照常运行 |
+| `PluginManager.unregisterSupersededVersions` | 新实例版本更高且 `registerSelf()` 返回 `true` 后，框架卸载旧实例。自 v6.3.0 起，框架执行完整的卸载流程，卸载失败记在旧版本名下，新版本继续加载 |
 | `UpdateManager.checkModuleUpdates` | 比较已加载版本与已发布版本，提示有更新可用 |
 
 三者都通过 `VersionComparatorUtil.compare` 判断 A 是否大于 B，都不关心这个差异属于 MAJOR、MINOR 还是 PATCH。
+
+如果你的集成代码调用 `PluginManager.register(UltiToolsPlugin)`，用同一主类的更高版本替换运行中的模块，框架会在新实例刷新容器前释放旧实例的面板 responder、EventBus 处理器和补全器。自 v6.3.0 起，新实例可以借此注册相同的面板消息类型和补全器键。
+
+v7.7.3 的文档明确了恢复条件。如果新实例在 `registerSelf()` 返回 `true` 前加载失败（包括该方法返回 `false` 或抛出异常），框架会恢复旧实例的注册项，旧实例继续运行。一旦该方法返回 `true`，框架就会卸载旧实例。后续注册资源、命令或监听器时若抛出异常，两个实例都可能被卸载。
+
+`/upm update` 在重启时生效。外部插件调用 `UltiToolsAPI.connect(this)` 不会触发模块热替换。
 
 模块目录里同一个模块的两个 JAR 不会走到前两项。所有模块 JAR 共用一个类加载器，两个副本解析到的是同一个类，不会并排加载。通过 API 准入的副本中，由哪个提供类取决于文件名而不是版本号，见[同一模块的两个副本](#同一模块的两个副本)。
 

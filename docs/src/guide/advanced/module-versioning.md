@@ -46,10 +46,16 @@ A module's version is also read by machines, but only to order two versions, nev
 | Consumer | What it does |
 |---|---|
 | `PluginManager.hasNewerVersionLoaded` | Code calls `PluginManager#register(...)` with another instance of a module that is already loaded (the same main class), so it compares the two versions and refuses the older one |
-| `PluginManager.unregisterSupersededVersions` | In that same case, when the instance being registered is the newer one, unloads the loaded version it supersedes. As of v6.3.0 it goes through the full unload path, and an unload failure is logged against the old version without stopping the new one. Also as of v6.3.0, the old version's panel responders, EventBus handlers and tab completers are released before the new instance's container refresh and `registerSelf()`, so the new instance can claim the panel message types the old one held; if the new instance then fails to load, they are given back and the old version keeps running |
+| `PluginManager.unregisterSupersededVersions` | Unloads the older instance once the newer instance's `registerSelf()` returns `true`. Since v6.3.0 the framework runs the full unload procedure and logs any unload failure against the old version while the new version continues loading |
 | `UpdateManager.checkModuleUpdates` | Compares the loaded version against the published one to report that an update is available |
 
 All three go through `VersionComparatorUtil.compare` and ask whether A is greater than B. None of them looks at whether the difference is MAJOR, MINOR or PATCH.
+
+If your integration calls `PluginManager.register(UltiToolsPlugin)` with a higher version of the same main class as a running module, the framework releases the old instance's panel responders, EventBus handlers and tab completers before the new instance's container refresh. Since v6.3.0 this lets the new instance claim the same panel message types and completer keys.
+
+As of v7.7.3, the documented recovery guarantee ends when the new instance's `registerSelf()` returns `true`. If loading fails before then, including when the hook returns `false` or throws, the framework restores the old instance's registrations and the old instance keeps running. Once the hook returns `true`, the framework unloads the old instance. An exception during subsequent resource, command or listener registration can leave both instances unloaded.
+
+`/upm update` takes effect at restart. External plugins calling `UltiToolsAPI.connect(this)` do not trigger live module replacement.
 
 Two JARs of one module in the modules folder do not reach the first two. All module JARs share one class loader, so both copies resolve to the same class and are never loaded side by side. Among API-admitted copies, which copy supplies the classes is decided by file name, not by version, as described in [Two copies of one module](#two-copies-of-one-module).
 
