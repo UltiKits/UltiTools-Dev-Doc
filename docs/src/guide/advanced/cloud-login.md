@@ -26,7 +26,7 @@ As of v7.0.0, `/ulticloud logout` stops the local session before attempting remo
 
 ## Connection status and retries
 
-A linked server can be offline. In English, `/ulticloud status` prints `UltiCloud: Linked as <name> (server ID <server_id>)` and `Connection: <connection>` when linked, or `UltiCloud: Not linked` and `Use /ulticloud login to link this server.` when unlinked. As of v7.7.3, the Chinese catalogue translates both lines in each case. The framework still supplies the value of `<connection>` in English in both languages.
+A linked server is not necessarily connected. In English, `/ulticloud status` prints `UltiCloud: Linked as <name> (server ID <server_id>)` and `Connection: <connection>` when linked, or `UltiCloud: Not linked` and `Use /ulticloud login to link this server.` when unlinked. As of v7.7.3, the Chinese catalogue translates both lines in each case. The framework still supplies the value of `<connection>` in English in both languages.
 
 | `<connection>` | Meaning |
 |---|---|

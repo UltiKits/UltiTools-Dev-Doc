@@ -18,7 +18,7 @@
 
 `/ulticloud login` 会打印验证地址、设备码、直达链接和剩余有效时间（分钟）。按控制台提示操作。框架在后台轮询，保存服务器凭据后才开始连接。凭据保存在 `<server root>/.ultikits/credentials.json` 的 `cloud_credential` 条目中，这是框架自有的文件，[远程文件 API](/zh/guide/advanced/panel-integration#远程文件-api-边界) 不提供它。服务器已经绑定时，两种登录命令都会被拒绝；它们共用 60 秒的登录冷却时间。
 
-自 v7.7.3 起，使用框架随附的中文语言文件时，通过 RCON 申请设备码会收到 `正在向 UltiCloud 请求设备代码。代码和链接将显示在服务器控制台。`。兑换重新配对代码时会收到 `正在使用重新配对代码绑定 UltiCloud。结果将显示在服务器控制台。`。请在服务器控制台查看设备码、链接或兑换结果。
+自 v7.7.3 起，使用框架随附的中文语言文件时，通过 RCON 申请设备码会收到 `正在向 UltiCloud 请求设备码。设备码和链接将显示在服务器控制台。`。兑换重新配对代码时会收到 `正在向 UltiCloud 兑换重新配对代码。结果将显示在服务器控制台。`。请在服务器控制台查看设备码、链接或兑换结果。
 
 ## 解除服务器绑定
 
@@ -26,7 +26,7 @@
 
 ## 连接状态与重试
 
-已绑定的服务器也可能处于离线状态。自 v7.7.3 起，使用框架随附的中文语言文件时，`/ulticloud status` 在已绑定时显示 `UltiCloud：已绑定为 <name>（服务器 ID：<server_id>）` 和 `连接状态：<connection>`，未绑定时显示 `UltiCloud：尚未绑定` 和 `使用 /ulticloud login 绑定此服务器。`。两种语言下的 `<connection>` 值仍由框架以英文提供。
+已绑定不等于已连接。自 v7.7.3 起，使用框架随附的中文语言文件时，`/ulticloud status` 在已绑定时显示 `UltiCloud：已绑定为 <name>（服务器 ID：<server_id>）` 和 `连接状态：<connection>`，未绑定时显示 `UltiCloud：尚未绑定` 和 `使用 /ulticloud login 绑定此服务器。`。两种语言下的 `<connection>` 值仍由框架以英文提供。
 
 | `<connection>` | 含义 |
 |---|---|
