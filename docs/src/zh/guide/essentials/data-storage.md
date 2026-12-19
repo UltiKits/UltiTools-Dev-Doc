@@ -264,7 +264,7 @@ dataOperator.insert(entity);
 
 自 v7.7.2 起，SQLite 和 MySQL 原样写入字符串 ID。带类型的条件和按列更新使用与实体写入相同的值表示，也可以直接传入存储的文本。旧版已转义的 ID 不会改变。确需修复时，请停止写入并备份，根据可信原始值核实存储的 ID，并检查数据库排序规则下的键冲突。在事务中只重命名已确认的键及其引用，并在提交前验证查找结果。
 
-自 v7.7.3 起，如果映射的 Java 字段是 `String`，SQLite 和 MySQL 会在 `update(column, value, id)` 和 `WhereCondition` 中对 UUID、枚举、数字等非字符串值调用 `toString()`。例如，在文本列上，数字条件 `7` 匹配 `"7"`，不会匹配 `"007"`。已有字符串、空值和 Gson 树的处理方式不变。使用旧版本时，请显式传入文本。升级不会自动修复已损坏的行。
+自 v7.7.3 起，对映射为 `String` 的字段使用 `update(column, value, id)` 或 `WhereCondition` 时，SQLite 和 MySQL 会将传入的 `java.util.UUID` 绑定为 `uuid.toString()` 返回的文本。使用旧版本时，请显式传入 `uuid.toString()`，以免 MySQL 写入或查询失败。升级不会重试失败的写入，也不会修复已损坏的行。
 
 ### 查询
 
