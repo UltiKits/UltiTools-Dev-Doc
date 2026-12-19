@@ -45,13 +45,15 @@ CI 会对 `src/main` 的注释与 javadoc、workflow 文件与一个测试包强
 
 | 使用方 | 用途 |
 |---|---|
-| `PluginManager.hasNewerVersionLoaded` | 代码通过 `PluginManager#register(...)` 再注册一个已加载模块（同一个主类）的实例时，比较两个版本，拒绝较旧的那个 |
+| `PluginManager.register(...)` | 新实例与运行中的模块主类相同时，比较两者的版本号 |
 | `PluginManager.unregisterSupersededVersions` | 新实例版本更高且 `registerSelf()` 返回 `true` 后，框架卸载旧实例。自 v6.3.0 起，框架执行完整的卸载流程，卸载失败记在旧版本名下，新版本继续加载 |
 | `UpdateManager.checkModuleUpdates` | 比较已加载版本与已发布版本，提示有更新可用 |
 
 三者都通过 `VersionComparatorUtil.compare` 判断 A 是否大于 B，都不关心这个差异属于 MAJOR、MINOR 还是 PATCH。
 
-集成代码可以调用 `PluginManager.register(...)`，传入同一主类更高版本的类或实例，替换运行中的模块。框架会在新实例刷新容器前释放登记在旧实例名下的面板 responder、EventBus 处理器和补全器。自 v6.3.0 起，新实例可以借此注册相同的面板消息类型和补全器键。
+自 v7.7.3 起，调用 `PluginManager.register(...)` 的任一重载替换运行中的模块时，新版本必须严格高于当前版本。如果两个版本比较相等（例如 `1.0` 和 `1.0.0`）、传入的版本更低，或任一实例的 `getVersion()` 返回 `null`，框架会在构建新实例的 Bean 之前记录 `ULTI-6021` 并返回 `false`。原模块的命令和注册项保持不变。
+
+你可以传入替换模块的类或实例。框架会在新实例刷新容器前释放登记在旧实例名下的面板 responder、EventBus 处理器和补全器。自 v6.3.0 起，新实例可以借此注册相同的面板消息类型和补全器键。
 
 v7.7.3 的文档说明了自 v6.3.0 起沿用的替换顺序。如果新实例在 `registerSelf()` 返回 `true` 前加载失败（包括该方法返回 `false` 或抛出异常），框架会恢复刚才释放的注册项，旧实例继续运行。一旦该方法返回 `true`，框架就会卸载旧实例。后续注册资源、命令或监听器时若抛出异常，两个实例都可能被卸载。
 
@@ -102,7 +104,7 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 提高 pin 不会提高下限。两个数字不一致本身不是问题：只要字节码引用的成员在声明的下限中都已存在，针对更新的 pin 构建出的产物照样可以在该下限上运行。真正会出问题的是字节码引用了 `api-version` 所声明的框架版本没有的符号，这时那个服务器会放行这个 JAR，并在执行到对应调用点时失败。
 
-在 6.x 中，只有 `api-version` 与模块可以运行在哪些框架版本上有关。模块被放行前检查的项目不止这一个：JAR 会先经过结构校验，自 v7.0.0 起，主类解析之前还由 `ModuleJarAdmission` 检查声明。之后的 `passesCompatibilityGates` 检查 `!hasNewerVersionLoaded && isUltiToolsVersionCompatible`；其中的更新实例检查用于代码通过 `PluginManager#register` 第二次注册同一个主类的情况。这些检查中的 `api-version` 声明框架级别，不证明每个引用的 API 都存在。
+在 6.x 中，只有 `api-version` 与模块可以运行在哪些框架版本上有关。模块被放行前检查的项目不止这一个：JAR 会先经过结构校验，自 v7.0.0 起，主类解析之前还由 `ModuleJarAdmission` 检查声明。注册时，框架检查模块要求的 API 级别。如果同一主类已经加载，框架还会比较两个模块版本。仅凭 `api-version` 声明无法证明每个引用的 API 都存在。
 
 ## 框架引起的兼容性中断
 
