@@ -2,7 +2,7 @@
 
 本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 版本说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
 
-使用[当前的设备码登录](./cloud-login.md)时，`/ulticloud login` 会打印 `Requesting a device code from UltiCloud...`。收到设备码后，控制台会打印验证地址和设备码，再打印 ` Or open this link directly: <uri>` 和 `The code expires in <minutes> minutes. Waiting for confirmation...`。随附的中英文语言文件都使用这些英文提示。
+自 v7.7.3 起，框架随附的中文语言文件为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备代码...`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `代码将在 <minutes> 分钟后过期。正在等待确认...`。
 
 ## UltiCloud 协议 2.1.0 的历史 {#ulticloud-协议-2-1-0}
 
