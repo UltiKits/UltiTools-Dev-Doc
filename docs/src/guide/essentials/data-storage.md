@@ -264,6 +264,8 @@ dataOperator.insert(entity);
 
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 
+As of v7.7.3, SQLite and MySQL bind a `java.util.UUID` passed to `update(column, value, id)` or `WhereCondition` for a mapped `String` field as `uuid.toString()`. On earlier versions, pass `uuid.toString()` explicitly to avoid MySQL write or lookup errors. Upgrading does not retry failed writes or repair damaged rows.
+
 ### Query
 
 Using `WhereCondition`:
