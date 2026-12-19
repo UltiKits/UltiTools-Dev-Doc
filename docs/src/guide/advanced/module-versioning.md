@@ -46,12 +46,18 @@ A module's version is also read by machines, but only to order two versions, nev
 | Consumer | What it does |
 |---|---|
 | `PluginManager.hasNewerVersionLoaded` | Code calls `PluginManager#register(...)` with another instance of a module that is already loaded (the same main class), so it compares the two versions and refuses the older one |
-| `PluginManager.unregisterSupersededVersions` | In that same case, when the instance being registered is the newer one, unloads the loaded version it supersedes. As of v6.3.0 it goes through the full unload path, and an unload failure is logged against the old version without stopping the new one. Also as of v6.3.0, the old version's panel responders, EventBus handlers and tab completers are released before the new instance's container refresh and `registerSelf()`, so the new instance can claim the panel message types the old one held; if the new instance then fails to load, they are given back and the old version keeps running |
+| `PluginManager.unregisterSupersededVersions` | Unloads the older instance once the newer instance's `registerSelf()` returns `true`. Since v6.3.0 the framework runs the full unload procedure and logs any unload failure against the old version while the new version continues loading |
 | `UpdateManager.checkModuleUpdates` | Compares the loaded version against the published one to report that an update is available |
 
 All three go through `VersionComparatorUtil.compare` and ask whether A is greater than B. None of them looks at whether the difference is MAJOR, MINOR or PATCH.
 
-Two JARs of one module in the modules folder do not reach the first two. All module JARs share one class loader, so both copies resolve to the same class and are never loaded side by side. Among API-admitted copies, which copy supplies the classes is decided by file name, not by version, as described in [Two copies of one module](#two-copies-of-one-module).
+Your integration can replace a running module by passing a higher version of the same main class to `PluginManager.register(...)`, either as a class or as an instance. Before the new instance's container refresh, the framework releases the panel responders, EventBus handlers and tab completers recorded against the old instance. Since v6.3.0 this lets the new instance claim the same panel message types and completer keys.
+
+The v7.7.3 documentation clarifies the replacement order in place since v6.3.0. If loading fails before the new instance's `registerSelf()` returns `true`, including when the hook returns `false` or throws, the framework restores the released entries and the old instance keeps running. Once the hook returns `true`, the framework unloads the old instance. An exception during subsequent resource, command or listener registration can leave both instances unloaded.
+
+`/upm update` takes effect at restart. External plugins calling `UltiToolsAPI.connect(this)` do not trigger live module replacement.
+
+The first two rows of the table above do not apply to two JARs of the same module in the modules folder. All module JARs share one class loader, so both copies resolve to the same class and are never loaded side by side. Among API-admitted copies, which copy supplies the classes is decided by file name, not by version, as described in [Two copies of one module](#two-copies-of-one-module).
 
 Nor does anything resolve one module from Maven for another module to use. None of the official modules declares a dependency on a sibling module in its pom. A module built as a multi-module project, such as the discontinued `UltiBot`, depends on its own submodules, which is internal to that build rather than one module depending on another. The linkage argument that constrains the framework's version number therefore does not apply to a module's. If you publish your own module for others to compile and link against, that argument starts applying to yours: your version number now has to answer a compatibility question, so what you need is a stricter contract that preserves compatibility, not the framework's looser one.
 
