@@ -51,7 +51,9 @@ A module's version is also read by machines, but only to order two versions, nev
 
 All three go through `VersionComparatorUtil.compare` and ask whether A is greater than B. None of them looks at whether the difference is MAJOR, MINOR or PATCH.
 
-As of v7.7.3, replacing a running module through either overload of `PluginManager.register(...)` requires a strictly higher version. If the two versions compare equal (for example, `1.0` and `1.0.0`), the incoming version is lower, or either `getVersion()` returns `null`, the call returns `false` and logs `ULTI-6021` before building the new instance's beans. The original module keeps its commands and registrations.
+Both overloads of `PluginManager.register(...)` already rejected a lower version of the same module before v7.7.3. As of v7.7.3, they also reject versions that compare equal (for example, `1.0` and `1.0.0`) and replacements where either `getVersion()` returns `null`. Only a strictly higher version can replace the running module. On refusal the call returns `false` and logs `ULTI-6021` before building the new instance's beans. The class overload runs the constructor before this check. The original module keeps its commands and registrations.
+
+For live registration, the main class comes from `main` in `plugin.yml` or the `mainClass` constructor argument. As of v7.7.3, if `getMainClass()` returns `"unknown"` or `null`, the framework compares fully qualified implementation class names instead. This lets unrelated modules register independently. Startup discovery still requires `main`.
 
 You can pass the replacement as a class or as an instance. Before the new instance's container refresh, the framework releases the panel responders, EventBus handlers and tab completers recorded against the old instance. Since v6.3.0 this lets the new instance claim the same panel message types and completer keys.
 
