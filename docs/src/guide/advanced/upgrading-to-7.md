@@ -508,13 +508,13 @@ Upgrading from 7.7.0 requires a framework JAR replacement and server restart, no
 
 ### 7.7.2
 
-When upgrading from 7.7.1, replace the framework JAR at the next server restart. Module authors do not need to raise `api-version`; external plugins keep the same dependency declaration and connection call. Before upgrading, check the [7.7.2 release notes](../release-notes/7.7.2) for behavior changes that may require changes to storage code, component registration, or use of the experimental `RenderNode` API.
+When upgrading from 7.7.1, stop the server, replace the framework JAR and start the server again. Module authors do not need to raise `api-version`; external plugins keep the same dependency declaration and connection call. Before upgrading, check the [7.7.2 release notes](../release-notes/7.7.2) for behavior changes that may require changes to storage code, component registration, or use of the experimental `RenderNode` API.
 
 ### 7.7.3
 
 To upgrade from 7.7.2, stop the server, replace the framework JAR and start the server again. Module authors can keep their current `api-version`. External plugin developers can keep the same dependency declaration and connection call. See the [7.7.3 release notes](../release-notes/7.7.3) for details.
 
-- Both overloads of `PluginManager.register(...)` identify a module by `getMainClass()`. Only if it returns `"unknown"` or `null` does the framework use the implementation class's fully qualified name. In 7.7.2, instances with the same main class and version could run together. For the same main class, registration now returns `false` and logs `ULTI-6021` when the versions compare equal or either version is `null`. Only a strictly higher version can replace a running module. Give instances distinct main classes if they need to run together.
+- Both overloads of `PluginManager.register(...)` identify a module by `getMainClass()`. Only if it returns `"unknown"` or `null` does the framework use the implementation class's fully qualified name. In 7.7.2, instances with the same main class and version could run together. For the same main class, registration now returns `false` and logs `ULTI-6021` when the versions compare equal or either version is `null`. Only a strictly higher version can replace a running module. Give instances distinct main classes if they need to run together. In-process tests that register modules follow the same rules.
 - For a mapped Java `String` field, SQLite and MySQL bind a `java.util.UUID` argument as `uuid.toString()` in `update(column, value, id)` and `WhereCondition` comparisons. Upgrading does not retry failed writes or repair damaged rows.
 - When a Brigadier alias redirects directly to a module or connected external plugin command, player completion hooks receive the alias without the command slash. If your code matched `/short`, match `short` instead. Aliases declared with `@CmdExecutor(alias = …)` are unaffected.
 - The bundled Chinese catalogue now translates the update notice shown to operators on join and 23 UltiCloud replies. Update any automation that matches their previous English wording when Chinese is selected.
