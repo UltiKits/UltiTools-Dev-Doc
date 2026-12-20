@@ -35,6 +35,10 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
+::: warning 已有的 MySQL 表
+将已有的 `balance` 列从 `FLOAT` 改为 `DOUBLE` 后，读回的余额可能会变化。改表前请先查看 [MySQL 迁移步骤](#mysql-balance)。
+:::
+
 `UserData` 示例用 Lombok 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
 
 ```java
@@ -185,6 +189,21 @@ if (entry != null && entry.wasModified()) {
 如果需要手工加列，例如服务器账号没有权限，请先停止写入并备份。使用数据库工具或 JDBC 在副本上添加缺失列、按需补填旧行，并验证旧数据和新写入后再对正式数据库执行。没有活动事务时，通过 `JdbcTransactionManager.getConnection()` 获取的连接用完后须关闭；事务中的连接由事务管理器负责。MySQL 的 `ALTER TABLE` 会隐式提交。
 
 自 v7.7.2 起，MySQL 新表使用 `utf8mb4_unicode_520_ci`，现有表保留原有排序规则。选择列宽时请检查索引大小限制（默认 `VARCHAR(255)` 主键最多需要 1,020 字节）及 65,535 字节的行大小上限。若要存储 20,000 个四字节字符，可使用 `MEDIUMTEXT` 等类型。转换已有表前，请先备份、检查新排序规则下的唯一键冲突，并安排可能需要重建表的停机时间。如要执行转换，请在 `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;` 中换上实际表名。
+
+#### MySQL 现有余额列 {#mysql-balance}
+
+旧版 `UserData` 示例将 Java 的 `double` 字段映射到单精度的 `FLOAT` 列。在 MySQL 9.1.0 和 Connector/J 9.2.0 的测试中，读回的值约有六位有效数字。写入 `99999.99`，读回的是 `100000.0`。新示例建表时为该字段使用 `DOUBLE`。修改注解不会改变已有列的类型。
+
+将列改为 `DOUBLE` 后，原先存入 `FLOAT` 时产生的误差可能会显现出来。在同一次测试中，修改前读作 `12.34` 的余额，修改后读作 `12.34000015258789`。改列无法恢复已经丢失的数字。
+
+如果发布过采用旧映射的模块或外部插件，模块作者和外部插件开发者应在发布说明中写明受影响的表名和余额精度规则。表由各服主管理，位于各自服务器使用的 MySQL 数据库中。迁移前，服主应暂停写入、备份数据库，并在副本上测试迁移步骤。对于原示例的 `user_data` 表，请先在副本上修改列类型。如果余额保留两位小数，可用查询预览舍入结果。
+
+```sql
+ALTER TABLE user_data MODIFY balance DOUBLE;
+SELECT id, balance, ROUND(balance, 2) AS proposed FROM user_data;
+```
+
+`SELECT` 只预览舍入结果，不会更新任何行。更正余额前，请先与可信记录核对。测试中，`12.34000015258789` 舍入后为 `12.34`，但写入的 `1234567.89` 在改列后变成了 `1234567.875`，舍入后为 `1234567.88`。请在副本上处理差异并验证新写入的值，再在正式数据库上重复已验证的迁移步骤。
 
 ## CRUD 操作
 
