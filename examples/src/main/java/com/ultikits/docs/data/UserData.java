@@ -19,6 +19,6 @@ public class UserData extends BaseDataEntity<String> {
     @Column("player_name")
     private String playerName;
 
-    @Column(value = "balance", type = "FLOAT")
+    @Column(value = "balance", type = "DOUBLE")
     private double balance;
 }

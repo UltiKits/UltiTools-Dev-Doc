@@ -35,6 +35,10 @@ Create a class that extends `BaseDataEntity<String>`, and use the `@Table` and `
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
+::: warning Existing MySQL tables
+Changing an existing `balance` column from `FLOAT` to `DOUBLE` can change the values you read. Review the [MySQL migration steps](#mysql-balance) before changing the table.
+:::
+
 The `UserData` example uses Lombok to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
 
 ```java
@@ -186,6 +190,21 @@ If you add columns yourself, for example when the server account lacks permissio
 
 As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables retain their collation. Check index limits (the default `VARCHAR(255)` primary key can take 1,020 bytes) and the 65,535-byte row limit when choosing column widths. Use a type such as `MEDIUMTEXT` for 20,000 four-byte characters. Before converting an existing table, back it up, check for unique key collisions under the new collation, and schedule downtime for a possible rebuild. For a planned conversion, substitute the table name in `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;`.
 
+#### Existing MySQL balance columns {#mysql-balance}
+
+The earlier `UserData` example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. The updated example uses `DOUBLE` for new tables. Updating the annotation leaves existing columns unchanged.
+
+Changing a column to `DOUBLE` can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
+
+Module authors and external plugin developers who shipped the earlier mapping should include the affected table name and balance precision rules in their release notes. Each server operator manages the table in their own MySQL database. Before migrating it, pause writes, back up the database and test on a copy. For the original `user_data` table, run the first statement on the copy. If balances use two decimal places, use the second statement to preview rounding.
+
+```sql
+ALTER TABLE user_data MODIFY balance DOUBLE;
+SELECT id, balance, ROUND(balance, 2) AS proposed FROM user_data;
+```
+
+The `SELECT` previews rounded values without updating any rows. Compare them with trusted records before applying any corrections. In the test, `12.34000015258789` rounded to `12.34`, but `1234567.89` became `1234567.875` after conversion and rounded to `1234567.88`. Resolve discrepancies and verify new writes on the copy before repeating the tested migration on the live database.
+
 ## CRUD Operations
 
 UltiTools encapsulates a semantic CRUD operation API. You only need to call the corresponding method to complete the addition, deletion, modification and query of the data.
@@ -263,6 +282,8 @@ dataOperator.insert(entity);
 `insert` is not an upsert: a duplicate ID fails the SQL insert, whereas JSON keeps the existing entry. Use `update` to change an existing entry.
 
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
+
+As of v7.7.3, SQLite and MySQL bind a `java.util.UUID` passed to `update(column, value, id)` or `WhereCondition` for a mapped `String` field as `uuid.toString()`. On earlier versions, pass `uuid.toString()` explicitly to avoid MySQL write or lookup errors. Upgrading does not retry failed writes or repair damaged rows.
 
 ### Query
 

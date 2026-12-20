@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.2 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.2 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.3 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.3 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.2 stay binary compatible for non-experimental public API. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.3 stay binary compatible for non-experimental public API. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -438,7 +438,7 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 
 ## Behavior changes in 7.1 through 7.7 {#later-changes}
 
-7.1.0 through 7.7.2 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.7.3 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -508,7 +508,16 @@ Upgrading from 7.7.0 requires a framework JAR replacement and server restart, no
 
 ### 7.7.2
 
-When upgrading from 7.7.1, replace the framework JAR at the next server restart. Module authors do not need to raise `api-version`; external plugins keep the same dependency declaration and connection call. Before upgrading, check the [7.7.2 release notes](../release-notes/7.7.2) for behavior changes that may require changes to storage code, component registration, or use of the experimental `RenderNode` API.
+When upgrading from 7.7.1, stop the server, replace the framework JAR and start the server again. Module authors do not need to raise `api-version`; external plugins keep the same dependency declaration and connection call. Before upgrading, check the [7.7.2 release notes](../release-notes/7.7.2) for behavior changes that may require changes to storage code, component registration, or use of the experimental `RenderNode` API.
+
+### 7.7.3
+
+To upgrade from 7.7.2, stop the server, replace the framework JAR and start the server again. Module authors can keep their current `api-version`. External plugin developers can keep the same dependency declaration and connection call. See the [7.7.3 release notes](../release-notes/7.7.3) for details.
+
+- Both overloads of `PluginManager.register(...)` identify a module by `getMainClass()`. Only if it returns `"unknown"` or `null` does the framework use the implementation class's fully qualified name. In 7.7.2, instances with the same main class and version could run together. For the same main class, registration now returns `false` and logs `ULTI-6021` when the versions compare equal or either version is `null`. Only a strictly higher version can replace a running module. Give instances distinct main classes if they need to run together. In-process tests that register modules follow the same rules.
+- For a mapped Java `String` field, SQLite and MySQL bind a `java.util.UUID` argument as `uuid.toString()` in `update(column, value, id)` and `WhereCondition` comparisons. Upgrading does not retry failed writes or repair damaged rows.
+- When a Brigadier alias redirects directly to a module or connected external plugin command, player completion hooks receive the alias without the command slash. If your code matched `/short`, match `short` instead. Aliases declared with `@CmdExecutor(alias = …)` are unaffected.
+- The bundled Chinese catalogue now translates the update notice shown to operators on join and 23 UltiCloud replies. Update any automation that matches their previous English wording when Chinese is selected.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
