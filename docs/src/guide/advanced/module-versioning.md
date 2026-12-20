@@ -45,13 +45,17 @@ A module's version is also read by machines, but only to order two versions, nev
 
 | Consumer | What it does |
 |---|---|
-| `PluginManager.hasNewerVersionLoaded` | Code calls `PluginManager#register(...)` with another instance of a module that is already loaded (the same main class), so it compares the two versions and refuses the older one |
+| `PluginManager.register(...)` | Compares the incoming version with the running version when both modules have the same main class |
 | `PluginManager.unregisterSupersededVersions` | Unloads the older instance once the newer instance's `registerSelf()` returns `true`. Since v6.3.0 the framework runs the full unload procedure and logs any unload failure against the old version while the new version continues loading |
 | `UpdateManager.checkModuleUpdates` | Compares the loaded version against the published one to report that an update is available |
 
 All three go through `VersionComparatorUtil.compare` and ask whether A is greater than B. None of them looks at whether the difference is MAJOR, MINOR or PATCH.
 
-Your integration can replace a running module by passing a higher version of the same main class to `PluginManager.register(...)`, either as a class or as an instance. Before the new instance's container refresh, the framework releases the panel responders, EventBus handlers and tab completers recorded against the old instance. Since v6.3.0 this lets the new instance claim the same panel message types and completer keys.
+Both overloads of `PluginManager.register(...)` already rejected a lower version of the same module before v7.7.3. As of v7.7.3, they also reject versions that compare equal (for example, `1.0` and `1.0.0`) and replacements where either `getVersion()` returns `null`. Only a strictly higher version can replace the running module. On refusal the call returns `false` and logs `ULTI-6021` before building the new instance's beans. The class overload runs the constructor before this check. The original module keeps its commands and registrations.
+
+For live registration, the main class comes from `main` in `plugin.yml` or the `mainClass` constructor argument. As of v7.7.3, if `getMainClass()` returns `"unknown"` or `null`, the framework compares fully qualified implementation class names instead. This lets unrelated modules register independently. Startup discovery still requires `main`.
+
+You can pass the replacement as a class or as an instance. Before the new instance's container refresh, the framework releases the panel responders, EventBus handlers and tab completers recorded against the old instance. Since v6.3.0 this lets the new instance claim the same panel message types and completer keys.
 
 The v7.7.3 documentation clarifies the replacement order in place since v6.3.0. If loading fails before the new instance's `registerSelf()` returns `true`, including when the hook returns `false` or throws, the framework restores the released entries and the old instance keeps running. Once the hook returns `true`, the framework unloads the old instance. An exception during subsequent resource, command or listener registration can leave both instances unloaded.
 
@@ -102,7 +106,7 @@ The pin is not the module's runtime floor. These are two independent numbers, an
 
 Raising the pin does not raise the floor. A gap between the two numbers is not itself a fault: bytecode built against a newer pin still runs on the declared floor as long as every member it references already exists there. What breaks is a JAR whose bytecode references a symbol the framework version named in `api-version` does not declare, because that server admits it and then fails when the call site is reached.
 
-In 6.x, only `api-version` has anything to do with which framework versions the module can run on. More than this one number is checked before a module is admitted: the JAR is structurally validated first and, as of v7.0.0, `ModuleJarAdmission` checks the declaration before main-class resolution. Later, `passesCompatibilityGates` checks `!hasNewerVersionLoaded && isUltiToolsVersionCompatible`; the newer-instance check matters when code registers the same main class a second time through `PluginManager#register`. Of these checks, `api-version` declares the framework level, rather than proving that every referenced API exists.
+In 6.x, only `api-version` has anything to do with which framework versions the module can run on. More than this one number is checked before a module is admitted: the JAR is structurally validated first and, as of v7.0.0, `ModuleJarAdmission` checks the declaration before main-class resolution. During registration, the framework checks the required API level and, if the same main class is already loaded, compares the two module versions. The `api-version` declaration alone cannot prove that every referenced API exists.
 
 ## Compatibility breaks caused by the framework
 
