@@ -35,6 +35,10 @@ Create a class that extends `BaseDataEntity<String>`, and use the `@Table` and `
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
+::: warning Existing MySQL tables
+UltiTools leaves existing column types unchanged. If you used the earlier example, back up the table and change the `balance` column from `FLOAT` to `DOUBLE` yourself.
+:::
+
 The `UserData` example uses Lombok to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
 
 ```java

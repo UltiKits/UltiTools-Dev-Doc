@@ -35,6 +35,10 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
+::: warning 已有的 MySQL 表
+UltiTools 不会自动更改已有列的类型。如果你按旧示例建了表，请先备份该表，再手动将 `balance` 列从 `FLOAT` 改为 `DOUBLE`。
+:::
+
 `UserData` 示例用 Lombok 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
 
 ```java
