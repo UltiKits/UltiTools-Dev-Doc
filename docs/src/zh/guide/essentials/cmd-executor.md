@@ -112,9 +112,9 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 在 v7.7.4 中，未缓存的名字可能在冷却检查前阻塞主线程，即使方法带有异步注解。如果命令需要解析未缓存的名字，可在 v7.8.0 起使用 `@RunAsync` 或 `@AsyncCommand`。框架在异步线程调用 `Bukkit.getOfflinePlayer(name)`，解析成功后回到主线程完成校验，再异步执行方法体。只有提交方法体时才开始处理提示和超时计时。若方法体需要操作世界或实体，请将相应操作交给调度器。
 
-解析失败会释放本次取得的使用锁，不开始冷却。解析期间，若发送命令的玩家下线、插件停用或命令随模块替换而解绑，框架会丢弃结果。已提交的方法体沿用原有的卸载规则。
+即使开启在线验证，名字不存在或网络请求失败时，Paper 也可能返回带离线 UUID 的玩家对象。此时方法体照常执行，冷却照常生效。转账或封禁前，请用 `hasPlayedBefore()` 检查玩家是否来过本服，或在自己的数据中核实 UUID。Bukkit 返回空值或抛出异常时，框架会跳过方法体、释放使用锁且不开始冷却。查询期间玩家下线、插件停用或命令被替换时，框架会丢弃结果。已提交的方法体沿用原有的卸载规则。
 
-离线模式（`online-mode=false`）下，同步命令也只接受在线或已缓存的名字。异步查询沿用服务器的离线 UUID 规则。即使返回了 `OfflinePlayer`，也不能据此判断玩家曾登录该服。
+在线玩家和缓存都按完整名字匹配，忽略大小写。Paper 默认最多保存 1,000 条缓存到磁盘（`spigot.yml` 中的 `settings.user-cache-size`），重启后曾登录的玩家也可能不在缓存中。离线模式（`online-mode=false` 且不使用代理转发）下，异步查询不在线的玩家时按输入的原始大小写计算 UUID。输入 `alex`，同步查询可能命中缓存中的 `Alex`，异步查询却得到另一个 UUID。
 
 ### 原样参数
 
@@ -190,7 +190,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 14 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 16 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -204,6 +204,8 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `command.error.sender_locked` | `Please wait for last Command Processing!` | `请先等待上一条命令执行完毕！` |
 | `command.error.server_locked` | `Please wait for last Command Processing which sent by other players!` | `请先等待其他玩家发送的命令执行完毕！` |
 | `command.error.cooldown` | `Frequent operations, please try again in <seconds> seconds` | `操作频繁，请 <seconds> 秒后再试` |
+| `command.error.player_lookup_busy` (v7.8.0+) | `Too many player lookups. Try again shortly.` | `玩家查询繁忙，请稍后重试。` |
+| `command.error.player_lookup_failed` (v7.8.0+) | `Player lookup failed. Try again later.` | `玩家查询出错，请稍后重试。` |
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
@@ -217,7 +219,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 通常，框架在解析参数后按 `getOrder()` 从小到大执行校验器。默认有 `SenderTypeValidator`（100）、`PermissionValidator`（200）、`UsageLockValidator`（250）和 `CooldownValidator`（300）。自定义校验器的默认顺序值为 `0`。用 `addValidator(...)` 可保留默认链；`super(chain)` 会替换默认链，但不会绕过命令树的条件。声明了 `@CmdCD` 或启用了 `@UsageLimit` 而没有相应校验器时，加载会被拒绝。
 
-自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 参数的映射分两次校验。框架先执行链中上述四类内置校验器，全部通过后才查询玩家。其余校验器收到解析后的玩家对象。每组内部仍按 `getOrder()` 排序。
+自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 的映射先运行链中上述四类内置校验器及其子类，此时玩家参数尚未赋值。需要玩家对象时请直接实现 `CommandValidator`。这类校验器以前默认以顺序值 `0` 排在内置校验器之前，现在等查询完成后才运行。每组内部顺序不变。异步查询每个发送者最多同时一个，全服最多四个，控制台和面板分别按一个发送者计。超额时立即提示重试。框架在提交方法体前再次检查冷却。若要防止方法体重叠执行，请使用 `@UsageLimit`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/WorldRestrictionValidator.java
 

@@ -112,9 +112,9 @@ As of v7.8.0, synchronous commands in modules and connected external plugins che
 
 In v7.7.4 an uncached name could block the main thread before the cooldown check, even on an async mapping. If your command needs uncached names, use `@RunAsync` or `@AsyncCommand` as of v7.8.0. The framework calls `Bukkit.getOfflinePlayer(name)` on a worker, finishes validation on the main thread and submits the body for asynchronous execution. Processing feedback and the timeout start at body submission. Schedule any world or entity access on the appropriate thread.
 
-A failed lookup releases the usage lock and starts no cooldown. The framework discards a pending result if the sending player leaves, the plugin disables or module replacement unbinds the command. The usual unload rules apply once the body has been submitted.
+Even in online mode, Paper can return an offline UUID for an unknown name or a failed network request. The body then runs and the usual cooldown applies. Before transfers or bans, check `hasPlayedBefore()` for prior visits or verify the UUID in your own records. A null result or an exception from Bukkit skips the body, releases the lock and starts no cooldown. Leaving, disabling the plugin or replacing the command discards pending results. Submitted bodies follow the usual unload rules.
 
-On offline-mode servers (`online-mode=false`), synchronous mappings still require an online or cached name. Async lookups follow the server's offline UUID rules. A returned `OfflinePlayer` does not establish that the player has ever joined.
+Both online and cache checks match the full name case-insensitively. Paper saves up to 1,000 entries by default (`settings.user-cache-size` in `spigot.yml`), so even a previous visitor may miss the cache after restart. In offline mode (`online-mode=false`, no proxy forwarding), async lookups for an absent player derive the UUID from the exact input. A synchronous lookup of `alex` may find cached `Alex` while an async lookup returns a different UUID.
 
 ### Verbatim arguments
 
@@ -190,7 +190,7 @@ The `<label>` in framework replies is the primary root. The help literal default
 
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the fourteen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the sixteen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|
@@ -204,6 +204,8 @@ With `language: auto`, framework feedback uses the player's client language; non
 | `command.error.sender_locked` | `Please wait for last Command Processing!` | `请先等待上一条命令执行完毕！` |
 | `command.error.server_locked` | `Please wait for last Command Processing which sent by other players!` | `请先等待其他玩家发送的命令执行完毕！` |
 | `command.error.cooldown` | `Frequent operations, please try again in <seconds> seconds` | `操作频繁，请 <seconds> 秒后再试` |
+| `command.error.player_lookup_busy` (v7.8.0+) | `Too many player lookups. Try again shortly.` | `玩家查询繁忙，请稍后重试。` |
+| `command.error.player_lookup_failed` (v7.8.0+) | `Player lookup failed. Try again later.` | `玩家查询出错，请稍后重试。` |
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
@@ -217,7 +219,7 @@ The default unknown and argument-error replies are red. The usage prefix is yell
 
 Normally, after resolving arguments, the framework runs validators in ascending `getOrder()` order. The defaults are `SenderTypeValidator` (100), `PermissionValidator` (200), `UsageLockValidator` (250) and `CooldownValidator` (300). A custom validator defaults to `0`. Use `addValidator(...)` to keep the default chain. `super(chain)` replaces the defaults but does not bypass the command tree's requirements. A declared `@CmdCD` or active `@UsageLimit` without the corresponding validator is refused at load.
 
-As of v7.8.0, mappings with `OfflinePlayer` or `OfflinePlayer[]` parameters run the four built-in validator types present in the chain before any profile lookup. All remaining validators receive the resolved players. Each group retains its own `getOrder()` ordering.
+As of v7.8.0, mappings with `OfflinePlayer` or `OfflinePlayer[]` run the four installed built-in validator types and their subclasses before lookup, with player arguments still unset. Implement `CommandValidator` directly if you need resolved players. These validators now run after lookup even at order `0`, previously ahead of the defaults. Each group retains its internal order. Async lookups allow one per sender and four server-wide. The console and panel count as separate senders. Excess calls get an immediate retry message. The framework checks cooldowns again before dispatch. Use `@UsageLimit` to prevent overlapping bodies.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/WorldRestrictionValidator.java
 
