@@ -1,6 +1,6 @@
 # 玩家缓存
 
-本页介绍自 v7.0.0 起适用的玩家缓存 API，概览见 [7.0.0 更新说明](../release-notes/7.0.0)。
+本页介绍自 v7.0.0 起适用的玩家缓存 API，概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
 
 `@PlayerCache` 在玩家退出时清理托管集合中的对应条目。它不负责载入数据，也不保证持久化。
 
@@ -20,7 +20,7 @@
 
 `setShowScoreboard` 读取已存储的行，只更新发生变化的一列（没有该行时则插入），再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
 
-请将带 `@Table` 的实体随所属模块打包。下文的 `PlaySessionEntity` 和 `TeleportPrefsEntity` 也一样。实体所有权与独立 Paper 插件的 API 见[实体登记](../essentials/data-storage#entity-registration)。
+请将带 `@Table` 的实体随所属模块打包。下文的 `PlaySessionEntity` 和 `TeleportPrefsEntity` 也一样。实体所有权与独立 Paper 插件的 API 见[实体注册](../essentials/data-storage#entity-registration)。
 
 ## 移除前保存
 
@@ -32,7 +32,7 @@
 
 卸载模块或停服时，框架先注销跟踪的 Bean，再关闭容器。注销不会清空集合，也不会调用 `savePlayerData`。示例使用独立的 `@PreDestroy` 方法，在容器关闭时写入仍在内存中的会话。不要依赖退出事件来保存这些会话。
 
-退出处理器对每个已登记字段执行以下操作：
+退出处理器对每个已注册字段执行以下操作：
 1. 若 `saveBeforeRemove = true`，调用 `savePlayerData(playerUuid)`，即使该字段为 `null` 或没有该玩家的条目。
 2. 读取集合；集合不是 `null` 时，尝试移除该玩家的条目。
 
@@ -100,7 +100,7 @@ public interface PlayerCacheSaver {
 }
 ```
 
-该接口位于 `com.ultikits.ultitools.annotations`。仅当 Bean 的字段设置了 `saveBeforeRemove = true` 时才必须实现。自 v6.5.0 起，登记时会检查这项要求。
+该接口位于 `com.ultikits.ultitools.annotations`。仅当 Bean 的字段设置了 `saveBeforeRemove = true` 时才必须实现。自 v6.5.0 起，注册时会检查这项要求。
 
 直接调用 `PlayerCacheManager.tryRegister(instance)` 时，若框架的缓存管理器不可用，该调用不执行任何操作。若管理器可用，遇到不受支持的缓存字段或缺少必需保存器时，会向调用者抛出 `PluginModuleException`。
 
@@ -108,13 +108,15 @@ public interface PlayerCacheSaver {
 自 v7.2.0 起，字段类型不受支持或缺少 `PlayerCacheSaver` 时，UltiTools 会在模块执行 `registerSelf()` 或外部插件执行自动注册前拒绝加载。设置 `saveBeforeRemove = true` 时，Bean 必须实现 `PlayerCacheSaver`。
 :::
 
-缺少保存器时抛出 `PluginModuleException`（`ULTI-1001`），详情为 `@PlayerCache field '<field>' declared on <declaring class> requests saveBeforeRemove = true, but bean <bean class> does not implement PlayerCacheSaver`。自 v7.2.0 起，`<bean class>` 是插件作者编写的类，而不是生成的代理类。外部插件的[接入异常](./external-plugin-api#_3-连接与断开)包含诊断的首行，并保留原异常作为原因。
+缺少保存器时抛出 `PluginModuleException`（`ULTI-1001`），详情为 `@PlayerCache field '<field>' declared on <declaring class> requests saveBeforeRemove = true, but bean <bean class> does not implement PlayerCacheSaver`。自 v7.2.0 起，`<bean class>` 是插件作者编写的类，而不是生成的代理类。外部插件的[连接异常](./external-plugin-api#_3-连接与断开)包含诊断的首行，并保留原异常作为原因。
 
 ## 多个 Map
 
 同一 Bean 有多个启用保存的字段时，每个字段调用一次，前一次调用失败也不例外。后续回调可能看到前面的字段已清理。如果一次回调会保存该 Bean 的全部状态，只为一个字段启用保存，或让保存可安全地重复执行。不同字段的回调并不是重试。
 
 本例中只有 `openInventories` 触发回调。回调体只是保存逻辑的占位，不应假定执行时其他 Map 仍有该玩家的条目。每个字段独立清理。
+
+例如，框架先处理 `scores` 时，等到为 `openInventories` 调用保存回调，玩家在 `scores` 中的条目已被移除。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/GameService.java
 
@@ -123,7 +125,7 @@ public interface PlayerCacheSaver {
 - 声明可变的 `Map<UUID, ?>`、`Map<?, UUID>` 或 `Set<UUID>`，在对应位置明确写 `UUID`。不支持原始集合类型或以通配符代替 `UUID`。
 - 以 UUID 为键的 Map 移除该玩家的键，`Map<UUID, UUID>` 也如此。仅值为 UUID 的 Map 移除所有值等于该玩家 UUID 的条目。Set 移除 UUID 本身。
 - 不支持的字段类型会抛出 `PluginModuleException`（`ULTI-1001`），异常原文为 `@PlayerCache field '<field>' on <declaring class> has an unsupported shape; PlayerCacheManager can only sweep Map<UUID, ?> (key-side), Map<?, UUID> (value-side), and Set<UUID>`。
-- 模块的 `registerSelf()` 成功后，或独立 Paper 插件接入注册时，框架扫描容器中已有的单例。托管的 `@Service` 或扫描前通过 `registerSingleton(...)` 添加的对象可以被跟踪。只有 `registerType(...)` 不会把对象加入被跟踪的单例。外部插件断开接入时，也会先注销跟踪的 Bean，再关闭容器。
+- 模块的 `registerSelf()` 成功后，或独立 Paper 插件连接注册时，框架扫描容器中已有的单例。托管的 `@Service` 或扫描前通过 `registerSingleton(...)` 添加的对象可以被跟踪。只有 `registerType(...)` 不会把对象加入被跟踪的单例。外部插件断开连接时，也会先注销跟踪的 Bean，再关闭容器。
 - 保存接口按实际 Bean 实例校验，而不是按声明字段的类校验。因此，实现了 `PlayerCacheSaver` 的子类可以继承启用保存的字段。
 - 异步代码访问 Map 时，使用 `ConcurrentHashMap` 等线程安全集合。这不会使一连串缓存与数据库操作变成原子操作。
 

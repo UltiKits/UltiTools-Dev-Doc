@@ -39,7 +39,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'essentials/config-file'
             },
             {
-                text: '数据储存',
+                text: '数据存储',
                 link: 'essentials/data-storage'
             },
             {
@@ -101,7 +101,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: '支持 1.21 以下的服务端',
+                text: '支持 1.21 以下的服务器',
                 link: 'advanced/older-servers'
             },
             {
@@ -264,7 +264,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
     },
     {
         base: '/guide/',
-        text: '更新说明',
+        text: '发布说明',
         items: [
             {
                 text: '7.7.3',

@@ -12,6 +12,7 @@ class Page(HTMLParser):
         super().__init__()
         self.anchors = set()
         self.links = set()
+        self.unrouted = []
         self.feed(html)
         self.close()
 
@@ -20,6 +21,9 @@ class Page(HTMLParser):
         self.anchors.add(attrs.get('id'))
         if tag == 'a':
             self.anchors.add(attrs.get('name'))
+            href = attrs.get("href") or ""
+            if href.startswith("/api/") and not attrs.get("target"):
+                self.unrouted.append((self.getpos()[0], href))
         if tag in ('a', 'area') and '#' in (href := attrs.get('href') or ''):
             self.links.add((self.getpos()[0], href))
 
@@ -67,6 +71,9 @@ def check(root):
     destinations = {}
     checked, broken = 0, 0
     for source, page in pages.items():
+        for line, href in page.unrouted:
+            broken += 1
+            print(f'{source.lstrip("/")}:{line}: {href} (Javadoc needs a target to bypass the router)', file=sys.stderr)
         for line, href in sorted(page.links):
             url = urlsplit(urljoin(ORIGIN + source, href))
             if url.netloc != urlsplit(ORIGIN).netloc or url.scheme not in ('http', 'https'):

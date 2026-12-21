@@ -10,7 +10,7 @@
 
 启动现在分两个阶段进行。
 
-1. 引导阶段，在任何世界加载之前。Paper 先解析框架的运行库。自 v7.0.0 起，UltiTools 随后应用待生效的模块卸载、安装和更新，接纳 `plugins/UltiTools/plugins/` 中的模块 JAR，构建共享的模块类加载器，并调用每个已接纳且声明了早期钩子的模块的钩子。该阶段以一行汇总结束：
+1. 引导阶段，在任何世界加载之前。Paper 先解析框架的运行库。自 v7.0.0 起，UltiTools 随后应用待生效的模块卸载、安装和更新，对 `plugins/UltiTools/plugins/` 中的模块 JAR 执行准入检查，构建共享的模块类加载器，并调用每个已通过准入检查且声明了早期钩子的模块的钩子。该阶段以一行汇总结束：
 
    ```text
    [UltiTools] Bootstrap: processed pending module changes; 3 module JAR(s) on the module class path; 1 module bootstrap(s) ran, 0 failed.
@@ -43,7 +43,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 }
 ```
 
-`ModuleBootstrap` 标注为 `@ApiStatus.Experimental`。钩子每次启动调用一次，在服务器启动线程上执行，且只对已接纳的模块调用：未通过安全校验、或因 `api-version` 被拒绝的 JAR 不会被调用。钩子收到的 `ModuleBootstrapContext` 提供以下方法（其中三个内容通道自 v7.0.0 起可用）：
+`ModuleBootstrap` 标注为 `@ApiStatus.Experimental`。钩子每次启动调用一次，在服务器启动线程上执行，且只对已通过准入检查的模块调用：未通过安全校验、或因 `api-version` 被拒绝的 JAR 不会被调用。钩子收到的 `ModuleBootstrapContext` 提供以下方法（其中三个内容通道自 v7.0.0 起可用）：
 
 | 方法 | 返回值 |
 |---|---|
@@ -56,7 +56,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 `ModuleBootstrapContext` 由框架实现，模块不得实现它。
 
-钩子可以使用模块自身的类、框架的类和服务器 API，并通过 `context.logger()` 输出日志。此时还没有 Bukkit 服务器、没有任何插件实例（模块自己的和其他插件的都没有）、没有 IoC 服务，也没有世界。不要引用其他插件的类，也不要初始化需要 Bukkit 的共享库，因为静态初始化失败会影响之后用到该类的每个模块。
+钩子可以使用模块自身的类、框架的类和服务端 API，并通过 `context.logger()` 输出日志。此时还没有 Bukkit 服务器、没有任何插件实例（模块自己的和其他插件的都没有）、没有 IoC 服务，也没有世界。不要引用其他插件的类，也不要初始化需要 Bukkit 的共享库，因为静态初始化失败会影响之后用到该类的每个模块。
 
 没有 `bootstrapper:` 键的模块启动方式与以前完全相同，钩子是可选的。
 
@@ -129,7 +129,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 自 v7.0.0 起，声明的数据包不能包含 `data/<命名空间>/worldgen/`、`data/<命名空间>/dimension/` 或 `data/<命名空间>/dimension_type/`，叠加目录内也一样。即使钩子捕获声明时抛出的异常，UltiTools 仍会拒绝加载整个模块。启用日志会说明模块因指定的数据包带有世界生成内容而未加载，并列出命中的目录。
 
-自 v7.7.0 起，如果内置数据包的 `pack.mcmeta` 包含顶层 `filter` 键，UltiTools 会拒绝加载整个模块，即使捕获了声明异常，或过滤规则为空。过滤规则可能隐藏原版世界生成文件，请删除该键。如需移除原版配方，请在模块的常规启用阶段调用 `Bukkit.removeRecipe`。
+自 v7.7.0 起，如果内嵌数据包的 `pack.mcmeta` 包含顶层 `filter` 键，UltiTools 会拒绝加载整个模块，即使捕获了声明异常，或过滤规则为空。过滤规则可能隐藏原版世界生成文件，请删除该键。如需移除原版配方，请在模块的常规启用阶段调用 `Bukkit.removeRecipe`。
 
 ### 内容声明失败时
 

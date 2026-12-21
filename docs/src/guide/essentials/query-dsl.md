@@ -148,6 +148,8 @@ This module service uses the DSL to find, list, check, and delete homes. Package
 
 Before compiling the `HomeServiceImpl` example, [configure Lombok](../quick-start#lombok).
 
+<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeEntity.java
+
 <<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
 
 ::: tip Direct conditions

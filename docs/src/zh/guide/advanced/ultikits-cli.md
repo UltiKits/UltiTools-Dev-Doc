@@ -190,7 +190,7 @@ mvn package
 
 将 JUnit Jupiter 测试放在 `src/test/java` 下，与被测代码使用相同的 Java 包。7.0 脚手架已添加 Jupiter 和 Mockito 测试依赖；手写工程需要将两者添加为 `test` 依赖，并使用支持 Jupiter 的 Surefire 版本。运行 `mvn test`。下列示例使用 JUnit Jupiter 6.1.3（`org.junit.jupiter.api`，与 7.0 脚手架一致）和 UltiTools 公开 API。模拟对象只记录或提供测试值，不运行 Paper。
 
-#### 消息文件
+#### 消息目录
 
 本例在两份文件的 `greeting:` 下各写一个缩进的 `named` 键：在 `src/main/resources/messages/en.yml` 写入 `named: "Hello, <name>!"`，在 `src/main/resources/messages/zh.yml` 中写入 `named: "你好，<name>！"`。比较两份文件中所有标量值的键，包括数字和布尔值，再给占位符传入可区分的测试值，分别渲染两种语言的消息。用 Paper API 提供的 SnakeYAML 读取标量原文，与框架加载消息时的处理一致。即使键集合相同，漏写、拼错或转义 `<name>` 也会导致结果与预期文本不符。为模块中每条带参数的消息添加这样的渲染断言。直接读取模块的资源目录，避免误读依赖 JAR 中的同名文件。这里不检查服务器的语言选择、覆盖文件或游戏内投递。
 
@@ -344,7 +344,7 @@ class ModuleUiTest {
 
 #### 配置绑定的调度
 
-使用[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)中的两个类。检查方法是否指向预期的配置类和 YAML 键；任务的业务逻辑可另用测试依赖直接调用。两种测试都不验证配置登记、首次触发的 tick、重复间隔或 `/ul reload` 应用新值的行为；这些需在 Paper 上确认。
+使用[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)中的两个类。检查方法是否指向预期的配置类和 YAML 键；任务的业务逻辑可另用测试依赖直接调用。两种测试都不验证配置注册、首次触发的 tick、重复间隔或 `/ul reload` 应用新值的行为；这些需在 Paper 上确认。
 
 ```java
 package com.example.mymodule.scheduling;
@@ -420,7 +420,7 @@ public class ConfigValidationTest {
 
 #### 数据实体
 
-使用[数据存储](../essentials/data-storage)中的 `PlayerNote` 和 `PlayerNoteStore`。检查实体的映射声明，以及模块是否调用了预期的数据操作。模拟操作器给记录赋一个 ID，测试只检查调用端是否返回该 ID，不验证作用域登记、ID 生成或持久化。请在 Paper 上验证登记，并用模块支持的存储后端验证写入和读回。
+使用[数据存储](../essentials/data-storage)中的 `PlayerNote` 和 `PlayerNoteStore`。检查实体的映射声明，以及模块是否调用了预期的数据操作。模拟操作器给记录赋一个 ID，测试只检查调用端是否返回该 ID，不验证作用域注册、ID 生成或持久化。请在 Paper 上验证注册，并用模块支持的存储后端验证写入和读回。
 
 ```java
 package com.example.mymodule.data;
@@ -462,7 +462,7 @@ class PlayerNoteStoreTest {
 
 #### 引导期内容
 
-使用[声明自定义内容](./startup-phases#bootstrap-content)中的 `MyModuleBootstrap`。模拟引导上下文即可验证钩子提交了哪些声明，无需初始化注册表。要验证 Paper 是否接受声明，请装入打包好的模块完整启动服务器，确认附魔、标签和内置数据包可用。
+使用[声明自定义内容](./startup-phases#bootstrap-content)中的 `MyModuleBootstrap`。模拟引导上下文即可验证钩子提交了哪些声明，无需初始化注册表。要验证 Paper 是否接受声明，请装入打包好的模块完整启动服务器，确认附魔、标签和内嵌数据包可用。
 
 ```java
 package com.example.mymodule;
@@ -584,8 +584,8 @@ ultikits publish target/MyPlugin-1.2.0.jar \
 | 参数 | 说明 |
 |------|------|
 | `--id <identifyString>` | 覆盖模块标识符 |
-| `--name <name>` | 显示名称，只在创建模块时使用 |
-| `--module-version <version>` | 覆盖版本号 |
+| `--name <名称>` | 显示名称，只在创建模块时使用 |
+| `--module-version <版本>` | 覆盖版本号 |
 | `--changelog <text>` | 版本更新日志 |
 | `--short-description <text>` | 简短描述，只在创建模块时使用 |
 | `--api-url <url>` | UltiCloud API 地址（默认 `ULTIKITS_API_URL`、登录时保存的地址或 `https://api.ultikits.com`） |
@@ -693,7 +693,7 @@ ultikits modules restore myplugin
 ultikits versions list myplugin
 ```
 
-该命令从公开目录列出所有已发布和已撤回的版本及其大小和发布时间；不含待上传版本，也不发送凭据。
+该命令从公开的云端目录列出所有已发布和已撤回的版本及其大小和发布时间；不含待上传版本，也不发送凭据。
 
 要核对上传的文件，读取该版本的元数据，将返回的 `sha256` 与 `sizeBytes` 与保留的 JAR 比对：
 
@@ -825,7 +825,7 @@ jobs:
             --changelog "$(cat release-notes.md)"
 ```
 
-提取器接受唯一的 `## [1.2.0]`、`## [v1.2.0]` 或 `## 1.2.0` 标题，后面可以带日期。它保留子标题和围栏代码，到下一个二级标题或文件末尾结束；版本无效、节缺失、重复或正文为空时，在构建和发布之前拒绝。检查所选 ref，确保更新说明描述的是准备构建的字节。
+提取器接受唯一的 `## [1.2.0]`、`## [v1.2.0]` 或 `## 1.2.0` 标题，后面可以带日期。它保留子标题和围栏代码，到下一个二级标题或文件末尾结束；版本无效、节缺失、重复或正文为空时，在构建和发布之前拒绝。检查所选 ref，确保发布说明描述的是准备构建的字节。
 
 ### 配置步骤
 
@@ -842,7 +842,7 @@ jobs:
 1. 检查源码和该版本的 `CHANGELOG.md` 一节。
 2. 打开 **Actions > Publish to UltiCloud > Run workflow**，选择准备发布的分支或标签。
 3. 只输入模块版本。工作流会从检出的 `CHANGELOG.md` 读取该版本完整节的正文，不使用多行表单输入。
-4. 明确启动工作流，然后核对上传的版本与文件。这个可选方案只构建一次并发布到 UltiCloud，不会创建 GitHub Release。如需在 GitHub 发布，从工作流运行页下载 `module-<version>` 产物，解压出其中的 JAR 并附加该文件，不要重新构建。
+4. 明确启动工作流，然后核对上传的版本与文件。这个可选方案只构建一次并发布到 UltiCloud，不会创建 GitHub Release。如需在 GitHub 发布，从工作流运行页下载 `module-<版本>` 产物，解压出其中的 JAR 并附加该文件，不要重新构建。
 
 ## 常见问题
 

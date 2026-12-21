@@ -24,7 +24,7 @@
 
 ### 自动扫描
 
-自 v7.7.2 起，在每个模块或已接入的外部插件中，不同的扫描组件必须使用不同的 Bean 名称。名称冲突会导致模块启动或插件接入失败。请显式指定 `@Service` 或 `@Component` 的名称，并更新按名称注入的位置。重复发现同一个类和通过编程方式显式替换 Bean 仍然可以使用。
+自 v7.7.2 起，在每个模块或已连接的外部插件中，不同的扫描组件必须使用不同的 Bean 名称。名称冲突会导致模块启动或插件连接失败。请显式指定 `@Service` 或 `@Component` 的名称，并更新按名称注入的位置。重复发现同一个类和通过编程方式显式替换 Bean 仍然可以使用。
 
 UltiTools 默认扫描模块主类所在的包及其子包。可用 `@UltiToolsModule(scanBasePackages = {"com.example.module"})` 指定扫描包，也可以通过 `scanBasePackageClasses` 指定标记类所在的包。框架也支持 `@ComponentScan`。
 
@@ -32,7 +32,7 @@ UltiTools 默认扫描模块主类所在的包及其子包。可用 `@UltiToolsM
 
 自 v7.0.0 起，扫描到的命令执行器通过 Paper 注册为 Brigadier 命令树。发现 Bean、注册命令或监听器，以及 AOP 拦截是不同的步骤。
 
-自 v7.2.0 起，每个模块或接入的外部插件只扫描自己的 JAR 或编译输出目录。JAR 不需要包目录条目。不同 JAR 可以使用相同或互相嵌套的扫描包，不会发现对方的组件。如果类加载器从其他位置解析出同名类，扫描器会记录日志并跳过该类。共用类加载器的模块应使用不同的类全名。
+自 v7.2.0 起，每个模块或连接的外部插件只扫描自己的 JAR 或编译输出目录。JAR 不需要包目录条目。不同 JAR 可以使用相同或互相嵌套的扫描包，不会发现对方的组件。如果类加载器从其他位置解析出同名类，扫描器会记录日志并跳过该类。共用类加载器的模块应使用不同的类全名。
 
 如果 `scanBasePackages` 或 `@ComponentScan` 指定的包在扫描来源中没有类，框架会输出一条包含插件名和包名的 `WARNING`，该包不会发现任何组件。框架不会搜索其他类路径根目录，配置类上的 `@ComponentScan` 也遵守此规则。扫描不会跟随编译输出目录内指向包目录的符号链接。如果两个插件共用一个编译输出目录，扫描包不要重叠：`com.example` 包含 `com.example.extra`，扫描器无法区分同一目录内的类分别属于哪个插件。
 
@@ -42,7 +42,7 @@ v7.2.0 之前各版本的打包要求见 [7.1.0 的已知限制](../release-note
 
 - 组件扫描的警告默认以 `[ULTI-6017]` 开头。如果底层原因带有错误码，则使用该错误码，例如 `[ULTI-6019]`。
 - 配置扫描会输出不带错误码的 `could not load scanned class` 警告。
-- 创建 Bean 时会输出带错误码的 `Skipping bean` 警告。如果缺少服务端类，可能先输出一条含 `was skipped because server class` 且不带错误码的警告。
+- 创建 Bean 时会输出带错误码的 `Skipping bean` 警告。如果缺少服务器类，可能先输出一条含 `was skipped because server class` 且不带错误码的警告。
 
 插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文。
 
@@ -80,13 +80,13 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 - `registerType(Class, instance)` 将现有实例绑定到指定类型，不注入字段，也不执行生命周期钩子。
 - `registerSingleton(name, instance)` 在容器首次组装该实例时注入字段并执行 `@PostConstruct`。它不能给已有对象补建 AOP 代理，因此组装时会拒绝需要 `@Transactional` 或 `@ExceptionCatch` 拦截却未代理的实例。
-- `registerBean(Class, Object...)` 和组件扫描一样登记 Bean 定义，由容器构造实例。需要由容器创建代理时，使用这两种方式。要在依赖方首次使用前登记；`registerSelf()` 执行时，容器已完成初次组装。
+- `registerBean(Class, Object...)` 和组件扫描一样注册 Bean 定义，由容器构造实例。需要由容器创建代理时，使用这两种方式。要在依赖方首次使用前注册；`registerSelf()` 执行时，容器已完成初次组装。
 
 扫描所得和通过 `registerBean` 注册的 Bean 定义默认是单例，同一容器内的查找会复用实例。`BeanRegistry` 不支持配置原型作用域（每次查找都创建新实例）。
 
 自 v7.7.1 起，将单例的最后一个注册名称改绑到另一实例时，容器会移除旧实例在本容器中的全部类型绑定。如果仍有其他名称指向旧实例，则保留其类型绑定。
 
-`registerSingleton` 一直在调用线程上同步执行 Bean 后处理器和 `@PostConstruct`。自 v7.6.0 起，每个容器串行创建新单例并执行回调，期间不持有保护已发布绑定的锁。模块和外部插件的注册表都遵循此规则。初始化期间，其他线程仍可查找已发布的 Bean。初始化成功后，其他线程才能查到新的绑定。
+`registerSingleton` 一直在调用线程上同步执行 Bean 后置处理器和 `@PostConstruct`。自 v7.6.0 起，每个容器串行创建新单例并执行回调，期间不持有保护已发布绑定的锁。模块和外部插件的注册表都遵循此规则。初始化期间，其他线程仍可查找已发布的 Bean。初始化成功后，其他线程才能查到新的绑定。
 
 容器按定义创建单例时，如果另一线程查找该单例，会等到创建完成。v7.5 的查找可能提前拿到尚未初始化完成的实例。
 
@@ -152,11 +152,11 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 }
 ```
 
-`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
+`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例执行通知（advice）。
 
 自 v7.7.2 起，对于容器构造的 Bean，如果 `@Transactional` 或 `@ExceptionCatch` 只写在接口方法上，解析器会在首次解析时发出警告，通常是在启动时或首次使用惰性 Bean 时。若需要拦截，请把注解写在实现方法上；必要时重写接口的默认方法。通过 `registerSingleton` 提供的现成实例（包括 `@Bean` 工厂方法的返回值）不经过此检查。
 
-并发解析 Bean 类之前，先完成 AOP 通知器和不可用注解的注册。v7.7.2 补充说明了这条规则，行为不变。
+并发解析 Bean 类之前，先完成 AOP 通知器（advisor）和不可用注解的注册。v7.7.2 补充说明了这条规则，行为不变。
 
 自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。如果没有扩展提供实例，容器自行构造 Bean，且仅在有匹配的 AOP 通知器时创建代理。要把构造交给容器，请让 `existingInstance` 返回 `null`；如需限制构造器的选择，可使用 `constructorCandidates`。
 
@@ -178,11 +178,11 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 
 如果通过 `registerSingleton` 用不同名称注册同一具体类的两个不同实例，按该具体类查找会返回最后注册的实例，按名称仍可分别获取两个实例。如果按类型查找进入可赋值候选的选择步骤，且最高优先级相同，仍会抛出异常。
 
-### 插件主类
+### 模块主类
 
 容器提供正在运行的模块实例，不会创建副本。
 
-#### 通过自动注入获取插件主类
+#### 通过自动注入获取模块主类
 
 托管的服务、命令执行器和监听器遵循同样的注入规则。例如：
 
@@ -206,12 +206,12 @@ private MyPlugin plugin;
 自 v7.7.1 起，如果 `@PostConstruct` 内查找 Bean 时遇到容器正在关闭，并因此拒绝创建 Bean，框架会以 `INFO` 记录，即使查找发生在另一个容器。
 
 ::: info 自 v7.4.0 起的单例别名
-同一容器再次注册已托管的实例时，只会给该对象绑定另一个名称；`@Bean` 方法返回该对象时也是如此。注册别名不会改变已有的类型绑定，也不会重新运行 Bean 后处理器、字段注入或 `@PostConstruct`。
+同一容器再次注册已托管的实例时，只会给该对象绑定另一个名称；`@Bean` 方法返回该对象时也是如此。注册别名不会改变已有的类型绑定，也不会重新运行 Bean 后置处理器、字段注入或 `@PostConstruct`。
 :::
 
 首次解析该名称绑定的 `getBean(name)` 会调用单例 supplier。自 v7.4.0 起，此次查找发布新实例时，容器会将其纳入管理。把已托管的实例传给 `registerSingleton` 只会添加别名。自 v7.6.0 起，若该内部 supplier 返回的是上级容器托管的单例，新名称只是上级容器已发布实例的别名，子容器关闭时不会销毁该实例。要替换按确切类型的绑定，请使用 `registerType`。
 
-自 v7.5.0 起，在同一容器中并发调用 `registerSingleton` 注册同一个新对象时，只要首次组装成功，就不会重复组装。如果 Bean 后处理器替换了单例，注册原对象或替换实例都会给已发布的替换实例添加别名。这适用于模块容器和 `UltiToolsAPI.connect` 创建的外部插件容器，`@Bean` 方法返回原对象时也适用。
+自 v7.5.0 起，在同一容器中并发调用 `registerSingleton` 注册同一个新对象时，只要首次组装成功，就不会重复组装。如果 Bean 后置处理器替换了单例，注册原对象或替换实例都会给已发布的替换实例添加别名。这适用于模块容器和 `UltiToolsAPI.connect` 创建的外部插件容器，`@Bean` 方法返回原对象时也适用。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/DatabaseConnection.java
 
@@ -237,9 +237,9 @@ private MyPlugin plugin;
 
 默认使用方法名作为 Bean 名。`@Bean(name = {"client", "httpClient"})` 将 `client` 用作注册名，`httpClient` 是同一实例的别名。`value` 是 `name` 的别名；同时设置时，两个数组必须一致。
 
-自 v7.5.0 起，如果模块或通过 `UltiToolsAPI.connect(this)` 接入的外部插件在 `@Bean` 方法中返回一个注入进来的上级容器单例，当前容器只添加本地名称。这些名称指向上级容器实际发布的实例；如果原对象已被替换，则指向替换后的实例。子容器不再执行 Bean 后处理器、字段注入或 `@PostConstruct`。如果 Bean 需要由子容器管理生命周期，请返回新实例。
+自 v7.5.0 起，如果模块或通过 `UltiToolsAPI.connect(this)` 连接的外部插件在 `@Bean` 方法中返回一个注入进来的上级容器单例，当前容器只添加本地名称。这些名称指向上级容器实际发布的实例；如果原对象已被替换，则指向替换后的实例。子容器不再执行 Bean 后置处理器、字段注入或 `@PostConstruct`。如果 Bean 需要由子容器管理生命周期，请返回新实例。
 
-与 v7.4 相比，子容器的资源登记视图（`getSingletonValues()`）不再包含只通过本地别名引用的上级容器单例，因此子容器不会通过该视图为这些实例注册 `@Scheduled` 任务、`@PlayerCache` 缓存或 `@ModuleEventHandler` 处理器，也不会校验它们的配置绑定；卸载模块时也不再为这类根容器服务调用 `unregisterBean`。
+与 v7.4 相比，子容器的资源注册视图（`getSingletonValues()`）不再包含只通过本地别名引用的上级容器单例，因此子容器不会通过该视图为这些实例注册 `@Scheduled` 任务、`@PlayerCache` 缓存或 `@ModuleEventHandler` 处理器，也不会校验它们的配置绑定；卸载模块时也不再为这类根容器服务调用 `unregisterBean`。
 
 ## 插件实例注入 <Badge type="tip" text="v6.2.0+" />
 

@@ -116,6 +116,8 @@ A bean with several save-marked fields receives one callback per field, even aft
 
 In this example only `openInventories` triggers a callback. Treat it as a placeholder for the bean’s save logic; do not assume the other maps are still populated when it runs. Every field is cleaned independently.
 
+For example, if the framework processes `scores` first, it has already removed the player’s score by the time it calls the saver for `openInventories`.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/GameService.java
 
 ## Requirements

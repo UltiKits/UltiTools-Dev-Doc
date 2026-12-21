@@ -4,7 +4,7 @@
 选择 API 可能在 7.x 的任意次版本中变更或移除。升级前请查阅兼容性说明。
 :::
 
-选择 API 用于查询 Bukkit 对象，也可筛选、限制数量或捕获查询结果。模块作者和外部 `JavaPlugin` 开发者都使用 `com.ultikits.ultitools.selection` 中的同一套类。[外部插件](./external-plugin-api)需要声明对 UltiTools 的依赖，但仅使用选择 API 时不需要调用 `UltiToolsAPI.connect(this)`。这些查询不依赖容器或已登记的连接。
+选择 API 用于查询 Bukkit 对象，也可筛选、限制数量或捕获查询结果。模块作者和外部 `JavaPlugin` 开发者都使用 `com.ultikits.ultitools.selection` 中的同一套类。[外部插件](./external-plugin-api)需要声明对 UltiTools 的依赖，但仅使用选择 API 时不需要调用 `UltiToolsAPI.connect(this)`。这些查询不依赖容器或已注册的连接。
 
 ## 查询入口
 
