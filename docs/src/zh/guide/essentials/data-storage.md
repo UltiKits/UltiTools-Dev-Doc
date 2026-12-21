@@ -457,7 +457,16 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 #### String 字段的数值与枚举参数 {#string-operands}
 
+以下规则适用于非主键文本列。ID 参数用 `toString()`，声明为 `JSON` 的列沿用原来的绑定方式。
+
 自 v7.8.0 起，模块和已连接的外部插件对映射为 Java `String` 的文本列调用 `update(column, value, id)` 或使用 `WhereCondition` 时，MySQL、SQLite 和 JSON 都用 `Number.toString()` 将有限数值转成文本。整数 `7` 对应 `"7"`，`7.0` 对应 `"7.0"`，浮点数的正零和负零都对应 `"0.0"`。`BigDecimal.toString()` 保留小数位数，例如 `"7.00"` 末尾的两个零。对于 `1E+7` 这样的负标度值，它保留指数写法。需要保留前导零时请直接传入 `"007"`。
+
+**升级前请检查 MySQL 和 SQLite 的旧数据。** 如果旧版用 `update("label", 数字, id)` 等方式把数字直接写进映射为 `String` 的文本列，升级后用同一个数字做条件，`eq` 和 `del` 可能找不到旧行，`updateIf` 也可能返回 `false`。尤其要检查绝对值大于等于 `1e7` 或介于 `0` 和 `1e-3` 之间（不含两端）的 `double` 和 `float`。例如，旧版两种数据库都把 `0.0005` 写成 `"0.0005"`，现在参数是 `"5.0E-4"`。对于下文的 `1e-5` 和 `1e15`，旧版 MySQL 分别写入 `"0.00001"` 和 `"1e15"`。升级后先用旧文本查找，例如在 MySQL 上用 `getAll(WhereCondition.eq("label", "12345678"))`，核对每行后再用 `update("label", 12345678.0, row.getId())` 按 ID 重写。
+
+| 参数 | 旧版 MySQL | 旧版 SQLite | 自 v7.8.0 起 |
+| --- | --- | --- | --- |
+| `12345678.0` | `"12345678"` | `"12345678.0"` | `"1.2345678E7"` |
+| `new BigDecimal("1E+7")` | `"10000000"` | `"1E+7"` | `"1E+7"` |
 
 SQLite 以前会把 `float` 扩展为 `double`，只保留 15 位有效数字，并使用自己的科学计数格式。下表列出升级前后的写入结果。已有行保持原样，查询时可直接传旧文本，例如 `WhereCondition.eq("label", "0.100000001490116")`。
 

@@ -457,7 +457,16 @@ For `gt` and `lt` on a numeric field, pass a number of the field's type, not num
 
 #### Numbers and Enums on String Fields {#string-operands}
 
+These rules cover non-key text columns. ID operands use `toString()`. Columns declared as `JSON` keep their earlier bindings.
+
 As of v7.8.0, MySQL, SQLite and JSON use `Number.toString()` for finite numbers passed to `update(column, value, id)` or `WhereCondition` on a text column mapped to a Java `String`. This applies to modules and connected external plugins. The integer `7` becomes `"7"`, `7.0` becomes `"7.0"` and both signs of floating-point zero become `"0.0"`. `BigDecimal.toString()` preserves scale, including the two decimal places in `"7.00"` and the negative scale in `"1E+7"`. Pass `"007"` directly to preserve leading zeros.
+
+**Check existing MySQL and SQLite data before upgrading.** If an earlier version wrote a number directly into a text column mapped to `String` with a call such as `update("label", number, id)`, repeating that number in `eq` or `del` can miss the row and `updateIf` can return `false`. Check `double` and `float` values with an absolute value at least `1e7` or strictly between `0` and `1e-3`. For example, both stores wrote `0.0005` as `"0.0005"`. The operand is now `"5.0E-4"`. For the `1e-5` and `1e15` examples below, MySQL previously wrote `"0.00001"` and `"1e15"`, respectively. After upgrading, find rows by their old text, for example with `getAll(WhereCondition.eq("label", "12345678"))` on MySQL. Verify each row and rewrite it by ID with `update("label", 12345678.0, row.getId())`.
+
+| Argument | Earlier MySQL text | Earlier SQLite text | As of v7.8.0 |
+| --- | --- | --- | --- |
+| `12345678.0` | `"12345678"` | `"12345678.0"` | `"1.2345678E7"` |
+| `new BigDecimal("1E+7")` | `"10000000"` | `"1E+7"` | `"1E+7"` |
 
 SQLite previously widened `float` to `double`, kept only 15 significant digits and used its own scientific notation. The table shows how new writes change. Existing rows keep their spelling. Pass the old text directly to find them, for example `WhereCondition.eq("label", "0.100000001490116")`.
 

@@ -68,7 +68,7 @@ List<HomeEntity> homes = dataOperator.query()
 
 自 v7.7.2 起，JSON 文本等值比较会区分 `"007"` 和 `"7"`。需要按数值比较时请使用数值字段。所有条件必须匹配同一存储行，不受实体的相等规则或条件顺序影响。`id` 与 `getById` 使用同一个键，即使实体 ID 是从其他字段计算的。请确保序列化及生命周期回调不会改变派生 ID。
 
-自 v7.8.0 起，对 Java `String` 字段使用 `eq`、`ne`、`in` 和范围条件时，有限数值采用 [`Number.toString()` 的文本形式](./data-storage#string-operands)（浮点数的正零和负零都对应 `"0.0"`），枚举采用 Gson 序列化名称。例如，`where("label").in(List.of(7, Mode.OPEN))` 可以匹配 `"7"` 和 `"OPEN"`（假设 Gson 把 `Mode.OPEN` 写为 `"OPEN"`），不会匹配 `"007"`。MySQL 的 `eq` 遵循列的排序规则，内存中的比较区分大小写。调用 `delete()` 前请先用 `list()` 核对结果。
+自 v7.8.0 起，ID 参数统一用 `toString()`，声明为 `JSON` 的列沿用原来的绑定方式。对映射为 Java `String` 的非主键文本列使用 `eq`、`ne`、`in` 和范围条件时，有限数值采用 [`Number.toString()` 的文本形式](./data-storage#string-operands)（浮点数的正零和负零都对应 `"0.0"`），枚举采用 Gson 序列化名称。例如，`where("label").in(List.of(7, Mode.OPEN))` 可以匹配 `"7"` 和 `"OPEN"`（假设 Gson 把 `Mode.OPEN` 写为 `"OPEN"`），不会匹配 `"007"`。MySQL 的 `eq` 遵循列的排序规则，内存中的比较区分大小写。调用 `delete()` 前请先用 `list()` 核对结果。
 
 字段为 `null` 时不满足任何范围条件。对数值字段使用范围条件时，标准的有限数值按精确值比较（浮点值按其实际二进制值），而不是统一转成 `double`。内置后端拒绝 `eq(null)` 及以 `NaN`、无穷大为条件值的 `eq`。`eq(null)` 并不表示 `IS NULL`。
 
