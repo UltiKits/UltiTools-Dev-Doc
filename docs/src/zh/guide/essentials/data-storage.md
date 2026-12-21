@@ -99,7 +99,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前 |
 | `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
 | `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
-| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 |
+| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
 
 `update(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
 
