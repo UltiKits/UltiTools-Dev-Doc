@@ -444,7 +444,16 @@ For `gt` and `lt` on a numeric field, pass a number of the field's type, not num
 
 #### Numbers and Enums on String Fields {#string-operands}
 
-As of v7.8.0, MySQL, SQLite and JSON use SQLite’s text form for finite numbers passed to `update(column, value, id)` or `WhereCondition` on a text column mapped to a Java `String`. This applies to modules and connected external plugins. The integer `7` becomes `"7"`, `7.0` becomes `"7.0"` and `0.1f` becomes `"0.100000001490116"`. Pass `"007"` directly to preserve leading zeros.
+As of v7.8.0, MySQL, SQLite and JSON use `Number.toString()` for finite numbers passed to `update(column, value, id)` or `WhereCondition` on a text column mapped to a Java `String`. This applies to modules and connected external plugins. The integer `7` becomes `"7"`, `7.0` becomes `"7.0"` and both signs of floating-point zero become `"0.0"`. `BigDecimal.toString()` preserves scale, including the two decimal places in `"7.00"` and the negative scale in `"1E+7"`. Pass `"007"` directly to preserve leading zeros.
+
+SQLite previously widened `float` to `double`, kept only 15 significant digits and used its own scientific notation. The table shows how new writes change. Existing rows keep their spelling. Pass the old text directly to find them, for example `WhereCondition.eq("label", "0.100000001490116")`.
+
+| Argument | Earlier SQLite text | All three backends as of v7.8.0 |
+| --- | --- | --- |
+| `0.1f` | `"0.100000001490116"` | `"0.1"` |
+| `0.1 + 0.2` | `"0.3"` | `"0.30000000000000004"` |
+| `1e-5` | `"1.0e-05"` | `"1.0E-5"` |
+| `1e15` | `"1.0e+15"` | `"1.0E15"` |
 
 With labels `7`, `007`, `7.0`, `10`, `9`, `1`, `true` and `abc`, `del(WhereCondition.lt("label", 10))` now removes only `007` and `1`. Previously, MySQL in strict mode failed to convert the nonnumeric text and deleted nothing. Check the same condition with `getAll` before using `del` or `updateIf`. For numeric comparisons, use a numeric Java field and corresponding numeric column, and convert any existing data separately.
 
