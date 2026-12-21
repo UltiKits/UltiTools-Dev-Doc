@@ -322,7 +322,7 @@ Icons are rendered for each viewer through the [item renderer](/guide/essentials
 
 `session.update(next)` replaces the snapshot. `current()` returns `next` as soon as the call returns; the backend is told in a later task of the viewer's entity context, and several updates made before that task may reach it as one. The row count cannot change (`IllegalArgumentException`). The title may change: the backend then reopens the inventory, which does not end the session, and it does not reopen while the player holds an item on the cursor.
 
-As of v7.8.0, the chest backend reuses a slot’s rendered icon while its `ItemSpec`, resolved locale, fallback language and message catalogues stay the same. You can replace the click action without rendering the icon again. Each update still checks the actual inventory and restores any display copy another plugin changed.
+As of v7.8.0, the chest backend reuses a slot’s rendered icon while its `ItemSpec`, resolved locale, fallback language and message catalogues stay the same. You can replace the click action without rendering the icon again. Each update still checks the actual inventory and restores any display copy another plugin changed. Use immutable message arguments and component values. For example, pass `counter.get()` to `Arg.number` so the icon changes when the count does.
 
 A click is applied to the snapshot the backend had when the click was reported. A click made on an older picture that arrives after a redraw runs the action of the redrawn slot, so keep each action safe for whatever the slot shows now. Slots bound to a container are redrawn automatically when the container changes.
 
