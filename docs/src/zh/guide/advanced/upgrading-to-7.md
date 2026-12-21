@@ -535,9 +535,11 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 - 按实际存储的文本查找 `String` 列中的旧数字和枚举值。注意 MySQL 上带指数的 `BigDecimal` 以及 SQLite 写入时舍入的数字。MySQL 现在会在这类列上按文本比较数字参数。执行 `del` 或 `updateIf` 前，先用 `getAll` 核对命中的行。调用 `Query.delete()` 前，先用 `list()` 检查结果。
 - 同步命令的 `OfflinePlayer` 和 `OfflinePlayer[]` 参数只接受在线或已缓存的玩家名。要查询任意名字，请用 `@RunAsync` 或 `@AsyncCommand`，并将有线程限制的操作调度到相应线程。每位发送者最多同时查询一次，全服最多四次。转账或封禁前请核实玩家身份。
+- 继承内置发送者、权限、使用锁或冷却校验器的自定义校验器现在会在[查询玩家前执行](../release-notes/7.8.0#命令校验与补全)。若需要解析后的玩家对象，请直接实现 `CommandValidator`。
+- 在 MySQL 严格模式下，事务内的 [`insertAll` 失败](../release-notes/7.8.0#查询与写入)时，`DataAccessException` 的原因不一定是 `BatchUpdateException`。请从原始异常 `SQLException` 中读取 SQL 状态和厂商错误码。
 - MySQL 默认连续 30 秒未读到数据就超时。必要时调高 `mysql.socketTimeout`，写入或修改表结构超时后，等操作结束并核实结果再重试。要延长连接时间，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。
 - SQLite 在 WAL 模式下默认改用 `NORMAL`，断电可能丢失最近几次提交。需要每次提交都同步到磁盘时，将 `sqlite.synchronous` 设为 `FULL`。修改这些设置后请重启服务器。
-- 在下一个小版本前，为同名的 `@Bean` 方法指定不同的主名称，并更新按名称查找的代码。模块的 `@EnableAutoRegister.scanPackage` 已弃用。仅在组件也应使用相同扫描范围时，才改用 `@UltiToolsModule(scanBasePackages = {...})`。
+- 在下一个小版本前，为同名的 `@Bean` 方法指定不同的主名称，并更新按名称查找的代码。模块的 `@EnableAutoRegister.scanPackage` 已弃用。仅在组件也应使用相同扫描范围时，才改用 `@UltiToolsModule(scanBasePackages = {...})`。请列出所有根包，需要时包含模块主类所在的包。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

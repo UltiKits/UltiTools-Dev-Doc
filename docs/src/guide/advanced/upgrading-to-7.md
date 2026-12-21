@@ -534,9 +534,11 @@ Review the [7.8.0 upgrade checks](../release-notes/7.8.0#checks-before-upgrading
 
 - Look up older numbers and enums in `String` columns by their stored text. Check `BigDecimal` values with exponents on MySQL and numbers rounded by SQLite. Preview matches with `getAll` before `del` or `updateIf`. MySQL now compares numeric arguments as text on these columns. Check `list()` before calling `Query.delete()`.
 - Synchronous `OfflinePlayer` and `OfflinePlayer[]` arguments require online or cached names. For arbitrary names, use `@RunAsync` or `@AsyncCommand` and schedule thread-bound work separately. The limit is one lookup per sender and four server-wide. Verify player identity before transfers or bans.
+- Custom validators that extend the built-in sender, permission, usage-lock or cooldown validators now [run before player lookup](../release-notes/7.8.0#command-validation-and-completion). Implement `CommandValidator` directly if you need resolved players.
+- In strict MySQL mode, when [`insertAll` fails in a transaction](../release-notes/7.8.0#queries-and-writes), the cause of `DataAccessException` may no longer be a `BatchUpdateException`. Read the SQL state and vendor code from the underlying `SQLException`.
 - MySQL reads now time out after 30 seconds without data. Increase `mysql.socketTimeout` if needed. If a write or schema change times out, wait for it to finish and verify the result before retrying. For longer connection attempts, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`.
 - In SQLite WAL mode, the new default `NORMAL` can lose recent commits on power loss. Set `sqlite.synchronous` to `FULL` for per-commit syncing. Restart after changing these settings.
-- Give duplicate `@Bean` methods distinct primary names and update named lookups before the next minor release. For modules, replace the deprecated `@EnableAutoRegister.scanPackage` with `@UltiToolsModule(scanBasePackages = {...})` only if components should share the same scan roots.
+- Give duplicate `@Bean` methods distinct primary names and update named lookups before the next minor release. For modules, replace the deprecated `@EnableAutoRegister.scanPackage` with `@UltiToolsModule(scanBasePackages = {...})` only if components should share the same scan roots. List all scan roots, including the package of the module’s main class if needed.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
