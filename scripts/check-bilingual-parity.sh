@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# 查两件事，且两件都决定退出码——这一点与 check-version-consistency.sh 不同：那份
-# 脚本第二部分的下游 pin 矩阵是纯观察，只有第一层不变式决定退出码；本脚本的两层
+# 查三件事，且三件都决定退出码——这一点与 check-version-consistency.sh 不同：那份
+# 脚本第二部分的下游 pin 矩阵是纯观察，只有第一层不变式决定退出码；本脚本的三层
 # 全部纳入退出码判定，因为脚本的退出码是 CI 唯一读取的信号。
 #
 #   1. docs/src/ 与 docs/src/zh/ 的页面树 1:1 双向比对。
 #   2. docs/src/ 下每个页面都要在对应语种的 latest sidebar 里有入口。挡的是项目
 #      CLAUDE.md 点名的那个静默失败——新增页面只加进一个 sidebar，切到旧版本的
 #      读者看不到导航入口，且不报错。
+#
+#   3. 现行指南逐页比较各级标题数量。
 #
 # 扫描范围只含 docs/src/，不含 docs/archive/：归档不对等是已发生的历史事实（同一个
 # 孤儿页在 v6.2.0 起 5 个归档树里都在），与「归档内容冻结」一致（01-CONTEXT.md D-05）。
@@ -149,5 +151,37 @@ uncovered_zh=$(comm -23 <(printf '%s\n' "$zh_pages") <(printf '%s\n' "$covered_z
 report_missing "docs/src/ 下未进入 sidebarGuideEN（豁免清单之外）的页面" "$uncovered_en"
 report_missing "docs/src/zh/ 下未进入 sidebarGuideZH（豁免清单之外）的页面" "$uncovered_zh"
 
-# 只有 parity_status 决定退出码——上面两节的所有 OK/FAIL 判定都汇入这一个变量。
+echo "第三层：现行指南中英各级标题数量"
+# 只统计正文的 ATX 标题，跳过围栏代码块内的注释和示例标题。
+heading_counts() {
+  awk '
+    { sub(/\r$/, "") }
+    /^ ? ? ?(```|~~~)/ {
+      marker = $0
+      sub(/^ */, "", marker)
+      if (fence == "") {
+        fence = substr(marker, 1, 1)
+        match(marker, "^" fence "+")
+        width = RLENGTH
+      } else if (marker ~ ("^" fence "+[[:blank:]]*$")) {
+        sub(/[[:blank:]]+$/, "", marker)
+        if (length(marker) >= width) fence = ""
+      }
+      next
+    }
+    !fence && /^ ? ? ?#+([[:blank:]]|$)/ { counts[length($1)]++ }
+    END { for (i = 1; i <= 6; i++) printf "h%d=%d ", i, counts[i] }
+  ' "$1"
+}
+
+while IFS= read -r page; do
+  [[ "$page" == guide/* && -f "$ROOT/docs/src/zh/$page" ]] || continue
+  en=$(heading_counts "$ROOT/docs/src/$page")
+  zh=$(heading_counts "$ROOT/docs/src/zh/$page")
+  if [[ "$en" != "$zh" ]]; then
+    echo "  FAIL: $page EN $en ZH $zh"
+    parity_status=1
+  fi
+done <<< "$en_pages"
+
 exit "$parity_status"

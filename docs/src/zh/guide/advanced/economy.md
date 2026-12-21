@@ -1,7 +1,7 @@
 # 经济系统
 
 ::: info 自 v7.0.0 起
-本页介绍 UltiTools-API 7.0 的经济系统。6.x 用户请参阅[归档的 v6.5.0 经济系统指南](/zh/v6.5.0/guide/advanced/economy.html)。
+本页介绍 UltiTools-API 7.x（示例面向 7.7） 的经济系统。6.x 用户请参阅[归档的 v6.5.0 经济系统指南](/zh/v6.5.0/guide/advanced/economy.html)。
 :::
 
 请使用 `com.ultikits.ultitools.utils.EconomyUtils` 的静态方法。Vault 是 `paper-plugin.yml` 中的可选服务器依赖（`required: false`），因此不装 Vault 也能启动 UltiTools。经济操作仍需要 Vault 和已注册的经济提供者。
@@ -46,7 +46,7 @@ if (EconomyUtils.withdraw(player, 10.0)) {
 
 ## 外部 JavaPlugin 调用方
 
-声明对 UltiTools 的依赖，并在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`。经济操作使用同一组 `EconomyUtils` 静态方法；`UltiToolsAPI` 没有单独的经济接口。若在 `onDisable()` 中显式断开连接，调用 `UltiToolsAPI.disconnect(this)`。接入方式见[外部插件 API](./external-plugin-api.md)。
+声明对 UltiTools 的依赖，并在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`。经济操作使用同一组 `EconomyUtils` 静态方法；`UltiToolsAPI` 没有单独的经济接口。若在 `onDisable()` 中显式断开连接，调用 `UltiToolsAPI.disconnect(this)`。连接方式见[外部插件 API](./external-plugin-api.md)。
 
 ## 服务不可用警告
 

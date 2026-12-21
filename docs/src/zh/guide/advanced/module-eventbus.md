@@ -4,11 +4,13 @@
 模块事件总线从 UltiTools-API v6.2.2 开始可用。
 :::
 
-UltiTools 提供了一套解耦的发布/订阅事件系统，用于模块间通信。模块可以发布事件并订阅来自其他模块的事件，而无需相互直接调用。订阅方只需要事件类，由发布事件的模块（或一个小型共享 API JAR）提供。
+模块和已连接外部插件共用同一个事件总线。两者都可以通过 `UltiToolsAPI.getEventBus()` 发布事件，在托管 Bean 上用 `@ModuleEventHandler` 订阅。双方需要使用同一个事件类。
 
 ## 定义事件
 
 通过继承 `ModuleEvent` 创建自定义事件：
+
+编译 `BalanceChangeEvent` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/BalanceChangeEvent.java
 
@@ -53,7 +55,7 @@ public void onHighPriority(BalanceChangeEvent event) {
 对于动态订阅（如临时监听器），可以直接使用 EventBus API：
 
 ```java
-EventBus eventBus = UltiTools.getInstance().getEventBus();
+EventBus eventBus = UltiToolsAPI.getEventBus();
 
 // 简单订阅
 Subscription sub = eventBus.subscribe(BalanceChangeEvent.class, event -> {
@@ -87,10 +89,10 @@ Subscription sub = eventBus.subscribe(
 处理器在调用线程上按优先级顺序执行：
 
 ```java
-EventBus eventBus = UltiTools.getInstance().getEventBus();
+EventBus eventBus = UltiToolsAPI.getEventBus();
 
 BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 100.0);
-event.setSourceModule("UltiEconomy");
+event.setSourceModule("ExampleBank");
 eventBus.publish(event);
 ```
 
@@ -146,14 +148,16 @@ public void onAnyEvent(ModuleEvent event) {
 
 ## 自动生命周期
 
+外部插件连接时注册带注解的处理器，断开时移除该连接拥有的处理器。下面的 `registerSelf()` 和模块替换流程仅适用于模块。
+
 - **注册**：`registerSelf()` 返回 `true` 之后，模块容器中每个单例上的 `@ModuleEventHandler` 方法都会被注册。通过 `registerType(...)` 添加的对象不会被扫描：手动创建的处理器对象请用 `registerSingleton(...)` 注册，或通过 `EventBus#subscribe(...)` 订阅
 - **清理**：当模块卸载时，该模块拥有的所有处理器会被自动注销
 
-自 v6.3.0 起，框架在能确定处理器归属时会记录所属的模块实例。`@ModuleEventHandler` 方法，以及框架加载模块期间（容器刷新，即 `@PostConstruct` 运行时，和 `registerSelf()` 中）的编程式订阅，属于该实例。v6.3.2 文档明确：登记范围在组件扫描和主类单例注册之前打开，覆盖主类及其注入 Bean 的 `@PostConstruct`。加载之后用带 `ownerModule` 的重载订阅的，属于框架以该名称列为已加载的那个实例；新实例正在替换旧实例时，属于旧实例。在模块构造器中按名称订阅的，属于此时以该名称列出的实例：首次加载时没有这样的实例，新实例加载期间则是旧实例。请在 `registerSelf()` 中订阅；如果你手上有模块实例，也可以使用 `subscribe(eventType, priority, ignoreCancelled, ownerModule, ownerInstance, consumer)`，直接记下实例。加载之后不带所属模块名的订阅不属于任何模块，不会被自动注销，需要你自己取消。
+自 v6.3.0 起，框架在能确定处理器归属时会记录所属的模块实例。`@ModuleEventHandler` 方法，以及框架加载模块期间（容器刷新，即 `@PostConstruct` 运行时，和 `registerSelf()` 中）的编程式订阅，属于该实例。v6.3.2 文档明确：注册范围在组件扫描和主类单例注册之前打开，覆盖主类及其注入 Bean 的 `@PostConstruct`。加载之后用带 `ownerModule` 的重载订阅的，属于框架以该名称列为已加载的那个实例；新实例正在替换旧实例时，属于旧实例。在模块构造器中按名称订阅的，属于此时以该名称列出的实例：首次加载时没有这样的实例，新实例加载期间则是旧实例。请在 `registerSelf()` 中订阅；如果你手上有模块实例，也可以使用 `subscribe(eventType, priority, ignoreCancelled, ownerModule, ownerInstance, consumer)`，直接记下实例。加载之后不带所属模块名的订阅不属于任何模块，不会被自动注销，需要你自己取消。
 
-代码注册运行中模块的更高版本时，框架会在新实例刷新容器前释放登记在旧实例名下的处理器。这些处理器在交接期间收不到事件。
+代码注册运行中模块的更高版本时，框架会在新实例刷新容器前释放注册在旧实例名下的处理器。这些处理器在交接期间收不到事件。
 
-v7.7.3 的文档明确了处理器的恢复条件。如果新实例在 `registerSelf()` 返回 `true` 前加载失败，框架会注销登记在新实例名下的处理器，恢复先前释放的处理器。一旦该方法返回 `true`，框架就会卸载旧实例。后续注册资源、命令或监听器时若抛出异常，两个实例都可能被卸载，登记在这两个实例名下的处理器也会被注销。首次加载时在构造器里按名称创建的订阅不属于这两个实例中的任何一个，因此仍可能收到事件。
+v7.7.3 的文档明确了处理器的恢复条件。如果新实例在 `registerSelf()` 返回 `true` 前加载失败，框架会注销注册在新实例名下的处理器，恢复先前释放的处理器。一旦该方法返回 `true`，框架就会卸载旧实例。后续注册资源、命令或监听器时若抛出异常，两个实例都可能被卸载，注册在这两个实例名下的处理器也会被注销。首次加载时在构造器里按名称创建的订阅不属于这两个实例中的任何一个，因此仍可能收到事件。
 
 对于注解方式的处理器，你不需要手动管理生命周期。
 
@@ -162,7 +166,7 @@ v7.7.3 的文档明确了处理器的恢复条件。如果新实例在 `register
 **经济模块**在余额变化时发布事件：
 
 ```java
-// 在 UltiEconomy 模块中
+// 在 ExampleBank 模块中
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
     @Getter private final double oldBalance;
@@ -186,7 +190,7 @@ public class EconomyService {
 
         BalanceChangeEvent event = new BalanceChangeEvent(player, old, amount);
         event.setSourceModule(plugin.getPluginName());
-        UltiTools.getInstance().getEventBus().publish(event);
+        UltiToolsAPI.getEventBus().publish(event);
     }
 }
 ```

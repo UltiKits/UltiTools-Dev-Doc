@@ -7,7 +7,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 ## Scope {#scope}
 
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
-- Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed each entry.
+- Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
 - 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.3 stay binary compatible for non-experimental public API. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
@@ -27,7 +27,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 
 1. Back up the server before changing versions. Keep a matching set of the old framework and module JARs, configuration, worlds and module data. Include inventories and serialized item strings in files or databases: [7.0 item writes](#item-migration) cannot be read by 6.x.
 2. Let every pending `/upm update` finish one confirming start on the **6.x framework**, before installing 7.x. This applies when an update has been staged but has not yet been confirmed by a start on 6.x. If you carry it across, the new framework may refuse the staged JAR and the update may roll back to the previous 6.x JAR, which is also below the new API floor. Check the old start-up log before you proceed. See the [pending-update limitation in the compatibility policy][module admission].
-3. Install Java 25 and Paper 26.3 build 258. Paper resolves the framework's runtime libraries during start-up; the server needs access to Maven Central, or to the mirror named by Paper's `PAPER_DEFAULT_CENTRAL_REPOSITORY` environment variable, unless those libraries are already cached. A resolution failure can appear as `Error resolving libraries` alone.
+3. Install Java 25 and Paper 26.3 build 258. Paper resolves the framework's runtime libraries during start-up; the server needs access to Paper’s default Maven Central mirror (`maven-central.storage-download.googleapis.com`), or to the mirror named by Paper's `PAPER_DEFAULT_CENTRAL_REPOSITORY` environment variable, unless those libraries are already cached. A resolution failure can appear as `Error resolving libraries` alone.
 4. Prepare a 7.x build of every module still in use. Operator edits in old `lang/` files are not carried over; move them to override files as described in [Legacy language files and configuration comments](#legacy-language-files).
 5. Check whether a module wrote data into the framework folder or relied on third-party libraries supplied by the framework. Neither is migrated automatically in 7.x; see [Standalone Paper plugins](#external-paper-plugins) and [Legacy chest pages and confirmation widgets](#chest-and-confirmation).
 
@@ -103,7 +103,7 @@ The table below lists public members that are not in the migration table but sti
 
 ## Migration Table {#migration-table}
 
-This table lists the previous name, its removal release, the replacement and the framework version that recorded it.
+The columns give the old name, kind, status (removed or deprecated), replacement and the version in which that status took effect (`Since`).
 
 <!-- @include: ../../.framework-bundle/migration.en.inc -->
 

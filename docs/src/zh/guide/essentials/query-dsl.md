@@ -1,12 +1,12 @@
 # 流式查询 DSL
 
-本页介绍自 v7.0.0 起适用的查询 API，概览见 [7.0.0 更新说明](../release-notes/7.0.0)。
+本页介绍自 v7.0.0 起适用的查询 API，概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
 
 `DataOperator#query()` 创建一个可链式调用的查询构建器。
 
 ## 基本用法
 
-在模块中，通过 `plugin.getDataOperator(HomeEntity.class)` 获取操作器。实体必须登记在当前模块的数据作用域中。普通 Paper 插件调用 `UltiToolsAPI.connect(this)` 成功后，使用 `UltiToolsAPI.getDataOperator(this, HomeEntity.class)`。实体发现、额外登记和所有权错误见[实体登记](./data-storage#entity-registration)。
+在模块中，通过 `plugin.getDataOperator(HomeEntity.class)` 获取操作器。实体必须注册在当前模块的数据作用域中。普通 Paper 插件调用 `UltiToolsAPI.connect(this)` 成功后，使用 `UltiToolsAPI.getDataOperator(this, HomeEntity.class)`。实体发现、额外注册和所有权错误见[实体注册](./data-storage#entity-registration)。
 
 ```java
 DataOperator<HomeEntity> dataOperator = plugin.getDataOperator(HomeEntity.class);
@@ -17,7 +17,7 @@ List<HomeEntity> homes = dataOperator.query()
     .list();
 ```
 
-各代码片段独立使用，操作器须与实体类型对应。[完整示例](#完整示例)中的 `HomeEntity` 映射 `player_id` 和 `name`；使用 `world` 的片段假定你已添加该映射。`playerOperator` 是 `DataOperator<PlayerEntity>`，这些片段假定实体映射 `balance` 和 `level`。请使用 `@Column` 中的列名而不是 Java 字段名。MySQL 和 SQLite 会以 `DataAccessException` 拒绝 `eq` 中的未知列；`in` 对无法解析的字段不匹配任何行。
+各代码片段独立使用，操作器须与实体类型对应。[完整示例](#完整示例)中的 `HomeEntity` 映射 `player_id` 和 `name`；使用 `world` 的片段假定你已添加该映射。`playerOperator` 是 `DataOperator<PlayerEntity>`，这些片段假定实体映射 `balance` 和 `level`。请使用 `@Column` 中的列名而不是 Java 字段名。自 v7.7.2 起，MySQL、SQLite 和 JSON 遇到未知列都会在调用 `where` 或 `and` 时立即抛出 `DataAccessException`（`ULTI-3007`）。读取和删除都会拒绝 `where("name").list()` 这样的不完整调用链。每次比较都要指定自己的列和非空操作数。
 
 ## 条件
 
@@ -48,6 +48,8 @@ HomeEntity home = dataOperator.query()
 | `like(pattern)` | 匹配整个非空值的字符串表示（见下文） | `.where("name").like("%base%")` |
 | `in(collection)` | 字段值非空，且集合的 `contains` 返回 `true` | `.where("world").in(worlds)` |
 
+操作数应与字段的 Java 类型一致。这里的 `playerUuid` 是由 `uuid.toString()` 得到的 `String`。`eq` 交给后端比较，`ne` 和 `in` 则在内存中比较。对字符串字段传入 `UUID` 对象时，`ne(uuid)` 会保留所有非空值，`in(List.of(uuid))` 一行也匹配不到。
+
 ```java
 // 查找余额在 100 到 1000 之间的玩家
 List<PlayerEntity> players = playerOperator.query()
@@ -66,11 +68,11 @@ List<HomeEntity> homes = dataOperator.query()
 
 自 v7.7.2 起，JSON 文本等值比较会区分 `"007"` 和 `"7"`。需要按数值比较时请使用数值字段。所有条件必须匹配同一存储行，不受实体的相等规则或条件顺序影响。`id` 与 `getById` 使用同一个键，即使实体 ID 是从其他字段计算的。请确保序列化及生命周期回调不会改变派生 ID。
 
-范围比较把 `null` 排在非空值之前，两个 `null` 相等；标准的有限数值按精确值比较（浮点值按其实际二进制值），而不是统一转成 `double`。内置后端拒绝 `eq(null)` 及以 `NaN`、无穷大为条件值的 `eq`。`eq(null)` 并不表示 `IS NULL`。
+字段为 `null` 时不满足任何范围条件。标准的有限数值按精确值比较（浮点值按其实际二进制值），而不是统一转成 `double`。内置后端拒绝 `eq(null)` 及以 `NaN`、无穷大为条件值的 `eq`。`eq(null)` 并不表示 `IS NULL`。
 
 ## 排序
 
-使用 `orderBy(column)` 升序或 `orderByDesc(column)` 降序。只保留最后一次指定的排序列和方向。排序采用与范围条件相同的比较规则。
+使用 `orderBy(column)` 升序或 `orderByDesc(column)` 降序。只保留最后一次指定的排序列和方向。升序时 `null` 排在最前，降序时排在最后。
 
 ```java
 // 按余额降序获取玩家
@@ -125,10 +127,12 @@ long homeCount = dataOperator.query()
     .count();
 
 // 删除特定世界的所有家
-int deleted = dataOperator.query()
-    .where("world").eq("old_world")
-    .delete();
+int deleted = dataOperator.transaction(() -> dataOperator.query()
+        .where("world").eq("old_world")
+        .delete());
 ```
+
+请务必将 `Query.delete()` 放进事务。在 7.7.3 中，SQLite 和 MySQL 在事务外会逐行提交，出错时可能只删除了部分行。带返回值的 `transaction` 重载声明了 `throws Exception`。
 
 构建器有状态，独立查询请重新调用 `query()`。`delete()` 先检查所选行的 ID；若任一 ID 为 `null`，会在删除任何行之前抛出 `DataAccessException`（`ULTI-3007`）。异常原文为 `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 
@@ -141,6 +145,10 @@ int deleted = dataOperator.query()
 ## 完整示例
 
 下面的模块服务通过查询 DSL 查找、列出、检查和删除家。请将带 `@Table` 的 `HomeEntity` 随所属模块打包。
+
+编译 `HomeServiceImpl` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeEntity.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
 

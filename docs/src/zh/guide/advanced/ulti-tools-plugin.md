@@ -13,7 +13,7 @@
 - java.lang.Object
   - com.ultikits.ultitools.abstracts.UltiToolsPlugin
 
-代表一个 UltiTools 模块及其主类. 其包含了模块正常加载并工作所需的基础方法和字段. 这是一个 IPlugin 的间接实现.
+`UltiToolsPlugin` 是 UltiTools 模块的主类基类，提供加载和运行模块所需的方法与字段，直接实现 `IPlugin` 和 `Configurable`。
 
 > 作者: wisdomme
 >
@@ -36,9 +36,11 @@ public abstract class **UltiToolsPlugin** extends java.lang.Object implements IP
 
 ## 方法概要
 
-自 v7.3.0 起，`UltiToolsPlugin` 为已有的 `registerSelf()` 钩子提供默认实现，返回 `true`。如果模块不需要自定义启动工作，可以不重写此方法。如果模块需要获取资源、手动注册，或需要通过返回 `false` 或抛出异常来拒绝启动，则仍应重写。通过 `UltiToolsAPI.connect(this)` 接入的外部 `JavaPlugin` 不使用此钩子。
+自 v7.3.0 起，`UltiToolsPlugin` 为已有的 `registerSelf()` 钩子提供默认实现，返回 `true`。如果模块不需要自定义启动工作，可以不重写此方法。如果模块需要获取资源、手动注册，或需要通过返回 `false` 或抛出异常来拒绝启动，则仍应重写。通过 `UltiToolsAPI.connect(this)` 连接的外部 `JavaPlugin` 不使用此钩子。
 
 如果模块使用 v7.3.0 新增的 API，或依赖这个默认实现，模块的 `plugin.yml` 必须声明 `api-version: 730`。UltiTools v7.0–v7.2 会在模块兼容性检查时拒绝该 API 级别。不要在构造函数或字段初始化器中调用新方法：在这些版本上，调用可能在检查前就因 `NoSuchMethodError` 失败。
+
+自 v7.7.4 起，若 `registerSelf()` 返回 `false` 或抛出异常，UltiTools 会移除你通过 `getCommandManager()` 和 `getListenerManager()` 为本实例注册的命令、别名和 Bukkit 监听器。此时模块尚未激活，框架不会调用它的 `onUnregister()`。如果还有自行管理的资源，请在返回 `false` 或抛出异常前释放。
 
 下表只列出部分公开 API。该类还提供 `getConfigs(Class)`、`reloadWithReport()`、`isNewerVersionThan(...)`，受保护的钩子 `onUnregister()`、`onReload()` 与 `onReload(ReloadReport)`，以及 `getPluginName()`、`getVersion()` 等 getter。完整列表见 [Javadoc](/api/)。
 
@@ -101,12 +103,8 @@ equals, getClass, hashCode, notify, notifyAll, toString, wait, wait, wait
 :::
 
 ### 从接口继承的方法
-::: info com.ultikits.ultitools.interfaces.IPlugin
-reloadSelf, unregisterSelf
-:::
-
 ::: info com.ultikits.ultitools.interfaces.Configurable
-getAllConfigs, getConfig, saveConfig
+getAllConfigs
 :::
 
 ## 构造器详细资料

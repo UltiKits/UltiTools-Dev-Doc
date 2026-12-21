@@ -1,14 +1,14 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和外部 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.7.3，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.7.3 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.7.3，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.7.3 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
 ## 适用范围 {#scope}
 
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
-- 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 更新说明中的破坏性变更。[迁移对照表](#migration-table)的「起始版本」列标出了每项删除发生在哪个版本。
-- 6.x 的模块和通过[外部插件 API](./external-plugin-api)接入的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
+- 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
+- 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
 - 7.0.0 是破坏性 API 基线。7.1.0 至 7.7.3 的非实验性公开 API 保持二进制兼容。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
@@ -27,15 +27,15 @@
 
 1. 更换版本之前先备份服务器。成套保留旧框架和模块 JAR、配置、世界存档及模块数据。备份文件或数据库中的库存和序列化物品字符串：[7.0 写入的物品数据](#item-migration)无法用 6.x 读取。
 2. 在旧 6.x 框架上，让每个待生效的 `/upm update` 完成一次启动确认，再安装 7.x。这一步适用于已暂存、但还没有在 6.x 上启动确认的更新。如果把它带入 7.x，新框架可能拒载暂存的 JAR，触发回滚；恢复出来的 6.x JAR 也低于新 API 下限。继续前先检查 6.x 启动日志。见[兼容性政策中的待生效更新限制][module admission]。
-3. 安装 Java 25 和 Paper 26.3 build 258。Paper 启动时会解析框架的运行时库；服务器需要能访问 Maven Central，或访问 Paper 环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 指定的镜像，除非这些库已有缓存。解析失败时 Paper 可能只报告 `Error resolving libraries`。
+3. 安装 Java 25 和 Paper 26.3 build 258。Paper 启动时会解析框架的运行时库；服务器需要能访问 Paper 默认的 Maven Central 镜像（`maven-central.storage-download.googleapis.com`），或访问 Paper 环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 指定的镜像，除非这些库已有缓存。解析失败时 Paper 可能只报告 `Error resolving libraries`。
 4. 为每个仍在使用的模块准备 7.x 构建。旧 `lang/` 文件中服主修改过的译文不会被带过来，需要按[旧语言文件与配置注释](#legacy-language-files)移到覆盖文件。
-5. 检查模块是否把数据写进了框架目录，或依赖框架供应的第三方库。这些内容在 7.x 中不会自动迁移，见[外部 Paper 插件](#external-paper-plugins)和[旧箱子页面与确认组件](#chest-and-confirmation)。
+5. 检查模块是否把数据写进了框架目录，或依赖框架供应的第三方库。这些内容在 7.x 中不会自动迁移，见[独立 Paper 插件](#external-paper-plugins)和[旧箱子页面与确认组件](#chest-and-confirmation)。
 
 如果不想保留已暂存的 6.x 更新，先阅读 [6.x 的更新与卸载](./module-versioning#_6-x-的更新与卸载)。6.x 的 `/upm uninstall` 不只是撤销更新：它还会卸载模块并删除模块 JAR。
 
 ## 构建目标与模块准入 {#build-target}
 
-自 v7.0.0 起，目标环境是 Paper 26.3 build 258 与 Java 25。使用 Java 25 工具链，设置 Java 25 编译目标，依赖 `com.ultikits:UltiTools-API` 7.x 和 `io.papermc.paper:paper-api:26.3.build.258-stable`。框架与 Paper API 由服务器提供，用 Maven `provided`（Gradle `compileOnly`），不要打进模块 JAR。检查原先依赖 UltiTools 供应的其他库。需要留在旧环境时，见[支持 1.21 以下的服务端](./older-servers)。
+自 v7.0.0 起，目标环境是 Paper 26.3 build 258 与 Java 25。使用 Java 25 工具链，设置 Java 25 编译目标，依赖 `com.ultikits:UltiTools-API` 7.x 和 `io.papermc.paper:paper-api:26.3.build.258-stable`。框架与 Paper API 由服务器提供，用 Maven `provided`（Gradle `compileOnly`），不要打进模块 JAR。检查原先依赖 UltiTools 供应的其他库。需要留在旧环境时，见[支持 1.21 以下的服务器](./older-servers)。
 
 在模块 JAR 根目录的 `plugin.yml` 中声明 UltiTools API 级别：
 
@@ -55,7 +55,7 @@ api-version: 700
 
 因整数或下限检查被拒的 JAR 不会为其他模块提供主类或辅助类，且只计入一次 `Failed`。拒载不会阻止其他符合条件且不依赖被拒模块的模块加载。例如，若 `630` 和 `700` 的两份 JAR 声明同一个主类，即使 `700` 的文件名排序在后，也可由它提供类。警告仍会列出两个副本；框架不会自动删除文件。当多个副本均符合准入要求时，[仍按文件名排序](./module-versioning#同一模块的两个副本)。
 
-依赖其他服务端插件时，在模块描述文件的 `depend` 或 `softdepend` 中声明提供方。见[其他插件的类](./startup-phases#其他插件的类)与[运行库](./startup-phases#运行库)。
+依赖其他服务器插件时，在模块描述文件的 `depend` 或 `softdepend` 中声明提供方。见[其他插件的类](./startup-phases#其他插件的类)与[运行库](./startup-phases#运行库)。
 
 ## 已删除的公开 API {#removed-public-apis}
 
@@ -65,7 +65,7 @@ api-version: 700
 | --- | --- |
 | `AbstractCommand`、`AbstractTabExecutor`、`AbstractPlayerCommandExecutor`、`AbstractConsoleCommandExecutor` | 继承 `BaseCommandExecutor`，需要限制发送者类型时用 `@CmdTarget`；见[命令](#command-migration)。 |
 | `i18n(...)`、`MessageUtils`、`Localized`、`Language`、`FrameworkText`、`OfficialLanguageFiles` 和旧语言 getter | 注入 `Messages`；确实需要服务器后备语言时，用 `LocaleResolver#fallback()`。 |
-| `@I18n`、`@UltiToolsModule(i18n = …)` 和 `supported()` | 删除声明、覆盖和调用，随模块打包 `messages/<locale>.yml`。 |
+| `@I18n`、`@UltiToolsModule(i18n = …)` 和 `supported()` | 删除声明、覆盖和调用，随模块打包 `messages/<语言>.yml`。 |
 | `XVersionUtils`、`Sounds`、`Colors#getCode()` | 改用 Paper 与 Adventure API；用 `Colors#getGlassPaneMaterial()` 取玻璃板 `Material`。见[原生物品与音效](#items-and-sounds)。 |
 | `ItemStackBuilder` | 构建 `ItemSpec` 后调用 `ItemRenderer#render(ItemSpec, Audience)`，或直接创建并编辑原生 `ItemStack`。 |
 | `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`。界面服务渲染网格快照。 |
@@ -93,7 +93,7 @@ api-version: 700
 | `GuiRenderer(Gui, Player, ...)`、`getGui()`、`handleClick(...)` | 改用 `GuiRenderer(Text, int, GuiScheduler, Consumer<Grid>)`；点击由界面后端分派。 |
 | `GuiScheduler()`、`GuiScheduler(Plugin)`、`GuiScheduler(Plugin, long)` | 改用 `GuiScheduler(Scheduler, Player)`。 |
 | `StatefulDeclarativeGui(Player, String, String, int)` | 构造器与 `DeclarativeGui` 一致：`(UiService, Scheduler, Player, String, Text, int)`。 |
-| `UltiTools#getServerJar()`、`UltiTools()` 公开构造器 | 已删除；框架实例由 Paper 构造。需要定位服务端 JAR 时，读取 `Bukkit.class` 的 `ProtectionDomain`。 |
+| `UltiTools#getServerJar()`、`UltiTools()` 公开构造器 | 已删除；框架实例由 Paper 构造。需要定位服务器 JAR 时，读取 `Bukkit.class` 的 `ProtectionDomain`。 |
 | `UltiToolsPlugin#commitLanguageProvenance()` | 框架内部方法；无模块侧替代。 |
 | `PluginManager#setModuleScanObserver(...)` | 框架内部观察者，无模块侧替代。 |
 | `PluginInstallUtils#uninstallPlugin(...)`、`uninstallPluginReporting(...)` | 框架内部安装事务；无模块侧替代。 |
@@ -103,7 +103,7 @@ api-version: 700
 
 ## 迁移对照表 {#migration-table}
 
-此表列出框架记录的旧名称、状态、替代写法及起始版本。
+五列依次为旧名、类型、状态（移除或废弃）、替代写法和该状态的生效版本。
 
 <!-- @include: ../../../.framework-bundle/migration.zh.inc -->
 
@@ -139,14 +139,14 @@ api-version: 700
 
 ## 文本与语言 {#messages-migration}
 
-自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<locale>.yml` 是唯一的消息目录。模块随包提供新语言文件，服主修改过的旧译文需要手动迁移。
+自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<locale>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。
 - 旧文本 API：用 `Messages` 替换 `i18n(...)`。若确实需要服务器后备语言，注入 `LocaleResolver` 并调用 `fallback()`，不再调用 `getLanguageCode()` 或 `getConfiguredLanguage()`。
-- 语言声明：删除 `supported()` 覆盖和旧语言声明，随模块打包支持的语言文件。
+- 语言声明：删除 `supported()` 覆盖和旧语言声明，随模块打包各受支持语言的语言文件。
 
 ### 已删除的文本类型和入口 {#removed-text-apis}
 
@@ -155,10 +155,10 @@ api-version: 700
 | `i18n("original sentence")` | 注入 `Messages`，调用 `messages.send(sender, messages.key("a.b"), args…)`。 |
 | `String.format(i18n(k), x)` | 在消息模板中写 `<name>` 等命名标签，传入 `Arg.string("name", x)`；数值用 `Arg.number`。 |
 | `getLanguageCode()` | 需要服务器后备语言时注入 `LocaleResolver` 并调用 `fallback()`；给收件人发消息时直接用 `Messages`。 |
-| `supported()`、`@I18n`、`@UltiToolsModule(i18n = …)` | 移除覆盖或声明，随模块打包 `messages/<locale>.yml`。 |
-| `lang/<code>.json`、`.yml`、`.yaml` | 随包提供 `messages/<code>.yml`，用点分键替代句子键。 |
+| `supported()`、`@I18n`、`@UltiToolsModule(i18n = …)` | 移除覆盖或声明，随模块打包 `messages/<语言>.yml`。 |
+| `lang/<语言>.json`、`.yml`、`.yaml` | 随包提供 `messages/<语言>.yml`，用点分键替代句子键。 |
 | `MessageUtils.sendMessage(...)` | 改用 `Messages.send(...)`；已有的 Adventure 组件用 `Text.literal(component)`。 |
-| `@ConfigEntry(comment = "{k}")` | 在模块的 `messages/<locale>.yml` 中定义 `k`。若措辞有变，把 6.x 的旧文字列入 `@ConfigEntry(previousComments = …)`，框架才能识别并替换旧注释。 |
+| `@ConfigEntry(comment = "{k}")` | 在模块的 `messages/<语言>.yml` 中定义 `k`。若措辞有变，把 6.x 的旧文字列入 `@ConfigEntry(previousComments = …)`，框架才能识别并替换旧注释。 |
 
 - 发送消息：`UltiToolsPlugin#i18n(String)`、`UltiToolsPlugin#i18n(String, String)`、`UltiTools#i18n(String)`、`UltiTools#i18n(String, String)` 和 `MessageUtils` 已删除。按上表改用 `Messages`。
 - 读取语言：`UltiToolsPlugin#getLanguageCode()`、`UltiToolsPlugin#getConfiguredLanguage()`、`UltiToolsPlugin#getLanguage()`、`UltiTools#getLanguage()` 和 `Language` 已删除。需要服务器后备语言时用 `LocaleResolver#fallback()`；按收件人发送消息时用 `Messages`。
@@ -175,7 +175,7 @@ api-version: 700
 
 启动时若发现旧目录，框架只记录一条 INFO：检查 `plugins/UltiTools/lang` 和 `plugins/UltiTools/pluginConfig/<模块名>/lang`，不递归，最多列出 20 个路径，其余只报数量。请将修改过的翻译手动写入[覆盖文件](../essentials/messages#operator-overrides)。
 
-把 6.x 配置注释的译文从 `lang/` 移到 `messages/<locale>.yml` 时，如果改了措辞，请把旧文字原样列入 `@ConfigEntry(previousComments = …)`。框架才能识别并替换 `config.yml` 中自己写入的旧注释。无法识别的注释（包括只与 6.x 自定义 `lang/` 文件匹配的注释）原样保留为服主内容。例如：
+把 6.x 配置注释的译文从 `lang/` 移到 `messages/<语言>.yml` 时，如果改了措辞，请把旧文字原样列入 `@ConfigEntry(previousComments = …)`。框架才能识别并替换 `config.yml` 中自己写入的旧注释。无法识别的注释（包括只与 6.x 自定义 `lang/` 文件匹配的注释）原样保留为服主内容。例如：
 
 ```java
 @ConfigEntry(comment = "{config.lock.timeout}", previousComments = {"锁等待超时"})
@@ -286,8 +286,8 @@ ItemStack item = itemRenderer.render(spec, player);
 
 自 v7.0.0 起，调度任务使用模块实例自己的服务。用 `@Autowired` 注入 `com.ultikits.ultitools.scheduling.Scheduler`；每个模块实例拥有一个，卸载模块会取消其任务，`@Scheduled` 也运行在其上。详见[调度器 API](./scheduled-tasks#调度器-api)。
 
-- 6.x 中直接使用 Bukkit 调度器提交的任务改为通过注入的 `Scheduler` 提交，才能随模块卸载一起取消。失败加载也会停用该实例的调度器。
-- 字面量 `@Scheduled(async = true)` 的周期按实际时间计算，每个配置 tick 为 50 毫秒，服务器卡顿不再拉长周期。绑定到配置项的异步任务仍按服务端 tick 触发。
+- 6.x 中直接使用 Bukkit 调度器提交的任务改为通过注入的 `Scheduler` 提交，才能随模块卸载一起取消。失败加载也会退役该实例的调度器。
+- 字面量 `@Scheduled(async = true)` 的周期按实际时间计算，每个配置 tick 为 50 毫秒，服务器卡顿不再拉长周期。绑定到配置项的异步任务仍按服务器 tick 触发。
 - 负数的字面量 `@Scheduled(delay = ...)` 现在拒绝模块加载；6.x 把它当作 0。不需要初始等待时写 `delay = 0`。
 - 不要在 `onUnregister()` 或 `@PreDestroy` 中提交任务：模块调度器已经退役，提交会抛出 `RejectedExecutionException`。卸载清理直接执行。
 - 自 v7.3.0 起，实体重复任务在玩家死亡重生或切换维度时保留句柄，跳过不可用当次。7.3.0 的说明同时更正了 7.0–7.2 的 Javadoc：一次性任务被 Paper 跳过时以 `RETIRED` 结束，这一行为没有改变。
@@ -313,11 +313,11 @@ ItemStack item = itemRenderer.render(spec, player);
 
 6.x 的旧版界面见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/gui.html)。
 
-### 声明式 GUI 的构造与控件
+### 声明式 GUI 的构造与组件
 
 `DeclarativeGui` 不再继承 obliviate 的 `Gui`。构造器参数依次为 `UiService ui`、`Scheduler scheduler`、`Player viewer`、`String id`、`Text title` 和 `int rows`（固定 1 到 6 行）。`InventoryType` 构造器、`getPlayer()`（改为 `viewer()`）以及 Bukkit 物品栏事件入口已删除。`ItemDisplay` 接收 `ItemSpec`，点击使用 `onClick(GridAction)`。`open()` 返回 `GridSession`，要在观看者所属线程调用。详见[声明式 GUI](./declarative-gui)。
 
-`onGuiOpen`、`onGuiClick` 和物品栏事件的 `onClose`/`onGuiClose` 不再作为入口：内容在 `build` 中描述，动作绑定到控件，需要关闭结果时实现 `onGuiClose(UiResult<Ack>)`。`ItemDisplay.builder` 改为接收 `ItemSpec`；`TextButton` 的文字和说明行改为 `Text` 与 `List<Text>`。`IconWrapper`、`RenderNodeDiffer` 和 `DiffResult` 已删除。`RenderNode`、`GuiRenderer`、`GuiScheduler` 和 `StatefulDeclarativeGui` 的构造器变化见[其他被删除的成员](#other-removed-members)。
+`onGuiOpen`、`onGuiClick` 和物品栏事件的 `onClose`/`onGuiClose` 不再作为入口：内容在 `build` 中描述，动作绑定到组件，需要关闭结果时实现 `onGuiClose(UiResult<Ack>)`。`ItemDisplay.builder` 改为接收 `ItemSpec`；`TextButton` 的文字和说明行改为 `Text` 与 `List<Text>`。`IconWrapper`、`RenderNodeDiffer` 和 `DiffResult` 已删除。`RenderNode`、`GuiRenderer`、`GuiScheduler` 和 `StatefulDeclarativeGui` 的构造器变化见[其他被删除的成员](#other-removed-members)。
 
 ### 确认与聊天回调 {#confirm-migration}
 
@@ -360,7 +360,7 @@ notificationService.sendBossBarNotification(player, "Arena closes soon", 10);
 notifications.sendBossBarNotification(player, Text.of(messages.key("arena.closing")), Duration.ofSeconds(10));
 ```
 
-把文字移到模块的语言文件中。玩家或服主输入的内容以 `Arg.string` 传入，并在语言文件中写 `<name>` 这样的占位符，不要拼进模板；固定文字用 `Text.plain(string)`。再次发送 Boss 栏通知现在会替换文字、颜色和样式，并重新开始唯一的倒计时；6.x 中文字保持不变，重叠的倒计时还会让 Boss 栏提前消失。各方法使用的线程和已知限制见[通知](../essentials/notifications)。
+把文字移到模块的语言文件中。玩家或服主输入的内容以 `Arg.string` 传入，并在消息目录中写 `<name>` 这样的占位符，不要拼进模板；固定文字用 `Text.plain(string)`。再次发送 Boss 栏通知现在会替换文字、颜色和样式，并重新开始唯一的倒计时；6.x 中文字保持不变，重叠的倒计时还会让 Boss 栏提前消失。各方法使用的线程和已知限制见[通知](../essentials/notifications)。
 
 ### 进度弹窗与悬浮字 {#display-and-toast}
 
@@ -393,9 +393,9 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 
 ### 保存与落盘 {#config-save-and-flush}
 
-6.x 中，路径没有在模块里登记时，`UltiToolsPlugin#saveConfig(path, type)` 抛出 `NullPointerException`。自 v7.0.0 起改为抛出 `IllegalStateException`，异常消息会指出模块和路径，并且不写任何文件。请先登记配置实体再保存。如果 6.x 代码靠捕获 `NullPointerException` 判断是否缺少登记，请改为确认 `getConfig(path, type)` 的返回值不是 `null`。不要为此捕获 `IllegalStateException`：不在服务器线程调用 `saveConfig` 时抛出的也是这个类型。已登记的实体不是请求类型的实例时仍抛出 `ClassCastException`。参见 [`save()`](../essentials/config-file#save)。
+6.x 中，路径没有在模块里注册时，`UltiToolsPlugin#saveConfig(path, type)` 抛出 `NullPointerException`。自 v7.0.0 起改为抛出 `IllegalStateException`，异常消息会指出模块和路径，并且不写任何文件。请先注册配置实体再保存。如果 6.x 代码靠捕获 `NullPointerException` 判断是否缺少注册，请改为确认 `getConfig(path, type)` 的返回值不是 `null`。不要为此捕获 `IllegalStateException`：不在服务器线程调用 `saveConfig` 时抛出的也是这个类型。已注册的实体不是请求类型的实例时仍抛出 `ClassCastException`。参见 [`save()`](../essentials/config-file#save)。
 
-6.x 中，`datasource.flushRate` 为负数时，JSON 存储在启动后不久于后台落盘一次；此后的改动要到正常停服时才写入数据文件。自 v7.0.0 起，负数不启动周期落盘，那一次后台落盘也不再发生，UltiTools 会在启动时记录一条警告。正常停服仍与 6.x 一样尝试最后一次落盘。要恢复周期落盘，请设置为正数秒并重启服务器。参见 [JSON 存储的运维](../essentials/data-storage#json-存储的运维)。
+6.x 中，`datasource.flushRate` 为负数时，JSON 存储在启动后不久于后台落盘一次；此后的改动要到正常停服时才写入数据文件。自 v7.0.0 起，负数不启动周期落盘，那一次后台落盘也不再发生，UltiTools 会在启动时记录一条警告。正常停服仍与 6.x 一样尝试最后一次检查点写入。要恢复周期落盘，请设置为正数秒并重启服务器。参见 [JSON 存储的运维](../essentials/data-storage#json-存储的运维)。
 
 ### 配置发现 {#module-config-discovery}
 
@@ -411,7 +411,7 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 
 自 v7.3.0 起，模块和外部插件在加载期间先校验配置绑定，通过后才写入缺失的默认值和刷新注释。绑定被拒绝时，已有配置文件的字节不变，缺失的文件也不会创建。加载作用域之外的 `save()` 仍立即写入。
 
-## 外部 Paper 插件 {#external-paper-plugins}
+## 独立 Paper 插件 {#external-paper-plugins}
 
 自 v7.0.0 起，使用[外部插件 API](./external-plugin-api)的独立 Paper 插件也应针对新环境重新构建，并迁移实际调用的 UltiTools API。保留 `JavaPlugin` 入口和 `onEnable()` 中的 `UltiToolsAPI.connect(this)`，在 Paper 插件描述文件中声明对 `UltiTools` 的依赖。按 Paper 插件安装，不要放进 UltiTools 模块目录。
 
@@ -419,7 +419,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.1 起的注入身份与数据归属
 
-自 v7.1.0 起，`UltiToolsAPI.connect(this)` 的构造器参数和 `@Autowired` 字段在请求 `Plugin`、`PluginBase` 或插件自己的主类时收到该插件实例，而不是 UltiTools。用它注册的任务和监听器归插件；`new NamespacedKey(plugin, key)` 使用插件命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用插件自己的数据目录。
+自 v7.1.0 起，通过 `UltiToolsAPI.connect(this)` 连接到框架的插件，其组件的构造器参数和 `@Autowired` 字段在请求 `Plugin`、`PluginBase` 或插件自己的主类时收到该插件实例，而不是 UltiTools。用它注册的任务和监听器归插件；`new NamespacedKey(plugin, key)` 使用插件命名空间；`getDataFolder()`、`getConfig()`、`saveConfig()` 和 `saveResource()` 使用插件自己的数据目录。
 
 升级前检查所有使用注入 `Plugin` 或 `PluginBase` 的代码，尤其是键、文件和配置读写。旧值仍在 `ultitools:<key>`、`plugins/UltiTools/` 或该目录的 `config.yml` 中，框架不会删除或迁移它们。先读新键，缺失时才读旧键，把值复制到新键并保存持有者。停服备份后，只移动属于自己插件的文件和设置，不要移动整个 `plugins/UltiTools/` 或替换它的 `config.yml`。
 
@@ -435,7 +435,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.3 起的断开线程规则
 
-自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
+自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
 ## 7.1 至 7.7 的行为变化 {#later-changes}
 
@@ -464,8 +464,8 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 配置先校验绑定，通过后才写缺失默认值和刷新注释；绑定被拒绝时文件不变。见[旧解析器、位置数据与写入顺序](#legacy-config-data)。
 - `UiService.show` 在观看者调用时已离线，或首次打开任务运行时离线的情况下，以 `DISCONNECTED` 结束。`DeclarativeGui.open()` 在关闭结果尚未返回时重开会抛出 `IllegalStateException`。
 - Boss 栏生命周期按 250 毫秒步进向上取整，默认 100 步（500 tick，约 25 秒）。通知方法可在任意线程调用；调度器关闭后提交 Boss 栏会抛 `RejectedExecutionException`。
-- 每个容器的 `@PreDestroy` 按单例创建逆序执行，每个受管实例执行一次，即使有别名。
-- 卸载队列在重启时按字节大小和 SHA-256 匹配 JAR，不按修改时间。要保留模块，在重启前用 `/upm revoke <模块>`。
+- 每个容器的 `@PreDestroy` 按单例创建逆序执行，每个托管实例执行一次，即使有别名。
+- 卸载队列在重启时按字节大小和 SHA-256 匹配 JAR，不按修改时间。要保留模块，在重启前用 `/upm revoke <模块名>`。
 - 玩家链接的完成与过期通知使用投递时注册的处理器，不使用排队时的处理器。
 
 ### 7.4.0
@@ -478,7 +478,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.5.0
 
-- 祖先容器管理的单例被 `@Bean` 再次返回时，子容器只添加本地别名，不再执行后置处理、字段注入或 `@PostConstruct`。卸载只移除别名，不执行该实例的 `@PreDestroy`；资源需要独立生命周期时返回新实例。
+- 上级容器管理的单例被 `@Bean` 再次返回时，子容器只添加本地别名，不再执行后置处理、字段注入或 `@PostConstruct`。卸载只移除别名，不执行该实例的 `@PreDestroy`；资源需要独立生命周期时返回新实例。
 - `@Autowired` 标在方法或构造器上会记录告警，该注解只用于字段注入。字段注入仍可用；需要构造器注入时移除该注解并只保留所需的有参构造器。
 - `@CmdParam(raw = true)` 用在数值、布尔、`Player`、`GameMode` 或贪婪参数上不生效，注册时记录告警。移除这些参数上的选项，解析行为不变。
 - 错误报告按来源类所在的 JAR 缓存模块归属，包括未匹配的结果，直到已加载模块集合变化。请在停服后移动或移除模块 JAR；运行期间移动会让归属过期或缺失。
@@ -488,12 +488,12 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - `UltiToolsPlugin#getContext()` 和 `ExternalPluginAdapter#getContext()` 已弃用并标记为将移除。手动注册和查找改用 `getBeanRegistry()` 或 `UltiToolsAPI.getBeanRegistry(this)`；两个旧方法仍返回原来的 `SimpleContainer`，但启用 `-Werror` 的构建会在每次使用处失败。6.5.0 已有 `getContext()`，从 6.x 迁来的代码会直接遇到这条警告。
 - 每个容器用一把可重入锁将首次单例创建串行化，初始化回调也在锁内、由调用线程执行。查找已发布的 Bean 不必等待；其他线程查找仍在创建的单例时会等到创建完成，不再拿到提前引用。
 - 容器关闭时不等待创建。关闭期间，需要创建单例的查找或注册新实例会抛出 `ContainerException`，从 `@PreDestroy` 调用也一样。
-- `SlotContainer.end()` 可以延迟到当前储物手势结束。手势已提交，而 `onChange` 监听器在延迟的 `end()` 执行前取空容器时，该阶段的完成结果是 `EndOutcome.DRAINED`；取出的物品归 `drain()` 的调用方，容器不再执行处置。
+- `SlotContainer.end()` 可以延迟到当前存储手势结束。手势已提交，而 `onChange` 监听器在延迟的 `end()` 执行前取空容器时，该阶段的完成结果是 `EndOutcome.DRAINED`；取出的物品归 `drain()` 的调用方，容器不再执行处置。
 
 ### 7.7.0
 
 - 外部插件只能在连接完成后、断开开始前取得 Bean 注册表。断开期间调用 `UltiToolsAPI.getBeanRegistry(plugin)` 会抛出 `IllegalStateException`；清理阶段需要的 Bean，请在断开开始前取得。
-- Bean 实例化扩展为带 AOP 注解的 Bean 提供未经代理的实例时，框架记录一次警告，切面逻辑仍不会在该实例上执行。从 `existingInstance` 返回 `null` 可将构造交给容器；容器仅在有匹配的 AOP 通知器时创建代理。容器关闭而拒绝创建 Bean 时，日志级别由 `SEVERE` 改为 `INFO`。
+- Bean 实例化扩展为带 AOP 注解的 Bean 提供未经代理的实例时，框架记录一次警告，通知（advice）仍不会在该实例上执行。从 `existingInstance` 返回 `null` 可将构造交给容器；容器仅在有匹配的 AOP 通知器（advisor）时创建代理。容器关闭而拒绝创建 Bean 时，日志级别由 `SEVERE` 改为 `INFO`。
 - 模块声明的内嵌数据包若在根目录 `pack.mcmeta` 中含有 `filter`（即使值为空），整个模块会被拒绝加载。只需要移除原版配方时，改在运行时调用 `Bukkit.removeRecipe`。
 - 扫描到的执行器把 `@CmdExecutor` 和 `@CmdTarget` 写在类级组合注解中时（包括继承的声明），现在与直接标注的执行器执行相同的发送者校验；命令映射只能缩小发送者类型，不能扩大或切换。如果有映射违反此规则，扫描器会拒绝注册整个命令类，并记录 `ULTI-4018`。
 - UltiTools 停止后，外部调用者请求事件总线或数据操作器会收到 `IllegalStateException`，不再是空指针异常。
@@ -517,20 +517,20 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 - `PluginManager.register(...)` 的两个重载都按 `getMainClass()` 的返回值识别模块。只有当返回值为 `"unknown"` 或 `null` 时，框架才使用实现类的全限定名。在 7.7.2 中，主类和版本都相同的实例可以同时运行。现在，注册主类相同的第二个实例时，如果两个版本比较相等，或任一版本为 `null`，框架会返回 `false` 并记录 `ULTI-6021`。只有严格更高的版本才能替换运行中的模块。如果多个实例需要同时运行，请为它们指定不同的主类。进程内测试注册模块时也遵循这些规则。
 - 当映射的 Java 字段为 `String` 时，SQLite 和 MySQL 在 `update(column, value, id)` 和 `WhereCondition` 比较中将 `java.util.UUID` 参数绑定为 `uuid.toString()` 返回的文本。升级不会自动重试失败的写入或修复已损坏的行。
-- 如果 Brigadier 别名直接重定向到模块或已接入的外部插件的命令，玩家补全时，补全钩子收到的别名不带命令开头的斜杠。如果代码原先匹配 `/short`，请改为匹配 `short`。用 `@CmdExecutor(alias = …)` 声明的别名不受影响。
-- 内置中文消息目录补齐了管理员进服时看到的更新提示和 23 条 UltiCloud 回复的译文。如果自动化脚本在选用中文时仍匹配原来的英文文案，请更新匹配规则。
+- 如果 Brigadier 别名直接重定向到模块或已连接的外部插件的命令，玩家补全时，补全钩子收到的别名不带命令开头的斜杠。如果代码原先匹配 `/short`，请改为匹配 `short`。用 `@CmdExecutor(alias = …)` 声明的别名不受影响。
+- 内置中文消息目录补齐了管理员（OP）进服时看到的更新提示和 23 条 UltiCloud 回复的译文。如果自动化脚本在选用中文时仍匹配原来的英文文案，请更新匹配规则。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。
-2. 打开构建后的 JAR，检查根目录 `plugin.yml` 中的 `main`、模块 `version` 和整数 `api-version` 是否符合预期。确认新语言文件位于 `messages/<locale>.yml`，需要自行提供的私有库已打包，框架和 Paper API 未被打进产物。
+2. 打开构建后的 JAR，检查根目录 `plugin.yml` 中的 `main`、模块 `version` 和整数 `api-version` 是否符合预期。确认新的语言文件位于 `messages/<语言>.yml`，需要自行提供的私有库已打包，框架和 Paper API 未被打进产物。
 3. 按[检查产物](./module-versioning#检查产物)对照你声明支持的 UltiTools 版本检查字节码中的符号引用，不要只对照编译版本。手动检查工具不是已移除的加载器审计，也不能证明运行时兼容。
 4. 在匹配新基准的测试服务器验证功能：按适用情况用玩家和控制台运行命令，检查本地化输出、界面和确认操作、定时任务及有代表性的旧存储数据。也要查看启动日志；通过准入不代表所有调用路径都能正常运行。
 
 ## 在服务器上应用与恢复 {#apply-and-recover}
 
 1. 在 6.x 完成最后一次确认启动后停服。用重新构建的 JAR 替换 `plugins/UltiTools/plugins/` 下的旧模块，每个模块只留预期副本；再替换框架 JAR，在新的 Paper 与 Java 基准上启动。更换 JAR 需要完整重启；`/ul reload` 只重载配置及适用的消息覆盖文件。
-2. 自 v7.0.0 起，`/upm install`、`/upm update`、`/upm uninstall` 排队到下次启动。用 `/upm pending` 核对，可在重启前用 `/upm revoke <模块>` 撤销符合条件的请求。卸载不再立即停止运行中的模块。模块如果添加自定义附魔、贡献标签或内置数据包，请改在[引导钩子](./startup-phases#bootstrap-content)中声明，而不是在 `registerSelf()` 中声明。移除提供此类内容的模块前，备份世界并查看卸载警告。
+2. 自 v7.0.0 起，`/upm install`、`/upm update`、`/upm uninstall` 排队到下次启动。用 `/upm pending` 核对，可在重启前用 `/upm revoke <模块名>` 撤销符合条件的请求。卸载不再立即停止运行中的模块。模块如果添加自定义附魔、贡献标签或内嵌数据包，请改在[引导钩子](./startup-phases#bootstrap-content)中声明，而不是在 `registerSelf()` 中声明。移除提供此类内容的模块前，备份世界并查看卸载警告。
 3. 等待启动完成。自 v7.0.0 起，排队的文件变更在引导阶段应用；安装或更新须在启用阶段从预期 JAR 加载到预期版本后才确认。启动失败或中断时，框架可能移除未经确认的新装 JAR，或为未经确认的更新恢复旧 JAR。重试前先查看启动日志和 `/upm pending`，需服主处理的条目不可撤销。见[启动时应用与恢复](./module-versioning#启动时应用与恢复)。
 4. 恢复模块 JAR 不会回滚数据。不支持在原地降级到 6.x；确实需要返回 6.x 时，恢复与旧版本配套的升级前备份，不要沿用 7.0 写入的文件。
 

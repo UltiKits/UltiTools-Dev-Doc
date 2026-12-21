@@ -1,14 +1,14 @@
-# 数据储存
+# 数据存储
 
-本页描述自 v7.0.0 起的行为，参见[发布说明](../release-notes/7.0.0)。使用 6.x 时请查阅 [v6.5.0 数据储存归档](/zh/v6.5.0/guide/essentials/data-storage.html)。
+本页描述自 v7.0.0 起的行为，参见[发布说明](../release-notes/7.0.0)。使用 6.x 时请查阅 [v6.5.0 数据存储归档](/zh/v6.5.0/guide/essentials/data-storage.html)。
 
-UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块或外部插件定义并登记实体，再用 `DataOperator<T>` 显式读写；服主选择全服后端。
+UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块或外部插件定义并注册实体，再用 `DataOperator<T>` 显式读写；服主选择全服后端。
 
 ## 后端选择
 
 在 UltiTools 的 `config.yml` 中将 `datasource.type` 设为 `sqlite`、`json` 或 `mysql`（区分大小写，不去除空格）。从服务器上的文件删除该键后，Bukkit 配置会使用随包默认值 `sqlite`。选用 MySQL 时还需将 `mysql.enable` 设为 `true`，填写 `mysql.host`、`mysql.port`、`mysql.username`、`mysql.password` 和 `mysql.database`，并事先创建数据库。修改后重启服务器；切换后端不迁移既有数据。模块自身的配置与服务器的存储选择不同，参见[配置文件](./config-file)。
 
-MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`30000`）、`keepaliveTime`（`60000`）、`maxLifetime`（`1800000`）以毫秒为单位，`maximumPoolSize` 为 `8`，`connectionTestQuery` 为 `select 1`。预处理语句缓存选项是 `cachePrepStmts`（`true`）、`prepStmtCacheSize`（`250`）与 `prepStmtCacheSqlLimit`（`2048`）；括号内为随包配置值。
+MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`failFastMillis`（`5000`）、`keepaliveTime`（`60000`）、`maxLifetime`（`1800000`）以毫秒为单位，`maximumPoolSize` 为 `8`，`connectionTestQuery` 为 `select 1`。预处理语句缓存选项是 `cachePrepStmts`（`true`）、`prepStmtCacheSize`（`250`）与 `prepStmtCacheSqlLimit`（`2048`）；括号内为随包配置值。7.7.2 以前生成的文件会保留已配置的 `30000` 毫秒超时。
 
 | 后端 | 模块 | 外部插件 |
 |---|---|---|
@@ -27,6 +27,8 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
+在 7.7.3 中，SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。框架建表时只为主键建立索引，若未另建索引，仅按非主键列查询会扫描全表。
+
 ## 创建实体类
 
 ### BaseDataEntity
@@ -39,7 +41,7 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 将已有的 `balance` 列从 `FLOAT` 改为 `DOUBLE` 后，读回的余额可能会变化。改表前请先查看 [MySQL 迁移步骤](#mysql-balance)。
 :::
 
-`UserData` 示例用 Lombok 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
+`UserData` 示例用 [Lombok](../quick-start#lombok) 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
 
 ```java
 package com.example.mymodule.data;
@@ -63,7 +65,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会登记从其他位置解析出的同名类。
+将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[注册到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会注册从其他位置解析出的同名类。
 
 `BaseDataEntity<String>` 自带 `@Column("id")` 字段。`insert` 遇到空 ID 时，在 `onCreate()` 之前用 `setId` 填入 UUID 字符串；SQL 的 `id` 是主键，写入时从 `getId()` 取值，JSON 用 `getId()` 定位记录并命名文件。不要重新声明 `id` 字段；如果覆写其访问器，确保写入和读取使用同一个 ID。
 
@@ -83,7 +85,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 |------|--------|
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前 |
 | `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
-| `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已储存的实体，在删除之前；没有任何行具有该 id 时不调用 |
+| `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
 | `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 |
 
 `update(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
@@ -100,7 +102,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 
 如果表中同时有这两组列，请找出属于 `AuditEntry` 的记录，将其复制到列与该实体对应的独立表 `audit_entry` 中。核对复制后的数据，再按 ID 从 `audit_log` 中移除已核实的这些记录。确认两张表的记录数分别与迁移前对应实体的记录数一致。
 
-如果使用 JSON 储存，请在更新模块前正常关闭服务器并备份数据。只将 `audit_log/` 中属于 `AuditEntry` 的文件移到同级目录 `audit_entry/`，将 `AuditLogEntity` 的文件留在 `audit_log/` 中。重启后，确认两个实体都能按 ID 读取各自的记录。
+如果使用 JSON 存储，请在更新模块前正常关闭服务器并备份数据。只将 `audit_log/` 中属于 `AuditEntry` 的文件移到同级目录 `audit_entry/`，将 `AuditLogEntity` 的文件留在 `audit_log/` 中。重启后，确认两个实体都能按 ID 读取各自的记录。
 
 `AuditableDataEntity<String>` 继承了 `BaseDataEntity<String>`，自动管理以下字段：
 
@@ -178,7 +180,7 @@ if (entry != null && entry.wasModified()) {
 
 自 v7.7.2 起，JSON、SQLite 和 MySQL 会保留引用字段显式存储的空值，即使该字段有初始值。旧 JSON 文件中缺失的属性以及基本类型字段的空值，会保留 Gson 构造对象时的值。若依赖字段初始值，请提供无参构造器。如果新增的 SQL 列在旧行中是 `NULL`，请显式补填所需的值，不要依赖 Java 字段初始值。
 
-在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本储存，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
+在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本存储，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
 
 ### SQL 架构升级
 
@@ -247,27 +249,27 @@ public class PlayerNoteStore {
 
 自 v7.7.2 起，在同一个模块或外部插件中并发获取同一个 SQLite 或 MySQL 数据操作器时，如果另一个调用方正在初始化操作器，本次获取可能抛出 `DataAccessException`。如果存储仍处于打开状态，请待初始化完成后重试；初始化失败时，下次获取会重新尝试。
 
-### 实体登记 {#entity-registration}
+### 实体注册 {#entity-registration}
 
-- 模块启用时，框架会自动登记模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充登记；内置扫描仍然执行。
+- 模块启用时，框架会自动注册模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充注册；内置扫描仍然执行。
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
-- 如果任一种补充登记方式指定了属于另一个已知插件的实体，登记会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的登记错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
+- 如果任一种补充注册方式指定了属于另一个已知插件的实体，注册会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的注册错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
 
-自 v7.2.0 起，UltiTools 在创建组件前预留实体归属。初始化方法中的 `connect` 调用不能认领正在加载的插件已经预留的实体。加载失败、卸载或断开连接时，会释放对应数据作用域的归属；原归属方不再有任何作用域后，另一个插件才可以认领共享库中的实体。卸载旧版模块不会释放替代版本的归属。另一个插件自身 JAR 中定义的实体仍不能通过 `additionalEntities` 认领。
+自 v7.2.0 起，UltiTools 在创建组件前预留实体归属。初始化方法中的 `connect` 调用不能认领正在加载的插件已经预留的实体。加载失败、卸载或断开连接时，会释放对应数据作用域的归属；原所有者不再有任何作用域后，另一个插件才可以认领共享库中的实体。卸载旧版模块不会释放替代版本的归属。另一个插件自身 JAR 中定义的实体仍不能通过 `additionalEntities` 认领。
 
 当请求方已有作用域，但请求的实体类不在该作用域内，操作器入口抛出带 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `DataAccessException`。`getMessage()` 会根据实体归属和加载方式给出以下消息（占位符替换为实际值）：
 
 - 已知归属模块：`Entity <fully-qualified class name> belongs to module '<owner>', not '<requesting plugin>' -- use <owner>'s exposed service or the EventBus instead.`
 - 未知归属模块，且不符合下列类目录条件：`Entity <fully-qualified class name> is not registered to '<requesting plugin>' -- use the owning module's exposed service or the EventBus instead.`
 
-自 v7.1.0 起，如果未登记的 `@Table` 实体没有已知归属模块，与入口类位于同一编译输出目录，但不在任何扫描包或其子包内，则会收到与加载方式对应的提示：
+自 v7.1.0 起，如果未注册的 `@Table` 实体没有已知归属模块，与入口类位于同一编译输出目录，但不在任何扫描包或其子包内，则会收到与加载方式对应的提示：
 
 - 模块：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only these scan packages and their subpackages: <scan packages>. A module JAR is scanned in full. Add the class to @UltiToolsModule(additionalEntities = {<simple class name>.class}), keeping existing entries, or move the entity under one of the listed scan packages.`
 - 外部插件：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only <entry package> and its subpackages; this entity is outside that package. Use UltiToolsAPI.connect(plugin, <simple class name>.class) or move the entity under <entry package>.`
 
-模块提示以逗号分隔列出全部扫描包。这些消息不影响哪些实体被发现或登记。显式登记和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
+模块提示以逗号分隔列出全部扫描包。这些消息不影响哪些实体被发现或注册。显式注册和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
 
-先确认实体类能加载、带 `@Table`，并随调用方打包或已补充登记。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但消息与上述情况不同；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
+先确认实体类能加载、带 `@Table`，并随调用方打包或已补充注册。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但消息与上述情况不同；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
 
 ### 插入
 
@@ -304,9 +306,9 @@ List<UserData> list = dataOperator.getAll(
 UserData entity = dataOperator.getById("some-id");
 ```
 
-自 v7.3.0 起，`DataOperator.findById(id)` 返回 `Optional.ofNullable(getById(id))`：查到时返回包含同一记录的 `Optional`，没有匹配记录时返回 `Optional.empty()`。查询抛出的异常仍会传播。模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在各自的数据操作器上调用此方法。
+自 v7.3.0 起，`DataOperator.findById(id)` 返回 `Optional.ofNullable(getById(id))`：查到时返回包含同一记录的 `Optional`，没有匹配记录时返回 `Optional.empty()`。查询抛出的异常仍会传播。模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。
 
-使用 `findById` 或 `WhereCondition` 工厂方法的模块必须在模块描述文件中声明 `api-version` 至少为 `730`。接入的外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
+使用 `findById` 或 `WhereCondition` 工厂方法的模块必须在模块描述文件中声明 `api-version` 至少为 `730`。连接的外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
 
 获取所有实体：
 
@@ -361,7 +363,7 @@ try {
 
 自 v7.7.2 起，SQLite 和 MySQL 在更新实体或检查其是否存在时，对在同一数据源、同一张表中加载或插入的实例使用存储键。查询删除使用 `onLoad()` 前读取到的键。复制为其他键时请用新实例；对已加载实例按另一个键插入会被拒绝。插入使用 `getId()`，回滚会恢复原有绑定。未绑定的实例使用 `getId()`；显式传入 ID 的方法使用该 ID。请先修复缺少存储键的旧行，再更新或删除它们。
 
-读取返回的实体与已储存的数据彼此独立，插入后继续修改原对象也不会改变储存内容。修改字段后必须显式写回。
+读取返回的实体与已存储的数据彼此独立，插入后继续修改原对象也不会改变存储内容。修改字段后必须显式写回。
 
 `update(T)`、`update(column, value, id)`、`delById` 与 `updateAll` 拒绝 `null` ID，抛出 `DataAccessException`；`updateAll` 在写入之前检查全部实体。
 
@@ -379,7 +381,7 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 ### 条件更新
 
-`updateIf(entity, expected...)` 只在已储存的记录满足全部预期条件时写入，并返回是否写入。它会写回整份映射实体，不只写入条件中的字段。下面示例假定账户除了 ID 只映射 `balance`；若还映射其他可变列，也应检查这些列的旧值，避免用旧快照覆盖并发修改。
+`updateIf(entity, expected...)` 只在已存储的记录满足全部预期条件时写入，并返回是否写入。它会写回整份映射实体，不只写入条件中的字段。下面示例假定账户除了 ID 只映射 `balance`；若还映射其他可变列，也应检查这些列的旧值，避免用旧快照覆盖并发修改。
 
 ```java
 Account read = dataOperator.getById(accountId);
@@ -392,7 +394,7 @@ if (!written) {
 }
 ```
 
-在 MySQL 与 SQLite 上，检查与写入是同一条 `UPDATE ... WHERE id = ? AND <条件>` 语句。共用 MySQL 数据库的服务器也能使用这个原子检查；不要共用运行中的 SQLite 文件。在 JSON 后端上，检查与写入在表锁下一起完成；JSON 储存只属于一台服务器。条件的含义与 `getAll(WhereCondition...)` 中相同。
+在 MySQL 与 SQLite 上，检查与写入是同一条 `UPDATE ... WHERE id = ? AND <conditions>` 语句。共用 MySQL 数据库的服务器也能使用这个原子检查；不要共用运行中的 SQLite 文件。在 JSON 后端上，检查与写入在表锁下一起完成；JSON 存储只属于一台服务器。条件的含义与 `getAll(WhereCondition...)` 中相同。
 
 没有任何一行同时具有该实体的 id 并满足全部条件时，`updateIf` 返回 `false`，不写入任何内容；id 为 `null`、条件为 `null`、条件使用了实体没有用 `@Column` 映射的列，或在默认 `EQUAL` 以外的比较下条件的值为 `null` 时，各个后端都抛出 `DataAccessException`。默认比较下的 `null` 期望值表示 `IS NULL`（JSON：字段不存在或为 JSON null），因此对读取时仍未设置的列做比较后写入时，若其间另一个写入方已写入该列，本次写入不生效；这一含义只属于 `updateIf`（[#640](https://github.com/UltiKits/UltiTools-Reborn/issues/640)）。框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
 
@@ -427,7 +429,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 `column` 是映射列名，`value` 是用于比较的值。`comparison` 的默认值是 `Comparison.EQUAL`；多个条件之间取逻辑与。
 
-自 v7.3.0 起，模块和已接入的外部插件可以用下列工厂方法代替 `builder()`。这些方法沿用相同的比较与参数检查规则：
+自 v7.3.0 起，模块和已连接的外部插件可以用下列工厂方法代替 `builder()`。这些方法沿用相同的比较与参数检查规则：
 
 | 工厂方法 | 比较方式 |
 | --- | --- |
@@ -446,7 +448,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 - `INCLUDE`、`STARTSWITH` 和 `ENDSWITH` 在所有后端都把值作为文本字面匹配：`%`、`_`、`!` 和 `\` 都是普通字符，不是通配符或转义符。`Query#like` 见[查询 DSL](./query-dsl)。
 - [`getLike`](#getlike) 是独立的方法，匹配模式和参数检查与上述比较不同。
-- 上述三种 `WhereCondition` 字面比较对字母大小写和重音的处理取决于后端：SQLite 只忽略 ASCII 字母的大小写；MySQL 按框架建表时使用的 `utf8mb3_general_ci` 排序规则比较，同时忽略大小写和重音（`é` 能匹配 `e`）；JSON 精确比较。
+- 上述三种 `WhereCondition` 字面比较对字母大小写和重音的处理取决于后端：SQLite 只忽略 ASCII 字母的大小写；MySQL 按各列的排序规则比较。7.7.2 起新表使用的 `utf8mb4_unicode_520_ci` 和旧表的 `utf8mb3_general_ci` 都忽略大小写和重音（`é` 能匹配 `e`）；JSON 精确比较。
 - `GREATER` 和 `LESS` 用于 `byte`、`short`、`int`、`long`、`float` 或 `double` 字段（或其包装类型）时，在 SQLite 和 JSON 上按该字段类型的数值比较。请以该类型的数字传值（`10`，而不是 `"10"`）：在 MySQL 上字符串值按文本比较，于是 `"10"` 排在 `"2"` 之前。在 SQLite 上，列保持默认 `VARCHAR(255)` 类型时同样按类型比较，整数保持 64 位精度，所存的值按读回时的值比较：`0.1f` 这样的 `float` 既不大于也不小于 `0.1f`。这种按读回值的比较只适用于有限数字的值；超出 `double` 范围的数字以及任何文本都按绑定时的值比较。无穷大或 NaN 值会被拒绝（见下文“null 与非有限条件值”）。
 - 在 MySQL 上，留在默认文本列中的数值字段按双精度比较，在 ±9,007,199,254,740,992（2^53）以内精确，超出则只是近似。需要精确结果时，请为该列声明数值 `type`，例如 `BIGINT`。在 JSON 上按 `double` 比较，超出 2^53 时同样是近似的。
 - 已知限制：在 SQLite 上，默认列中的 `double` 只保存 15 位有效数字，因此 `1/3.0` 读回和比较都按 `0.333333333333333`；要保留全部数字，请声明 `type = "DOUBLE"`。手工写入数值字段列的非数字文本，在 SQLite 上按其开头的数字比较（`'abc'` 为 0，`'12abc'` 为 12），JSON 则按文本比较。在 SQLite 上，与所存 `float` 前 15 位有效数字相同、之后才不同的任何数值（例如 10^15 及以上的整数如 `(1L << 53) + 1`，或有 16 位及以上有效数字的小数）会被视为与它相等，默认列和 `REAL` 列都如此；对 `float` 字段请传 `float` 值。
@@ -502,11 +504,11 @@ dataOperator.transaction(() -> {
 
 ## JSON 存储的取舍
 
-自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和日志请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
+自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和事务日志（journal）请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
 
 - Windows 和 macOS 上的持久性覆盖服务器进程崩溃，不保证断电或操作系统崩溃后最后几次完整提交不丢失。请按需要的保证选择存储与备份，不要把 Linux 行为推广为跨平台断电保证。
-- 有改动的提交在提交线程上同步强制刷新日志，该线程常是服务器主线程。世界保存等磁盘争用可能增加 tick 延迟；频繁事务选择 JSON 时应计入这一成本。
-- Windows 的移动重试不包括删除：文件被占用会使本次刷新失败，下次刷新再尝试。应查看失败并解除外部占用，不要认为 150 毫秒移动重试覆盖所有文件操作。
+- 有改动的提交在提交线程上同步强制将事务日志落盘，该线程常是主线程。世界保存等磁盘争用可能增加 tick 延迟；频繁事务选择 JSON 时应计入这一成本。
+- Windows 的移动重试不包括删除：文件被占用会使本次落盘失败，下次落盘再尝试。应查看失败并解除外部占用，不要认为 150 毫秒移动重试覆盖所有文件操作。
 - 直接构造的操作器各有独立的存储身份及相邻的 `<表目录>.ultitools-journal`；共同的父目录不会把分别构造的操作器组成一个事务。需要协调同一插件的多张表时，使用框架管理的操作器。
 - 同线程的 `REQUIRES_NEW` 和 `NOT_SUPPORTED` 工作不会等待被挂起调用方持有的线程级表锁。两者写同一键时，外层提交可能替换内层结果；不要把挂起理解为对该键独立加锁。
 - JDBC 与 JSON 的超时不同：JDBC 预算耗尽后仍允许语句以一秒查询超时执行；JSON 拒绝期限后的操作，并标记仅回滚。等待锁的 JSON 读取也使用 `JSON write failed ...` 错误前缀。应处理失败和回滚状态，不要根据 “write” 一词认定调用就是写入。见[超时配置](/zh/guide/advanced/transactions#超时配置)。
@@ -515,18 +517,18 @@ dataOperator.transaction(() -> {
 
 ## JSON 存储的运维
 
-每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 文件夹。已提交的事务在 `commit` 返回前写入日志并强制落盘；恢复时重放到表文件。模块的日志位于 `plugins/UltiTools/data/<模块名>/.ultitools-journal`；外部插件的日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。
+每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 目录。已提交的事务在 `commit` 返回前写入事务日志并强制落盘；恢复时重放到表文件。模块的事务日志位于 `plugins/UltiTools/data/<模块名>/.ultitools-journal`；外部插件的事务日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。
 
-自 v7.0.0 起，JSON 使用异步调度按墙钟时间周期落盘。`datasource.flushRate` 的单位为秒：正数设置周期，缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘。此时 UltiTools 会在启动时记录一条警告，列出配置的数值和恢复办法：在 `config.yml` 中将周期设为正数，然后重启服务器。正常停服仍尝试最后一次落盘；修改该值后需重启。
+自 v7.0.0 起，JSON 使用异步调度按实际时间周期落盘。`datasource.flushRate` 的单位为秒：正数设置周期，缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘。此时 UltiTools 会在启动时记录一条警告，列出配置的数值和恢复办法：在 `config.yml` 中将周期设为正数，然后重启服务器。正常停服仍尝试最后一次检查点写入；修改该值后需重启。
 
-- 一个数据文件夹只运行一个服务器进程：两个服务器绝不能同时使用同一个 `plugins` 数据文件夹。
-- 备份时把 `.ultitools-journal` 文件夹与各表文件夹一起备份，或者在服务器停止时备份。`cp dir/*` 这类复制会跳过以点开头的文件夹。
+- 一个数据目录只运行一个服务器进程：两个服务器绝不能同时使用同一个 `plugins` 数据目录。
+- 备份时把 `.ultitools-journal` 目录与各表目录一起备份，或者在服务器停止时备份。`cp dir/*` 这类复制会跳过以点开头的目录。
 - 永远不要删除 `.ultitools-journal`，崩溃之后也不要：里面保存着尚未写入表文件的提交。
-- 崩溃之后，手工编辑任何 JSON 数据文件之前先启动一次服务器：启动会重放日志，并会覆盖你的编辑。
-- 断电后发现最新的日志记录损坏，通常说明磁盘或其控制器没有遵守刷盘请求。该插件的 JSON 数据会保持关闭，直到你把指明的文件移出日志文件夹并重启服务器。在加载时就获取数据操作器的模块会在那次启动时被拒绝加载；只有在加载完成之后才首次请求数据的插件，会在下一次请求时恢复，无需重启。
-- 某个实体文件持续无法移动（例如被其他程序一直锁着）会使该插件的每次刷新都无法清空日志：记录不断累积，启动恢复变慢，每次失败的刷新都会出现在服务器日志里。
-- 在 Windows 上，被其他程序（杀毒软件、索引器、备份工具）短暂占用的日志文件移动，最多重试 150 毫秒，之后提交失败。
-- id 中含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 JSON 数据文件夹无法从 Linux 复制到 Windows：Windows 无法创建这些文件。id 只有大小写不同的数据也无法迁移到 Windows 或默认设置的 macOS 卷：文件会互相冲突。若含这类 id 的日志记录到了 Windows 服务器上，启动时该插件的 JSON 数据会保持关闭，错误信息指明该记录：请在写下它的 Linux 服务器上应用它，或把它移出日志文件夹并放弃其中的改动。
+- 崩溃之后，手工编辑任何 JSON 数据文件之前先启动一次服务器：启动会重放事务日志，并会覆盖你的编辑。
+- 断电后发现最新的事务日志记录损坏，通常说明磁盘或其控制器没有遵守落盘请求。该插件的 JSON 数据会保持关闭，直到你把指明的文件移出事务日志目录并重启服务器。在加载时就获取数据操作器的模块会在那次启动时被拒绝加载；只有在加载完成之后才首次请求数据的插件，会在下一次请求时恢复，无需重启。
+- 某个实体文件持续无法移动（例如被其他程序一直锁着）会使该插件的每次落盘都无法清空事务日志：记录不断累积，启动恢复变慢，每次失败的落盘都会出现在服务器日志里。
+- 在 Windows 上，被其他程序（杀毒软件、索引器、备份工具）短暂占用的事务日志文件移动，最多重试 150 毫秒，之后提交失败。
+- id 中含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 JSON 数据目录无法从 Linux 复制到 Windows：Windows 无法创建这些文件。id 只有大小写不同的数据也无法迁移到 Windows 或默认设置的 macOS 卷：文件会互相冲突。若含这类 id 的事务日志记录到了 Windows 服务器上，启动时该插件的 JSON 数据会保持关闭，错误信息指明该记录：请在写下它的 Linux 服务器上应用它，或把它移出事务日志目录并放弃其中的改动。
 - 新 id 在创建时检查，已有文件绝不会被改名，见 [JSON 实体 id](/zh/guide/advanced/transactions#json-实体-id)。普通 UUID 字符串是可移植的 id；小写字母、数字、`-` 和 `_` 仅在该 id 不是 Windows 设备名（`con`、`nul`、`aux`、`prn`、`com1`–`com9`、`lpt1`–`lpt9`）时才安全。不要用玩家名作为实体 id（`Con` 和 `Nul` 都是合法的玩家名）。这些规则会拒绝的已有 id 仍可读取、`update` 和删除，但删除后再插入会被拒绝：请用 `update` 替换。
 
 ## 物品存档

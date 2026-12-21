@@ -59,7 +59,7 @@ As of v7.1.0, the command declaration diagnostics on this page have three lines:
 
 ```text
 [ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.
-How to fix: Register the command during module startup where possible. To activate a late binding, run /minecraft:reload or restart the server.
+How to fix: Register the command during module startup or, for an external plugin, call UltiToolsAPI.connect(this) during onEnable(), before Paper builds its initial command tree. To activate a late binding, run /minecraft:reload or restart the server.
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
@@ -104,6 +104,8 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
+In 7.7.3, resolving an uncached `OfflinePlayer` name can block the main thread on a profile lookup. Argument resolution runs before cooldown checks and before `@RunAsync` dispatch. Accept a `String` instead and resolve the profile asynchronously in your handler.
+
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
 
 ### Verbatim arguments
@@ -136,7 +138,10 @@ As of v7.7.3, if a Brigadier alias redirects directly to a command in a module o
 
 If the redirect alias itself starts with `/` and completion parses from the first character (for example, in the console or through `Command#tabComplete`), the hook loses one literal slash. For the alias `/short`, it receives `short`. The replacement range stays the same. Use an alias without a leading slash for these entry points.
 
-- `@players`, `@worlds`, `@materials` (also `@blocks` and `@items`) and `@boolean` (also `@toggle`) are built-in provider keys. Register a custom key with `TabCompletionManager.getInstance().register(key, completer)` before the command contract is validated. Unknown `@key` values cause load to fail. `TabCompletionContext.getSender()` returns the requester; `getPlayer()` returns `null` for non-players.
+- `@players` suggests online player names and `@worlds` suggests loaded world names.
+- `@materials` suggests non-legacy material enum names. `@blocks` selects blocks and `@items` selects items. All three return uppercase names such as `STONE`. For a `Material` argument, use native suggestions for lowercase resource keys.
+- Use `@boolean` for `true` and `false`. `@toggle` suggests `on`, `off`, `enable` and `disable`. Accept those as strings because a `boolean` argument rejects them.
+- Register custom keys with `TabCompletionManager.getInstance().register(key, completer)` in a scanned bean’s `@PostConstruct`. Command validation runs after container refresh. Registering in a module’s `registerSelf()` or after an external plugin’s `connect(this)` returns is too late. An unknown key prevents loading or connection (`ULTI-4007`). `TabCompletionContext.getSender()` returns the requester; `getPlayer()` returns `null` for non-players.
 - For a method provider, use its name in `suggest`. Return `List<String>` and use exactly one of `()`, `(String)`, `(Player)`, `(Player, String)`, `(Player, Command, String[])`, `(CommandSender)`, `(CommandSender, String)`, or `(CommandSender, Command, String[])`. `String` is the partial token, `Command` is looked up in the public command map by label, and `String[]` contains the arguments. Player-only providers are skipped for non-player requests. Unsupported parameter signatures are refused at load.
 - Method lookup starts on the executor. Modules can share providers by listing module container beans in class-level `@CmdSuggest({PointSuggest.class})`. For external executors, keep method providers on the executor itself; the shared-provider bean lookup is module-only.
 - If no method matches, a module can use a [module message path](/guide/essentials/messages#module-annotation-text) as the hint; a missing or invalid path uses the literal value. For an external executor, this missing-method branch supplies no hint, even if the plugin has its own catalogue.
@@ -232,6 +237,8 @@ As in v7.3.0, a failure thrown by the command body, including an `Error`, is han
 ### Binding the cooldown to a config key {#binding-the-cooldown-to-a-config-key}
 
 Modules and, as of v7.2.0, [connected external plugins](/guide/advanced/external-plugin-api#config-bound-timing) can bind cooldowns. Set `config` to the config entity class and `key` to its `@ConfigEntry` path (or the field name if the path is empty). Leave `value` unset and put the default on the config field:
+
+Before compiling the `BoundCooldownConfig` example, [configure Lombok](../quick-start#lombok).
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownConfig.java
 

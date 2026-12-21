@@ -16,7 +16,9 @@ footer: false
 
 ## 项目创建
 
-新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.7 项目请按下文手动创建。
+新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.7 项目也可以按下文手动创建。
+
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.3`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ### 初始目录结构
 
@@ -72,6 +74,12 @@ src/main/
       <resource>
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
       </resource>
     </resources>
     <plugins>
@@ -84,6 +92,33 @@ src/main/
     </plugins>
   </build>
 </project>
+```
+
+只过滤 `plugin.yml`，让 Maven 填入版本号，同时原样保留消息和配置中的 `${…}` 与 `@…@`。
+
+### Lombok
+
+HelloModule 无需 Lombok。模块或外部插件示例若导入了 `lombok.*`，请在 `<dependencies>` 中添加以下依赖。
+
+```xml
+<dependency>
+  <groupId>org.projectlombok</groupId>
+  <artifactId>lombok</artifactId>
+  <version>1.18.48</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+在 JDK 25 上，仅添加依赖不会生成方法。请在 `maven-compiler-plugin` 的 `<configuration>` 中，与 `<release>` 并列添加以下注解处理器路径。若已有 `annotationProcessorPaths`，只追加 `path` 条目。
+
+```xml
+<annotationProcessorPaths>
+  <path>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <version>1.18.48</version>
+  </path>
+</annotationProcessorPaths>
 ```
 
 ### 模块描述文件
@@ -104,9 +139,9 @@ source-language: en
 
 编写 `src/main/java/com/example/hellomodule/HelloModule.java`。`@UltiToolsModule` 启用扫描包内受支持组件的自动注册。实现 `registerSelf()` 并返回 `true`，允许模块启动。`onReload()` 和 `onUnregister()` 是可选钩子，用于自定义重载与清理。
 
-自 v7.2.0 起，UltiTools 在调用 `registerSelf()` 前预留实体归属、组装容器并[校验玩家缓存](./advanced/player-cache)。钩子成功后，框架再登记受管任务、缓存、事件处理器、命令和监听器。如果加载失败，UltiTools 撤销框架自身的登记并保留原始失败，清理失败作为附带异常保留。插件代码产生的副作用需要自行撤销。
+自 v7.2.0 起，UltiTools 在调用 `registerSelf()` 前预留实体归属、组装容器并[校验玩家缓存](./advanced/player-cache)。钩子成功后，框架再注册托管任务、缓存、事件处理器、命令和监听器。如果加载失败，UltiTools 撤销框架自身的注册并保留原始失败，清理失败作为被抑制的异常保留。你自己的代码产生的副作用需要自行撤销。
 
-卸载时，UltiTools 先在[命令等待限额](./essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再结束模块的界面会话、取消任务并移除缓存登记，然后调用 `onUnregister()`。钩子结束后关闭容器。
+卸载时，UltiTools 先在[命令等待限额](./essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再结束模块的界面会话、取消任务并移除缓存注册，然后调用 `onUnregister()`。钩子结束后关闭容器。
 
 自 v7.2.0 起，卸载时还会清空模块的数据作用域。如果静态字段 `instance` 仍指向这个模块，框架也会清空它；通过该字段获取实例的 `getInstance()` 在卸载后返回 `null`。同名替代模块保留自己的实例和数据作用域。
 
@@ -159,7 +194,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## 玩家可见文本
 
-自 v7.0.0 起，`Messages` 和 `messages/<locale>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
+自 v7.0.0 起，`Messages` 和 `messages/<语言>.yml` 是唯一的文本系统。将下面的消息目录以 UTF-8 编码保存在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的消息目录时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
 
 ```yaml
 # src/main/resources/messages/en.yml
@@ -191,7 +226,7 @@ Maven 生成 `target/HelloModule-1.0.0.jar`。安装本地构建时，先停止�
 
 ## 验证安装
 
-启动后，在服务器控制台执行 `ul list`，或以管理员身份在游戏中执行 `/ul list`。输出应包含 `HelloModule 1.0.0`。在游戏中执行 `/hellomodule hello`，英文回复为 `Hello from HelloModule!`，中文回复为 `HelloModule 向你问好！`。如果列表中没有模块，先检查服务器启动日志；如果模块已列出但没有命令，请确认 `HelloCommand` 位于扫描包内。
+启动后，在服务器控制台执行 `ul list`，或以管理员（OP）身份在游戏中执行 `/ul list`。输出应包含 `HelloModule 1.0.0`。在游戏中执行 `/hellomodule hello`，英文回复为 `Hello from HelloModule!`，中文回复为 `HelloModule 向你问好！`。如果列表中没有模块，先检查服务器启动日志；如果模块已列出但没有命令，请确认 `HelloCommand` 位于扫描包内。
 
 ## 6.x 文档
 
