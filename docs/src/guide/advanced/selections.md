@@ -20,6 +20,8 @@ A zero radius matches the exact position for players and entities, or just the c
 
 As of v7.7.0, `Entities.near` also includes point-sized entities at the exact radius boundary. It still tests the entity's position against the requested radius and uses the same result ordering.
 
+As of v7.8.0, `Players` and `Entities` apply filters preceding the first `limit` before sorting. Without a limit, `exists()` can stop at the first match, `count()` skips sorting and `first()` finds the minimum in one pass. Keep predicates free of side effects because their call order and frequency can change.
+
 ## Thread Ownership and Snapshots
 
 Operations that query live selections or access the objects resolved by a handle must be called on the thread that owns the queried worlds and entities; on Paper this is the server thread. UltiTools does not currently declare Folia support. If Folia support is declared later, only the implementation will be relaxed; this ownership contract stays.
