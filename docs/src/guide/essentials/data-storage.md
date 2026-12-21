@@ -220,7 +220,7 @@ Repeat `@Index` for each index. The default name is stable for the table and ord
 
 The first operator open checks the table after adding missing columns and builds missing indexes synchronously. A large table can take time to index and writes can wait for locks. Schedule the first open during a quiet period. MySQL needs room for the full key, up to 1,020 bytes per default `VARCHAR(255)` under `utf8mb4`. For a large composite key, choose narrower columns when designing the table. Use a bounded scalar column for lookups on `TEXT` or `JSON` data.
 
-If creation fails, the framework logs a warning naming the table and columns and leaves the operator usable. MySQL can still finish the build after `mysql.socketTimeout` interrupts a read (30 seconds by default). Check `SHOW INDEX FROM travel_homes` before retrying manually. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
+If creation fails, the framework logs a warning naming the table and columns and leaves the operator usable. MySQL can still finish the build after `mysql.socketTimeout` interrupts a read (30 seconds by default). A build in progress may be absent from `SHOW INDEX`. Before retrying manually, confirm that the original statement has finished, then check `SHOW INDEX FROM travel_homes`. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
 
 ### SQL Schema Upgrades
 
