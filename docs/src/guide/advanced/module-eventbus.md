@@ -102,7 +102,7 @@ As of v7.8.0, modules and external plugins share up to four workers. `publishAsy
 
 When the server thread queues more events under load, a WARNING reports the queue depth at most once every 30 seconds. Sustained overload increases memory use. Reduce the publishing rate or shorten the handlers. If the queue reaches its physical limit of `Integer.MAX_VALUE` entries, publishing on the server thread throws `RejectedExecutionException`. Memory may run out much earlier.
 
-Queued events reach only handlers registered at publication and still registered at dispatch. Unloading a module or disconnecting an external plugin removes its handlers from future deliveries. Framework shutdown discards waiting events and interrupts workers. A handler already running may still finish.
+Queued events reach only handlers registered at publication and still registered at dispatch. Unloading a module or disconnecting an external plugin removes its handlers from future deliveries. At shutdown the bus stops accepting asynchronous events and allows up to five seconds for running and queued deliveries to finish. It then discards the remaining queue and interrupts workers. A running handler may still finish.
 
 ```java
 eventBus.publishAsync(event);

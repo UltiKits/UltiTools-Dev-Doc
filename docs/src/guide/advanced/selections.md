@@ -20,7 +20,7 @@ A zero radius matches the exact position for players and entities, or just the c
 
 As of v7.7.0, `Entities.near` also includes point-sized entities at the exact radius boundary. It still tests the entity's position against the requested radius and uses the same result ordering.
 
-As of v7.8.0, `Players` and `Entities` apply filters preceding the first `limit` before sorting. Without a limit, `exists()` can stop at the first match, `count()` skips sorting and `first()` finds the minimum in one pass. Keep predicates free of side effects because their call order and frequency can change.
+As of v7.8.0, live `Players` and `Entities` queries without a limit can filter before sorting. `exists()` stops at a match and `count()` skips sorting. `first()` scans once and, after finding a match, tests only candidates that would rank ahead of it. Predicate order can change and calls may increase or decrease, so keep predicates free of side effects. `forEach` still tests each item in order just before acting on it. A `limit(n)` also keeps ordered evaluation and stops its stage after n matches.
 
 ## Thread Ownership and Snapshots
 
