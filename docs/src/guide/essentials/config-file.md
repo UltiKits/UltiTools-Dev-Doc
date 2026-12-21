@@ -74,6 +74,8 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 Here `module` is your `UltiToolsPlugin` instance. `getConfig` returns `null` when no entity is registered at that path.
 
+As of v7.7.4, a module can pick up new files in this directory by calling `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))` again on the server thread. Only unregistered files get new instances. The `spawn` reference above keeps its current values and receives later reloads. Use `/ul reload` to read edits to existing files. This registration call takes an `UltiToolsPlugin` module.
+
 #### @ConfigEntry
 
 `@ConfigEntry` binds a field to YAML. `path` and `comment` default to the empty string, and `previousComments` defaults to an empty array. With no `path`, the field name is used.
@@ -248,6 +250,10 @@ try {
 ```
 
 Naming a map setting in `saveOperatorChange` writes the whole map and drops entries the operator added by hand; use `saveOperatorMapEntry` for a command that changes one entry. A refusal throws `com.ultikits.ultitools.config.ConfigWriteRefusedException`, an `IOException` whose `getReason()` names the reason without a value: reply that nothing was saved and why, and roll back the in-memory change so the running state matches the file. A path that is not a declared entry throws `IllegalArgumentException`. Both methods run on the server thread.
+
+As of v7.7.4, for both modules and connected plugins, an empty map setting stays `rules: {}` until you add an entry. When the write owns that empty map, `saveOperatorMapEntry` and `save()` put the first entry on its own indented line. You can then add more entries one at a time.
+
+If an older file already contains `rules: {first: hello}`, adding a second entry would also rewrite the line holding `first`. The framework refuses that edit. Back up the file, put each entry on a separate line under `rules:` with its original value, run `/ul reload` and retry.
 
 ### Presence conditions
 
