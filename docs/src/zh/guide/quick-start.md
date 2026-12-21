@@ -72,6 +72,12 @@ src/main/
       <resource>
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
       </resource>
     </resources>
     <plugins>
@@ -84,6 +90,33 @@ src/main/
     </plugins>
   </build>
 </project>
+```
+
+只过滤 `plugin.yml`，让 Maven 填入版本号，同时原样保留消息和配置中的 `${…}` 与 `@…@`。
+
+### Lombok
+
+HelloModule 无需 Lombok。模块或外部插件示例若导入了 `lombok.*`，请在 `<dependencies>` 中添加以下依赖。
+
+```xml
+<dependency>
+  <groupId>org.projectlombok</groupId>
+  <artifactId>lombok</artifactId>
+  <version>1.18.48</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+在 JDK 25 上，仅添加依赖不会生成方法。请在 `maven-compiler-plugin` 的 `<configuration>` 中，与 `<release>` 并列添加以下注解处理器路径。若已有 `annotationProcessorPaths`，只追加 `path` 条目。
+
+```xml
+<annotationProcessorPaths>
+  <path>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <version>1.18.48</version>
+  </path>
+</annotationProcessorPaths>
 ```
 
 ### 模块描述文件

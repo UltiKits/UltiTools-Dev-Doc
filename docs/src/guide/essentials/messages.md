@@ -33,7 +33,7 @@ The rules the loader applies:
 - Files must be UTF-8; a UTF-8 BOM is accepted.
 - Scalar keys and values are read as literal strings. Unquoted `yes`, `no`, `Yes`, `true`, `123`, `null` and `~` stay text and are not converted to YAML booleans, numbers or nulls.
 - Lists and non-scalar keys are rejected with warnings. Nested mappings only group dotted paths.
-- `§` and `&` colour codes are not interpreted. Use MiniMessage tags such as `<green>`.
+- Use MiniMessage tags such as `<green>`. An ampersand code such as `&a` appears literally. A legacy code such as `§a` makes MiniMessage reject the whole template. The framework logs a format warning once and displays the original text, including unresolved arguments such as `<home>`.
 - Use language-only files such as `zh.yml`. When you add a regional variant such as `zh_CN.yml`, ship the base `zh.yml` as well: a regional-only language warns on load and is not selected for other regions or for language-only requests.
 
 ## Source language

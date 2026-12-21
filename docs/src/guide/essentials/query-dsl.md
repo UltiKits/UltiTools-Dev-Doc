@@ -17,7 +17,7 @@ List<HomeEntity> homes = dataOperator.query()
     .list();
 ```
 
-Use each fragment with an operator for its entity type. The `HomeEntity` in the [complete example](#complete-example) maps `player_id` and `name`; the fragments using `world` assume you added that mapping. `playerOperator` is a `DataOperator<PlayerEntity>` whose entity maps `balance` and `level`. Use the `@Column` name rather than the Java field name. MySQL and SQLite reject an unknown `eq` column with `DataAccessException`; `in` matches no rows if the field cannot be resolved.
+Use each fragment with an operator for its entity type. The `HomeEntity` in the [complete example](#complete-example) maps `player_id` and `name`; the fragments using `world` assume you added that mapping. `playerOperator` is a `DataOperator<PlayerEntity>` whose entity maps `balance` and `level`. Use the `@Column` name rather than the Java field name. As of v7.7.2, MySQL, SQLite and JSON reject unknown columns immediately in `where` or `and` with `DataAccessException` (`ULTI-3007`). Reads and deletes also reject incomplete chains such as `where("name").list()`. Give each comparison its own column and a non-null operand.
 
 ## Conditions
 
@@ -48,6 +48,8 @@ After calling `where()` or `and()`, chain one of these operators:
 | `like(pattern)` | Matches the entire string representation of a non-null value (see below) | `.where("name").like("%base%")` |
 | `in(collection)` | Non-null field value for which the collection’s `contains` returns `true` | `.where("world").in(worlds)` |
 
+Match the field’s Java type. Here `playerUuid` is a `String` from `uuid.toString()`. While `eq` delegates to the backend, `ne` and `in` compare in memory. Against a string field, `ne(uuid)` with a `UUID` keeps every non-null value and `in(List.of(uuid))` matches none.
+
 ```java
 // Find players with balance between 100 and 1000
 List<PlayerEntity> players = playerOperator.query()
@@ -66,11 +68,11 @@ As of v7.7.2, `like` matches the entire non-null value for reads and deletes. `%
 
 As of v7.7.2, JSON text equality keeps `"007"` distinct from `"7"`. Use a numeric field for numeric equality. Every condition must match the same stored row, regardless of entity equality or condition order. `id` refers to the same key as `getById`, including for entities with a derived ID. Keep derived IDs stable across serialization and lifecycle callbacks.
 
-Range comparisons treat `null` as lower than non-null values and two nulls as equal. Standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
+A `null` field never satisfies a range filter. Standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
 
 ## Ordering
 
-Use `orderBy(column)` for ascending order or `orderByDesc(column)` for descending order. Only the last ordering call takes effect. Sorting uses the same comparison rules as range filters.
+Use `orderBy(column)` for ascending order or `orderByDesc(column)` for descending order. Only the last ordering call takes effect. Sorting puts `null` first in ascending order and last in descending order.
 
 ```java
 // Get players sorted by balance, highest first
@@ -125,10 +127,12 @@ long homeCount = dataOperator.query()
     .count();
 
 // Delete all homes in a specific world
-int deleted = dataOperator.query()
-    .where("world").eq("old_world")
-    .delete();
+int deleted = dataOperator.transaction(() -> dataOperator.query()
+        .where("world").eq("old_world")
+        .delete());
 ```
+
+Always wrap `Query.delete()` in a transaction. In 7.7.3, SQLite and MySQL otherwise commit each row separately, so an error can leave a partial deletion. The value-returning `transaction` overload declares `throws Exception`.
 
 The builder is stateful; call `query()` again for an independent query. `delete()` checks all selected IDs first and throws `DataAccessException` (`ULTI-3007`) before deleting anything if any ID is `null`. The exception message is `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 

@@ -8,7 +8,7 @@ This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with 
 `ultikits create` scaffolds a module for Paper 26.3 and JDK 25. CLI 3.1.0 defaults to framework version `7.1.0` (CLI 3.0.0 defaulted to `7.0.0`) and both reject versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
-To create a 7.0 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
+To create a 7.7 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
 The optional argument to `ultikits create [directory]` selects the output directory. In CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). `create` always prompts for the project details and has no other non-interactive options.
 

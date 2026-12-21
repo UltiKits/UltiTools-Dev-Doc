@@ -72,6 +72,12 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
       <resource>
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
       </resource>
     </resources>
     <plugins>
@@ -84,6 +90,33 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
     </plugins>
   </build>
 </project>
+```
+
+Filter only `plugin.yml` so Maven expands its version but leaves `${…}` and `@…@` in messages and configuration untouched.
+
+### Lombok
+
+HelloModule needs no Lombok. For module or external plugin examples that import `lombok.*`, add this dependency inside `<dependencies>`.
+
+```xml
+<dependency>
+  <groupId>org.projectlombok</groupId>
+  <artifactId>lombok</artifactId>
+  <version>1.18.48</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+On JDK 25 the dependency alone does not generate methods. Add this processor path inside the `maven-compiler-plugin` configuration alongside `<release>`. If you already have `annotationProcessorPaths`, append just the `path` entry.
+
+```xml
+<annotationProcessorPaths>
+  <path>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <version>1.18.48</version>
+  </path>
+</annotationProcessorPaths>
 ```
 
 ### Module Descriptor

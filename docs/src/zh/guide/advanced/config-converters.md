@@ -1,6 +1,6 @@
 # 配置转换器
 
-本页以 UltiTools-API 7.0 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-converters.html)。
+本页以 UltiTools-API 7.x（示例面向 7.7） 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-converters.html)。
 
 `ConfigConverter<T>` 在声明 Java 值与普通配置数据之间双向转换。通过模块扫描包内的 `@ConfigConverterFor` 在配置构造前登记。文档存储和注册表协调桥接是内部实现，不是模块事务 API。
 
@@ -60,7 +60,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-5007.md in the UltiTools-API 
 
 ## 转换器示例
 
-在模块扫描包 `example.config` 中分别创建 `TokenConfig.java` 和 `TokenConverter.java`。第一个文件定义配置实体和不可变值；第二个文件定义公开顶层转换器。示例面向 7.0，映射只接受一个值为文本或 `null` 的 `text` 键。
+在模块扫描包 `example.config` 中分别创建 `TokenConfig.java` 和 `TokenConverter.java`。第一个文件定义配置实体和不可变值；第二个文件定义公开顶层转换器。示例面向 7.7，映射只接受一个值为文本或 `null` 的 `text` 键。
 
 ```java
 package example.config;
