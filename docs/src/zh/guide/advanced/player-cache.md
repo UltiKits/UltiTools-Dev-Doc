@@ -116,6 +116,8 @@ public interface PlayerCacheSaver {
 
 本例中只有 `openInventories` 触发回调。回调体只是保存逻辑的占位，不应假定执行时其他 Map 仍有该玩家的条目。每个字段独立清理。
 
+例如，框架先处理 `scores` 时，等到为 `openInventories` 调用保存回调，玩家在 `scores` 中的条目已被移除。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/GameService.java
 
 ## 使用要求

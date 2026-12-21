@@ -148,6 +148,8 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
 
 编译 `HomeServiceImpl` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
+<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeEntity.java
+
 <<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
 
 ::: tip 直接使用条件

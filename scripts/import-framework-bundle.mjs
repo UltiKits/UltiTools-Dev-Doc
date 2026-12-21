@@ -137,7 +137,7 @@ function escapeMarkdownAngles(markdown, events, file) {
   let offset = 0;
   for (const [phase, token] of events) {
     if (phase !== 'enter' || token.start.offset < offset) continue;
-    if (token.type === 'atxHeading' && token.start.offset > 0 && markdown.startsWith('## ', token.start.offset)) {
+    if (token.type === 'atxHeading' && token.start.offset > 0 && markdown.startsWith('##', token.start.offset)) {
       result += `${escapeProse(markdown.slice(offset, token.start.offset))}#`;
       offset = token.start.offset;
     } else if (['codeText', 'codeFenced', 'codeIndented'].includes(token.type)) {

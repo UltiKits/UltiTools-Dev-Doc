@@ -194,6 +194,8 @@ As of v7.7.0, both `UltiToolsAPI.getDataOperator(...)` and `UltiToolsAPI.getEven
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsService.java
 
+Inject `JavaPlugin` through the constructor of a managed service. The in-process test kit uses MockBukkit’s class loader, under which `JavaPlugin.getPlugin(MyExternalPlugin.class)` throws an exception.
+
 Use mapped column names in queries.
 
 Annotate a managed service method with `@Transactional` and call it through the injected bean, rather than creating the service with `new`. The framework attaches the transaction manager for the external plugin's data scope. The same [proxy and transaction rules](/guide/advanced/transactions) apply as for a module.

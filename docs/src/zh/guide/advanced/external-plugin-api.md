@@ -194,6 +194,8 @@ Paper 通常在服务器主线程触发 `PluginDisableEvent`。如果自定义�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsService.java
 
+在托管服务中通过构造器注入 `JavaPlugin`。进程内测试包使用 MockBukkit 的类加载器，`JavaPlugin.getPlugin(MyExternalPlugin.class)` 在该环境中会抛出异常。
+
 查询使用实体映射的列名。
 
 可在受管服务的方法上使用 `@Transactional`，通过注入的 Bean 调用，不要自行 `new` 服务。框架为外部插件的数据作用域接入事务管理器，适用与模块相同的[代理和事务规则](/zh/guide/advanced/transactions)。
