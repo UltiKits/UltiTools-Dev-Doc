@@ -64,11 +64,12 @@ To enable automatic registration, add `@UltiToolsModule` or `@EnableAutoRegister
 
 Component scanning uses `@ComponentScan` and defaults to the main class’s package. Configuration and converter discovery combines explicit component packages with `scanPackage`. It falls back to the main package only when neither supplies a package. Setting only `scanPackage` therefore limits that discovery to the selected package without moving component scanning.
 
+As of v7.8.0, `@EnableAutoRegister.scanPackage` is deprecated. Existing modules keep their scan scope. To scan the same packages for components, configuration entities and converters, use `@UltiToolsModule(scanBasePackages = {"com.example.main", "com.example.extra"})`. Include the main package explicitly if you still need it. Keep the existing declaration if only configuration entities and converters should use the extra package.
+
 Add this annotation above the class that extends `UltiToolsPlugin`, UltiTools will automatically register according to your configuration when loading your module:
 
 ```java
 @EnableAutoRegister(
-    scanPackage = "",     // config entities and converters only
     eventListener = true, // whether to register listener
     cmdExecutor = true,   // whether to register command executor
     config = true        // whether to register config

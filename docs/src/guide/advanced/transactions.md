@@ -228,6 +228,8 @@ Example with `REQUIRES_NEW`:
 
 As of v7.7.2, SQLite requests write-ahead logging (WAL) when it opens a database. In WAL mode an independent write can commit while the outer reader is suspended. The reader retains its old snapshot and may need to end that transaction before writing. If SQLite refuses WAL, the warning names the database and its active journal mode; a suspended reader can still block an independent write in rollback-journal mode.
 
+As of v7.8.0, when SQLite can retry a lock held by another thread, it waits 1, 2, 4 and 8 ms, then up to 10 ms per retry. The total budget remains three seconds. This does not guarantee writer ordering. A suspended outer transaction keeps its connection. Work under `REQUIRES_NEW` or `NOT_SUPPORTED` may need another one. If all ten connections for that file are in use, borrowing can take up to 30 seconds. See [Data Storage](../essentials/data-storage) for WAL durability and the `FULL` setting.
+
 As of v7.7.2, a same-thread `REQUIRES_NEW` or `NOT_SUPPORTED` write that conflicts with its suspended caller fails immediately on SQLite, even on a different table in the same database. Use `REQUIRED` if the audit and business changes should commit or roll back together. For a separate outcome, call the managed audit service after the outer transaction ends and releases its locks.
 
 A joined method uses the outer scope's `isolation`, `readOnly` and `timeout`, but applies its own rollback rules. If a failure matches those rules, or a nested programmatic callback throws, the transaction becomes rollback-only even if the caller catches the failure. The transaction stays active; subsequent writes remain in it. The outermost commit rolls it back and throws `UnexpectedRollbackException`.
@@ -305,6 +307,8 @@ JSON rejects a write with `DataAccessException`: `Write to JSON table '<table>' 
 ### Timeout Configuration
 
 Only a positive `timeout` sets a deadline for a newly started transaction, for example `@Transactional(timeout = 30)`. The default is `-1`. Joining an existing transaction does not reset its budget. Neither backend interrupts Java code, network calls or other non-database work.
+
+As of v7.8.0, the MySQL driver enforces `mysql.socketTimeout` independently. A network read can time out while the transaction still has time left.
 
 - JDBC sets `setQueryTimeout` on the framework operators' statements, including direct batch statements. Each gets the remaining whole seconds when prepared, with a minimum of one second. Even after the deadline a statement can run with a one-second query timeout; elapsed time alone does not mark rollback-only.
 - JSON data operations check the deadline, which also caps table-lock waits. A deadline check that rejects an operation throws `DataAccessException` starting `JSON transaction timeout` and marks rollback-only. A failed table-lock wait uses the lock-wait diagnostic above. Merely reaching the deadline does not itself veto commit.

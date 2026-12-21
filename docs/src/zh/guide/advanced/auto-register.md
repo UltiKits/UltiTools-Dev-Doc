@@ -64,11 +64,12 @@ public class PluginMain extends UltiToolsPlugin {
 
 组件扫描使用 `@ComponentScan`，默认扫描主类所在包。配置实体和转换器的扫描范围合并显式指定的组件包与 `scanPackage`，仅在两者都未指定包时才回退到主类所在包。因此只设置 `scanPackage` 时，配置实体和转换器仅在指定包内查找，组件扫描范围保持不变。
 
+自 v7.8.0 起，`@EnableAutoRegister.scanPackage` 已弃用，已有模块的扫描范围保持不变。如果组件、配置实体和转换器都要扫描同一组包，请使用 `@UltiToolsModule(scanBasePackages = {"com.example.main", "com.example.extra"})`。如果仍需扫描主类所在包，请显式列出它。如果只有配置实体和转换器需要扫描额外的包，请保留原声明。
+
 在继承了 `UltiToolsPlugin` 的类的上方添加这一注解，UltiTools 在加载你的模块时会根据你的配置进行自动注册：
 
 ```java
 @EnableAutoRegister(
-    scanPackage = "",     // 仅用于配置实体和转换器
     eventListener = true, //是否注册监器
     cmdExecutor = true,   //是否注册执行器
     config = true        //是否注册配置文件类

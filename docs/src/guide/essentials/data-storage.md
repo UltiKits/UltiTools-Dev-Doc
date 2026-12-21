@@ -27,7 +27,20 @@ A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLi
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
-In 7.7.4, SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. Framework-created tables index only the primary key, so a lookup by a non-key column alone scans the table unless you add an index.
+As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
+
+With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
+
+As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgrades use the defaults for missing keys and preserve existing values. Restart the server after changing them.
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `mysql.connectTimeout` | `3000` | One TCP connection attempt. The pool uses `mysql.connectionTimeout` to wait for a connection and rounds it to whole seconds for the JDBC login timeout. The driver uses the shorter of the remaining login time and the positive TCP limit. At `0` the login timeout still applies. |
+| `mysql.socketTimeout` | `30000` | Waiting for the next network read. Even a valid query can be interrupted if it sends no data for 30 seconds. |
+
+To allow more than the default three seconds to connect, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`. For long silent queries, increase `mysql.socketTimeout` or set it to `0` for unlimited reads. This limit applies per read, so a query can run longer. Framework table creation and column additions can time out on large tables or while waiting for a metadata lock. MySQL may still finish the operation. Wait for it to finish and check the schema before retrying operator creation or restarting. Check other timed-out writes before retrying too.
+
+SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
 
 ## Create Entity Class
 
@@ -86,7 +99,7 @@ The built-in operators call the hooks on these paths:
 | `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written |
 | `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written |
 | `onDelete()` | `delById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
-| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads. The Query DSL can filter or slice those results after loading. |
+| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
 
 `update(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
 
@@ -182,6 +195,24 @@ As of v7.7.2, JSON, SQLite and MySQL preserve explicitly stored nulls in referen
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
 
+### @Index (experimental) {#declared-indexes}
+
+As of v7.8.0, module authors and connected Paper plugins can declare non-unique indexes on an entity for SQLite and MySQL. JSON ignores the declarations. Modules that rely on this feature should set `api-version: 780`.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
+
+Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For a unique column, keep using a definition such as `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`.
+
+For numeric lookups on MySQL, declare a numeric column first, for example `@Column(value = "lvl", type = "INT") int level`. Comparing the default `VARCHAR(255)` to a number converts each row, so `WhereCondition.eq("lvl", 77)` cannot use that index to locate rows. The framework warns and builds the index anyway. It never changes existing column types. SQLite casts numeric columns for `GREATER` and `LESS`, so a plain column index cannot locate the range. The query DSL evaluates `gt`, `lt`, `like`, `in` and `orderBy` in memory, where database indexes cannot help those operations.
+
+Put each `@Index` directly on the `@Table` class. Subclasses do not inherit index declarations. The default name is stable for the table and ordered columns. An explicit name can contain up to 64 ASCII letters, digits or underscores and must start with a letter or underscore. SQLite index names must be unique across the database. To reuse a manual index with the same ordered columns, specify its `name`. A different name creates a second index.
+
+The first operator open adds missing columns and builds missing indexes synchronously, blocking the calling thread. Doing this on the main thread pauses the server. Other writes may wait for locks. For scale, on one machine SQLite took 1.8 seconds for 6 million rows and MySQL took 4.5 seconds for 1 million. Open operators at startup (for example, in `onEnable`). Schedule large upgrades in a maintenance window. Avoid first opens in commands, event handlers or transactions.
+
+SQLite has no fixed time limit for an index build. MySQL needs room for the full key, up to 1,020 bytes per default `VARCHAR(255)` under `utf8mb4`. For a large composite key, choose narrower columns when designing the table. Use a bounded scalar column for lookups on `TEXT` or `JSON` data.
+
+Ordinary creation failures log a warning naming the table and columns and leave the operator usable. If SQLite cannot roll back to a savepoint, the framework throws an exception. Abort the transaction. `mysql.socketTimeout` limits individual socket reads (30 seconds by default). The whole call can take longer. A connection timeout skips the remaining indexes for this open, but MySQL may still finish the current build. A build in progress may be absent from `SHOW INDEX`. Before retrying manually, confirm that the original statement has finished, then check `SHOW INDEX FROM travel_homes`. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
+
 ### SQL Schema Upgrades
 
 In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only when the table is absent. Adding `@Column("world") String world` leaves existing tables unchanged. Old rows can still be read. A missing column supplies no value for that field, so its value depends on how Gson constructs the entity. Inserts, full-entity updates, and queries that refer to the missing column fail.
@@ -250,6 +281,8 @@ Create `new PlayerNoteStore(this)` from the owning module after the framework ha
 As of v7.7.2, when two callers request the same SQLite or MySQL operator for one module or external plugin, a caller can receive `DataAccessException` while the other initializes it. Retry after initialization finishes if the store is still open. If initialization failed, the next lookup starts a new attempt.
 
 ### Entity Registration {#entity-registration}
+
+As of v7.8.0, entity discovery still checks the entire JAR of a module or connected external plugin. It skips loading classes whose bytecode rules out `@Table`. These classes no longer contribute to `ULTI-6017` or the warning at more than 1,000 candidates during entity discovery. If the scanner cannot inspect a class file, it still tries to load the class. Component scanning can report separate failures.
 
 - On enable, the framework automatically registers loadable `@Table` classes packaged in the module's own JAR. If an entity your module owns is in a separate library JAR, add it with `@UltiToolsModule(additionalEntities = {UserData.class})` on the main class. The automatic scan still runs.
 - An ordinary Paper plugin calls `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`. The framework scans the plugin's own JAR; to include an owned entity in a library JAR, use `UltiToolsAPI.connect(this, UserData.class)` instead. After connecting, call the static `UltiToolsAPI.getDataOperator(this, UserData.class)`; do not construct an `UltiToolsPlugin`. Call `UltiToolsAPI.disconnect(this)` when the plugin disables. See the [External Plugin API](../advanced/external-plugin-api).
@@ -441,6 +474,32 @@ As of v7.3.0, modules and connected external plugins can use these factories in 
 | `WhereCondition.endsWith(column, value)` | `ENDSWITH` |
 
 For `gt` and `lt` on a numeric field, pass a number of the field's type, not numeric-looking text. For example, in a default MySQL text column, `"10"` is compared as text and sorts before `"2"`. The three text factories match literally, not as `getLike` patterns.
+
+#### Numbers and Enums on String Fields {#string-operands}
+
+These rules cover non-key text columns. ID operands use `toString()`. Columns declared as `JSON` keep their earlier bindings.
+
+As of v7.8.0, MySQL, SQLite and JSON use `Number.toString()` for finite numbers passed to `update(column, value, id)` or `WhereCondition` on a text column mapped to a Java `String`. This applies to modules and connected external plugins. The integer `7` becomes `"7"`, `7.0` becomes `"7.0"` and both signs of floating-point zero become `"0.0"`. `BigDecimal.toString()` preserves scale, including the two decimal places in `"7.00"` and the negative scale in `"1E+7"`. Pass `"007"` directly to preserve leading zeros.
+
+**Check existing MySQL and SQLite data before upgrading.** If an earlier version wrote a number directly into a text column mapped to `String` with a call such as `update("label", number, id)`, repeating that number in `eq` or `del` can miss the row and `updateIf` can return `false`. Check `double` and `float` values with an absolute value at least `1e7` or strictly between `0` and `1e-3`. For example, both stores wrote `0.0005` as `"0.0005"`. The operand is now `"5.0E-4"`. For the `1e-5` and `1e15` examples below, MySQL previously wrote `"0.00001"` and `"1e15"`, respectively. After upgrading, find rows by their old text, for example with `getAll(WhereCondition.eq("label", "12345678"))` on MySQL. Verify each row and rewrite it by ID with `update("label", 12345678.0, row.getId())`.
+
+| Argument | Earlier MySQL text | Earlier SQLite text | As of v7.8.0 |
+| --- | --- | --- | --- |
+| `12345678.0` | `"12345678"` | `"12345678.0"` | `"1.2345678E7"` |
+| `new BigDecimal("1E+7")` | `"10000000"` | `"1E+7"` | `"1E+7"` |
+
+SQLite previously widened `float` to `double`, kept only 15 significant digits and used its own scientific notation. The table shows how new writes change. Existing rows keep their spelling. Pass the old text directly to find them, for example `WhereCondition.eq("label", "0.100000001490116")`.
+
+| Argument | Earlier SQLite text | All three backends as of v7.8.0 |
+| --- | --- | --- |
+| `0.1f` | `"0.100000001490116"` | `"0.1"` |
+| `0.1 + 0.2` | `"0.3"` | `"0.30000000000000004"` |
+| `1e-5` | `"1.0e-05"` | `"1.0E-5"` |
+| `1e15` | `"1.0e+15"` | `"1.0E15"` |
+
+With labels `7`, `007`, `7.0`, `10`, `9`, `1`, `true` and `abc`, `del(WhereCondition.lt("label", 10))` now removes only `007` and `1`. Previously, MySQL in strict mode failed to convert the nonnumeric text and deleted nothing. Check the same condition with `getAll` before using `del` or `updateIf`. For numeric comparisons, use a numeric Java field and corresponding numeric column, and convert any existing data separately.
+
+Enum arguments use the Gson name, including any name specified by `@SerializedName`. If `Mode.OPEN.toString()` returns `"Mode OPEN"` and Gson writes `"OPEN"`, existing SQLite text stays `"Mode OPEN"` after the upgrade. Find those rows with `WhereCondition.eq("label", "Mode OPEN")`, verify them and call `update("label", Mode.OPEN, row.getId())` on each one to rewrite it. MySQL still uses the column collation for case and accents.
 
 #### Comparisons
 

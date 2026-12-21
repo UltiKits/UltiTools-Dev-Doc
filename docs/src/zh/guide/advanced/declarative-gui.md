@@ -41,9 +41,9 @@ public class ShopPage extends DeclarativeGui {
 
 **组件。** `ItemDisplay.builder` 接收 `ItemSpec`（见[物品与物品存储](/zh/guide/essentials/items)）；`TextButton` 的名称和说明使用 `Text`。`onClick(GridAction)` 收到 `GridClick`（观看者、槽位、点击类型和会话），`onClick(Runnable)` 仍可用。在 `build` 中描述内容，把动作放在组件上；需要关闭结果时实现 `onGuiClose(UiResult<Ack>)`，观看者通过 `viewer()` 取得。`ItemSlotArea` 把已有容器的下标绑定到网格：默认只读（`VIEW`），允许移动物品必须显式 `.mode(BindingMode.EDITABLE)`。
 
-**重新渲染。** `setState(Runnable)` 先在调用线程上立即执行你的动作，然后请求重建。重建总是在之后的某个 tick、在观看者的实体上下文中执行；重建执行前到达的多个请求合并为一帧，构建过程中发出的请求在构建结束后补发，不会重入。一帧中排入的工作在下一帧执行。构建成功后，引擎把完整网格发给会话，由后端决定改写哪些槽位。来自后台线程的结果，请先用 `scheduler.entity(player).run(...)` 切回观看者线程，再修改状态。
+**重新渲染。** `setState(Runnable)` 先在调用线程上立即执行你的动作，然后请求在观看者的实体上下文中重建。重建开始前收到的多个请求合并为一帧。构建过程中发出的请求会等到后续 tick 才执行。处理后台线程返回的结果时，请先用 `scheduler.entity(player).run(...)` 切回观看者线程，再修改状态。
 
-点击处理器调用 `setState` 时，从点击到画面变化目前需要 3 个服务器 tick。
+自 v7.8.0 起，点击处理器调用 `setState` 时，从点击到服务器更新箱子物品栏的间隔由 3 个 tick 缩短到 1 个。处理器返回后才开始重建。会话可以在处理器运行的同一个 tick 内把完整网格交给后端。关闭会话会丢弃待处理的帧。需要单独等一个 tick 的操作请显式调度。
 
 **错误处理。** 构建抛出异常时不会到达会话，观看者仍看到上一幅画面。延迟帧中的异常以 WARNING 记录（`Error executing GUI frame task`）；JVM `Error` 以 SEVERE 记录并重新抛出。组件树嵌套超过 64 层会抛出 `RenderDepthExceededException`，并同时上报给错误收集器。槽位在网格之外的节点会被跳过，重复占用同一容器下标的节点会被跳过；第二个占用同一槽位的节点会替换第一个；每种情况每个槽位只记录一次警告。`initState` 不断请求重建又抛出异常的页面，只要还开着就每 tick 重试一次；请在组件内捕获失败并构建错误状态。会话结束时，引擎先释放组件树再调用 `onGuiClose`；两者中的异常都会以 WARNING 记录，并写明界面和模块名。
 

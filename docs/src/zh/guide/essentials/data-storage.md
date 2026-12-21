@@ -27,7 +27,20 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。修改这两个设置中的任意一个都需要重启服务器，因为 `/ul reload` 不会重建连接池。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
-在 7.7.4 中，SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。框架建表时只为主键建立索引，若未另建索引，仅按非主键列查询会扫描全表。
+自 v7.8.0 起，模块和外部插件仅接入框架时，SQLite 不创建连接池或数据库文件。首次获取数据操作器、启动数据库事务或直接请求数据源时才会打开数据库。每个数据库文件共用一个连接池，最少保留 1 个空闲连接，上限仍为 10 个。若目录不可写，首次建池时会抛出保留原始原因的 `DataAccessException`。`sqlite.synchronous` 的值无效时，每个库首次打开会警告一次，并采用 `FULL`。框架会在当前注册周期内复用解析后的数据路径。请在停服后再移动目录或更改符号链接。
+
+SQLite 启用预写日志（WAL）时，`sqlite.synchronous` 默认改为 `NORMAL`。进程崩溃不会丢失已提交的写入。断电或操作系统崩溃时，数据库仍保持一致，但可能丢失最后几笔已提交的写入。若需要保留原来的逐次提交同步，请将 `sqlite.synchronous` 设为 `FULL` 并重启。无法启用 WAL 或配置值无法识别时，仍使用 `FULL`。
+
+自 v7.8.0 起，MySQL 驱动另有两项超时设置，单位为毫秒。升级时缺少的新键按默认值生效，已有值保留。修改后请重启服务器。
+
+| 设置 | 默认值 | 限制的操作 |
+|---|---|---|
+| `mysql.connectTimeout` | `3000` | 单次 TCP 建连。连接池用 `mysql.connectionTimeout` 限制取连接的等待时间，并将它四舍五入到整秒作为 JDBC 登录时限。驱动取剩余登录时间与正数建连时限中的较小值。设为 `0` 时仍受登录时限约束。 |
+| `mysql.socketTimeout` | `30000` | 驱动等待下一次网络读取。正常查询若超过 30 秒没有返回数据，也可能被中断。 |
+
+要把建连等待延长到 3 秒以上，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。对于长时间没有响应的查询，可调高 `mysql.socketTimeout` 或设为 `0` 关闭读取超时。它只限制单次读取，整条查询可能运行更久。框架建表、给大表加列或等待元数据锁时也可能超时。MySQL 仍可能完成操作，请等执行结束后核实表结构，再重试获取操作器或重启。其他写入超时后也应先核实结果。
+
+SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。仅按非主键列查询可能会扫描全表。自 v7.8.0 起，你可以为常用查询[声明索引](#declared-indexes)。
 
 ## 创建实体类
 
@@ -86,7 +99,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前 |
 | `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
 | `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
-| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 |
+| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
 
 `update(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
 
@@ -182,6 +195,24 @@ if (entry != null && entry.wasModified()) {
 
 在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本存储，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
 
+### @Index 注解（实验性） {#declared-indexes}
+
+自 v7.8.0 起，模块作者和已连接框架的 Paper 插件开发者可以在实体类上为 SQLite 和 MySQL 声明非唯一索引。JSON 存储忽略这些声明。依赖该功能的模块应设置 `api-version: 780`。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
+
+按索引中的列顺序填写映射后的列名。示例中的第一个索引适用于按 `owner_id` 查询，第二个适用于同时按 `world` 和 `owner_id` 查询。每个索引都会增加存储开销和写入成本。需要唯一约束时，请继续使用 `@Column(value = "code", type = "VARCHAR(64) UNIQUE")` 这样的列定义。
+
+MySQL 上要按数值查找，请先声明数值列，例如 `@Column(value = "lvl", type = "INT") int level`。默认的 `VARCHAR(255)` 列与数字比较时需要逐行转换，`WhereCondition.eq("lvl", 77)` 无法通过该索引定位记录。框架会在建索引时警告并继续创建，不会更改已有列的类型。SQLite 的数值 `GREATER` 和 `LESS` 对列做了转换，也无法用普通列索引定位范围。查询 DSL 的 `gt`、`lt`、`like`、`in`、`orderBy` 在内存中执行，这些步骤用不到数据库索引。
+
+把每个 `@Index` 直接写在带 `@Table` 的实体类上，父类的索引声明不会继承。表名、列名和列顺序相同时，框架生成的索引名保持不变。自定义名称最多包含 64 个英文字母、数字或下划线，首字符须为字母或下划线。SQLite 要求索引名在整个数据库中唯一。若已有相同列和顺序的手工索引，请用 `name` 指定它的名称。名称不同时框架会再建一个。
+
+首次获取操作器时，框架补齐列后会同步创建缺失的索引，阻塞调用线程。在主线程上执行会使服务器暂停，其他写入也可能等待锁。仅作量级参考，在一台机器上，SQLite 为 600 万行建索引用了 1.8 秒，MySQL 为 100 万行用了 4.5 秒。请在启动时（如 `onEnable`）打开操作器，大表升级安排在维护窗口。避免在命令、事件处理器或事务里首次打开。
+
+SQLite 建索引没有固定的耗时上限。MySQL 需要容纳完整的索引键，在 `utf8mb4` 下每个默认的 `VARCHAR(255)` 列最多占 1,020 字节。设计表时，若联合索引过长，可缩短列宽。需要按 `TEXT` 或 `JSON` 中的值查询时，请用单独的定长或限长标量列存储查询值。
+
+一般的创建失败会记录包含表名和列名的警告，操作器仍可使用。若 SQLite 无法回滚到保存点，框架会抛出异常，请中止整个事务。`mysql.socketTimeout` 限制每次套接字读取（默认 30 秒），整个调用可能更久。连接超时后框架会跳过本次剩余索引，MySQL 仍可能完成当前索引。正在创建的索引可能还没有出现在 `SHOW INDEX` 的结果中。手动重试前，请先确认原语句已执行结束，再用 `SHOW INDEX FROM travel_homes` 核实结果。下次启动时，操作器会读取现有索引，跳过名称和列顺序都一致的索引。同名索引的列或顺序不同时，框架会记录警告并保留原索引。移除注解也会保留原索引。
+
 ### SQL 架构升级
 
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
@@ -250,6 +281,8 @@ public class PlayerNoteStore {
 自 v7.7.2 起，在同一个模块或外部插件中并发获取同一个 SQLite 或 MySQL 数据操作器时，如果另一个调用方正在初始化操作器，本次获取可能抛出 `DataAccessException`。如果存储仍处于打开状态，请待初始化完成后重试；初始化失败时，下次获取会重新尝试。
 
 ### 实体注册 {#entity-registration}
+
+自 v7.8.0 起，实体发现仍检查模块或已连接外部插件的整个 JAR。如果字节码能排除 `@Table`，框架会跳过该类的加载。实体发现时，这些类不再计入 `ULTI-6017` 或候选类超过 1,000 个时的警告。无法检查字节码时，框架仍会尝试加载该类。组件扫描仍可单独报告加载失败。
 
 - 模块启用时，框架会自动注册模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充注册；内置扫描仍然执行。
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
@@ -441,6 +474,32 @@ WhereCondition.builder().column("somecol").value(someval).build();
 | `WhereCondition.endsWith(column, value)` | `ENDSWITH` |
 
 对数值字段使用 `gt` 和 `lt` 时，请传入该字段类型的数字，不要传入数字形式的字符串。例如，在 MySQL 的默认文本列中，`"10"` 按文本比较，排在 `"2"` 前面。三个文本工厂方法按字面匹配，不使用 `getLike` 的匹配模式。
+
+#### String 字段的数值与枚举参数 {#string-operands}
+
+以下规则适用于非主键文本列。ID 参数用 `toString()`，声明为 `JSON` 的列沿用原来的绑定方式。
+
+自 v7.8.0 起，模块和已连接的外部插件对映射为 Java `String` 的文本列调用 `update(column, value, id)` 或使用 `WhereCondition` 时，MySQL、SQLite 和 JSON 都用 `Number.toString()` 将有限数值转成文本。整数 `7` 对应 `"7"`，`7.0` 对应 `"7.0"`，浮点数的正零和负零都对应 `"0.0"`。`BigDecimal.toString()` 保留小数位数，例如 `"7.00"` 末尾的两个零。对于 `1E+7` 这样的负标度值，它保留指数写法。需要保留前导零时请直接传入 `"007"`。
+
+**升级前请检查 MySQL 和 SQLite 的旧数据。** 如果旧版用 `update("label", 数字, id)` 等方式把数字直接写进映射为 `String` 的文本列，升级后用同一个数字做条件，`eq` 和 `del` 可能找不到旧行，`updateIf` 也可能返回 `false`。尤其要检查绝对值大于等于 `1e7` 或介于 `0` 和 `1e-3` 之间（不含两端）的 `double` 和 `float`。例如，旧版两种数据库都把 `0.0005` 写成 `"0.0005"`，现在参数是 `"5.0E-4"`。对于下文的 `1e-5` 和 `1e15`，旧版 MySQL 分别写入 `"0.00001"` 和 `"1e15"`。升级后先用旧文本查找，例如在 MySQL 上用 `getAll(WhereCondition.eq("label", "12345678"))`，核对每行后再用 `update("label", 12345678.0, row.getId())` 按 ID 重写。
+
+| 参数 | 旧版 MySQL | 旧版 SQLite | 自 v7.8.0 起 |
+| --- | --- | --- | --- |
+| `12345678.0` | `"12345678"` | `"12345678.0"` | `"1.2345678E7"` |
+| `new BigDecimal("1E+7")` | `"10000000"` | `"1E+7"` | `"1E+7"` |
+
+SQLite 以前会把 `float` 扩展为 `double`，只保留 15 位有效数字，并使用自己的科学计数格式。下表列出升级前后的写入结果。已有行保持原样，查询时可直接传旧文本，例如 `WhereCondition.eq("label", "0.100000001490116")`。
+
+| 参数 | 旧版 SQLite | 自 v7.8.0 起的三个后端 |
+| --- | --- | --- |
+| `0.1f` | `"0.100000001490116"` | `"0.1"` |
+| `0.1 + 0.2` | `"0.3"` | `"0.30000000000000004"` |
+| `1e-5` | `"1.0e-05"` | `"1.0E-5"` |
+| `1e15` | `"1.0e+15"` | `"1.0E15"` |
+
+如果 `label` 的值为 `7`、`007`、`7.0`、`10`、`9`、`1`、`true` 和 `abc`，`del(WhereCondition.lt("label", 10))` 现在只删除 `007` 和 `1`。以前 MySQL 在严格模式下转换非数字文本时会报错，整条语句不删除任何行。请先用同一条件调用 `getAll` 核对结果，再执行 `del` 或 `updateIf`。需要按数值比较时，请改用数值类型的 Java 字段和对应的数值列，并另行转换已有数据。
+
+枚举参数使用 Gson 序列化名称，包含 `@SerializedName` 指定的名称。假如 `Mode.OPEN.toString()` 返回 `"Mode OPEN"`，而 Gson 写入 `"OPEN"`，升级后旧的 SQLite 文本仍为 `"Mode OPEN"`。请用 `WhereCondition.eq("label", "Mode OPEN")` 查找旧行，核对后逐行调用 `update("label", Mode.OPEN, row.getId())` 改写。MySQL 仍按列的排序规则处理大小写和重音。
 
 #### 比较方式
 

@@ -27,6 +27,8 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 
 The framework checks applicable capabilities when admitting requests. If a capability was not accepted for the session or its switch is off, the framework returns a correlated `error` with code `capability_not_accepted` and the capability name in `details.capability`. Error reporting uses the separate `ultipanel.logging.error-reporting.enabled` switch (default `true`). `/ul reload` reloads the configuration; an established session reconnects if the set of capabilities it offered has changed. This includes changes to the advertised module capabilities. Reload does not re-read the command blocklist or apply pending module changes.
 
+As of v7.8.0, periodic panel sampling stops while the connection is down or `monitoring` is off. When monitoring is enabled, each new connection takes a fresh sample on the server thread before sending the initial status and snapshots.
+
 ## Remote command blocklist {#remote-command-blocklist}
 
 Keep `ultipanel.capabilities.commands: false` for untrusted operators. When commands are enabled, `ultipanel.commands.blocklist` is read at startup. Stop, edit `plugins/UltiTools/config.yml`, then start the server to change it; `/ul reload` is not enough.
@@ -137,6 +139,8 @@ This example assumes the module identifier is `example`; `CompletableFuture` is 
 The responder receives a copy of `params`, with `actor` replaced by the request's separate, validated actor object. Return a future of a JSON value; completion with `null` is success with `data: null`, while returning no future, throwing or failing the future is an error. A missing responder yields `module_not_found`; a missed deadline yields `deadline_exceeded`. A result is sent only on the admitting connection, not redirected after reconnect.
 
 Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state.
+
+As of v7.8.0, the connection thread encodes and sends replies for both modules and external plugins. Build the complete JSON result before completing the future and leave it unchanged afterwards. Replies to concurrent requests can arrive out of order. Use `replyTo` to match each reply to its request.
 
 ### External plugins {#external-plugins}
 

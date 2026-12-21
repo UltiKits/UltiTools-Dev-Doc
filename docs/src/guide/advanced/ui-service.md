@@ -322,6 +322,8 @@ Icons are rendered for each viewer through the [item renderer](/guide/essentials
 
 `session.update(next)` replaces the snapshot. `current()` returns `next` as soon as the call returns; the backend is told in a later task of the viewer's entity context, and several updates made before that task may reach it as one. The row count cannot change (`IllegalArgumentException`). The title may change: the backend then reopens the inventory, which does not end the session, and it does not reopen while the player holds an item on the cursor.
 
+As of v7.8.0, the chest backend reuses a slot’s rendered icon while its `ItemSpec`, resolved locale, fallback language and message catalogues stay the same. You can replace the click action without rendering the icon again. Each update still checks the actual inventory and restores any display copy another plugin changed. Use immutable message arguments and component values. For example, pass `counter.get()` to `Arg.number` so the icon changes when the count does.
+
 A click is applied to the snapshot the backend had when the click was reported. A click made on an older picture that arrives after a redraw runs the action of the redrawn slot, so keep each action safe for whatever the slot shows now. Slots bound to a container are redrawn automatically when the container changes.
 
 ### Cursor before opening and on close {#cursor-on-close}
@@ -358,7 +360,9 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
 
-As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too. Transfer policies and refusal callbacks must not alter the viewer's inventory or cursor during a gesture: the engine may overwrite those changes when it publishes its own copies.
+As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too.
+
+As of v7.8.0, a container gesture reads stacks as needed and writes back only the player slots and cursor it changes. Template gestures leave the player’s items untouched. Keep the inventory and cursor unchanged in transfer policies and refusal callbacks. Your edits can affect a later read or be overwritten when the gesture commits.
 
 As of v7.7.2, each stack in an `Undelivered` callback or `Delivery` result respects the item's stack-size limit. Several stacks can represent one contributor's returned items. Sum similar stacks within that contributor's batch when you need totals. `ContainerChanges` still uses aggregate counts.
 

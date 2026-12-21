@@ -18,6 +18,8 @@ Run these operator-only commands from the server console or RCON. `/ulticloud lo
 
 `/ulticloud login` prints a verification address, a device code, a direct link and the remaining validity in minutes. Follow the instructions in the console. The framework polls in the background and starts a connection after it has saved the server credential. The credential is stored as the `cloud_credential` entry of `<server root>/.ultikits/credentials.json`, a framework-owned file that the [remote file API](/guide/advanced/panel-integration#remote-file-api-boundary) does not serve. Both login forms refuse to run when the server is already linked and share a 60-second login cooldown. As of v7.7.4, if the linked server has no name, both login forms and `/ulticloud status` use the same label (`an unnamed server` in English).
 
+As of v7.8.0, the startup and successful device login messages in the console use the same localized label. If a script matches `linked as null`, match the server ID instead.
+
 Over RCON, the English reply to `/ulticloud login` is `Requesting a device code from UltiCloud. The code and the link will be printed in the server console.` For a re-pair request it is `Redeeming the re-pair code with UltiCloud. The result will be printed in the server console.` As of v7.7.3, the Chinese catalogue provides both replies in Chinese. Check the server console for the code, link or result.
 
 ## Unlinking a server
@@ -42,6 +44,8 @@ A linked server is not necessarily connected. In English, `/ulticloud status` pr
 `/ulticloud reconnect` has a 10-second cooldown, including invocations refused by the connection state. `Reconnecting to UltiCloud now.` means an attempt was queued, not that the server is connected. An active connection or attempt, a required upgrade, an unlinked server or a server-ID mismatch each gets a separate reply. With `language: auto`, command feedback for non-player senders uses `fallback-language`; see [Messages and Languages](/guide/essentials/messages).
 
 As of v7.7.2, each of the first two normal reconnects waits a random 1–2 seconds. After that, the maximum delay doubles with each retry up to 60 seconds; the minimum stays at one second. The longer retry interval after a plan-limit refusal is unchanged.
+
+As of v7.8.0, a heartbeat timeout starts a graceful close. If the peer does not respond within three seconds, the framework forces the old connection closed. The retry schedule stays the same.
 
 ### Credentials changed while the server is running
 
