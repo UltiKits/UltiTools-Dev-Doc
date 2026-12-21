@@ -26,6 +26,8 @@ Put the listener in a scanned package. With listener auto-registration enabled (
 
 Use the class-taking overload; the old overloads that accept a listener object or a package name are not available in 7.0. On unload, UltiTools unregisters the Bukkit listeners it tracked for that module. If you register a listener directly through Bukkit, arrange its cleanup yourself.
 
+As of v7.7.4, if `registerSelf()` returns `false` or throws, UltiTools also removes listeners registered for that module instance through `getListenerManager().register(this, JoinListener.class)`. If you started a temporary listener directly, call its `unregister()` on that failure path. The module's `onUnregister()` hook runs only after successful activation.
+
 For a standalone Paper plugin, use [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) to register discovered listener beans. The following example shows manual registration in a connector that already extends `UltiToolsPlugin`; the connector constructor takes seven arguments, including `resourceFolderPath`.
 
 Before compiling the `UltiToolsConnector` example, [configure Lombok](../quick-start#lombok).
@@ -35,6 +37,8 @@ Before compiling the `UltiToolsConnector` example, [configure Lombok](../quick-s
 ## Temporary Listener
 
 `com.ultikits.ultitools.interfaces.TempListener` registers directly with Bukkit. Its filter and handler run on the event's dispatch thread. Returning `true` from the handler unregisters the listener; returning `false` leaves it active. The return value does not cancel the event.
+
+As of v7.7.4, a temporary listener checks the event type before running your filter or handler. For example, a `BlockBreakEvent` listener ignores a plain `BlockExpEvent` even though both use the same Bukkit `HandlerList`. Calling `unregister()` or returning `true` removes the listener only from the list it registered on. This applies to modules and standalone plugins alike.
 
 ### Temporary Listener Builder
 

@@ -26,6 +26,8 @@ Bukkit 在派发事件的线程上调用处理方法。UltiTools 不切换线程
 
 使用接收类的重载；7.0 不再提供接收监听器对象或包名的旧重载。模块卸载时，UltiTools 注销它为该模块跟踪的 Bukkit 监听器。直接通过 Bukkit 注册的监听器需要自行清理。
 
+自 v7.7.4 起，若 `registerSelf()` 返回 `false` 或抛出异常，UltiTools 也会移除通过 `getListenerManager().register(this, JoinListener.class)` 为该模块实例注册的监听器。如果你直接启动了临时监听器，请在启动失败时自行调用它的 `unregister()`。只有成功激活的模块才会执行 `onUnregister()`。
+
 独立的 Paper 插件可以通过 [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) 注册发现的监听器 Bean。下面的示例演示在已有的 `UltiToolsPlugin` 连接器中手动注册；该连接器构造器接收七个参数，其中包括 `resourceFolderPath`。
 
 编译 `UltiToolsConnector` 示例前，请先[配置 Lombok](../quick-start#lombok)。
@@ -35,6 +37,8 @@ Bukkit 在派发事件的线程上调用处理方法。UltiTools 不切换线程
 ## 临时事件监听
 
 `com.ultikits.ultitools.interfaces.TempListener` 直接向 Bukkit 注册。过滤器和处理方法都在事件派发线程上运行。处理方法返回 `true` 时注销监听器，返回 `false` 时继续监听。返回值不会取消事件。
+
+自 v7.7.4 起，临时监听器会先检查事件类型，再调用过滤器或处理方法。例如，`BlockBreakEvent` 和 `BlockExpEvent` 共用一张 Bukkit `HandlerList`，监听 `BlockBreakEvent` 时会忽略普通的 `BlockExpEvent`。调用 `unregister()` 或在处理方法中返回 `true`，都只会从注册时使用的那张表中注销监听器。模块和独立插件都适用。
 
 ### 临时监听器构建器
 
