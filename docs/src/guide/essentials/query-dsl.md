@@ -46,7 +46,7 @@ After calling `where()` or `and()`, chain one of these operators:
 | `gte(value)` | Greater than or equal to | `.where("level").gte(5)` |
 | `lte(value)` | Less than or equal to | `.where("balance").lte(500.0)` |
 | `like(pattern)` | Matches the entire string representation of a non-null value (see below) | `.where("name").like("%base%")` |
-| `in(collection)` | Non-null field value for which the collection’s `contains` returns `true` | `.where("world").in(worlds)` |
+| `in(collection)` | Non-null field value matching an element of the collection (see below) | `.where("world").in(worlds)` |
 
 Match the field’s Java type. Here `playerUuid` is a `String` from `uuid.toString()`. While `eq` delegates to the backend, `ne` and `in` compare in memory. Against a string field, `ne(uuid)` with a `UUID` keeps every non-null value and `in(List.of(uuid))` matches none.
 
@@ -68,7 +68,9 @@ As of v7.7.2, `like` matches the entire non-null value for reads and deletes. `%
 
 As of v7.7.2, JSON text equality keeps `"007"` distinct from `"7"`. Use a numeric field for numeric equality. Every condition must match the same stored row, regardless of entity equality or condition order. `id` refers to the same key as `getById`, including for entities with a derived ID. Keep derived IDs stable across serialization and lifecycle callbacks.
 
-A `null` field never satisfies a range filter. Standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
+As of v7.8.0, `eq`, `ne`, `in` and range filters on Java `String` fields use [SQLite’s text form](./data-storage#string-operands) for finite numbers and Gson names for enums. For example, `where("label").in(List.of(7, Mode.OPEN))` matches `"7"` and `"OPEN"` if Gson writes `Mode.OPEN` as `"OPEN"`. It excludes `"007"`. MySQL applies the column collation to `eq`, while in-memory filters compare case sensitively. Check the result with `list()` before calling `delete()`.
+
+A `null` field never satisfies a range filter. In range filters on numeric fields, standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
 
 ## Ordering
 

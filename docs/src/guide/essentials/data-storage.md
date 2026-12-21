@@ -442,6 +442,14 @@ As of v7.3.0, modules and connected external plugins can use these factories in 
 
 For `gt` and `lt` on a numeric field, pass a number of the field's type, not numeric-looking text. For example, in a default MySQL text column, `"10"` is compared as text and sorts before `"2"`. The three text factories match literally, not as `getLike` patterns.
 
+#### Numbers and Enums on String Fields {#string-operands}
+
+As of v7.8.0, MySQL, SQLite and JSON use SQLite’s text form for finite numbers passed to `update(column, value, id)` or `WhereCondition` on a text column mapped to a Java `String`. This applies to modules and connected external plugins. The integer `7` becomes `"7"`, `7.0` becomes `"7.0"` and `0.1f` becomes `"0.100000001490116"`. Pass `"007"` directly to preserve leading zeros.
+
+With labels `7`, `007`, `7.0`, `10`, `9`, `1`, `true` and `abc`, `del(WhereCondition.lt("label", 10))` now removes only `007` and `1`. Previously, MySQL in strict mode failed to convert the nonnumeric text and deleted nothing. Check the same condition with `getAll` before using `del` or `updateIf`. For numeric comparisons, use a numeric Java field and corresponding numeric column, and convert any existing data separately.
+
+Enum arguments use the Gson name, including any name specified by `@SerializedName`. If `Mode.OPEN.toString()` returns `"Mode OPEN"` and Gson writes `"OPEN"`, existing SQLite text stays `"Mode OPEN"` after the upgrade. Find those rows with `WhereCondition.eq("label", "Mode OPEN")`, verify them and call `update("label", Mode.OPEN, row.getId())` on each one to rewrite it. MySQL still uses the column collation for case and accents.
+
 #### Comparisons
 
 `EQUAL` tests equality, and `GREATER` and `LESS` are strict comparisons.

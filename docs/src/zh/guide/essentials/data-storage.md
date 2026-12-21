@@ -442,6 +442,14 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 对数值字段使用 `gt` 和 `lt` 时，请传入该字段类型的数字，不要传入数字形式的字符串。例如，在 MySQL 的默认文本列中，`"10"` 按文本比较，排在 `"2"` 前面。三个文本工厂方法按字面匹配，不使用 `getLike` 的匹配模式。
 
+#### String 字段的数值与枚举参数 {#string-operands}
+
+自 v7.8.0 起，模块和已连接的外部插件对映射为 Java `String` 的文本列调用 `update(column, value, id)` 或使用 `WhereCondition` 时，MySQL、SQLite 和 JSON 都按 SQLite 的文本形式处理有限数值。整数 `7` 对应 `"7"`，`7.0` 对应 `"7.0"`，`0.1f` 对应 `"0.100000001490116"`。需要保留前导零时请直接传入 `"007"`。
+
+如果 `label` 的值为 `7`、`007`、`7.0`、`10`、`9`、`1`、`true` 和 `abc`，`del(WhereCondition.lt("label", 10))` 现在只删除 `007` 和 `1`。以前 MySQL 在严格模式下转换非数字文本时会报错，整条语句不删除任何行。请先用同一条件调用 `getAll` 核对结果，再执行 `del` 或 `updateIf`。需要按数值比较时，请改用数值类型的 Java 字段和对应的数值列，并另行转换已有数据。
+
+枚举参数使用 Gson 序列化名称，包含 `@SerializedName` 指定的名称。假如 `Mode.OPEN.toString()` 返回 `"Mode OPEN"`，而 Gson 写入 `"OPEN"`，升级后旧的 SQLite 文本仍为 `"Mode OPEN"`。请用 `WhereCondition.eq("label", "Mode OPEN")` 查找旧行，核对后逐行调用 `update("label", Mode.OPEN, row.getId())` 改写。MySQL 仍按列的排序规则处理大小写和重音。
+
 #### 比较方式
 
 `EQUAL` 匹配相等的值，`GREATER` 和 `LESS` 为严格大于和小于。
