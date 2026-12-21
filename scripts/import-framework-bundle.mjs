@@ -29,7 +29,7 @@ const localeText = {
     migration: `此框架版本未附带迁移对照表。框架自 ${firstBundledVersion} 起附带此表。`,
     snapshotErrors: '此预发行版本的错误码参考暂不可用。',
     snapshotMigration: '此预发行版本的迁移对照表暂不可用。',
-    columns: ['旧名', '类型', '状态', '替代写法', '起始版本'],
+    columns: ['旧名', '类型', '状态', '替代写法', '生效版本'],
   },
 };
 const pages = {

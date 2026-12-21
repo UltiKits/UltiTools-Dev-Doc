@@ -53,4 +53,4 @@
 
 `plugins/UltiTools/config.yml` 中 `ultipanel.capabilities` 的默认值见[面板集成](/zh/guide/advanced/panel-integration#能力开关)。`/ul reload` 可以重新协商声明的能力，但不会应用待生效的模块变更，也不会重载模块 JAR。
 
-`CloudAuthManager` 是内部类。需要关联玩家的模块使用[玩家链接 API](/zh/guide/advanced/player-link)，而非服务器登录命令。命令参数脱敏见[敏感命令](/zh/guide/advanced/panel-integration#敏感命令)。
+`CloudAuthManager` 是内部类。需要关联玩家的模块和已连接外部插件使用[玩家链接 API](/zh/guide/advanced/player-link)，而非服务器登录命令。命令参数脱敏见[敏感命令](/zh/guide/advanced/panel-integration#敏感命令)。

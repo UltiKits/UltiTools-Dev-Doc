@@ -4,7 +4,7 @@
 The Module EventBus is available starting from UltiTools-API v6.2.2.
 :::
 
-UltiTools provides a decoupled publish/subscribe event system for inter-module communication. Modules can publish events and subscribe to events from other modules without calling each other directly. The subscriber only needs the event class, which the publishing module (or a small shared API JAR) provides.
+Modules and connected external plugins share one event bus. Both can publish through `UltiToolsAPI.getEventBus()` and subscribe with `@ModuleEventHandler` on a managed bean. Both sides need the same event class.
 
 ## Defining Events
 
@@ -53,7 +53,7 @@ Use `MONITOR` for read-only observation (logging, analytics). Avoid modifying ev
 For dynamic subscriptions (e.g., temporary listeners), use the EventBus API directly:
 
 ```java
-EventBus eventBus = UltiTools.getInstance().getEventBus();
+EventBus eventBus = UltiToolsAPI.getEventBus();
 
 // Simple subscription
 Subscription sub = eventBus.subscribe(BalanceChangeEvent.class, event -> {
@@ -87,10 +87,10 @@ The returned `Subscription` provides:
 Handlers run on the calling thread in priority order:
 
 ```java
-EventBus eventBus = UltiTools.getInstance().getEventBus();
+EventBus eventBus = UltiToolsAPI.getEventBus();
 
 BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 100.0);
-event.setSourceModule("UltiEconomy");
+event.setSourceModule("ExampleBank");
 eventBus.publish(event);
 ```
 
@@ -146,6 +146,8 @@ If a handler throws an exception, it is logged and other handlers continue to ex
 
 ## Automatic Lifecycle
 
+For external plugins, connection registers annotated handlers and disconnection removes handlers owned by that connection. The `registerSelf()` and module replacement rules below apply only to modules.
+
 - **Registration**: `@ModuleEventHandler` methods are registered on every singleton in the module's container once `registerSelf()` returns `true`. An object added with `registerType(...)` is not scanned: register a manually created handler object with `registerSingleton(...)`, or subscribe it with `EventBus#subscribe(...)`
 - **Cleanup**: All handlers owned by a module are automatically unregistered when the module is unloaded
 
@@ -162,7 +164,7 @@ You do not need to manage handler lifecycle manually for annotation-based handle
 **Economy module** publishes an event when balance changes:
 
 ```java
-// In UltiEconomy module
+// In ExampleBank module
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
     @Getter private final double oldBalance;
@@ -186,7 +188,7 @@ public class EconomyService {
 
         BalanceChangeEvent event = new BalanceChangeEvent(player, old, amount);
         event.setSourceModule(plugin.getPluginName());
-        UltiTools.getInstance().getEventBus().publish(event);
+        UltiToolsAPI.getEventBus().publish(event);
     }
 }
 ```

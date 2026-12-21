@@ -57,7 +57,7 @@ listener.register();
 
 ## 模块事件总线 {#module-event-bus}
 
-在受管理的 Bean 上用 `@ModuleEventHandler` 处理 `ModuleEvent`。`registerSelf()` 成功后，UltiTools 将这些方法注册到共享的 `EventBus`。卸载时会移除归属于该模块实例的订阅，包括在容器刷新或 `registerSelf()` 期间由加载线程建立的程序式订阅。对于之后建立且没有指定所属模块的订阅，请保留返回的 `Subscription` 并自行调用 `unsubscribe()`。见[模块事件总线](../advanced/module-eventbus)。
+外部插件也会在 `UltiToolsAPI.connect(this)` 期间注册 `@ModuleEventHandler` 方法，并可通过 `UltiToolsAPI.getEventBus()` 发布事件。以下是模块的生命周期。在受管理的 Bean 上用 `@ModuleEventHandler` 处理 `ModuleEvent`。`registerSelf()` 成功后，UltiTools 将这些方法注册到共享的 `EventBus`。卸载时会移除归属于该模块实例的订阅，包括在容器刷新或 `registerSelf()` 期间由加载线程建立的程序式订阅。对于之后建立且没有指定所属模块的订阅，请保留返回的 `Subscription` 并自行调用 `unsubscribe()`。见[模块事件总线](../advanced/module-eventbus)。
 
 `EventBus.publish(event)` 在发布者的线程上同步调用处理方法，该线程不一定是主线程。`publishAsync(event)` 通常使用工作线程，但线程池饱和时（工作线程全部忙碌，容量为 256 的队列已满）可以在调用线程上执行。它会拒绝 `Cancellable` 事件并抛出 `IllegalArgumentException`。
 

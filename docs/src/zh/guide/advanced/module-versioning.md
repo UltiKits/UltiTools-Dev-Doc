@@ -63,7 +63,7 @@ v7.7.3 的文档说明了自 v6.3.0 起沿用的替换顺序。如果新实例�
 
 上表前两行不适用于模块目录里有同一模块两个 JAR 的情况。所有模块 JAR 共用一个类加载器，两个副本解析到的是同一个类，不会并排加载。通过 API 准入的副本中，由哪个提供类取决于文件名而不是版本号，见[同一模块的两个副本](#同一模块的两个副本)。
 
-也没有任何机制从 Maven 解析一个模块供另一个模块使用。官方模块中没有一个在 pom 中声明对兄弟模块的依赖；以多模块工程构建的模块（例如已停止维护的 `UltiBot`）依赖的是它自己的子模块，那属于该构建的内部结构，不是模块之间的依赖。因此约束框架版本号的那条理由不适用于模块的版本号。如果你把自己的模块发布出去供他人编译和链接，这条理由就同样适用于你的模块：你的版本号从此需要回答兼容性问题，此时需要的是一套比框架更严格、能够保证兼容性的约定，而不是框架那套更宽松的约定。
+如果其他开发者编译时依赖你的模块，请用版本号说明哪些升级保持二进制兼容。
 
 所以两者的区别在于：版本号的顺序会被程序使用，而 MAJOR、MINOR、PATCH 的含义不会。由此产生一条强制要求，其余部分交给编写者判断。
 
@@ -120,7 +120,7 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 ### API 被移除
 
-框架的 MINOR 版本可能移除 API，具体见 `COMPATIBILITY.md`。出现哪种链接错误取决于被移除的内容：移除类型得到 `NoClassDefFoundError`，移除方法、构造器或字段得到 `NoSuchMethodError` 或 `NoSuchFieldError`。第二种并非假设，当前的移除清单中包含一个构造器，不只有类型。
+框架的 MINOR 版本可能移除 API，具体见 `COMPATIBILITY.md`。出现哪种链接错误取决于被移除的内容：移除类型得到 `NoClassDefFoundError`，移除方法、构造器或字段得到 `NoSuchMethodError` 或 `NoSuchFieldError`。
 
 提高 pin 并重新构建会产生两种结果，在运行之前无法确定是哪一种：
 
@@ -138,10 +138,10 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 对于带有废弃通告的 API，应关注通告，在移除正式发布之前完成迁移。
 
-::: tip 从废弃通告里读出移除期限
-自 v6.3.0 起，框架里每一个 `@Deprecated(forRemoval = true)` 成员都携带一个 `{@removeIn X.Y.Z}` javadoc 标签，指明移除会落在哪个具体版本。
-一旦项目版本到达该目标而成员仍在源码中声明，框架自己的 CI 就会在构建期失败，这个标签是被强制执行的承诺。
-完整列表见框架仓库的 [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)，一次性查看所有 `ANNOUNCED` 状态的移除项及其期限。
+::: tip 7.x 的移除条件
+API 首次随正式版本带上 `@Deprecated(forRemoval = true)` 后，至少再经过一个 MINOR 版本才可移除。
+`since` 可以追溯到更早的版本，不能据此推算移除日期。
+详见[废弃清单](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)。
 :::
 
 ### 7.0 的 API 基线 {#modules-6x-to-7}
@@ -244,10 +244,12 @@ python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<你声明的下限>.
 - 是。那么它应当出现在移除清单上。如果不在，请提交一个 issue，这属于流程上的疏漏，不只是你这一侧的问题。
 - 否。尝试上面所说的重新构建流程：提高 pin，重新构建，提高 `api-version`。如果重新构建时**编译不通过**，说明这次变更同时破坏了源码兼容性，需要的是迁移而不是重新构建。
 
-自 v6.3.0 起，加载模块声明的主类时，如果框架 API 链接错误点名了 `com.ultikits.ultitools` 下的类型，日志会输出一行英文 `SEVERE`，包含 JAR 名、`plugin.yml` 中声明的 `version` 和 `api-version`（未声明的项不列出），以及 `Cause:` 后的原始异常消息。看到 `built against an older UltiTools-API version` 时，应将模块升级到为当前框架构建的版本，并参照 `COMPATIBILITY.md`；如果声明的 `api-version` 高于已安装框架的版本，提示会改为 `requires a newer UltiTools-API`，此时应升级框架。完整堆栈只在 `FINE` 级别输出（Paper 默认日志配置下不可见），这类拒载也不会作为错误报告发送到面板。缺少第三方类或 Bukkit 类时，仍输出带堆栈的通用 `SEVERE` 报错。自 v6.3.2 起，这条诊断和跳过类摘要都直接链接到公开兼容性记录。例如，UltiLogin 1.0.0 装在 v6.3.2 上时：
+自 v6.3.0 起，加载模块声明的主类时，如果框架 API 链接错误点名了 `com.ultikits.ultitools` 下的类型，日志会输出英文 `SEVERE` 诊断，包含 JAR 名、`plugin.yml` 中声明的 `version` 和 `api-version`（未声明的项不列出），以及 `Cause:` 后的原始异常消息。看到 `built against an older UltiTools-API version` 时，应将模块升级到为当前框架构建的版本，并参照 `COMPATIBILITY.md`；如果声明的 `api-version` 高于已安装框架的版本，提示会改为 `requires a newer UltiTools-API`，此时应升级框架。完整堆栈只在 `FINE` 级别输出（Paper 默认日志配置下不可见），这类拒载也不会作为错误报告发送到面板。缺少第三方类或 Bukkit 类时，仍输出带堆栈的通用 `SEVERE` 报错。例如：
 
 ```text
-[UltiTools-API] Module 'UltiLogin-1.0.0.jar' (version 1.0.0, api-version 620) declares main: 'com.ultikits.plugins.login.UltiLogin', but it was built against an older UltiTools-API version and is not compatible with this one -- refusing to load. Upgrade it to a release of the module built for the current UltiTools-API version -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release. Cause: java.lang.IncompatibleClassChangeError: class com.ultikits.plugins.login.UltiLogin overrides final method com.ultikits.ultitools.abstracts.UltiToolsPlugin.unregisterSelf()V
+[ULTI-6011] What happened: Module 'Shop-1.0.0.jar' (version 1.0.0, api-version 710) declares main: 'com.example.Shop', but it was built against an older UltiTools-API version and is not compatible with this one -- refusing to load. Cause: java.lang.IncompatibleClassChangeError: class com.example.Shop overrides final method com.ultikits.ultitools.abstracts.UltiToolsPlugin.unregisterSelf()V
+How to fix: Install or rebuild a module compatible with the running UltiTools API, or upgrade UltiTools-API if the module declares a higher api-version. Changing only api-version does not repair binary compatibility.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6011.md in the UltiTools-API JAR
 ```
 
 自 v6.3.0 起，这样被拒绝的模块会计入启动摘要 `[UltiTools-API] Succeeded loaded <s>, Failed <f>.` 中的 `Failed`。本次启动中其它未能加载的模块 JAR 也同样计入：读取主类时被拒绝的、因缺少必需插件或依赖成环而被排除的，以及注册失败的。已加载模块的第二个通过 API 准入的副本不计入；自 v7.0.0 起，因 API 声明被拒的副本仍各计入一次 `Failed`。模块目录中的 JAR 全部被拒绝时，摘要为 `Succeeded loaded 0, Failed <n>.`；`No UltiTools plugin found.` 只在目录中没有任何模块 JAR 时出现。v6.3.0 之前，摘要只统计进入注册阶段的模块，所以一次拒绝了模块的启动仍可能打印 `Failed 0`。
@@ -271,7 +273,9 @@ python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<你声明的下限>.
 模块 JAR 由其 `plugin.yml` 的 `main:` 项识别。两个或更多通过准入的 JAR 声明同一个 `main:` 类时，类来自按上述顺序排在最前、且带有这个类的那个 JAR，其余副本被拒绝。只要有 JAR 提供类，启动时就会输出一条警告，列出声明该主类的每一个副本（自 v7.0.0 起也包括被 API 检查拒绝的副本），以及类实际加载自哪个 JAR：
 
 ```text
-[UltiTools-API] 以下 JAR 文件都声明了同一个模块主类 com.example.MyModule：MyModule-1.0.0.jar, MyModule-1.1.0.jar。该模块的类只从 MyModule-1.0.0.jar 加载，其余副本不会加载；请只保留其中一个。
+[ULTI-6021] What happened: 以下 JAR 文件都声明了同一个模块主类 com.example.MyModule：MyModule-1.0.0.jar, MyModule-1.1.0.jar。该模块的类只从 MyModule-1.0.0.jar 加载，其余副本不会加载。
+How to fix: Stop the server, keep only the intended compatible module JAR, and restart.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6021.md in the UltiTools-API JAR
 ```
 
 自 v7.0.0 起，启动时只有这个排在最前的副本的早期钩子可能运行，且只运行一次；见[启动阶段与早期钩子](/zh/guide/advanced/startup-phases#重复副本与顺序)。
@@ -307,16 +311,16 @@ UltiCloud 从发布到它上面的每个 JAR 的 `plugin.yml` 中读取 `api-ver
 以下下载位置、630 级别范围和回复示例适用于 6.x。`/upm` 还会检查下载到的文件。`/upm install` 先把 JAR 写入模块目录，文件名是模块加载器永远不读的 `<id>-<version>.jar.part`，然后重新读取其中的 `plugin.yml`；`/upm update` 对它下载到 `.ultikits/upm-transactions/` 的副本做同样的检查。`api-version` 缺失、不是整数、低于 630 或高于框架级别的模块会被拒绝：下载的文件被删除，模块目录不写入任何东西。对 `/upm update` 来说，暂存的下载被丢弃，不记录任何更新。回复会写明模块声明的级别、框架的级别和接受的范围。使用 `language: zh` 时：
 
 ```text
-无法安装 ultirecipe：云端没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。模块目录没有任何改动。
-已拒绝安装 ultirecipe 1.0.0：下载的 JAR 声明 api-version 620。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。下载的文件已删除，模块目录没有任何改动。
-ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。
+无法安装 example-shop：云端没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。模块目录没有任何改动。
+已拒绝安装 example-shop 1.0.0：下载的 JAR 声明 api-version 620。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。下载的文件已删除，模块目录没有任何改动。
+example-shop 没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。
 ```
 
 第一行是 UltiCloud 回答没有兼容版本时安装命令的回复，第二行是下载到的 JAR 声明了其它级别时的回复，第三行是 `/upm versions` 没有兼容版本时的回复。因同样原因被拒绝的更新回复 `<模块> 的更新未能暂存：`，后接原因。
 
 对模块作者来说，这有三点影响：
 
-- 要让模块能在 6.3.0 上通过 `/upm` 安装，应以整数形式声明 `api-version: 630`。为 6.2.x 构建的版本（`api-version: 620`）在 6.3.0 上会被 `/upm` 拒绝。官方模块的 6.2.x 构建都覆盖了 6.3.0 改为 final 的 `UltiToolsPlugin.unregisterSelf()`，本来也无法加载。
+- 要让模块能在 6.3.0 上通过 `/upm` 安装，应以整数形式声明 `api-version: 630`。为 6.2.x 构建的版本（`api-version: 620`）在 6.3.0 上会被 `/upm` 拒绝。
 - 把 `api-version` 提高到 630 以上，除了加载器会在级别更低的框架上拒绝它之外，这些服务器也看不到这个版本。
 - 服主手动复制到模块目录的 JAR 只按加载器的规则判断，与 `/upm` 无关。
 
@@ -404,7 +408,3 @@ ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的
 如果这次删除也无法记录，例如文件系统是只读的，`/upm uninstall` 的回复只列出需要手动删除的模块 JAR，并另起一行说明这次删除未能记录，因此下次启动不会删除它们。
 
 如果模块自己的卸载钩子抛出异常，包括它没有声明的受检异常，框架仍会释放该模块注册的全部内容：命令、监听器、计划任务、Tab 补全器、EventBus 处理器和面板响应器，并关闭它的容器。`/upm uninstall` 的回复先是一行错误，说明模块已从已加载列表移除、但其卸载过程抛出了异常（详情见控制台），随后是一行说明该模块的 JAR 已删除。
-
-## 各模块的现状
-
-为 UltiTools-API 6.3.0，每个官方模块都发布了新的 MAJOR 版本：`2.0.0`，UltiEconomy 为 `3.0.0`。在此之前，有两个模块在本页存在之前各自作了判断，而且结论相反：一个用 MINOR 表示 bug 修复，另一个用 MAJOR 表示新功能，都不符合上面的表格。这些较早的版本没有回溯修改版本号，因为已经发布的版本号服主可能已经记录在某处。

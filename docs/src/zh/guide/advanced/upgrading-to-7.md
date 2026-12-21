@@ -7,7 +7,7 @@
 ## 适用范围 {#scope}
 
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
-- 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 更新说明中的破坏性变更。[迁移对照表](#migration-table)的「起始版本」列标出了每项删除发生在哪个版本。
+- 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 更新说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)接入的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
 - 7.0.0 是破坏性 API 基线。7.1.0 至 7.7.3 的非实验性公开 API 保持二进制兼容。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
@@ -27,7 +27,7 @@
 
 1. 更换版本之前先备份服务器。成套保留旧框架和模块 JAR、配置、世界存档及模块数据。备份文件或数据库中的库存和序列化物品字符串：[7.0 写入的物品数据](#item-migration)无法用 6.x 读取。
 2. 在旧 6.x 框架上，让每个待生效的 `/upm update` 完成一次启动确认，再安装 7.x。这一步适用于已暂存、但还没有在 6.x 上启动确认的更新。如果把它带入 7.x，新框架可能拒载暂存的 JAR，触发回滚；恢复出来的 6.x JAR 也低于新 API 下限。继续前先检查 6.x 启动日志。见[兼容性政策中的待生效更新限制][module admission]。
-3. 安装 Java 25 和 Paper 26.3 build 258。Paper 启动时会解析框架的运行时库；服务器需要能访问 Maven Central，或访问 Paper 环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 指定的镜像，除非这些库已有缓存。解析失败时 Paper 可能只报告 `Error resolving libraries`。
+3. 安装 Java 25 和 Paper 26.3 build 258。Paper 启动时会解析框架的运行时库；服务器需要能访问 Paper 默认的 Maven Central 镜像（`maven-central.storage-download.googleapis.com`），或访问 Paper 环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 指定的镜像，除非这些库已有缓存。解析失败时 Paper 可能只报告 `Error resolving libraries`。
 4. 为每个仍在使用的模块准备 7.x 构建。旧 `lang/` 文件中服主修改过的译文不会被带过来，需要按[旧语言文件与配置注释](#legacy-language-files)移到覆盖文件。
 5. 检查模块是否把数据写进了框架目录，或依赖框架供应的第三方库。这些内容在 7.x 中不会自动迁移，见[外部 Paper 插件](#external-paper-plugins)和[旧箱子页面与确认组件](#chest-and-confirmation)。
 
@@ -103,7 +103,7 @@ api-version: 700
 
 ## 迁移对照表 {#migration-table}
 
-此表列出框架记录的旧名称、状态、替代写法及起始版本。
+五列依次为旧名、类型、状态（移除或废弃）、替代写法和该状态的生效版本。
 
 <!-- @include: ../../../.framework-bundle/migration.zh.inc -->
 

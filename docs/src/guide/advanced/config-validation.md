@@ -4,6 +4,8 @@ This guide targets UltiTools-API 7.0. For 6.x, see the [archived v6.5.0 guide](/
 
 UltiTools provides declarative validation annotations for configuration fields.
 
+The same rules apply to configuration entities in connected plugins. Where the module examples below show startup refusal, invalid configuration prevents `UltiToolsAPI.connect` from completing. Correct the file before reconnecting.
+
 ## Available Annotations
 
 ### @Range

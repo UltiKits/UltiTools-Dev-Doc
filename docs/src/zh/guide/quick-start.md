@@ -16,7 +16,9 @@ footer: false
 
 ## 项目创建
 
-新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.7 项目请按下文手动创建。
+新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.7 项目也可以按下文手动创建。
+
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.3`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ### 初始目录结构
 

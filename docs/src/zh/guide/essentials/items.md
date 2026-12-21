@@ -1,6 +1,6 @@
 # 物品与物品存储
 
-自 v7.0.0 起，模块用 `ItemSpec` 描述物品，再由框架的 `ItemRenderer` 按观看者的语言生成 `ItemStack`。两者都在 `com.ultikits.ultitools.item` 包中，基于 Paper 的数据组件（data component）。`ItemStackUtils` 仍把物品数组存成字符串；它写入 Base64 编码的 Paper 物品字节，并继续读取旧版 Bukkit 对象流。
+自 v7.0.0 起，模块或已连接外部插件用 `ItemSpec` 描述物品，再由框架的 `ItemRenderer` 按观看者的语言生成 `ItemStack`。两者都在 `com.ultikits.ultitools.item` 包中，基于 Paper 的数据组件（data component）。`ItemStackUtils` 仍把物品数组存成字符串；它写入 Base64 编码的 Paper 物品字节，并继续读取旧版 Bukkit 对象流。
 
 ## 描述物品
 
@@ -15,7 +15,7 @@ ItemSpec spec = ItemSpec.builder(Material.DIAMOND)
         .build();
 ```
 
-`messages` 是模块注入的 `Messages` 服务，见[消息与语言](/zh/guide/essentials/messages)。
+`messages` 是模块或已连接外部插件注入的 `Messages` 服务，见[消息与语言](/zh/guide/essentials/messages)。
 
 构建器提供以下属性：
 
@@ -63,7 +63,7 @@ public class ShopItems {
 }
 ```
 
-`ItemRenderer` 是框架单例，每个模块的容器取到的都是同一个实例。它有两个方法：
+模块和已连接外部插件都可以注入同一个框架单例 `ItemRenderer`。它有两个方法：
 
 - `render(spec, viewer)` 接收 Adventure 的 `Audience`，按与 `Messages` 相同的方式选择语言：对玩家，`config.yml` 设置了强制的 `language` 时用它，否则用玩家客户端语言；控制台和其他非玩家对象使用后备语言。见[语言选择](/zh/guide/essentials/messages#language-selection)。
 - `render(spec, locale)` 使用给定的 `Locale`。
