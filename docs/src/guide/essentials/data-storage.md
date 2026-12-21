@@ -27,6 +27,19 @@ A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLi
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
+As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and a maximum of four connections. A missing file before first use is normal. An unwritable directory can also go undetected until then. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
+
+With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
+
+As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgrades use the defaults for missing keys and preserve existing values. Restart the server after changing them.
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `mysql.connectTimeout` | `3000` | Opening a network connection. The pool still uses `mysql.connectionTimeout` when waiting for a connection. |
+| `mysql.socketTimeout` | `30000` | Waiting for the next network read. Even a valid query can be interrupted if it sends no data for 30 seconds. |
+
+Raise the relevant value if normal operations need longer. Set it to `0` to disable that driver timeout. The read limit applies to each wait, so the whole query can run longer. If a write times out, check its outcome before retrying.
+
 In 7.7.4, SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. Framework-created tables index only the primary key, so a lookup by a non-key column alone scans the table unless you add an index.
 
 ## Create Entity Class
