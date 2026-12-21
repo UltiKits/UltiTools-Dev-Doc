@@ -40,7 +40,7 @@ SQLite 启用预写日志（WAL）时，`sqlite.synchronous` 默认改为 `NORMA
 
 要把建连等待延长到 3 秒以上，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。对于长时间没有响应的查询，可调高 `mysql.socketTimeout` 或设为 `0` 关闭读取超时。它只限制单次读取，整条查询可能运行更久。框架建表、给大表加列或等待元数据锁时也可能超时。MySQL 仍可能完成操作，请等执行结束后核实表结构，再重试获取操作器或重启。其他写入超时后也应先核实结果。
 
-在 7.7.4 中，SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。仅按非主键列查询可能会扫描全表。自 v7.8.0 起，你可以为常用查询[声明索引](#declared-indexes)。
+SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。仅按非主键列查询可能会扫描全表。自 v7.8.0 起，你可以为常用查询[声明索引](#declared-indexes)。
 
 ## 创建实体类
 
@@ -199,20 +199,7 @@ if (entry != null && entry.wasModified()) {
 
 自 v7.8.0 起，模块作者和已连接框架的 Paper 插件开发者可以在实体类上为 SQLite 和 MySQL 声明非唯一索引。JSON 存储忽略这些声明。依赖该功能的模块应设置 `api-version: 780`。
 
-```java
-import com.ultikits.ultitools.abstracts.data.BaseDataEntity;
-import com.ultikits.ultitools.annotations.Column;
-import com.ultikits.ultitools.annotations.Index;
-import com.ultikits.ultitools.annotations.Table;
-
-@Table("travel_homes")
-@Index("owner_id")
-@Index(value = {"world", "owner_id"}, name = "travel_world_owner")
-public class Home extends BaseDataEntity<String> {
-    @Column("owner_id") public String owner;
-    @Column("world") public String world;
-}
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
 
 按索引中的列顺序填写映射后的列名。示例中的第一个索引适用于按 `owner_id` 查询，第二个适用于同时按 `world` 和 `owner_id` 查询。每个索引都会增加存储开销和写入成本。需要唯一约束时，请继续使用 `@Column(value = "code", type = "VARCHAR(64) UNIQUE")` 这样的列定义。
 

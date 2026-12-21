@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.7.4 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.7.4 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.8.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.8.0 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.7.4 stay binary compatible for non-experimental public API. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.8.0 stay binary compatible for non-experimental public API. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.7 | [Behavior changes in 7.1 through 7.7](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.8 | [Behavior changes in 7.1 through 7.8](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -436,9 +436,9 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.7 {#later-changes}
+## Behavior changes in 7.1 through 7.8 {#later-changes}
 
-7.1.0 through 7.7.4 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.8.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -527,6 +527,16 @@ To upgrade from 7.7.3, stop the server, replace the framework JAR and restart. M
 - If module activation fails, the framework removes commands, aliases and listeners registered manually through its command and listener managers. Clean up direct Bukkit registrations and temporary listeners yourself. A listener instance shared through `ListenerManager` receives each matching event once.
 - With `@Transactional(readOnly = true)`, the framework now skips the unsupported JDBC read-only hint on SQLite without logging a warning. SQLite still allows writes. If `ULTI-3006` leaves a commit outcome unknown, re-read the data or use a conditional write before retrying.
 - Update automation that matches English UltiCloud replies. Connection details follow the reply language, and a rejected credential and a server ID mismatch have distinct messages.
+
+### 7.8.0
+
+Review the [7.8.0 upgrade checks](../release-notes/7.8.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.8.0 should set `api-version: 780`. External plugins should document their minimum framework version separately.
+
+- Look up older numbers and enums in `String` columns by their stored text. Check `BigDecimal` values with exponents on MySQL and numbers rounded by SQLite. Preview matches with `getAll` before `del` or `updateIf`. MySQL now compares numeric arguments as text on these columns. Check `list()` before calling `Query.delete()`.
+- Synchronous `OfflinePlayer` and `OfflinePlayer[]` arguments require online or cached names. For arbitrary names, use `@RunAsync` or `@AsyncCommand` and schedule thread-bound work separately. The limit is one lookup per sender and four server-wide. Verify player identity before transfers or bans.
+- MySQL reads now time out after 30 seconds without data. Increase `mysql.socketTimeout` if needed. If a write or schema change times out, wait for it to finish and verify the result before retrying. For longer connection attempts, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`.
+- In SQLite WAL mode, the new default `NORMAL` can lose recent commits on power loss. Set `sqlite.synchronous` to `FULL` for per-commit syncing. Restart after changing these settings.
+- Give duplicate `@Bean` methods distinct primary names and update named lookups before the next minor release. For modules, replace the deprecated `@EnableAutoRegister.scanPackage` with `@UltiToolsModule(scanBasePackages = {...})` only if components should share the same scan roots.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
