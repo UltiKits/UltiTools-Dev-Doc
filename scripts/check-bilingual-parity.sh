@@ -121,8 +121,6 @@ check_extraction() {
 # 覆盖移除，不是放宽门禁。依据有两条：docs/src/api/ 与 docs/src/zh/api/ 两个目
 # 录在同一 plan 里被删空，那层抽取此前覆盖的就是 0 个 docs/src/ 页面；而它抽出
 # 的 sidebar link 指向的两个页面全部落在 docs/archive/ 下，本脚本 :11 已经声明
-#   3. 现行指南逐页比较各级标题数量。
-#
 # 扫描范围不含归档树。sidebarApiEN/sidebarApiZH 两个常量本身与它们的 export 都
 # 继续保留（六条归档 sidebar key 仍在消费），只是不再参与本脚本的覆盖检查。
 build_paths() {
