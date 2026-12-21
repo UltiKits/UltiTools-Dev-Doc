@@ -64,10 +64,12 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 钩子抛出任何异常或错误即视为失败；类无法加载、不在模块自己的 JAR 中、没有实现 `ModuleBootstrap`、或没有公开的无参构造器，同样视为失败。受影响的只有该模块：它在本次启动不加载，框架和其他模块照常启动。`OutOfMemoryError` 这类虚拟机错误不会被捕获。
 
-服主会看到两行。引导阶段有一行英文错误，附带堆栈：
+引导阶段会输出英文诊断和堆栈：
 
 ```text
-[UltiTools] Module 'MyModule-1.0.0.jar' failed in its bootstrap phase (com.example.mymodule.MyModuleBootstrap): java.lang.IllegalStateException: example -- the module is not loaded at this start. Update rollback is checked during enable; check the enable log before changing any module JARs.
+[ULTI-6013] What happened: Module 'MyModule-1.0.0.jar' failed in its bootstrap phase (com.example.mymodule.MyModuleBootstrap): java.lang.IllegalStateException: example -- the module is not loaded at this start. Update rollback is checked during enable.
+How to fix: Correct the bootstrapper declaration or failing code and restart with a compatible JAR. After a module update, check the enable log for rollback before changing any JARs.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6013.md in the UltiTools-API JAR
 ```
 
 之后在启用阶段，按 UltiTools 配置的语言输出一行，中文为：
@@ -152,7 +154,9 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 只有声明过的插件才保证可见。所有模块共用一个模块类加载器，因此其他模块声明的插件、或某个依赖暴露出来的库（例如经由 Vault），也可能碰巧可见，但不要依赖这一点。模块加载的类如果不由任何已声明的插件提供，报错如下：
 
 ```text
-com.example.other.SomeClass is not available to modules. If this class belongs to another server plugin, declare the providing plugin in the module's plugin.yml depend or softdepend; visibility of undeclared plugins is not guaranteed.
+[ULTI-6019] What happened: Class 'com.example.other.SomeClass' is not available to modules.
+How to fix: Make the required class available at runtime; if a server plugin provides it, install the plugin and declare it in the module plugin.yml under depend or softdepend as appropriate, or rebuild the module against the running UltiTools-API.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6019.md in the UltiTools-API JAR
 ```
 
 引导阶段还没有加载任何服务器插件，因此早期钩子不能使用其他插件的类，无论是否声明。
@@ -173,7 +177,7 @@ com.example.other.SomeClass is not available to modules. If this class belongs t
 - `com.sun.mail:javax.mail:1.6.2`
 - `com.zaxxer:HikariCP:7.1.0`
 
-因此首次启动需要能访问 Maven Central，之后的启动复用 Paper 的库缓存。下载失败发生在 UltiTools 能输出任何日志之前，Paper 可能只报告 `Error resolving libraries`。请检查服务器到 Maven 仓库的网络连接。要改用其他镜像，在启动服务器前把 Paper 的环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 设为该镜像的地址。
+因此首次启动需要能访问 Paper 默认的 Maven Central 镜像（`maven-central.storage-download.googleapis.com`），之后的启动复用 Paper 的库缓存。下载失败发生在 UltiTools 能输出任何日志之前，Paper 可能只报告 `Error resolving libraries`。请检查服务器到 Maven 仓库的网络连接。要改用其他镜像，在启动服务器前把 Paper 的环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 设为该镜像的地址。
 
 ## 已知限制
 

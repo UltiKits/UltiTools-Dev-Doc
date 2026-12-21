@@ -8,13 +8,15 @@ This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with 
 `ultikits create` scaffolds a module for Paper 26.3 and JDK 25. CLI 3.1.0 defaults to framework version `7.1.0` (CLI 3.0.0 defaulted to `7.0.0`) and both reject versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
+For later 7.x releases, start with the 7.1 template and adjust the generated POM.
+
 To create a 7.7 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
 The optional argument to `ultikits create [directory]` selects the output directory. In CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). `create` always prompts for the project details and has no other non-interactive options.
 
 ::: tip Recommended: local publishing
-Official UltiTools modules are published locally by their maintainers: the accepted JAR is attached to a GitHub release and that same file is published to UltiCloud with the CLI. Third-party developers can use the same path.
-[GitHub Actions](#ci-cd-with-github-actions) is an optional manual workflow, not the official modules' release path.
+Attach the tested JAR to your GitHub release and publish the same file to UltiCloud with the CLI.
+[GitHub Actions](#ci-cd-with-github-actions) is an optional manual workflow.
 :::
 
 ## Installation
@@ -81,6 +83,8 @@ ultikits logout     # Remove stored credentials
 
 `ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 accepts only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.3`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+
 ```bash
 ultikits create
 ```
@@ -105,7 +109,7 @@ The first prompt is `Plugin name (e.g., MyPlugin):`. It follows the module name 
 | `Java package name:` | Derived from the module name, e.g. `com.ultikits.plugins.home` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
 | `Short description:` | None | A short description. It must not be blank after trimming. |
 | `Author:` | `git config user.name`, if available | An author name. It must not be blank after trimming. |
-| `UltiTools-API version:` | `7.1.0` (CLI 3.0.0: `7.0.0`) | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. In CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again; upgrade the CLI for newer lines. |
+| `UltiTools-API version:` | `7.1.0` (CLI 3.0.0: `7.0.0`) | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. In CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again. |
 
 ### Generated Project
 

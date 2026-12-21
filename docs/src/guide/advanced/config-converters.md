@@ -2,7 +2,7 @@
 
 This guide targets UltiTools-API 7.x (examples target 7.7). For 6.x, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/config-converters.html).
 
-`ConfigConverter<T>` converts a declared Java value to plain configuration data and back. Register a converter with `@ConfigConverterFor` in your module's scan packages before configuration construction. The storage document and registry coordination bridges are internal, not a module transaction API.
+`ConfigConverter<T>` converts a declared Java value to plain configuration data and back. Register a converter with `@ConfigConverterFor` in the scan packages of your module or connected plugin before configuration construction. The storage document and registry coordination bridges are internal, not a module transaction API.
 
 ## Converter API
 
@@ -40,19 +40,21 @@ Built-in coercions include number to String, numeric text to `int` or `float`, `
 
 A discovered converter must be a public top-level class with a public no-argument constructor. The package scanner does not discover nested converters. It is instantiated before configuration entities and is not an IoC bean; do not use injected dependencies or module initialization side effects. Put it in a scanned package: by default the package of the module class, or the packages named by `@UltiToolsModule(scanBasePackages = {...})`. Two registrations for the same target class refuse load and name both classes. `@ConfigConverterFor(value = T.class, exact = true)` serves only that exact class; the default `exact = false` also serves subtypes.
 
+For an external plugin, put the converter in the package scanned by `UltiToolsAPI.connect`. A duplicate declaration fails the connection.
+
 Lookup order is:
 
 1. The module registry: exact class, non-exact superclass chain, then non-exact interfaces.
 2. The framework registry, in the same order.
 3. Generic collection/map/array/enum and `Object` conversion.
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
-5. No converter: selected configuration type check refuses module load.
+5. No converter for a selected field type: module loading or plugin connection fails.
 
 The framework checks full inherited generic types before it reads or creates any selected config file. As of v7.1.0, the refusal also names the declaring class and field, carries an error code and points to a page in the API JAR. The exception attached to the module's load warning reads, for example:
 
 ```text
 [ULTI-5007] What happened: Module 'RecipeExample', file 'config/recipes.yml', key 'recipes' (example.config.Recipes#recipes): no config converter for example.config.RecipeDefinition (declared as Map<String, RecipeDefinition>)
-How to fix: Register a converter for the missing type with @ConfigConverterFor in the module's scan packages, or use a supported plain-data field type.
+How to fix: Register a converter for the missing type with @ConfigConverterFor in the host's scan packages, or use a supported plain-data field type such as Map<String, Object>.
 Where to read: META-INF/ultitools-docs/errors/ULTI-5007.md in the UltiTools-API JAR
 ```
 

@@ -59,7 +59,7 @@ As of v7.1.0, the command declaration diagnostics on this page have three lines:
 
 ```text
 [ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.
-How to fix: Register the command during module startup where possible. To activate a late binding, run /minecraft:reload or restart the server.
+How to fix: Register the command during module startup or, for an external plugin, call UltiToolsAPI.connect(this) during onEnable(), before Paper builds its initial command tree. To activate a late binding, run /minecraft:reload or restart the server.
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 

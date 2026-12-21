@@ -8,6 +8,8 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
 
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.3`).
+
 ### 1. Build dependency
 
 ```xml

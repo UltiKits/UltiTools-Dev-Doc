@@ -13,7 +13,7 @@
 - java.lang.Object
   - com.ultikits.ultitools.abstracts.UltiToolsPlugin
 
-代表一个 UltiTools 模块及其主类. 其包含了模块正常加载并工作所需的基础方法和字段. 这是一个 IPlugin 的间接实现.
+`UltiToolsPlugin` 是 UltiTools 模块的主类基类，提供加载和运行模块所需的方法与字段，直接实现 `IPlugin` 和 `Configurable`。
 
 > 作者: wisdomme
 >
@@ -101,12 +101,8 @@ equals, getClass, hashCode, notify, notifyAll, toString, wait, wait, wait
 :::
 
 ### 从接口继承的方法
-::: info com.ultikits.ultitools.interfaces.IPlugin
-reloadSelf, unregisterSelf
-:::
-
 ::: info com.ultikits.ultitools.interfaces.Configurable
-getAllConfigs, getConfig, saveConfig
+getAllConfigs
 :::
 
 ## 构造器详细资料

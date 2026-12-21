@@ -62,11 +62,13 @@ public class PluginMain extends UltiToolsPlugin {
 
 要启用自动注册，在主类上添加 `@UltiToolsModule` 或 `@EnableAutoRegister`。如果模块有意手动注册，则添加 `@EnableAutoRegister(cmdExecutor = false, eventListener = false, config = false)`，保持自动注册关闭且不再出现该警告。修改后重新构建模块 JAR 并重启服务器。
 
+组件扫描使用 `@ComponentScan`，默认扫描主类所在包。配置实体和转换器的扫描范围合并显式指定的组件包与 `scanPackage`，仅在两者都未指定包时才回退到主类所在包。因此只设置 `scanPackage` 时，配置实体和转换器仅在指定包内查找，组件扫描范围保持不变。
+
 在继承了 `UltiToolsPlugin` 的类的上方添加这一注解，UltiTools 在加载你的模块时会根据你的配置进行自动注册：
 
 ```java
 @EnableAutoRegister(
-    scanPackage = "",     //要扫描的包
+    scanPackage = "",     // 仅用于配置实体和转换器
     eventListener = true, //是否注册监器
     cmdExecutor = true,   //是否注册执行器
     config = true        //是否注册配置文件类
@@ -93,6 +95,8 @@ public class UltiToolsConnector extends UltiToolsPlugin {
 本示例中的连接器构造器与 `@EnableAutoRegister` 一节所述是同一个七参数重载。
 
 在继承了 `UltiToolsPlugin` 的类的上方添加这一注解。注解指定的类会用无参构造器创建，以类的简单名注册为单例，随后主类会再执行一次自动装配。自 v6.3.0 起，UltiTools 以标准 JAR 方式加载模块时与上方所述的 `register(UltiToolsPlugin)` 连接器路径下都会这样处理；到 v6.2.5 为止只有连接器路径读取它。标准模块仍建议使用 `@Service` 或 `@Bean` 注册 Bean。
+
+请将 `MyBean` 排除在[组件扫描](./ioc-container)之外。如果还在扫描包内给它加上 `@Service`，容器中会出现两个独立实例。
 
 ```java
 @ContextEntry(MyBean.class)

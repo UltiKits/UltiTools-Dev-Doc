@@ -64,10 +64,12 @@ A module without a `bootstrapper:` key starts exactly as before; the hook is opt
 
 The module's hook fails when it throws any exception or error, and also when the class cannot be loaded, is not inside the module's own JAR, does not implement `ModuleBootstrap`, or has no public no-argument constructor. Only that module is affected: it is not loaded at this start, while the framework and every other module start normally. Virtual machine errors such as `OutOfMemoryError` are not caught.
 
-The operator sees two lines. In the bootstrap phase, an English error line with the stack trace:
+During bootstrap the server logs an English diagnostic and the stack trace:
 
 ```text
-[UltiTools] Module 'MyModule-1.0.0.jar' failed in its bootstrap phase (com.example.mymodule.MyModuleBootstrap): java.lang.IllegalStateException: example -- the module is not loaded at this start. Update rollback is checked during enable; check the enable log before changing any module JARs.
+[ULTI-6013] What happened: Module 'MyModule-1.0.0.jar' failed in its bootstrap phase (com.example.mymodule.MyModuleBootstrap): java.lang.IllegalStateException: example -- the module is not loaded at this start. Update rollback is checked during enable.
+How to fix: Correct the bootstrapper declaration or failing code and restart with a compatible JAR. After a module update, check the enable log for rollback before changing any JARs.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6013.md in the UltiTools-API JAR
 ```
 
 Later, during enable, one line in the language configured for UltiTools, for example in English:
@@ -152,7 +154,9 @@ During enable, a module can use the classes of the server plugins it declares in
 Visibility is only promised for declared plugins. All modules share one module class loader, so a plugin declared by another module, or a library that a dependency exposes (for example through Vault), may happen to be visible too; do not rely on that. When a module loads a class that no declared plugin supplies, the error reads:
 
 ```text
-com.example.other.SomeClass is not available to modules. If this class belongs to another server plugin, declare the providing plugin in the module's plugin.yml depend or softdepend; visibility of undeclared plugins is not guaranteed.
+[ULTI-6019] What happened: Class 'com.example.other.SomeClass' is not available to modules.
+How to fix: Make the required class available at runtime; if a server plugin provides it, install the plugin and declare it in the module plugin.yml under depend or softdepend as appropriate, or rebuild the module against the running UltiTools-API.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6019.md in the UltiTools-API JAR
 ```
 
 In the bootstrap phase no server plugin is loaded, so an early hook cannot use any other plugin's classes, declared or not.
@@ -173,7 +177,7 @@ As of v7.0.0, the framework JAR no longer lists its runtime libraries under `lib
 - `com.sun.mail:javax.mail:1.6.2`
 - `com.zaxxer:HikariCP:7.1.0`
 
-The first start therefore needs network access to Maven Central; later starts reuse Paper's library cache. A failed download happens before UltiTools can log anything, so Paper may report only `Error resolving libraries`. Check the server's connectivity to the Maven repository. To use another mirror, set Paper's `PAPER_DEFAULT_CENTRAL_REPOSITORY` environment variable to its URL before starting the server.
+The first start therefore needs network access to Paper’s default Maven Central mirror (`maven-central.storage-download.googleapis.com`); later starts reuse Paper's library cache. A failed download happens before UltiTools can log anything, so Paper may report only `Error resolving libraries`. Check the server's connectivity to the Maven repository. To use another mirror, set Paper's `PAPER_DEFAULT_CENTRAL_REPOSITORY` environment variable to its URL before starting the server.
 
 ## Known limitations
 

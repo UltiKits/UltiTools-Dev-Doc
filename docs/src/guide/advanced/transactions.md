@@ -285,7 +285,7 @@ class ValidationException extends OrderException { }
 @Transactional(rollbackFor = ValidationException.class, noRollbackFor = OrderException.class)
 public void processOrder(Order order) throws ValidationException {
     if (!order.hasShippingAddress()) {
-        throw new ValidationException("missing shipping address"); // rolls back:
+        throw new ValidationException(); // rolls back:
         // ValidationException is a depth-0 match for rollbackFor, a depth-1 match for
         // noRollbackFor (one step up to OrderException) — the shallower match wins.
     }
@@ -308,6 +308,8 @@ Only a positive `timeout` sets a deadline for a newly started transaction, for e
 - JSON data operations check the deadline, which also caps table-lock waits. A deadline check that rejects an operation throws `DataAccessException` starting `JSON transaction timeout` and marks rollback-only. A failed table-lock wait uses the lock-wait diagnostic above. Merely reaching the deadline does not itself veto commit.
 
 ### Important Limitations
+
+Class-level `@Transactional` intercepts eligible getters and virtual self-calls too. With default propagation and no active transaction, even a cached getter opens a JDBC transaction on a SQL backend, acquiring a connection and calling `setAutoCommit(false)`. Annotate only the methods that need transactions or move frequent cached reads to another bean.
 
 1. `private`, `static`, `final`, and package-private methods declared outside the bean's package cannot be intercepted. With transaction support available, an explicit annotation on an ineligible method is ignored with a warning of the form `AOP annotation ignored on <bean>: <problem> The annotation has no effect; the module still loads.` A class-level annotation also skips ineligible methods. Overridable `protected` and same-package package-private methods are eligible.
 2. An eligible `this.transactionalMethod()` call on the managed subclass reaches the generated override through virtual dispatch. No self-injection is needed. A direct `super` call or a call on an object created with `new` does not enter that override.

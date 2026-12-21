@@ -44,17 +44,21 @@ A class may be skipped during discovery or bean creation. Check the warning for 
 - Configuration scanning logs `could not load scanned class` without an error code.
 - Bean creation logs `Skipping bean` with an error code. If a server class is missing, an uncoded warning containing `was skipped because server class` can precede it.
 
-The plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales:
+The plugin logger emits this `SEVERE` summary (`ERROR` in the console, `error` in the panel stream). These messages are English in both locales.
+
+The owner label can be `Module 'Shop'`, `Plugin 'Shop'` for a connected plugin, or `Package 'com.example'`.
 
 ```text
-Module '<module or package>' skipped <count> class(es) that failed to load during startup and continued loading without them: <classes> -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release.
+[ULTI-6017] What happened: Module 'Shop' skipped 1 class(es) that failed to load or initialize during startup and continued loading without them: <classes>.
+How to fix: Correct the named classes' packaging or names, supply missing runtime dependencies, or rebuild against the running API; then restart to scan the corrected JAR.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6017.md in the UltiTools-API JAR
 ```
 
 As of v7.0.0, the old class-name filter audit and startup audit summaries are gone; this skip diagnostic remains. A skipped class is not registered by that scan.
 
 ### Context connectors
 
-`@ContextEntry(Connector.class)` constructs the connector separately through its no-argument constructor after the initial container refresh, registers it under its simple class name, and then injects the module instance again. It does not reuse a scanned bean. Keep the connector out of component scanning to avoid creating a second instance.
+Modules only. `@ContextEntry(Connector.class)` constructs the connector separately through its no-argument constructor after the initial container refresh, registers it under its simple class name, and then injects the module instance again. It does not reuse a scanned bean. Keep the connector out of component scanning to avoid creating a second instance.
 
 ### Manual registration
 
@@ -241,6 +245,8 @@ Unlike in v7.4, the child container's resource registration view (`getSingletonV
 
 The framework registers each module's `UltiToolsPlugin` instance in that module's container.
 
+A connected external plugin can inject its own main class, `JavaPlugin` or `Plugin`. The `UltiToolsPlugin` example below is for modules only.
+
 ### Why Use This Pattern
 
 Prefer injecting the module instance over calling a static `getInstance()`: the dependency is explicit, and a test can supply its own instance.
@@ -287,7 +293,7 @@ Both collection lookups consider named beans in the current container only, not 
 
 ## Conditional Registration <Badge type="tip" text="v6.2.0+" />
 
-Use `@ConditionalOnConfig` to control whether the scanner registers a component based on a module YAML setting.
+Use `@ConditionalOnConfig` to control whether the scanner registers a component based on a YAML setting in a module or connected plugin.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/EconomyService.java
 

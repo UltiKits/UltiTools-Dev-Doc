@@ -90,6 +90,8 @@ The framework and test kit are available from Maven Central. Declare Paper API y
 
 Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. At the `UltiTools-API version:` prompt, press Enter to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
 
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.3`).
+
 ## In-process module tests
 
 Put production classes and their resources, including the root `plugin.yml`, in the same class directory (normally `target/classes`). As of v7.5.0, the module descriptor and bundled YAML defaults may instead be in a separate resource directory, as in Gradle. Put both directories on the test classpath and set `main:` in exactly one file-based `plugin.yml` to the module's fully qualified entry class. Config overrides read defaults from that descriptor's directory. Keep `messages/` beside the compiled classes. Test classes can share the module’s Java package and remain in `target/test-classes`. Run Jupiter tests with `mvn test`.

@@ -284,7 +284,7 @@ class ValidationException extends OrderException { }
 @Transactional(rollbackFor = ValidationException.class, noRollbackFor = OrderException.class)
 public void processOrder(Order order) throws ValidationException {
     if (!order.hasShippingAddress()) {
-        throw new ValidationException("missing shipping address"); // 回滚：
+        throw new ValidationException(); // 回滚：
         // ValidationException 对 rollbackFor 是深度 0（精确）匹配，对 noRollbackFor 是
         // 深度 1 匹配（往上一层到 OrderException）——更浅的匹配胜出。
     }
@@ -307,6 +307,8 @@ JSON 拒绝写入时抛出 `DataAccessException`：`Write to JSON table '<table>
 - JSON 数据操作会检查截止时间，表锁等待也受其限制。因截止时间拒绝操作时，抛出消息以 `JSON transaction timeout` 开头的 `DataAccessException`，并标记事务为仅回滚。表锁等待失败用的是上面的锁等待提示。仅到达截止时间不会自动拒绝提交。
 
 ### 重要限制
+
+类级 `@Transactional` 也拦截符合条件的 getter 和通过虚方法分派的自身调用。使用默认传播方式且当前没有事务时，在 SQL 后端上即使 getter 只读缓存，也会开启 JDBC 事务，取得连接并调用 `setAutoCommit(false)`。可只给需要事务的方法加注解，或将频繁的缓存读取移至另一个 Bean。
 
 1. `private`、`static`、`final` 方法，以及在 Bean 所在包以外声明的包级可见方法不能被拦截。有事务管理器时，直接标注不合格的方法会被忽略并记录警告，格式为 `AOP annotation ignored on <bean>: <problem> The annotation has no effect; the module still loads.` 类级注解同样跳过不合格的方法。可以覆写的 `protected` 或同包包级可见方法可以拦截。
 2. 在托管子类上，调用合格的 `this.transactionalMethod()` 时，虚方法分派会到达生成的覆写方法，无需自注入。直接调用 `super` 或调用自行 `new` 出来的对象不会进入该覆写方法。
