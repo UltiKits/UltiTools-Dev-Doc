@@ -1,6 +1,6 @@
 # Exception Handling
 
-This guide describes exception handling in UltiTools-API 7.0; see the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
+This guide describes exception handling in UltiTools-API 7.x (examples target 7.7); see the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 Use `@ExceptionCatch` when a method on a managed bean can return a useful fallback after an expected failure. The framework intercepts the call through the bean's proxy. The annotation does not change Java's checked-exception rules.
 
@@ -50,6 +50,8 @@ Use `silent = true` for:
 
 When error reporting is enabled, the collector attributes a caught exception to the loaded module whose JAR contains the concrete bean class, even when the bean is proxied or the method is inherited. If there is no unique match, the report is unattributed. The collector deduplicates and samples by fingerprint and module identity and truncates report text to the gateway limits. See [Panel Integration](./panel-integration).
 
+Connected plugins can use the same advice. A plugin bean outside any loaded module JAR does not identify a module for reporting.
+
 For data failures, `DataAccessException` and `UnexpectedRollbackException` both extend `UltiToolsException`, which extends `RuntimeException`. Neither is a subtype of `SQLException`, and `UnexpectedRollbackException` is not a subtype of `DataAccessException`. To distinguish framework failures, inspect `getErrorCode()` rather than parsing the message. `getFormattedMessage()` returns `[ULTI-xxxx] <message>`; `getMessage()` does not add the code prefix.
 
 - `ULTI-3010` (`ENTITY_NOT_OWNED`): the requested entity is not registered to the requesting module or external plugin, or a module or connected external plugin has no data scope. An external plugin that has not connected instead gets `IllegalStateException`. See [Data Storage](../essentials/data-storage) for registration and the refusal messages. This is a setup or ownership error, not a missing row.
@@ -84,9 +86,9 @@ Register the handler and reference it by name:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/exception/MyService.java
 
-The advice looks up `loggingExceptionHandler` by name from the bean’s container. Merely registering a handler bean does not make it global. If name lookup fails with an exception or resolves to a value that does not implement `ExceptionHandler`, the advice warns and uses `defaultValue` or the type default. A resolved handler’s return value wins, even if it is `null`; its result must be compatible with the method’s return type. Anything the handler throws, including a checked exception or a failure in the handler itself, propagates instead of using the fallback.
+The advice looks up `loggingExceptionHandler` by name from the bean’s container. Modules and connected plugins can select a handler only by naming it in `@ExceptionCatch(handler = "loggingExceptionHandler")`. If name lookup fails with an exception or resolves to a value that does not implement `ExceptionHandler`, the advice warns and uses `defaultValue` or the type default. A resolved handler’s return value wins, even if it is `null`; its result must be compatible with the method’s return type. Anything the handler throws, including a checked exception or a failure in the handler itself, propagates instead of using the fallback.
 
-For a primitive-returning method, return a non-null value from a named or global handler and do not set `defaultValue = "null"`. The proxy throws `NullPointerException` if it tries to unbox a null result.
+For a primitive-returning method, return a non-null value from the named handler and do not set `defaultValue = "null"`. The proxy throws `NullPointerException` if it tries to unbox a null result.
 
 ::: tip Handler Interface
 `handleException(Throwable, Object, Method, Object[])` returns `Object` and declares `throws Throwable`.
@@ -124,9 +126,13 @@ Use a non-`final`, non-sealed class and an overridable instance method. `private
 
 You can also annotate a class. For an eligible method, the advice checks the annotation on the method itself, then the nearest annotated class from the method’s declaring class up its superclass chain, then an annotation on an overridden superclass method. A subclass’s class-level annotation does not apply to a method it merely inherits; override the method locally to use the subclass default. Class-level advice skips `equals(Object)`, `hashCode()`, and `canEqual(Object)` unless the method is covered by a method-level annotation.
 
+Eligible getters and virtual self-calls also pay the cost of interception on every call, even when nothing throws. Prefer method annotations or move frequent cached reads to a separate bean.
+
 With `@Transactional` and `@ExceptionCatch` on the same method, transaction advice (order `100`) wraps exception advice (order `200`). If the exception advice returns a fallback, the outer advice sees a normal return and attempts normal transaction completion; that exception does not trigger rollback. A transaction already marked rollback-only still cannot commit. If the failure escapes, the transaction advice applies its rollback rules; failures from its own begin or commit are outside the inner `@ExceptionCatch` on that method. If a failure must roll back the work before you turn it into a fallback, handle it outside the transactional call.
 
 ## Complete Example
+
+This example injects `UltiToolsPlugin` and is for modules only. In a connected plugin, inject your `JavaPlugin` and use the [external plugin APIs](./external-plugin-api).
 
 <<< @/../examples/src/main/java/com/ultikits/docs/exception/UserDatabaseService.java
 

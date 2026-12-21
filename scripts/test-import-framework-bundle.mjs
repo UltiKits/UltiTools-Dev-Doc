@@ -130,12 +130,14 @@ test('rewrites only real headings and leaves fenced and indented code untouched'
   const name = 'code-headings';
   const entries = bundle();
   entries[`${prefix}${errorPath}`] = errorPage.replace('Fixture error', 'Fixture `List<T>` error')
+    + "\n### Duplicate JARs\n\nRemove the duplicate.\n"
     + '\n```markdown\n## Literal heading\n```\n\n    ## Indented literal\n';
   serve(name, jar(name, entries), version);
   const result = run(name, version);
   assert.equal(result.code, 0, result.stderr);
   const errors = generated(name, 'errors.en');
   assert.match(errors, /^## ULTI-9999: Fixture `List<T>` error \{#ulti-9999\}$/m);
+  assert.match(errors, /^#### Duplicate JARs$/m);
   assert.match(errors, /^### What it means$/m);
   assert.match(errors, /```markdown\n## Literal heading\n```\n\n    ## Indented literal/);
 });

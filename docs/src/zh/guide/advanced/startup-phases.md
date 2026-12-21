@@ -10,7 +10,7 @@
 
 启动现在分两个阶段进行。
 
-1. 引导阶段，在任何世界加载之前。Paper 先解析框架的运行库。自 v7.0.0 起，UltiTools 随后应用待生效的模块卸载、安装和更新，接纳 `plugins/UltiTools/plugins/` 中的模块 JAR，构建共享的模块类加载器，并调用每个已接纳且声明了早期钩子的模块的钩子。该阶段以一行汇总结束：
+1. 引导阶段，在任何世界加载之前。Paper 先解析框架的运行库。自 v7.0.0 起，UltiTools 随后应用待生效的模块卸载、安装和更新，对 `plugins/UltiTools/plugins/` 中的模块 JAR 执行准入检查，构建共享的模块类加载器，并调用每个已通过准入检查且声明了早期钩子的模块的钩子。该阶段以一行汇总结束：
 
    ```text
    [UltiTools] Bootstrap: processed pending module changes; 3 module JAR(s) on the module class path; 1 module bootstrap(s) ran, 0 failed.
@@ -43,7 +43,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 }
 ```
 
-`ModuleBootstrap` 标注为 `@ApiStatus.Experimental`。钩子每次启动调用一次，在服务器启动线程上执行，且只对已接纳的模块调用：未通过安全校验、或因 `api-version` 被拒绝的 JAR 不会被调用。钩子收到的 `ModuleBootstrapContext` 提供以下方法（其中三个内容通道自 v7.0.0 起可用）：
+`ModuleBootstrap` 标注为 `@ApiStatus.Experimental`。钩子每次启动调用一次，在服务器启动线程上执行，且只对已通过准入检查的模块调用：未通过安全校验、或因 `api-version` 被拒绝的 JAR 不会被调用。钩子收到的 `ModuleBootstrapContext` 提供以下方法（其中三个内容通道自 v7.0.0 起可用）：
 
 | 方法 | 返回值 |
 |---|---|
@@ -56,7 +56,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 `ModuleBootstrapContext` 由框架实现，模块不得实现它。
 
-钩子可以使用模块自身的类、框架的类和服务器 API，并通过 `context.logger()` 输出日志。此时还没有 Bukkit 服务器、没有任何插件实例（模块自己的和其他插件的都没有）、没有 IoC 服务，也没有世界。不要引用其他插件的类，也不要初始化需要 Bukkit 的共享库，因为静态初始化失败会影响之后用到该类的每个模块。
+钩子可以使用模块自身的类、框架的类和服务端 API，并通过 `context.logger()` 输出日志。此时还没有 Bukkit 服务器、没有任何插件实例（模块自己的和其他插件的都没有）、没有 IoC 服务，也没有世界。不要引用其他插件的类，也不要初始化需要 Bukkit 的共享库，因为静态初始化失败会影响之后用到该类的每个模块。
 
 没有 `bootstrapper:` 键的模块启动方式与以前完全相同，钩子是可选的。
 
@@ -64,10 +64,12 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 钩子抛出任何异常或错误即视为失败；类无法加载、不在模块自己的 JAR 中、没有实现 `ModuleBootstrap`、或没有公开的无参构造器，同样视为失败。受影响的只有该模块：它在本次启动不加载，框架和其他模块照常启动。`OutOfMemoryError` 这类虚拟机错误不会被捕获。
 
-服主会看到两行。引导阶段有一行英文错误，附带堆栈：
+引导阶段会输出英文诊断和堆栈：
 
 ```text
-[UltiTools] Module 'MyModule-1.0.0.jar' failed in its bootstrap phase (com.example.mymodule.MyModuleBootstrap): java.lang.IllegalStateException: example -- the module is not loaded at this start. Update rollback is checked during enable; check the enable log before changing any module JARs.
+[ULTI-6013] What happened: Module 'MyModule-1.0.0.jar' failed in its bootstrap phase (com.example.mymodule.MyModuleBootstrap): java.lang.IllegalStateException: example -- the module is not loaded at this start. Update rollback is checked during enable.
+How to fix: Correct the bootstrapper declaration or failing code and restart with a compatible JAR. After a module update, check the enable log for rollback before changing any JARs.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6013.md in the UltiTools-API JAR
 ```
 
 之后在启用阶段，按 UltiTools 配置的语言输出一行，中文为：
@@ -127,7 +129,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 自 v7.0.0 起，声明的数据包不能包含 `data/<命名空间>/worldgen/`、`data/<命名空间>/dimension/` 或 `data/<命名空间>/dimension_type/`，叠加目录内也一样。即使钩子捕获声明时抛出的异常，UltiTools 仍会拒绝加载整个模块。启用日志会说明模块因指定的数据包带有世界生成内容而未加载，并列出命中的目录。
 
-自 v7.7.0 起，如果内置数据包的 `pack.mcmeta` 包含顶层 `filter` 键，UltiTools 会拒绝加载整个模块，即使捕获了声明异常，或过滤规则为空。过滤规则可能隐藏原版世界生成文件，请删除该键。如需移除原版配方，请在模块的常规启用阶段调用 `Bukkit.removeRecipe`。
+自 v7.7.0 起，如果内嵌数据包的 `pack.mcmeta` 包含顶层 `filter` 键，UltiTools 会拒绝加载整个模块，即使捕获了声明异常，或过滤规则为空。过滤规则可能隐藏原版世界生成文件，请删除该键。如需移除原版配方，请在模块的常规启用阶段调用 `Bukkit.removeRecipe`。
 
 ### 内容声明失败时
 
@@ -152,7 +154,9 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 只有声明过的插件才保证可见。所有模块共用一个模块类加载器，因此其他模块声明的插件、或某个依赖暴露出来的库（例如经由 Vault），也可能碰巧可见，但不要依赖这一点。模块加载的类如果不由任何已声明的插件提供，报错如下：
 
 ```text
-com.example.other.SomeClass is not available to modules. If this class belongs to another server plugin, declare the providing plugin in the module's plugin.yml depend or softdepend; visibility of undeclared plugins is not guaranteed.
+[ULTI-6019] What happened: Class 'com.example.other.SomeClass' is not available to modules.
+How to fix: Make the required class available at runtime; if a server plugin provides it, install the plugin and declare it in the module plugin.yml under depend or softdepend as appropriate, or rebuild the module against the running UltiTools-API.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6019.md in the UltiTools-API JAR
 ```
 
 引导阶段还没有加载任何服务器插件，因此早期钩子不能使用其他插件的类，无论是否声明。
@@ -173,7 +177,7 @@ com.example.other.SomeClass is not available to modules. If this class belongs t
 - `com.sun.mail:javax.mail:1.6.2`
 - `com.zaxxer:HikariCP:7.1.0`
 
-因此首次启动需要能访问 Maven Central，之后的启动复用 Paper 的库缓存。下载失败发生在 UltiTools 能输出任何日志之前，Paper 可能只报告 `Error resolving libraries`。请检查服务器到 Maven 仓库的网络连接。要改用其他镜像，在启动服务器前把 Paper 的环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 设为该镜像的地址。
+因此首次启动需要能访问 Paper 默认的 Maven Central 镜像（`maven-central.storage-download.googleapis.com`），之后的启动复用 Paper 的库缓存。下载失败发生在 UltiTools 能输出任何日志之前，Paper 可能只报告 `Error resolving libraries`。请检查服务器到 Maven 仓库的网络连接。要改用其他镜像，在启动服务器前把 Paper 的环境变量 `PAPER_DEFAULT_CENTRAL_REPOSITORY` 设为该镜像的地址。
 
 ## 已知限制
 

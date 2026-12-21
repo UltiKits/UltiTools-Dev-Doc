@@ -6,6 +6,8 @@ The Maven plugin is a separate artifact; its copy and publishing workflows have 
 
 For a new 7.x module, follow [Quick Start](../quick-start.md). Use `ultikits create` from `@ultikits/cli` 3.0.0 or later (3.1.0 or later for the 7.1 template) to scaffold a project, or follow Quick Start to create it by hand. The Maven plugin does not scaffold projects and is not required to build or manually install a module.
 
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.4`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+
 ## Plugin configuration
 
 Add the published [Maven Central artifact](https://repo.maven.apache.org/maven2/com/ultikits/ultitools-maven-plugin/2.1.0/) under `<build><plugins>` in `pom.xml`. Include only the configuration for the goals you use:

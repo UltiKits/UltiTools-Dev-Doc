@@ -20,8 +20,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.7.3</ultitools.version>
-    <ultitools.testkit.version>7.7.3</ultitools.testkit.version>
+    <ultitools.version>7.7.4</ultitools.version>
+    <ultitools.testkit.version>7.7.4</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -89,6 +89,8 @@ Merge these entries into your existing POM. Pin the compiler and Surefire versio
 The framework and test kit are available from Maven Central. Declare Paper API yourself: it is not transitive from the kit. In Gradle put the same Paper API coordinate on both `compileOnly` and `testImplementation`. In Maven declare the kit before any direct MockBukkit dependency so its registry mapping takes precedence, or remove the direct dependency. Without Paper, a test taking a `ServerMock` parameter may fail to compile, or Jupiter may report `NoClassDefFoundError: org/bukkit/Server` during discovery before the extension can report `ULTI-TEST-INPROC-018`. The dependency fix is the same.
 
 Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. At the `UltiTools-API version:` prompt, press Enter to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
+
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.4`).
 
 ## In-process module tests
 

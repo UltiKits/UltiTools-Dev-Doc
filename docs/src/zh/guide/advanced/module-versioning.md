@@ -33,7 +33,7 @@
 
 ::: tip 向框架本身贡献代码，而不只是使用它
 如果你打算向 `UltiTools-Reborn` 提交 pull request，请注意它的贡献语言政策和本文档站不同：新增的注释、javadoc、workflow 注释与 PR 标题正文都要求以英文为主、中文作为补充。
-CI 会对 `src/main` 的注释与 javadoc、workflow 文件与一个测试包强制执行这条规则，对照一份很小的、明确列出的白名单。
+CI 会对 `src/main` 的注释与 javadoc、workflow 文件与一个测试包强制执行这条规则，对照一份很小的、明确列出的允许列表。
 这是框架仓库自己的政策，不是这个双语文档站的要求。
 :::
 
@@ -53,9 +53,9 @@ CI 会对 `src/main` 的注释与 javadoc、workflow 文件与一个测试包强
 
 在 v7.7.3 之前，`PluginManager.register(...)` 的两个重载就会拒绝同一模块的较低版本。自 v7.7.3 起，如果两个版本比较相等（例如 `1.0` 和 `1.0.0`），或任一实例的 `getVersion()` 返回 `null`，框架也会拒绝注册。只有严格更高的版本才能替换运行中的模块。拒绝注册时，框架会在构建新实例的 Bean 之前记录 `ULTI-6021` 并返回 `false`。如果传入的是类，构造器会在这项检查之前执行。原模块的命令和注册项保持不变。
 
-程序化注册时，主类取自 `plugin.yml` 的 `main` 或构造参数 `mainClass`。自 v7.7.3 起，如果 `getMainClass()` 返回 `"unknown"` 或 `null`，框架就用实例所属类的全限定名进行比较。这样，互不相关的模块就能分别注册。启动扫描仍要求声明 `main`。
+编程式注册时，主类取自 `plugin.yml` 的 `main` 或构造参数 `mainClass`。自 v7.7.3 起，如果 `getMainClass()` 返回 `"unknown"` 或 `null`，框架就用实例所属类的全限定名进行比较。这样，互不相关的模块就能分别注册。启动扫描仍要求声明 `main`。
 
-你可以传入替换模块的类或实例。框架会在新实例刷新容器前释放登记在旧实例名下的面板 responder、EventBus 处理器和补全器。自 v6.3.0 起，新实例可以借此注册相同的面板消息类型和补全器键。
+你可以传入替换模块的类或实例。框架会在新实例刷新容器前释放注册在旧实例名下的面板响应器、EventBus 处理器和补全器。自 v6.3.0 起，新实例可以借此注册相同的面板消息类型和补全器键。
 
 v7.7.3 的文档说明了自 v6.3.0 起沿用的替换顺序。如果新实例在 `registerSelf()` 返回 `true` 前加载失败（包括该方法返回 `false` 或抛出异常），框架会恢复刚才释放的注册项，旧实例继续运行。一旦该方法返回 `true`，框架就会卸载旧实例。后续注册资源、命令或监听器时若抛出异常，两个实例都可能被卸载。
 
@@ -63,7 +63,7 @@ v7.7.3 的文档说明了自 v6.3.0 起沿用的替换顺序。如果新实例�
 
 上表前两行不适用于模块目录里有同一模块两个 JAR 的情况。所有模块 JAR 共用一个类加载器，两个副本解析到的是同一个类，不会并排加载。通过 API 准入的副本中，由哪个提供类取决于文件名而不是版本号，见[同一模块的两个副本](#同一模块的两个副本)。
 
-也没有任何机制从 Maven 解析一个模块供另一个模块使用。官方模块中没有一个在 pom 中声明对兄弟模块的依赖；以多模块工程构建的模块（例如已停止维护的 `UltiBot`）依赖的是它自己的子模块，那属于该构建的内部结构，不是模块之间的依赖。因此约束框架版本号的那条理由不适用于模块的版本号。如果你把自己的模块发布出去供他人编译和链接，这条理由就同样适用于你的模块：你的版本号从此需要回答兼容性问题，此时需要的是一套比框架更严格、能够保证兼容性的约定，而不是框架那套更宽松的约定。
+如果其他开发者编译时依赖你的模块，请用版本号说明哪些升级保持二进制兼容。
 
 所以两者的区别在于：版本号的顺序会被程序使用，而 MAJOR、MINOR、PATCH 的含义不会。由此产生一条强制要求，其余部分交给编写者判断。
 
@@ -104,9 +104,9 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 | `pom.xml` 中的 `UltiTools-API` 版本 | 字节码记录的是哪一版的描述符 | 没有。它是 `provided`，不会进入 JAR，框架在运行时也读不到它 |
 | `plugin.yml` 中的 `api-version` | 声明的运行时下限 | 在 6.x 中由 `PluginManager.isUltiToolsVersionCompatible` 在加载时检查；这是模块准入前唯一被检查的框架版本。自 v6.3.0 起，`/upm` 安装或更新模块时也检查它。自 v7.0.0 起，主类解析前先由 `ModuleJarAdmission` 检查整数和 `700` 下限，再由 `PluginManager.isUltiToolsVersionCompatible` 检查是否要求更新的框架；`/upm` 也检查接受范围，见[按 API 级别选择版本](#按-api-级别选择版本) |
 
-提高 pin 不会提高下限。两个数字不一致本身不是问题：只要字节码引用的成员在声明的下限中都已存在，针对更新的 pin 构建出的产物照样可以在该下限上运行。真正会出问题的是字节码引用了 `api-version` 所声明的框架版本没有的符号，这时那个服务器会放行这个 JAR，并在执行到对应调用点时失败。
+提高 pin 不会提高下限。两个数字不一致本身不是问题：只要字节码引用的成员在声明的下限中都已存在，针对更新的 pin 构建出的产物照样可以在该下限上运行。真正会出问题的是字节码引用了 `api-version` 所声明的框架版本没有的符号，这时那个服务器会允许这个 JAR 通过准入检查，并在执行到对应调用点时失败。
 
-在 6.x 中，只有 `api-version` 与模块可以运行在哪些框架版本上有关。模块被放行前检查的项目不止这一个：JAR 会先经过结构校验，自 v7.0.0 起，主类解析之前还由 `ModuleJarAdmission` 检查声明。注册时，框架检查模块要求的 API 级别。如果同一主类已经加载，框架还会比较两个模块版本。仅凭 `api-version` 声明无法证明每个引用的 API 都存在。
+在 6.x 中，只有 `api-version` 与模块可以运行在哪些框架版本上有关。模块通过准入检查前检查的项目不止这一个：JAR 会先经过结构校验，自 v7.0.0 起，主类解析之前还由 `ModuleJarAdmission` 检查声明。注册时，框架检查模块要求的 API 级别。如果同一主类已经加载，框架还会比较两个模块版本。仅凭 `api-version` 声明无法证明每个引用的 API 都存在。
 
 ## 框架引起的兼容性中断
 
@@ -120,7 +120,7 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 ### API 被移除
 
-框架的 MINOR 版本可能移除 API，具体见 `COMPATIBILITY.md`。出现哪种链接错误取决于被移除的内容：移除类型得到 `NoClassDefFoundError`，移除方法、构造器或字段得到 `NoSuchMethodError` 或 `NoSuchFieldError`。第二种并非假设，当前的移除清单中包含一个构造器，不只有类型。
+框架的 MINOR 版本可能移除 API，具体见 `COMPATIBILITY.md`。出现哪种链接错误取决于被移除的内容：移除类型得到 `NoClassDefFoundError`，移除方法、构造器或字段得到 `NoSuchMethodError` 或 `NoSuchFieldError`。
 
 提高 pin 并重新构建会产生两种结果，在运行之前无法确定是哪一种：
 
@@ -138,10 +138,10 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 对于带有废弃通告的 API，应关注通告，在移除正式发布之前完成迁移。
 
-::: tip 从废弃通告里读出移除期限
-自 v6.3.0 起，框架里每一个 `@Deprecated(forRemoval = true)` 成员都携带一个 `{@removeIn X.Y.Z}` javadoc 标签，指明移除会落在哪个具体版本。
-一旦项目版本到达该目标而成员仍在源码中声明，框架自己的 CI 就会在构建期失败，这个标签是被强制执行的承诺。
-完整列表见框架仓库的 [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)，一次性查看所有 `ANNOUNCED` 状态的移除项及其期限。
+::: tip 7.x 的移除条件
+API 首次随正式版本带上 `@Deprecated(forRemoval = true)` 后，至少再经过一个 MINOR 版本才可移除。
+`since` 可以追溯到更早的版本，不能据此推算移除日期。
+详见[废弃清单](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)。
 :::
 
 ### 7.0 的 API 基线 {#modules-6x-to-7}
@@ -180,7 +180,7 @@ pin 不是模块的运行时下限。这是两个互相独立的数字，其中�
 
 只重新构建并不足够。pin 仍然停留在旧版本时，构建会重新生成旧的描述符，新产物的失败方式与之前完全相同。因此只要保留原来的直接调用点，就需要把 pin 提高到包含新描述符的框架版本并重新构建。下面的第三种方式可以避开这个前提。
 
-这只完成了一半，而且按上面那张表，是没有被检查的那一半。重新构建出的 JAR 记录的是新的描述符，它在更旧的框架上会抛出 `NoSuchMethodError`。如果 `api-version` 保持不变，旧服务器会正常放行这个新 JAR，然后在第一次调用时出错。因此需要同时提高 `api-version`，而按本页开头的检查清单，这会使该次发布成为 MAJOR。
+这只完成了一半，而且按上面那张表，是没有被检查的那一半。重新构建出的 JAR 记录的是新的描述符，它在更旧的框架上会抛出 `NoSuchMethodError`。如果 `api-version` 保持不变，旧服务器会允许这个新 JAR 通过准入检查，然后在第一次调用时出错。因此需要同时提高 `api-version`，而按本页开头的检查清单，这会使该次发布成为 MAJOR。
 
 提高到产物实际需要的版本，而不是机械地跟随 pin。提高 pin 本身并不意味着产物需要更新的框架：如果这次重新构建只是把某次调用重新指向了两个版本中都存在的成员，或者你提高 pin 只是为了做检查，那么字节码可能仍然可以在原有的下限上运行，此时提高 `api-version` 会把一次兼容的修复变成一次没有必要的 MAJOR 发布。下一节说明如何确认这一点；在没有确认的情况下，跟随 pin 是保守的取值方式。
 
@@ -197,7 +197,7 @@ python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<你声明的下限>.
 
 比较的对象应当是你在 `api-version` 中声明的版本，而不是你 pin 的版本。这是两个不同的问题，而前者才是用户会遇到的那个。
 
-这里的 `scripts/symcheck.py` 是文档仓库的手动符号比较工具，不是 7.0 已删除的框架启动或离线服务端链接审计。符号检查通过也不能替代 v7.0.0 的整数 700 下限或重新构建要求。
+这里的 `scripts/symcheck.py` 是文档仓库的手动符号比较工具，不是 7.0 已删除的框架启动或离线服务器链接审计。符号检查通过也不能替代 v7.0.0 的整数 700 下限或重新构建要求。
 
 #### 输出的判读
 
@@ -244,10 +244,12 @@ python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<你声明的下限>.
 - 是。那么它应当出现在移除清单上。如果不在，请提交一个 issue，这属于流程上的疏漏，不只是你这一侧的问题。
 - 否。尝试上面所说的重新构建流程：提高 pin，重新构建，提高 `api-version`。如果重新构建时**编译不通过**，说明这次变更同时破坏了源码兼容性，需要的是迁移而不是重新构建。
 
-自 v6.3.0 起，加载模块声明的主类时，如果框架 API 链接错误点名了 `com.ultikits.ultitools` 下的类型，日志会输出一行英文 `SEVERE`，包含 JAR 名、`plugin.yml` 中声明的 `version` 和 `api-version`（未声明的项不列出），以及 `Cause:` 后的原始异常消息。看到 `built against an older UltiTools-API version` 时，应将模块升级到为当前框架构建的版本，并参照 `COMPATIBILITY.md`；如果声明的 `api-version` 高于已安装框架的版本，提示会改为 `requires a newer UltiTools-API`，此时应升级框架。完整堆栈只在 `FINE` 级别输出（Paper 默认日志配置下不可见），这类拒载也不会作为错误报告发送到面板。缺少第三方类或 Bukkit 类时，仍输出带堆栈的通用 `SEVERE` 报错。自 v6.3.2 起，这条诊断和跳过类摘要都直接链接到公开兼容性记录。例如，UltiLogin 1.0.0 装在 v6.3.2 上时：
+自 v6.3.0 起，加载模块声明的主类时，如果框架 API 链接错误点名了 `com.ultikits.ultitools` 下的类型，日志会输出英文 `SEVERE` 诊断，包含 JAR 名、`plugin.yml` 中声明的 `version` 和 `api-version`（未声明的项不列出），以及 `Cause:` 后的原始异常消息。看到 `built against an older UltiTools-API version` 时，应将模块升级到为当前框架构建的版本，并参照 `COMPATIBILITY.md`；如果声明的 `api-version` 高于已安装框架的版本，提示会改为 `requires a newer UltiTools-API`，此时应升级框架。完整堆栈只在 `FINE` 级别输出（Paper 默认日志配置下不可见），这类拒载也不会作为错误报告发送到面板。缺少第三方类或 Bukkit 类时，仍输出带堆栈的通用 `SEVERE` 报错。例如：
 
 ```text
-[UltiTools-API] Module 'UltiLogin-1.0.0.jar' (version 1.0.0, api-version 620) declares main: 'com.ultikits.plugins.login.UltiLogin', but it was built against an older UltiTools-API version and is not compatible with this one -- refusing to load. Upgrade it to a release of the module built for the current UltiTools-API version -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release. Cause: java.lang.IncompatibleClassChangeError: class com.ultikits.plugins.login.UltiLogin overrides final method com.ultikits.ultitools.abstracts.UltiToolsPlugin.unregisterSelf()V
+[ULTI-6011] What happened: Module 'Shop-1.0.0.jar' (version 1.0.0, api-version 710) declares main: 'com.example.Shop', but it was built against an older UltiTools-API version and is not compatible with this one -- refusing to load. Cause: java.lang.IncompatibleClassChangeError: class com.example.Shop overrides final method com.ultikits.ultitools.abstracts.UltiToolsPlugin.unregisterSelf()V
+How to fix: Install or rebuild a module compatible with the running UltiTools API, or upgrade UltiTools-API if the module declares a higher api-version. Changing only api-version does not repair binary compatibility.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6011.md in the UltiTools-API JAR
 ```
 
 自 v6.3.0 起，这样被拒绝的模块会计入启动摘要 `[UltiTools-API] Succeeded loaded <s>, Failed <f>.` 中的 `Failed`。本次启动中其它未能加载的模块 JAR 也同样计入：读取主类时被拒绝的、因缺少必需插件或依赖成环而被排除的，以及注册失败的。已加载模块的第二个通过 API 准入的副本不计入；自 v7.0.0 起，因 API 声明被拒的副本仍各计入一次 `Failed`。模块目录中的 JAR 全部被拒绝时，摘要为 `Succeeded loaded 0, Failed <n>.`；`No UltiTools plugin found.` 只在目录中没有任何模块 JAR 时出现。v6.3.0 之前，摘要只统计进入注册阶段的模块，所以一次拒绝了模块的启动仍可能打印 `Failed 0`。
@@ -271,7 +273,9 @@ python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<你声明的下限>.
 模块 JAR 由其 `plugin.yml` 的 `main:` 项识别。两个或更多通过准入的 JAR 声明同一个 `main:` 类时，类来自按上述顺序排在最前、且带有这个类的那个 JAR，其余副本被拒绝。只要有 JAR 提供类，启动时就会输出一条警告，列出声明该主类的每一个副本（自 v7.0.0 起也包括被 API 检查拒绝的副本），以及类实际加载自哪个 JAR：
 
 ```text
-[UltiTools-API] 以下 JAR 文件都声明了同一个模块主类 com.example.MyModule：MyModule-1.0.0.jar, MyModule-1.1.0.jar。该模块的类只从 MyModule-1.0.0.jar 加载，其余副本不会加载；请只保留其中一个。
+[ULTI-6021] What happened: 以下 JAR 文件都声明了同一个模块主类 com.example.MyModule：MyModule-1.0.0.jar, MyModule-1.1.0.jar。该模块的类只从 MyModule-1.0.0.jar 加载，其余副本不会加载。
+How to fix: Stop the server, keep only the intended compatible module JAR, and restart.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6021.md in the UltiTools-API JAR
 ```
 
 自 v7.0.0 起，启动时只有这个排在最前的副本的早期钩子可能运行，且只运行一次；见[启动阶段与早期钩子](/zh/guide/advanced/startup-phases#重复副本与顺序)。
@@ -298,32 +302,32 @@ UltiCloud 从发布到它上面的每个 JAR 的 `plugin.yml` 中读取 `api-ver
 
 填写 `api-version` 时，请采用模块所需最低框架正式版的 API 级别。版本号各段为一位数字时，拼接可以保持版本顺序。有多位数字的段时，拼接可能颠倒顺序（`7.7.10` 得到 `7710`，却比得到 `780` 的 `7.8.0` 更早），也可能产生相同的级别（`7.1.10` 与 `7.11.0` 都得到 `7110`）。这些数字仅用于说明拼接的局限。如果发布说明未列出 API 级别，可在目标框架正常加载后，从模块或外部插件代码中调用 [`UltiTools.getPluginVersion()`](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.7.1/src/main/java/com/ultikits/ultitools/UltiTools.java#L297-L315) 读取该级别。
 
-6.3.0 至 6.x 的服务器在查询模块版本时带上自己的级别（`apiLevel`，以及 `minApiLevel=630`）：6.3.0 在每个目录请求中都带，自 v6.3.1 起只在模块版本路由上带。6.3.0 之前的框架不带级别，UltiCloud 把这样的请求视为来自 6.3.0 之前的框架，所以已发布的 6.2.x 服务器不会被提供为 6.3.0 构建的版本。这适用于 `/upm install`、`/upm install <模块> <版本>`、`/upm versions`、`/upm update` 以及启动时的更新检查。更新检查只报告本服务器能安装的版本，从不提及需要更新 UltiTools-API 的版本。`/upm list` 仍列出目录中的全部模块；对没有兼容版本的模块点击安装，会回复原因。
+6.3.0 至 6.x 的服务器在查询模块版本时带上自己的级别（`apiLevel`，以及 `minApiLevel=630`）：6.3.0 在每个云端目录请求中都带，自 v6.3.1 起只在模块版本路由上带。6.3.0 之前的框架不带级别，UltiCloud 把这样的请求视为来自 6.3.0 之前的框架，所以已发布的 6.2.x 服务器不会被提供为 6.3.0 构建的版本。这适用于 `/upm install`、`/upm install <模块名> <版本>`、`/upm versions`、`/upm update` 以及启动时的更新检查。更新检查只报告本服务器能安装的版本，从不提及需要更新 UltiTools-API 的版本。`/upm list` 仍列出云端目录中的全部模块；对没有兼容版本的模块点击安装，会回复原因。
 
-从 v6.3.2 到 6.x 的最后一个版本，启动更新检查完成之前（包括管理器尚未创建时），`/upm check`、`/upm update <模块>` 和 `/upm update all` 回复 `更新检查仍在进行，请稍后重试。`。命令不读取部分结果，更新命令不下载或暂存任何内容。它们读取已完成的启动检查结果，不会发起新检查，请等待完成后重试。检查已经完成但部分查询失败时，则报告 `更新检查未完成：无法确认 <名称> 的最新版本。`。
+从 v6.3.2 到 6.x 的最后一个版本，启动更新检查完成之前（包括管理器尚未创建时），`/upm check`、`/upm update <模块名>` 和 `/upm update all` 回复 `更新检查仍在进行，请稍后重试。`。命令不读取部分结果，更新命令不下载或暂存任何内容。它们读取已完成的启动检查结果，不会发起新检查，请等待完成后重试。检查已经完成但部分查询失败时，则报告 `更新检查未完成：无法确认 <names> 的最新版本。`。
 
-自 v7.0.0 起，模块版本请求改为 `apiLevel` 和 `minApiLevel=700`，`/upm install` 与 `/upm update` 下载后也使用同一整数解析和 700 下限；高于框架自身级别的下载仍被拒绝。有已排队的变更可供识别模块时，`/upm update <模块>` 不必等启动更新检查完成；`/upm check` 和 `/upm update all` 仍须等待该检查。
+自 v7.0.0 起，模块版本请求改为 `apiLevel` 和 `minApiLevel=700`，`/upm install` 与 `/upm update` 下载后也使用同一整数解析和 700 下限；高于框架自身级别的下载仍被拒绝。有已排队的变更可供识别模块时，`/upm update <模块名>` 不必等启动更新检查完成；`/upm check` 和 `/upm update all` 仍须等待该检查。
 
-以下下载位置、630 级别范围和回复示例适用于 6.x。`/upm` 还会检查下载到的文件。`/upm install` 先把 JAR 写入模块目录，文件名是模块加载器永远不读的 `<id>-<version>.jar.part`，然后重新读取其中的 `plugin.yml`；`/upm update` 对它下载到 `.ultikits/upm-transactions/` 的副本做同样的检查。`api-version` 缺失、不是整数、低于 630 或高于框架级别的模块会被拒绝：下载的文件被删除，模块目录不写入任何东西。对 `/upm update` 来说，暂存的下载被丢弃，不记录任何更新。回复会写明模块声明的级别、框架的级别和接受的范围。使用 `language: zh` 时：
+以下下载位置、630 级别范围和回复示例适用于 6.x。`/upm` 还会检查下载到的文件。`/upm install` 先把 JAR 写入模块目录，文件名是模块加载器永远不读的 `<模块 ID>-<版本>.jar.part`，然后重新读取其中的 `plugin.yml`；`/upm update` 对它下载到 `.ultikits/upm-transactions/` 的副本做同样的检查。`api-version` 缺失、不是整数、低于 630 或高于框架级别的模块会被拒绝：下载的文件被删除，模块目录不写入任何东西。对 `/upm update` 来说，暂存的下载被丢弃，不记录任何更新。回复会写明模块声明的级别、框架的级别和接受的范围。使用 `language: zh` 时：
 
 ```text
-无法安装 ultirecipe：云端没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。模块目录没有任何改动。
-已拒绝安装 ultirecipe 1.0.0：下载的 JAR 声明 api-version 620。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。下载的文件已删除，模块目录没有任何改动。
-ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。
+无法安装 example-shop：云端没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。模块目录没有任何改动。
+已拒绝安装 example-shop 1.0.0：下载的 JAR 声明 api-version 620。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。下载的文件已删除，模块目录没有任何改动。
+example-shop 没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。
 ```
 
-第一行是 UltiCloud 回答没有兼容版本时安装命令的回复，第二行是下载到的 JAR 声明了其它级别时的回复，第三行是 `/upm versions` 没有兼容版本时的回复。因同样原因被拒绝的更新回复 `<模块> 的更新未能暂存：`，后接原因。
+第一行是 UltiCloud 回答没有兼容版本时安装命令的回复，第二行是下载到的 JAR 声明了其它级别时的回复，第三行是 `/upm versions` 没有兼容版本时的回复。因同样原因被拒绝的更新回复 `<module> 的更新未能暂存：`，后接原因。
 
 对模块作者来说，这有三点影响：
 
-- 要让模块能在 6.3.0 上通过 `/upm` 安装，应以整数形式声明 `api-version: 630`。为 6.2.x 构建的版本（`api-version: 620`）在 6.3.0 上会被 `/upm` 拒绝。官方模块的 6.2.x 构建都覆盖了 6.3.0 改为 final 的 `UltiToolsPlugin.unregisterSelf()`，本来也无法加载。
+- 要让模块能在 6.3.0 上通过 `/upm` 安装，应以整数形式声明 `api-version: 630`。为 6.2.x 构建的版本（`api-version: 620`）在 6.3.0 上会被 `/upm` 拒绝。
 - 把 `api-version` 提高到 630 以上，除了加载器会在级别更低的框架上拒绝它之外，这些服务器也看不到这个版本。
 - 服主手动复制到模块目录的 JAR 只按加载器的规则判断，与 `/upm` 无关。
 
 `PluginInstallUtils.installLatestPlugin`、`installPlugin` 和 `updatePlugin` 签名不变，对这样被拒绝的模块返回 `false`。
 
-::: warning 不过滤的目录
-目录忽略 `apiLevel` 时（例如自建的 `api-url`），`/upm versions` 和更新检查可能列出 `/upm install` 或 `/upm update` 下载后才拒绝的版本。
+::: warning 不做筛选的云端目录
+云端目录忽略 `apiLevel` 时（例如自建的 `api-url`），`/upm versions` 和更新检查可能列出 `/upm install` 或 `/upm update` 下载后才拒绝的版本。
 这种情况下由下载后的检查保护服务器。
 :::
 
@@ -337,17 +341,17 @@ ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的
 
 | 命令 | 作用 |
 | --- | --- |
-| `/upm install <模块>` 或 `/upm install <模块> <版本>` | 暂存目录中所选模块的兼容版本，或指定的版本。运行中的模块安装其他版本时，按更新处理。 |
-| `/upm update <模块>` 或 `/upm update all` | 暂存单个模块或所有有可用更新的模块。 |
-| `/upm uninstall <模块>` | 将已识别的 JAR 排队删除，回复中列出文件名。 |
+| `/upm install <模块名>` 或 `/upm install <模块名> <版本>` | 暂存云端目录中所选模块的兼容版本，或指定的版本。运行中的模块安装其他版本时，按更新处理。 |
+| `/upm update <模块名>` 或 `/upm update all` | 暂存单个模块或所有有可用更新的模块。 |
+| `/upm uninstall <模块名>` | 将已识别的 JAR 排队删除，回复中列出文件名。 |
 | `/upm pending` | 查看变更、下载状态以及本次启动的应用结果。 |
-| `/upm revoke <模块>` | 撤销该模块尚未应用的变更，或取消正在进行的下载。 |
+| `/upm revoke <模块名>` | 撤销该模块尚未应用的变更，或取消正在进行的下载。 |
 
 自 v7.0.0 起，卸载曾添加自定义内容的模块时，在排队的卸载生效前，`/upm uninstall` 的回复和 `/upm pending` 都会按种类提示：区块加载并保存后，物品上的自定义附魔会永久丢失，其他插件以字节形式存下的这类物品在附魔缺席期间无法读取；自带数据包提供的配方与进度会消失；新增的物品分类也会失效。
 
 每个模块在待生效清单中最多占一项。成功暂存的不同版本替换原有的待安装或待更新项；请求同一个待生效版本不做改动。对运行中的模块请求安装当前版本，会取消它的待更新或待卸载项；没有待生效项时不做改动。
 
-要在重启前撤销待卸载项，请执行 `/upm revoke <模块>`。如果云端目录中提供当前运行的版本，且该版本与服务器兼容，也可以用 `/upm install <标识字符串> <版本>` 指定这个版本。命令会撤销卸载，并提示该模块保持安装。
+要在重启前撤销待卸载项，请执行 `/upm revoke <模块名>`。如果云端目录中提供当前运行的版本，且该版本与服务器兼容，也可以用 `/upm install <标识字符串> <版本>` 指定这个版本。命令会撤销卸载，并提示该模块保持安装。
 
 卸载会替换待更新项；如果模块只是等待安装，卸载会抵消安装，不再排队删除文件。卸载还会取消同一模块正在进行的下载，即使已经有一项待卸载。普通更新不会覆盖待卸载项；可以先撤销卸载，或用 `install` 指定要保留的版本。
 
@@ -355,7 +359,7 @@ ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的
 
 自 v7.7.2 起，即使模块同名，只要已知标识符不同，待生效变更就会分别记录。`/upm revoke` 匹配多个待生效变更时，只列出匹配项，不撤销任何一项。请改用唯一的名称、标识符或暂存 JAR 文件名。类似地，如果 `/upm uninstall` 匹配多个等待安装的模块，会保留所有安装和下载。请改用唯一的名称或标识符重试。`/upm revoke` 的 Tab 补全首次使用时可能为空，后台刷新期间可能暂时显示旧名称。
 
-自 v7.7.2 起，`/upm update` 和 `/upm update all` 遇到目录中版本相同或更旧时会跳过该模块，并显示两个版本。确实需要降级时，请使用 `/upm install <id> <version>`。
+自 v7.7.2 起，`/upm update` 和 `/upm update all` 遇到云端目录中版本相同或更旧时会跳过该模块，并显示两个版本。确实需要降级时，请使用 `/upm install <模块 ID> <版本>`。
 
 自 v7.7.2 起，通过 RCON 执行 `/upm list`、`install`、`versions`、`uninstall`、`update` 和 `pending` 时会立即收到确认。请到服务器控制台查看完整结果。玩家在异步结果返回前断线时，结果也会发到服务器控制台。
 
@@ -369,24 +373,24 @@ ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的
 
 自 v7.7.0 起，`/upm uninstall` 在工作线程扫描并计算已安装 JAR 的哈希，再在服务器线程回复。自 v7.7.1 起，`/upm update all` 开始暂存每个模块的更新时会提示模块名称，仍在各项暂存操作结束后按顺序一次回复结果。
 
-加载后，如果框架确认模块确实从目标 JAR 以目标版本加载，就保留安装或更新。否则会还原：新装 JAR 从模块目录移除，更新则恢复先前版本的 JAR，并写入启动日志。新装模块的引导钩子失败也会触发还原。如果 JAR 被占用而无法移除，日志会警告，下次启动会继续处理。
+加载后，如果框架确认模块确实从目标 JAR 以目标版本加载，就保留安装或更新。否则会回滚：新装 JAR 从模块目录移除，更新则恢复先前版本的 JAR，并写入启动日志。新装模块的引导钩子失败也会触发回滚。如果 JAR 被占用而无法移除，日志会警告，下次启动会继续处理。
 
-如果启动中途停止，框架在下次启动时根据保留下来的事务记录补完或还原，未确认的安装和更新不会被当作成功。记为失败的条目仍可在 `/upm pending` 查看，但不能撤销；下次对该模块发起变更请求时会报告上一次失败。标为需要管理员处理的条目也不能撤销，应按启动日志检查文件。
+如果启动中途停止，框架在下次启动时根据保留下来的事务记录补完或回滚，未确认的安装和更新不会被当作成功。记为失败的条目仍可在 `/upm pending` 查看，但不能撤销；下次对该模块发起变更请求时会报告上一次失败。标为需要服主处理的条目也不能撤销，应按启动日志检查文件。
 
-自 v7.7.1 起，新记录的失败条目还会保存一份纯文本英文原因，其中只包含文件名，不含绝对路径。降级到 v7.6 后，仍可在 `/upm pending` 和面板查看该原因。在 v7.7.1 上，手动编辑导致消息键无效的记录会被待处理列表跳过，其他记录仍可查看。
+自 v7.7.1 起，新记录的失败条目还会保存一份纯文本英文原因，其中只包含文件名，不含绝对路径。降级到 v7.6 后，仍可在 `/upm pending` 和面板查看该原因。在 v7.7.1 上，手动编辑导致消息键无效的记录会被待生效清单跳过，其他记录仍可查看。
 
-自 v7.7.0 起，框架先将临时事务记录刷盘，再原子替换保存的记录。此前的 7.x 版本在替换前不刷盘。
+自 v7.7.0 起，框架先将临时事务记录落盘，再原子替换保存的记录。此前的 7.x 版本在替换前不落盘。
 
 自 v7.7.2 起，启动时如果已为更新换入 JAR，但无法保存记录，框架会尝试在加载前恢复旧 JAR，并报告恢复失败。如果同一模块的待生效记录无法读取，请先恢复访问权限，用 `/upm pending` 核对后再重试。如果启动时提示无法清除卸载记录，请先恢复事务目录的写权限并清除待生效卸载，再恢复 JAR，否则下次启动可能再次删除内容完全相同的副本。
 
 ### 已知限制
 
 - 自 v7.0.0 起，安装与更新都依赖原子移动；模块目录与事务目录必须在同一文件系统上。
-- 自 v7.7.0 起，框架只对临时事务记录刷盘，替换记录后不会对事务目录刷盘。断电或系统崩溃后仍可能丢失最近一次重命名的结果，重启后请用 `/upm pending` 核对队列。
+- 自 v7.7.0 起，框架只对临时事务记录落盘，替换记录后不会对事务目录落盘。断电或系统崩溃后仍可能丢失最近一次重命名的结果，重启后请用 `/upm pending` 核对队列。
 
 ### 6.x 的更新与卸载
 
-自 v6.3.0 起，`/upm update <模块>` 不再在服务器运行期间替换 JAR。它把新版本下载到服务器根目录下的 `.ultikits/upm-transactions/` 并记录下来，在下次启动之前模块目录不会有任何变化。下次启动时，在任何模块加载之前，旧 JAR 被移到一旁保留，新 JAR 被移入。模块加载完成后，只有观察到你的模块确实从新 JAR 以新版本加载，这次更新才会保留；否则新 JAR 被移除、旧 JAR 放回原处，启动日志列出两个版本，并说明恢复的版本会在下次启动时加载。
+自 v6.3.0 起，`/upm update <模块名>` 不再在服务器运行期间替换 JAR。它把新版本下载到服务器根目录下的 `.ultikits/upm-transactions/` 并记录下来，在下次启动之前模块目录不会有任何变化。下次启动时，在任何模块加载之前，旧 JAR 被移到一旁保留，新 JAR 被移入。模块加载完成后，只有观察到你的模块确实从新 JAR 以新版本加载，这次更新才会保留；否则新 JAR 被移除、旧 JAR 放回原处，启动日志列出两个版本，并说明恢复的版本会在下次启动时加载。
 
 对模块作者来说，这有两点影响：
 
@@ -395,16 +399,12 @@ ultirecipe 没有可以安装在本服务器上的版本。本 UltiTools-API 的
 
 移动失败时，例如目录只读或文件被占用，模块目录保持不变，当前版本照常加载。启动日志会报告这一情况，下次对该模块执行 `/upm update` 时也会再次报告。`plugins/` 与服务器根目录不在同一个文件系统上时，移动会被拒绝，并输出一条列出两个目录的错误日志。
 
-自 v6.3.0 起，更新只会移动、替换或删除 SHA-256 与其记录一致的文件：下载的 JAR，或它移到一旁保留的旧 JAR。如果这些文件中的某一个被其它东西改动了，或者更新需要空出的位置上出现了文件（例如新 JAR 文件名下的一份副本），更新不会对任何文件做任何操作。它会把记录保留为“等待管理员处理”的状态，启动日志会列出每一个不符合的文件，以及预期的哈希和实际找到的哈希。之后的启动只会重复这条日志，不做其它操作；在处理之前，对该模块执行 `/upm update` 和 `/upm uninstall` 都会被拒绝。处理方法：检查日志中列出的文件，从 `.ultikits/upm-transactions/` 取回需要的 JAR，然后删除日志中列出的更新记录及其同名文件夹。
+自 v6.3.0 起，更新只会移动、替换或删除 SHA-256 与其记录一致的文件：下载的 JAR，或它移到一旁保留的旧 JAR。如果这些文件中的某一个被其它东西改动了，或者更新需要空出的位置上出现了文件（例如新 JAR 文件名下的一份副本），更新不会对任何文件做任何操作。它会把记录保留为“等待服主处理”的状态，启动日志会列出每一个不符合的文件，以及预期的哈希和实际找到的哈希。之后的启动只会重复这条日志，不做其它操作；在处理之前，对该模块执行 `/upm update` 和 `/upm uninstall` 都会被拒绝。处理方法：检查日志中列出的文件，从 `.ultikits/upm-transactions/` 取回需要的 JAR，然后删除日志中列出的更新记录及其同名目录。
 
-在 6.x 中，`/upm uninstall <模块>` 通过框架完整的卸载流程卸载该模块的每一个已加载实例，删除它的 JAR，并取消该模块仍在等待下次启动的更新，不论命令里用的是该模块的哪一个名称。当下无法删除的 JAR，例如在 Windows 上运行中的服务器会一直占用每一个模块 JAR，会被记录下来，并在下次启动时、任何模块加载之前删除。
+在 6.x 中，`/upm uninstall <模块名>` 通过框架完整的卸载流程卸载该模块的每一个已加载实例，删除它的 JAR，并取消该模块仍在等待下次启动的更新，不论命令里用的是该模块的哪一个名称。当下无法删除的 JAR，例如在 Windows 上运行中的服务器会一直占用每一个模块 JAR，会被记录下来，并在下次启动时、任何模块加载之前删除。
 
 自 v6.3.0 起，下次启动在删除已记录的 JAR 之前，会先确认它仍是卸载时记录的那个文件。如果读取这个 JAR 失败而无法确认，它会保留在原处，因此该模块在这次启动中仍可能加载；启动日志会以 SEVERE 级别报告这个 JAR 和读取错误，这次删除继续保持记录，留到再下一次启动。
 
 如果这次删除也无法记录，例如文件系统是只读的，`/upm uninstall` 的回复只列出需要手动删除的模块 JAR，并另起一行说明这次删除未能记录，因此下次启动不会删除它们。
 
 如果模块自己的卸载钩子抛出异常，包括它没有声明的受检异常，框架仍会释放该模块注册的全部内容：命令、监听器、计划任务、Tab 补全器、EventBus 处理器和面板响应器，并关闭它的容器。`/upm uninstall` 的回复先是一行错误，说明模块已从已加载列表移除、但其卸载过程抛出了异常（详情见控制台），随后是一行说明该模块的 JAR 已删除。
-
-## 各模块的现状
-
-为 UltiTools-API 6.3.0，每个官方模块都发布了新的 MAJOR 版本：`2.0.0`，UltiEconomy 为 `3.0.0`。在此之前，有两个模块在本页存在之前各自作了判断，而且结论相反：一个用 MINOR 表示 bug 修复，另一个用 MAJOR 表示新功能，都不符合上面的表格。这些较早的版本没有回溯修改版本号，因为已经发布的版本号服主可能已经记录在某处。

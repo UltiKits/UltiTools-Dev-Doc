@@ -28,9 +28,9 @@ const navZH = [
         skipVersioning: true
     },
     {
-        text: '更新说明',
+        text: '发布说明',
         activeMatch: `/guide/release-notes/`,
-        link: '/zh/guide/release-notes/7.7.3',
+        link: '/zh/guide/release-notes/7.7.4',
         skipVersioning: true
     }
     // 版本切换器不是 nav 项。它由 Layout.vue 直接渲染：桌面端在导航栏标题

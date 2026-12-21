@@ -6,6 +6,8 @@ Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上
 
 新建 7.x 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 及以上版本（7.1 模板需要 3.1.0 及以上）的 `ultikits create` 生成项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
 
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.4`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+
 ## 插件配置
 
 将 [Maven Central 上已发布的构件](https://repo.maven.apache.org/maven2/com/ultikits/ultitools-maven-plugin/2.1.0/)添加到 `pom.xml` 的 `<build><plugins>` 下。只需填写所用目标的配置：
@@ -43,7 +45,7 @@ Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上
 
 上传密钥能为已有模块发布版本。若要让目标自动创建不存在的模块，请配置 `name` 并使用管理密钥。对已有模块，目标会尝试同步配置中的 `name` 和 `shortDescription`；若密钥没有管理权限，会跳过资料更新并继续上传。
 
-目标默认拒绝发布 `-SNAPSHOT` 模块版本，可用 `-Dultitools.allowSnapshot=true` 放行。判断的是待发布的模块版本，不是所依赖的 UltiTools-API 版本。用 `-Dultitools.changelog="…"` 传更新说明（最多 5000 个字符）。JAR 上限为 50 MiB。上传成功不代表 JAR 能在 UltiTools 7.0 加载。
+目标默认拒绝发布 `-SNAPSHOT` 模块版本，可用 `-Dultitools.allowSnapshot=true` 放行。判断的是待发布的模块版本，不是所依赖的 UltiTools-API 版本。用 `-Dultitools.changelog="…"` 传发布说明（最多 5000 个字符）。JAR 上限为 50 MiB。上传成功不代表 JAR 能在 UltiTools 7.0 加载。
 
 2.1.0 之后的下一个 Maven 插件版本会针对下表中的三种 UltiCloud 错误给出具体提示。该版本尚未发布，2.1.0 不提供这些提示。
 

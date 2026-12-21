@@ -12,11 +12,13 @@ If you are building a regular Paper `JavaPlugin` instead of a module, start with
 
 As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.7 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
-Download the framework JAR from the [v7.7.3 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.3) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.3/UltiTools-API-7.7.3.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
+Download the framework JAR from the [v7.7.4 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.7.4) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.7.4/UltiTools-API-7.7.4.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
 
 ## Project Setup
 
-Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1; use the manual setup below for 7.7.
+Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1. You can also set up 7.7 manually as shown below.
+
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.4`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ### Initial Project Layout
 
@@ -34,7 +36,7 @@ src/main/
 
 ### Maven Build
 
-Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
+Use this `pom.xml` to build against UltiTools-API 7.7.4. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -45,7 +47,7 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.7.3</ultitools.version>
+    <ultitools.version>7.7.4</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -72,6 +74,12 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
       <resource>
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
       </resource>
     </resources>
     <plugins>
@@ -86,6 +94,33 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
 </project>
 ```
 
+Filter only `plugin.yml` so Maven expands its version but leaves `${…}` and `@…@` in messages and configuration untouched.
+
+### Lombok
+
+HelloModule needs no Lombok. For module or external plugin examples that import `lombok.*`, add this dependency inside `<dependencies>`.
+
+```xml
+<dependency>
+  <groupId>org.projectlombok</groupId>
+  <artifactId>lombok</artifactId>
+  <version>1.18.48</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+On JDK 25 the dependency alone does not generate methods. Add this processor path inside the `maven-compiler-plugin` configuration alongside `<release>`. If you already have `annotationProcessorPaths`, append just the `path` entry.
+
+```xml
+<annotationProcessorPaths>
+  <path>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <version>1.18.48</version>
+  </path>
+</annotationProcessorPaths>
+```
+
 ### Module Descriptor
 
 Place `plugin.yml` in `src/main/resources/` so Maven puts it at the JAR root. Set `name` to the module name and `main` to the fully qualified name of its concrete `UltiToolsPlugin` subclass. Set `version` to the module's own version; Maven resource filtering replaces `${project.version}` in this example. `source-language` is optional and defaults to `en`.
@@ -98,7 +133,7 @@ api-version: 770
 source-language: en
 ```
 
-As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.7.3` has API level `773`; this example keeps `770` to support `7.7.0` as well. If any part of your target version has multiple digits, verify the target release’s actual API level as described in [Module Versioning](./advanced/module-versioning#version-selection-by-api-level).
+As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.7.4` has API level `774`; this example keeps `770` to support `7.7.0` as well. If any part of your target version has multiple digits, verify the target release’s actual API level as described in [Module Versioning](./advanced/module-versioning#version-selection-by-api-level).
 
 ### Module Entry Point
 

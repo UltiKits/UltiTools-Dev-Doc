@@ -8,14 +8,14 @@ The repaint, click-dispatch and `GridView` positioning seams tracked in [issue #
 ## What changes in 7.0 {#what-changes-in-7-0}
 
 ::: info As of v7.0.0
-Each build produces an immutable `Grid` snapshot of the whole screen and hands it to the module's `UiService`, which owns display, click dispatch and the close result. The package is still `@ApiStatus.Experimental`.
+Each build produces an immutable `Grid` snapshot of the whole screen and hands it to the injected `UiService`, which owns display, click dispatch and the close result. The package is still `@ApiStatus.Experimental`.
 :::
+
+Inject `UiService` and `Scheduler` into a managed bean in your module or [connected external plugin](./external-plugin-api#plugin-injection). Each connection has its own pair.
 
 `DeclarativeGui` is the chest page base class. Paging is done with a `State` that holds the page number and a `GridView` that shows the current slice; confirmations use `Confirm` of the [UI service](/guide/advanced/ui-service#notice-and-confirm).
 
-The engine has so far been verified only against an in-memory UI service, not a real server.
-
-**Construction.** Pass the module's own injected `UiService` and [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api) and a `Text` title; the row count is fixed at 1 to 6:
+**Construction.** Pass the injected `UiService` and [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api) and a `Text` title; the row count is fixed at 1 to 6:
 
 ```java
 public class ShopPage extends DeclarativeGui {
@@ -42,6 +42,8 @@ public class ShopPage extends DeclarativeGui {
 **Widgets.** `ItemDisplay.builder` takes an `ItemSpec` (see [Items and Item Storage](/guide/essentials/items)); `TextButton` names and lore take `Text`. `onClick(GridAction)` receives a `GridClick` (viewer, slot, click kind and session), and `onClick(Runnable)` remains. Describe content in `build`, put actions on widgets, and implement `onGuiClose(UiResult<Ack>)` when you need the close result; the viewer is available through `viewer()`. `ItemSlotArea` binds indexes of an existing container into the grid: read-only (`VIEW`) by default, and moving items needs an explicit `.mode(BindingMode.EDITABLE)`.
 
 **Re-rendering.** `setState(Runnable)` runs your action immediately on the calling thread and then requests a rebuild. The rebuild always runs on a later tick, in the viewer's entity context; requests that arrive before it runs are coalesced into one frame, and a request made during a build is replayed after it, never re-entrantly. Work queued during a frame runs on the next frame. When the build succeeds the engine sends the full grid to the session, and the backend decides which slots to rewrite. Hand results from background threads to the viewer with `scheduler.entity(player).run(...)` before you change state.
+
+When a click handler calls `setState`, the screen currently changes three server ticks after the click.
 
 **Errors.** A build that throws never reaches the session, so the viewer keeps the previous picture. An exception in a deferred frame is logged as a WARNING (`Error executing GUI frame task`); a JVM `Error` is logged as SEVERE and rethrown. A widget tree nested deeper than 64 levels raises `RenderDepthExceededException`, which is also reported to the error collector. A node whose slot lies outside the grid is skipped, and a node that duplicates a container index is skipped; a second node claiming a slot replaces the first; each case logs one warning per slot. A page whose `initState` keeps requesting rebuilds and throwing is retried once per tick while it is open; catch the failure in the widget and build an error state. When the session ends, the engine disposes the widget tree first and then calls `onGuiClose`; an exception in either is logged as a WARNING naming the screen and the module.
 
@@ -84,7 +86,7 @@ A `State` object contains mutable data for a `StatefulWidget`.
 
 ### 3.1 Create a simple GUI
 
-Extend `DeclarativeGui` and pass your module’s injected `UiService` and `Scheduler` to the page constructor.
+Extend `DeclarativeGui` and pass the injected `UiService` and `Scheduler` to the page constructor.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/declarative/MyFirstGui.java
 
@@ -242,7 +244,7 @@ if (navigator != null) {
 
 - Avoid heavy work in build: `build()` may run frequently — don’t perform DB calls or expensive computations there.
 - Extract constant widgets: reuse `static final` widgets for parts that never change (e.g. background tiles).
-- Localize refresh: push state down to leaf nodes so only small parts of the tree rebuild (make a single button stateful rather than the whole page).
+- Keep every `build()` cheap. A `StatefulWidget` owns its state, but a frame requested by `setState` rebuilds the page and runs every mounted `State.build()`, including siblings.
 
 ### 6.4 Maximum tree depth
 

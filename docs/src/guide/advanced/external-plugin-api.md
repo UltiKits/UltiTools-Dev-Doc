@@ -1,6 +1,6 @@
 # External Plugin API
 
-This guide describes the API as of v7.0.0 on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
+This guide describes the API for UltiTools 7.x (examples target 7.7) on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
 
 An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plugins/`; UltiTools does not load it as a module. Connecting gives its components access to UltiTools dependency injection, commands, data and other services without extending `UltiToolsPlugin`.
 
@@ -8,18 +8,22 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
 
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.4`).
+
 ### 1. Build dependency
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.7.3</version>
+    <version>7.7.4</version>
     <scope>provided</scope>
 </dependency>
 ```
 
 Resolve the build dependency from Maven Central. Do not bundle UltiTools-API in your JAR; Gradle uses `compileOnly`. Download the framework JAR from GitHub Releases or Maven Central, as described in [Quick Start](/guide/quick-start).
+
+For examples with Lombok imports, also [configure Lombok](../quick-start#lombok) as a provided dependency and annotation processor.
 
 ### 2. Dependencies in plugin descriptors
 
@@ -190,6 +194,8 @@ As of v7.7.0, both `UltiToolsAPI.getDataOperator(...)` and `UltiToolsAPI.getEven
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/StatsService.java
 
+Inject `JavaPlugin` through the constructor of a managed service. The in-process test kit uses MockBukkit’s class loader, under which `JavaPlugin.getPlugin(MyExternalPlugin.class)` throws an exception.
+
 Use mapped column names in queries.
 
 Annotate a managed service method with `@Transactional` and call it through the injected bean, rather than creating the service with `new`. The framework attaches the transaction manager for the external plugin's data scope. The same [proxy and transaction rules](/guide/advanced/transactions) apply as for a module.
@@ -274,13 +280,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.7.3 dependency shown above. A 7.7 kit cannot be paired with a 7.6.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.7.4 dependency shown above. A 7.7 kit cannot be paired with a 7.6.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.7.3</version>
+    <version>7.7.4</version>
     <scope>test</scope>
 </dependency>
 ```

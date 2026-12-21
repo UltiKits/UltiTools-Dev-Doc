@@ -26,13 +26,19 @@ Bukkit 在派发事件的线程上调用处理方法。UltiTools 不切换线程
 
 使用接收类的重载；7.0 不再提供接收监听器对象或包名的旧重载。模块卸载时，UltiTools 注销它为该模块跟踪的 Bukkit 监听器。直接通过 Bukkit 注册的监听器需要自行清理。
 
+自 v7.7.4 起，若 `registerSelf()` 返回 `false` 或抛出异常，UltiTools 也会移除通过 `getListenerManager().register(this, JoinListener.class)` 为该模块实例注册的监听器。如果你直接启动了临时监听器，请在启动失败时自行调用它的 `unregister()`。只有成功激活的模块才会执行 `onUnregister()`。
+
 独立的 Paper 插件可以通过 [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) 注册发现的监听器 Bean。下面的示例演示在已有的 `UltiToolsPlugin` 连接器中手动注册；该连接器构造器接收七个参数，其中包括 `resourceFolderPath`。
+
+编译 `UltiToolsConnector` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/listener/UltiToolsConnector.java
 
 ## 临时事件监听
 
 `com.ultikits.ultitools.interfaces.TempListener` 直接向 Bukkit 注册。过滤器和处理方法都在事件派发线程上运行。处理方法返回 `true` 时注销监听器，返回 `false` 时继续监听。返回值不会取消事件。
+
+自 v7.7.4 起，临时监听器会先检查事件类型，再调用过滤器或处理方法。例如，`BlockBreakEvent` 和 `BlockExpEvent` 共用一张 Bukkit `HandlerList`，监听 `BlockBreakEvent` 时会忽略普通的 `BlockExpEvent`。调用 `unregister()` 或在处理方法中返回 `true`，都只会从注册时使用的那张表中注销监听器。模块和独立插件都适用。
 
 ### 临时监听器构建器
 
@@ -57,8 +63,8 @@ listener.register();
 
 ## 模块事件总线 {#module-event-bus}
 
-在受管理的 Bean 上用 `@ModuleEventHandler` 处理 `ModuleEvent`。`registerSelf()` 成功后，UltiTools 将这些方法注册到共享的 `EventBus`。卸载时会移除归属于该模块实例的订阅，包括在容器刷新或 `registerSelf()` 期间由加载线程建立的程序式订阅。对于之后建立且没有指定所属模块的订阅，请保留返回的 `Subscription` 并自行调用 `unsubscribe()`。见[模块事件总线](../advanced/module-eventbus)。
+外部插件也会在 `UltiToolsAPI.connect(this)` 期间注册 `@ModuleEventHandler` 方法，并可通过 `UltiToolsAPI.getEventBus()` 发布事件。以下是模块的生命周期。在托管 Bean 上用 `@ModuleEventHandler` 处理 `ModuleEvent`。`registerSelf()` 成功后，UltiTools 将这些方法注册到共享的 `EventBus`。卸载时会移除归属于该模块实例的订阅，包括在容器刷新或 `registerSelf()` 期间由加载线程建立的编程式订阅。对于之后建立且没有指定所属模块的订阅，请保留返回的 `Subscription` 并自行调用 `unsubscribe()`。见[模块事件总线](../advanced/module-eventbus)。
 
 `EventBus.publish(event)` 在发布者的线程上同步调用处理方法，该线程不一定是主线程。`publishAsync(event)` 通常使用工作线程，但线程池饱和时（工作线程全部忙碌，容量为 256 的队列已满）可以在调用线程上执行。它会拒绝 `Cancellable` 事件并抛出 `IllegalArgumentException`。
 
-自 v7.0.0 起，到达已注册 responder 的模块请求由面板桥接层通过框架调度器的 `global()` 上下文发布 `PanelMessageEvent`。事件处理方法在 Paper 主线程上运行，responder 本身仍在工作线程上运行。这是该发布者的行为，不是事件总线的一般规则。见[框架调度的工作](../advanced/scheduled-tasks#框架调度的工作)。
+自 v7.0.0 起，到达已注册响应器的模块请求由面板桥接层通过框架调度器的 `global()` 上下文发布 `PanelMessageEvent`。事件处理方法在 Paper 主线程上运行，响应器本身仍在工作线程上运行。这是该发布者的行为，不是事件总线的一般规则。见[框架调度的工作](../advanced/scheduled-tasks#框架调度的工作)。

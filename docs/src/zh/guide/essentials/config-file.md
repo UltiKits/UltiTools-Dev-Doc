@@ -16,7 +16,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-下面是一个完整的 7.0 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
+下面是一个完整的 7.7 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
 
 ```java
 package com.example.mymodule.config;
@@ -73,6 +73,12 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 `module` 是当前 `UltiToolsPlugin` 实例。按路径找不到已注册的实体时，`getConfig` 返回 `null`。
 
+模块可以在服务器主线程上再次调用 `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))`，加载目录中新增的文件。这个注册方法只接受 `UltiToolsPlugin` 模块。
+
+在 7.7.3 中，再次注册目录会重建实例并重新读取已修改的文件。自 v7.7.4 起，框架会保留同一配置类的已有实例及其当前值，不再重读这些文件。如果模块原先用 `register` 读取文件改动，请改为调用 `spawn.reload()` 或运行 `/ul reload`。两种方式都会将文件中的改动读入原来的 `spawn` 实例。[#1768](https://github.com/UltiKits/UltiTools-Reborn/pull/1768)
+
+如果在 `spawn.yml` 缺失时再次注册，查询会返回 `null`，重建文件后再注册会加载新实例。如果在两次注册之间删除又重建同名文件，框架会把它当作普通编辑。请调用 `spawn.reload()` 读取新内容。
+
 #### @ConfigEntry
 
 `@ConfigEntry` 把字段绑定到 YAML。`path` 和 `comment` 默认是空字符串，`previousComments` 默认为空数组。省略 `path` 时使用字段名。
@@ -87,14 +93,14 @@ Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry de
 ```
 
 ::: info 配置注释令牌（自 v7.0.0 起）
-形如 `{config.lock.timeout}` 的注释由模块的 `messages/` 目录按服务器后备语言解析。
+形如 `{config.lock.timeout}` 的注释由模块的 `messages/` 消息目录按服务器后备语言解析。
 :::
 
 字面 `comment` 在插入该键时写入。去除首尾空白后恰好是一个令牌的注释，按[注解文本规则](/zh/guide/essentials/messages#module-annotation-text)取纯文本，查找时也可回退到模块的源语言。找不到时保留令牌，每次配置加载对该字段最多告警一次。自 v7.1.0 起，警告首行例如：`[ULTI-5023] What happened: Module 'MyModule', file 'config/config.yml', key 'lock.timeout': missing comment catalogue key 'config.lock.timeout'`。写入 YAML 注释前会清理换行和控制字符。
 
-启动和 `/ul reload` 只刷新框架能识别为自己写过的令牌注释。自 v7.3.0 起，配置项注释块中任意位置的连续几行，只要逐字匹配随包译文、当前解析文字、原样令牌或 `previousComments` 中登记的文字，就会刷新。同一块中匹配到的每一处都会刷新，与配置项之间隔着空行也一样。其他行保持原样；如果手写文字恰好匹配，也会被当作框架注释。保存、服主命令写入和面板编辑不刷新注释。
+启动和 `/ul reload` 只刷新框架能识别为自己写过的令牌注释。自 v7.3.0 起，配置项注释块中任意位置的连续几行，只要逐字匹配随包译文、当前解析文字、原样令牌或 `previousComments` 中注册的文字，就会刷新。同一块中匹配到的每一处都会刷新，与配置项之间隔着空行也一样。其他行保持原样；如果手写文字恰好匹配，也会被当作框架注释。保存、服主命令写入和面板编辑不刷新注释。
 
-自 v7.0.0 起，不再从 `lang/` 读取译文；将旧注释键移至 `messages/<locale>.yml`。如果已落盘的出厂译文与新译文不同，在 `previousComments` 中列出旧文字：
+自 v7.0.0 起，不再从 `lang/` 读取译文；将旧注释键移至 `messages/<语言>.yml`。如果已落盘的出厂译文与新译文不同，在 `previousComments` 中列出旧文字：
 
 ```java
 @ConfigEntry(path = "lock.timeout", comment = "{config.lock.timeout}",
@@ -112,13 +118,13 @@ config.lock.timeout: "Maximum time to wait for the lock"
 
 #### 数值字段
 
-基本类型和包装类型使用相同数值转换规则。面板 JSON 中 long 范围内的整数使用 `Long`，超出 long 范围的整数以 `BigInteger` 精确保留；小数使用 `Double`。整数收窄必须值精确且在范围内，`'30'` 等数值文字可以绑定整数。小数绑定 `float`/`Float` 时，读出的 float 最短可打印十进制必须与原十进制数值相同：`0.03`、`1.50` 可用，`0.100000001` 不可用。无效字段使用声明默认值并记录定位警告；更多十进制精度使用 `double`，float 接受不表示二进制精确。
+基本类型和包装类型使用相同数值转换规则。面板 JSON 中 long 范围内的整数使用 `Long`，超出 long 范围的整数以 `BigInteger` 精确保留；小数使用 `Double`。整数收窄必须值精确且在范围内，`'30'` 等数值文字可以绑定整数。小数绑定 `float`/`Float` 时，读出的 float 最短可打印十进制必须与原十进制数值相同：`0.03`、`1.50` 可用，`0.100000001` 不可用。字段值无效时，框架使用声明的默认值，并在警告中指出位置。如需更高的十进制精度，请使用 `double`。通过校验不代表 `float` 能用二进制精确表示该值。
 
 `int`、`long`、`Integer`、`Long` 还可以驱动任务间隔和命令冷却，见[配置绑定时间](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)与[配置绑定冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。配置必须恰好注册一次，目录实体不能绑定。避免同时使用 [`@Range`](/zh/guide/advanced/config-validation)，绑定已有范围检查。
 
 #### 集合与 null
 
-完整继承泛型参与列表、集合、队列、映射、数组和枚举转换。无效集合/映射元素跳过并警告，整个字段形状无效时使用最初声明默认值。警告定位文件、键、位置、类型，并隐藏密钥形状的值。自 v6.3.2 起，跳过值的警告把原始值和原因显示在同一条日志行中；密钥形状的值仍会隐藏，绑定不会修复磁盘上的原值。未知声明类型在读写任何配置文件前拒绝模块加载；登记转换器，不把原始映射偷偷传入自定义类。
+转换列表、集合、队列、映射、数组和枚举时，框架会解析从父类继承的完整泛型信息。框架跳过无效的集合元素或映射条目并记录警告。如果整个字段的结构无效，框架使用最初声明的默认值。警告指出文件、键、位置和类型，并对形似密钥的值脱敏。自 v6.3.2 起，跳过值的警告把原始值和原因显示在同一条日志行中；形似密钥的值仍会隐藏，绑定不会修复磁盘上的原值。如果框架无法识别声明的类型，就会在读写任何配置文件之前拒绝加载模块。请为自定义类注册转换器，框架不会把原始映射直接传入该类。
 
 整个 null 字段和映射中的 null 值仍可往返，基本类型 null 无效。类型化集合（包括 `List<Object>`）和引用数组（包括 `Object[]`）写入时省略 null 元素，每个字段记录一条定位警告。读取时，文件中类型化集合里的 null 元素同样被跳过并给出定位警告；声明为 `Object` 的普通数据槽保持普通数据。UUID 和枚举使用普通文字，注册的 Bukkit `ConfigurationSerializable` 使用别名映射。读进 `Object` 槽的 Bukkit 对象仍是普通映射。未知运行时 Java 对象拒绝保存，不触碰文件。
 
@@ -130,13 +136,13 @@ config.lock.timeout: "Maximum time to wait for the lock"
 
 #### @Getter 和 @Setter
 
-`@Getter` 和 `@Setter` 则为Lombok注解，用于自动生成 `getter` 和 `setter` 方法。
+要用 `@Getter` 和 `@Setter` 生成访问方法，请先[配置 Lombok](../quick-start#lombok)。基本类型 `boolean` 的读取方法以 `is` 开头。
 
 ### 获取配置文件对象
 
 继承了 `UltiToolsPlugin` 的主类中，有一个 `getConfig` 方法，用于获取配置文件对象。 
 
-你需要获取插件主类的实例，然后调用 `getConfig` 方法。
+你需要获取模块主类的实例，然后调用 `getConfig` 方法。
 
 ```java
 SomeConfig someConfig = module.getConfig(SomeConfig.class);
@@ -145,7 +151,7 @@ SomeConfig someConfig = module.getConfig(SomeConfig.class);
 然后，你就可以使用 `getter` 和 `setter` 方法来操作配置文件了。
 
 ```java
-boolean something = someConfig.getSomething();
+boolean something = someConfig.isSomething();
 ```
 
 ::: tip 设置与保存
@@ -160,7 +166,7 @@ boolean something = someConfig.getSomething();
 
 自 v7.7.2 起，未绑定配置实体的模块内置文件在构造服务时已经可以从磁盘读取。绑定配置实体的默认值仍需通过校验后才写入。如果启动在校验完成前失败，框架会移除本次创建且未修改的未绑定文件副本。校验通过后，如果 `registerSelf()` 返回 `false` 或抛出异常，已提交的文件会留在磁盘上。外部插件需要内置模板时，仍应在 `UltiToolsAPI.connect(this)` 前调用 `saveResource`。
 
-服务器运行时，初始化、重载和 ConfigManager 注册表操作限主线程。自 v7.1.0 起，非主线程调用会报告 `ULTI-5014`。异步 void 操作警告且不执行；注册表 getter、JSON 读写警告并抛 `IllegalStateException`。面板更新、上传、重连回调整体排到主线程，执行后回复。实体监视器串行化持久化，但不保护模块自己异步修改字段；请安排在主线程修改和重载。
+服务器运行时，初始化、重载和 `ConfigManager` 注册表操作必须在服务器线程执行。自 v7.1.0 起，从其他线程调用会报告 `ULTI-5014`。框架会记录警告并跳过返回 `void` 的异步操作。注册表 getter 和 JSON 读写会记录警告并抛出 `IllegalStateException`。框架将面板更新、上传和重连的整个回调排到服务器线程，执行后才回复。实体监视器只保证持久化操作串行执行，无法保护模块异步修改的字段。请在服务器线程修改和重载配置。
 
 `UltiToolsPlugin#getConfig(Class<T>)` 返回配置实体；它不是 Bukkit 的可变 YAML 对象。`isPresentInFile("entry.path")` 查上次加载读到的键而非字段当前值，显式 `null` 和未声明的键也算存在。遇到无法读取或解析的文件时，不能用它认定键存在。修改声明字段后，用实体的 `save()` 或模块的 `saveConfig(String path, Class<T> type)` 显式保存；两者都声明 `throws IOException`。
 
@@ -215,13 +221,13 @@ UltiTools 提供了校验注解来防止无效的配置值。详情请参阅[配
 
 显式写入被安全检查拒绝时抛出 `ConfigWriteRefusedException`，文件不变。发布文件时的 I/O 故障会抛出 `IOException`。如果原地写入失败，框架会尝试恢复原文件；恢复也失败时会报警、保留备份并禁止后续写入，直到成功重载。见[原子替换](#原子替换)。
 
-::: tip 7.0 的消息语言文件
-自 v7.0.0 起，新的 `messages/<语言>.yml` 语言文件中的文本不通过复制文件来定制。服主只把要改的键写进覆盖文件，见[服主覆盖文件](/zh/guide/essentials/messages#operator-overrides)。
+::: tip 7.0 的消息目录
+自 v7.0.0 起，新的 `messages/<语言>.yml` 消息目录中的文本不通过复制文件来定制。服主只把要改的键写进覆盖文件，见[服主覆盖文件](/zh/guide/essentials/messages#operator-overrides)。
 :::
 
 ### `save()`
 
-`saveConfig(path, type)` 只保存当前模块中按该路径登记的配置实体。自 v7.0.0 起，如果该路径从未登记，即使磁盘上已有同名文件，也会抛出 `IllegalStateException`，异常消息会指出模块和路径。此时不会创建、登记或写入任何文件。如果已登记的实体不是请求类型的实例，则抛出 `ClassCastException`，异常消息会指出模块、路径、请求类型和已登记实体的类型。自 v7.1.0 起，路径未登记时报 `ULTI-5018`，类型不匹配时报 `ULTI-5019`。先登记配置实体再保存；若已持有登记过的实体，也可以直接调用它的 `save()`。不要用捕获 `IllegalStateException` 来判断是否已登记：不在服务器线程调用 `saveConfig` 时抛出的也是这个类型。
+`saveConfig(path, type)` 只保存当前模块中按该路径注册的配置实体。自 v7.0.0 起，如果该路径从未注册，即使磁盘上已有同名文件，也会抛出 `IllegalStateException`，异常消息会指出模块和路径。此时不会创建、注册或写入任何文件。如果已注册的实体不是请求类型的实例，则抛出 `ClassCastException`，异常消息会指出模块、路径、请求类型和已注册实体的类型。自 v7.1.0 起，路径未注册时报 `ULTI-5018`，类型不匹配时报 `ULTI-5019`。先注册配置实体再保存；若已持有注册过的实体，也可以直接调用它的 `save()`。不要用捕获 `IllegalStateException` 来判断是否已注册：不在服务器线程调用 `saveConfig` 时抛出的也是这个类型。
 
 `save()` 只写模块自上次加载或保存以来改过的设置，并且只在文件该处仍是读取时的值时才写。声明为 `Map` 的设置按条目写入；列表，以及 `Location`、`Vector` 这类 Bukkit 值，要么整体写入，要么不写。保存从不补入文件缺少的键，从不改写注释，也从不删除模块没有删除的映射条目。
 
@@ -236,7 +242,7 @@ UltiTools 提供了校验注解来防止无效的配置值。详情请参阅[配
 config.setSpawn(player.getLocation());
 config.saveOperatorChange("spawn.location");
 
-// /autoreply add <name>：只写一个映射条目，服主手加的条目保留
+// /autoreply add <名称>：只写一个映射条目，服主手加的条目保留
 config.getRules().put(name, rule);
 try {
     config.saveOperatorMapEntry("autoreply.rules", name);
@@ -246,14 +252,19 @@ try {
 }
 ```
 
-用 `saveOperatorChange` 指定整个映射设置会整体写入，并丢掉服主手加的条目；只改一个条目的命令应使用 `saveOperatorMapEntry`。被拒绝时抛出 `com.ultikits.ultitools.config.ConfigWriteRefusedException`，它是 `IOException`，`getReason()` 说明原因、不含任何值：请回复服主未保存及原因，并撤回内存中的改动，使运行状态与文件一致。路径不是已声明的配置项时抛 `IllegalArgumentException`。两个方法都在服务器主线程执行。
+用 `saveOperatorChange` 指定整个映射设置会整体写入，并丢掉服主手加的条目；只改一个条目的命令应使用 `saveOperatorMapEntry`。被拒绝时抛出 `com.ultikits.ultitools.config.ConfigWriteRefusedException`，它是 `IOException`，`getReason()` 说明原因、不含任何值：请回复服主未保存及原因，并撤回内存中的改动，使运行状态与文件一致。路径不是已声明的配置项时抛 `IllegalArgumentException`。两个方法都在服务器线程执行。
+
+自 v7.7.4 起，模块和已接入的外部插件都可以逐条向空映射设置添加条目。空映射在文件中仍写成 `rules: {}`。当本次写入可以修改整个空映射时，`saveOperatorMapEntry` 和 `save()` 会把第一条写在下一行并缩进，之后就可以继续添加。
+
+以下限制适用于逐条写入的 `saveOperatorMapEntry`（抛出 `ConfigWriteRefusedException`）和 `save()`（只记录警告，不抛异常）。如果服主要求替换整个映射，可直接调用 `saveOperatorChange("rules")`，这会覆盖上次读取后手动修改的内容。
+如果旧文件里已有 `rules: {first: hello}`，添加第二条时就要改写 `first` 所在的行，框架会拒绝这次写入。请先备份文件，保留各条目的原值，在 `rules:` 下把每个条目分别写在单独的缩进行上，执行 `/ul reload` 后再试。
 
 ### 存在性条件
 
 映射条目的写入还可以取决于该条目是否已在文件中。把 `EntryPresence` 作为 `saveOperatorMapEntry` 的第一个参数传入：新建条目的命令用 `MUST_BE_ABSENT`，这样不会替换服主在上次重载之后手动添加的同名条目；修改已有条目的命令用 `MUST_BE_PRESENT`，这样不会把服主删掉的条目写回去。模块不必自己读取文件：
 
 ```java
-// /autoreply add <name>：仅当文件里还没有同名规则时才新建
+// /autoreply add <名称>：仅当文件里还没有同名规则时才新建
 config.getRules().put(name, rule);
 try {
     config.saveOperatorMapEntry(EntryPresence.MUST_BE_ABSENT, "autoreply.rules", name);
@@ -300,7 +311,10 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 所在的节被服主清空的键也会补回（[#620](https://github.com/UltiKits/UltiTools-Reborn/issues/620)）。如果删除的是节里的最后一个键，节的键名会单独留在一行、冒号后什么都没有（`messages:`），读作“没有值”；删光所有子键多半是误删，所以补键会展开这一行，而不是每次启动都被拒绝。这一行是写入在补入的键之外唯一可以改动的行：它按原样保留键、注释文字和换行符，只有空白可能被规整（冒号前的空格、注释前的空格、行尾空格），所以 `messages :   # reset  ` 会变成 `messages: # reset`。节的值变成恰好是补入的那些键。服主在这一行下面注释掉的子键行留在原处、位于补回的键下面，前提是这些注释行紧跟节所在行、连成一段，并位于文件的缩进处；若前面有空行、两段注释被空行隔开，或注释比文件缩进更深，则每次启动都会拒绝补键，文件不变。`saveOperatorChange`、`saveOperatorMapEntry` 和面板编辑同样如此，所以向被清空的 `rules:` 添加第一条规则的命令会被写入，而不是被拒绝。
 
-写成显式空值的节（`messages: {}`、`messages: ~` 或 `messages: null`）是服主自己写的值，绝不会被改动。在它下面插入会被拒绝，原因为 `the section messages (line 3) is written as an explicit empty value, which the framework does not change; to have keys added below it, delete that value so the line ends after the colon, or add the keys by hand`（[#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)）；`saveOperatorMapEntry` 会以这个原因抛出 `ConfigWriteRefusedException`。
+启动时，若节写成 `messages: {}`、`messages: ~` 或 `messages: null`，框架会保留服主写的值，拒绝在下面补入缺失的设置。日志会提示 `is written as an explicit empty value`。请删掉该值，让这一行止于冒号（`messages:`），或手动添加子键（[#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)）。
+
+自 v7.7.4 起，空映射请保留 `rules: {}`。下文让这一行止于冒号（`rules:`）的变通办法只适用于 7.7.3 及更早版本。
+对于映射设置，`saveOperatorMapEntry` 在遇到 `rules: ~` 或 `rules: null` 时会抛出 `ConfigWriteRefusedException`。在 7.7.3 及更早版本中，`rules: {}` 只接受第一条，后续新增条目会被拒绝（[#1667](https://github.com/UltiKits/UltiTools-Reborn/issues/1667)）。要连续添加条目，请删掉空值，让这一行止于冒号（`rules:`）。没有子键时，模块读到的映射字段为 `null`，即使字段声明时已初始化。添加第一条前请先判空，若为 `null`，给字段赋一个可变映射，再添加并保存。
 
 缺少的设置插入到文件已有的那个节下面，绝不写成该节的第二种形式（[#614](https://github.com/UltiKits/UltiTools-Reborn/issues/614)）。文件中 `a.b:` 下有 `c: 3`、模块声明了 `a.b.d` 时，启动会把 `d:` 写在 `a.b:` 下面，而不是另加一份嵌套的 `a:` / `b:`——Bukkit 的 `YamlConfiguration` 会把后者当作替换了扁平的节。如果该节的另一个设置把路径的剩余部分写成一个带点键（`a:` / `  b.c: 3`），缺少的设置会以同样的形式写在它旁边（`  b.d: 2`）；兄弟设置拆分方式不同时无法决定，拒绝插入。如果文件把这个节写了几种形式，设置会插入到其中唯一一个还持有该节其他声明设置的形式下；没有或不止一个形式持有时拒绝插入，写明文件和设置，内存中使用声明默认值。
 
@@ -321,7 +335,7 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 #### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
 
-在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，先用 `OperatorFiles.write` 把 `ItemStackUtils` 生成的 Base64 字符串写入服主管理的 YAML 文件，再重启服务器读回。用 `ItemStack.equals()` 比较时，钻石剑和由 3 个金锭组成的物品堆叠均与原值相等；钻石剑保留了名称、描述和持久数据。数组保留 4 个位置，原来的 `null` 和空的 `AIR` 位置都读为 `null`。在 Base64 字符串中插入一个 LF 不影响解码后的数组。
+在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，先用 `OperatorFiles.write` 把 `ItemStackUtils` 生成的 Base64 字符串写入服主管理的 YAML 文件，再重启服务器读回。用 `ItemStack.equals()` 比较时，钻石剑和由 3 个金锭组成的物品栈均与原值相等；钻石剑保留了名称、说明行和持久数据。数组保留 4 个位置，原来的 `null` 和空的 `AIR` 位置都读为 `null`。在 Base64 字符串中插入一个 LF 不影响解码后的数组。
 
 如果直接把钻石剑对象而不是字符串传给 `OperatorFiles.write`，测试中抛出 `IllegalArgumentException`，文件逐字节保持不变。请先序列化物品，再传给 `OperatorFiles.write`。这次测试不涉及用 `@ConfigEntry` 声明的 `ItemStack` 字段。
 
@@ -356,7 +370,7 @@ OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
 
 #### 发布与中断
 
-同目录的 `<文件名>.ultitools-stage-<32 位小写十六进制>.tmp` 在发布前接收完整 UTF-8 内容和承诺的元数据，执行 `FileChannel.force(true)` 并成功关闭。已有文件编辑通过 `ATOMIC_MOVE` 提交；创建则以原生 POSIX 硬链接排他发布完整暂存文件，不把原子移动当作“仅在不存在时创建”。不支持原子替换或硬链接发布时抛 `IOException`，不退回复制、普通移动、原地截断或日志方案。
+同目录的 `<名称>.ultitools-stage-<32 位小写十六进制>.tmp` 在发布前接收完整 UTF-8 内容和承诺的元数据，执行 `FileChannel.force(true)` 并成功关闭。已有文件编辑通过 `ATOMIC_MOVE` 提交；创建则以原生 POSIX 硬链接排他发布完整暂存文件，不把原子移动当作“仅在不存在时创建”。不支持原子替换或硬链接发布时抛 `IOException`，不退回复制、普通移动、原地截断或日志方案。
 
 操作系统和文件系统正常工作时，进程崩溃会留下旧内容、原本不存在的目标，或完整新内容。发布后的目录同步尽力执行，失败会警告；`WRITTEN` 表示完整发布，不表示普遍的断电持久性。操作系统崩溃、突然断电、远程存储、设备或控制器故障及文件系统恢复不在保证内。同一 JVM 的闸门写入串行执行，提交前重新检查字节、类型和承诺的元数据，但没有跨进程锁；外部编辑、改名或 chmod 仍可能发生在最后检查之后。不要让不协调的写入方共用这些文件。
 
@@ -372,15 +386,15 @@ OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
 
 单个列表项的注释只有在列表长度不变时才可能保留；Bukkit 不保留列表项注释。自 v7.7.1 起，如果修改块状列表时长度不变，但写入会移动列表项的独立注释，框架会拒绝写入，文件保持不变。
 
-先强制同步同目录临时文件，再原子替换。仅不支持原子移动、EBUSY/跨设备或允许的临时创建拒绝走备份后原地写。备份文件名为 `<file>.ultitools-backup-<16 位十六进制>`，在打开目标前同步；本次运行已为同一文件写过、且内容未变的备份，先从当前目标通过同步临时文件和原子替换刷新。服主自己的 `<file>.bak` 不会被读取、写入或删除。备份失败保持目标和旧备份。如果之后的原地写在打开目标后失败（写到一半中断，或 force 失败），框架先从备份写回目标原来的字节并删除备份，然后才把 `IOException` 交给调用方，因此文件保持写入前的内容。面板批次以同样方式放回它打开过的每个文件，并报告失败。
+先强制同步同目录临时文件，再原子替换。只有文件系统不支持原子移动、遇到 EBUSY 或跨设备错误，或创建临时文件被拒绝且允许回退时，框架才会先备份再原地写入。备份文件名为 `<文件名>.ultitools-backup-<16 位十六进制>`，在打开目标前同步；本次运行已为同一文件写过、且内容未变的备份，先从当前目标通过同步临时文件和原子替换刷新。服主自己的 `<文件名>.bak` 不会被读取、写入或删除。备份失败保持目标和旧备份。如果之后的原地写在打开目标后失败（写到一半中断，或 force 失败），框架先从备份写回目标原来的字节并删除备份，然后才把 `IOException` 交给调用方，因此文件保持写入前的内容。面板批次以同样方式放回它打开过的每个文件，并报告失败。
 
 如果放回本身也失败，一条 SEVERE 列出文件和备份（从不含内容），备份保留。此后在重载之前，该配置把文件视为读取后已被改动：服主操作写入和面板编辑会以 “the file changed since it was read” 被拒绝，`save()` 不写入。服主对比文件与备份，必要时用备份覆盖文件，然后重载。成功的原地写入所用的备份，在下一次成功严格加载该文件、且备份内容仍与写入时一致时删除。
 
 文件无法读取、无法解析或不是有效 UTF-8 时，所有实体写入路径都受保护。成功加载后才解除保护。
 
-注册批次等所有选定实体绑定验证完成才写入；拒绝批次不改文件。接受后各文件独立保存，经过写入闸门，并且只在文件仍是注册时读取的字节时写入。多文件面板先验证并暂存全部文件，然后提交且共同确认，普通进程内拒绝回滚；持久存储故障可能阻止恢复，移动中间崩溃不是安全多文件事务。
+框架先缓存注册时的初始化写入，等所有选定实体完成绑定并通过校验后再写入。如果框架拒绝整个批次，所有文件都保持不变。批次通过后，各文件独立保存。写入前，框架会检查文件内容是否仍与注册时读取的字节一致。
 
-面板先校验并暂存触及的文件，再一起提交；普通拒绝会还原已写的文件，不提交运行值，并返回失败。存储故障也可能阻止恢复；这不是跨文件的崩溃安全事务。
+面板先校验并暂存触及的文件，再一起提交；如果更新请求被正常拒绝，框架会在进程内回滚已写入的文件，保留原有运行值并返回失败。存储故障也可能阻止恢复；这不是跨文件的崩溃安全事务。
 
 面板映射叶项按真实完整文件键和整个字段声明转换器处理。唯一变更保存，歧义或不存在变更拒绝整个请求并定位路径；未变显示项不算编辑。无关待保存内存和独立磁盘兄弟项保持。
 
@@ -394,7 +408,7 @@ UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 
 这个调用只重载文件。配置绑定、模块消息覆盖、注释刷新和 `onReload()` 只在 `/ul reload` 时执行。
 
-重载比较上次有效基线、运行字段、传入文件。内存独有修改保持且脏，磁盘独有采用，冲突磁盘胜并安全定位警告。映射按完整键递归，列表和标量原子处理。服主从文件中删掉的整个字段使用声明默认值，并警告一次列出该键；但模块自上次加载或保存后改过该字段时保留模块的值。两种情况都不写文件。单个配置实体的失败重载是全有或全无的：重载失败时（例如校验拒绝某个值），内存与调用前完全一致并重新抛出异常。被拒绝的值因此不会留在字段里，被下一次重载当作覆盖在已修正文件之上的未保存修改保留下来；修正文件后再次重载即可。文件无法读取或解析时同样如此：重载抛出列出该文件的 `ConfigurationException`。模块自己调用 `reload()` 且只捕获 `IOException` 的，应同时捕获 `ConfigurationException` 并在自己的回复里报告。磁盘该映射未变时保留内存独有顺序，重载不写入它；这不是并发映射插入顺序策略。
+重载时，框架将内存中的字段和磁盘文件分别与上次有效的配置比较。只有内存改过的值会保留并标记为未保存。只有磁盘改过时，框架采用磁盘值。两边都改过同一项时，以磁盘为准，并记录一条带位置、已脱敏的警告。映射按完整键递归，列表和标量原子处理。服主从文件中删掉的整个字段使用声明默认值，并警告一次列出该键；但模块自上次加载或保存后改过该字段时保留模块的值。两种情况都不写文件。单个配置实体的失败重载是全有或全无的：重载失败时（例如校验拒绝某个值），内存与调用前完全一致并重新抛出异常。被拒绝的值因此不会留在字段里，被下一次重载当作覆盖在已修正文件之上的未保存修改保留下来；修正文件后再次重载即可。文件无法读取或解析时同样如此：重载抛出列出该文件的 `ConfigurationException`。模块自己调用 `reload()` 且只捕获 `IOException` 的，应同时捕获 `ConfigurationException` 并在自己的回复里报告。磁盘该映射未变时保留内存独有顺序，重载不写入它；这不是并发映射插入顺序策略。
 
 模块重载不是跨文件事务。首个失败文件会停止该模块剩余的重载步骤：此前成功的文件保留新值，失败的文件保留旧运行值。此时不会重读模块消息覆盖、执行最后的令牌注释刷新或调用 `onReload()`。完整重载仍会处理其他模块。
 
@@ -402,10 +416,10 @@ UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 
 新版本副本替换旧副本时不保存旧副本的任何配置。新副本按文件现状读取；激活后警告一次，列出旧副本被丢弃的文件和键。卸载释放注册表所有者，不写入任何内容。
 
-模块重载失败时，默认目录的控制台消息分别是 `Module '<module>' failed to reload: <error>` 和 `模块 '<module>' 重载失败：<error>`；具体原因可能仍是英文。
+模块重载失败时，默认消息目录中的控制台消息分别是 `Module '<module>' failed to reload: <error>` 和 `模块 '<module>' 重载失败：<error>`；具体原因可能仍是英文。
 
 ## 已知限制
 
-自 v7.3.0 起，框架启动时的写入检查通过后，如果您创建或修改了同名文件，或后续 I/O 错误导致写入失败，本次启动仍使用准备好的配置，不改变组件注册结果。模块和调用 `UltiToolsAPI.connect(this)` 的外部插件均如此。框架不会覆盖运营者更新的文件。请查看告警、修复写入问题或确认磁盘上的配置，然后重启使其生效。
+自 v7.3.0 起，框架启动时的写入检查通过后，如果您创建或修改了同名文件，或后续 I/O 错误导致写入失败，本次启动仍使用准备好的配置，不改变组件注册结果。模块和调用 `UltiToolsAPI.connect(this)` 的外部插件均如此。框架不会覆盖服主更新的文件。请查看告警、修复写入问题或确认磁盘上的配置，然后重启使其生效。
 
 普通写入和选择性启用的崩溃安全写入都不承诺跨文件的崩溃安全事务。请勿让外部进程与服务器同时写同一文件。

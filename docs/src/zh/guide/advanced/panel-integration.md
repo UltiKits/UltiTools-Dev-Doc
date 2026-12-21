@@ -1,12 +1,12 @@
 # 面板集成
 
-本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 版本说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
+本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 发布说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
 
-自 v7.7.3 起，框架随附的中文语言文件为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备码……`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `设备码将在 <minutes> 分钟后过期。正在等待确认……`。
+自 v7.7.3 起，框架随附的中文消息目录为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备码……`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `设备码将在 <minutes> 分钟后过期。正在等待确认……`。
 
 ## UltiCloud 协议 2.1.0 的历史 {#ulticloud-协议-2-1-0}
 
-UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 归档：面板集成](/zh/v6.5.0/guide/advanced/panel-integration.html#ulticloud-协议-2-1-0)，其中也有当时的[敏感命令](/zh/v6.5.0/guide/advanced/panel-integration.html#敏感命令)和[响应器注册](/zh/v6.5.0/guide/advanced/panel-integration.html#拥有一个请求-响应类型-panelresponderregistry)说明。下文说明框架处理哪些请求，不规定具体面板部署提供哪些控件。
+UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 归档：面板集成](/zh/v6.5.0/guide/advanced/panel-integration.html#ulticloud-协议-2-1-0)，其中也有当时的[敏感命令](/zh/v6.5.0/guide/advanced/panel-integration.html#敏感命令)和[响应器注册](/zh/v6.5.0/guide/advanced/panel-integration.html#拥有一个请求-响应类型-panelresponderregistry)说明。下文说明框架处理哪些请求，不规定具体面板部署提供哪些组件。
 
 ## 能力开关 {#能力开关}
 
@@ -29,7 +29,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 ## 远程命令黑名单 {#远程命令黑名单}
 
-对不可信的操作员，应保持 `ultipanel.capabilities.commands: false`。开启远程命令时，框架在启动时读取 `ultipanel.commands.blocklist`。要修改黑名单，先停服，编辑 `plugins/UltiTools/config.yml`，然后启动服务器；`/ul reload` 不会更新名单。
+对不可信的面板操作员，应保持 `ultipanel.capabilities.commands: false`。开启远程命令时，框架在启动时读取 `ultipanel.commands.blocklist`。要修改黑名单，先停服，编辑 `plugins/UltiTools/config.yml`，然后启动服务器；`/ul reload` 不会更新名单。
 
 默认值为 `op`、`deop`、`stop`、`restart`、`reload`、`ban-ip`、`pardon-ip`、`whitelist`、`save-off`、`save-all`、`execute`、`return`、`function`。缺少该键时使用默认列表；格式不合规时整份列表被拒绝。框架不会扩充已有的有效列表，`[]` 可停用这份可配置的名单。无论名单内容如何，框架都拒绝从面板发起 `/ulticloud login`、`/ulticloud login <code>` 和 `/ulticloud logout`。
 
@@ -51,13 +51,13 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 自 v7.0.0 起，`/upm install`、`/upm update` 和 `/upm uninstall` 将变更排到下次启动，不改动正在运行的模块。框架在已连接的会话中处理列出待生效变更以及逐项撤销符合条件条目的请求。`upm:pending` 能力没有独立配置开关。上次启动中失败、未完成或需要在服务器上手动处理的条目不能通过这个接口撤销。
 
-同一连接上若有其他请求占用处理队列，撤销请求可能在超时后才执行。重试前先刷新待生效清单。你也可以在服务器上用 `/upm pending` 查看清单，用 `/upm revoke <module>` 撤销符合条件的一项。`/ul reload` 不会应用清单中的变更；见[在服务器上应用与恢复](/zh/guide/advanced/upgrading-to-7#apply-and-recover)。
+同一连接上若有其他请求占用处理队列，撤销请求可能在超时后才执行。重试前先刷新待生效清单。你也可以在服务器上用 `/upm pending` 查看清单，用 `/upm revoke <模块名>` 撤销符合条件的一项。`/ul reload` 不会应用清单中的变更；见[在服务器上应用与恢复](/zh/guide/advanced/upgrading-to-7#apply-and-recover)。
 
 自 v7.7.0 起，新记录的失败原因按服务器配置的语言显示，提到 JAR 时只显示文件名。`failure` 字段仍为字符串或 `null`。已有的原因文本仍可读取，启动日志会保留手动恢复所需的详细信息。
 
 ## 远程文件与配置 {#远程文件-api-边界}
 
-`ultipanel.files.editable-roots` 默认包含相对于服务器根目录的 `plugins` 和 `logs`。文件能力仍然适用，扩大根目录范围不会开放框架的私有状态目录或远程操作日志。已保存的云端凭据在 `<server root>/.ultikits/credentials.json`，位于所有默认可编辑根目录之外，远程文件 API 还会按文件名拒绝它。目录列表最多返回 2,000 项，超出时标记为已截断。远程文件 API 不会删除目录。请求被路径策略拒绝时返回 `path_not_allowed`，`message` 给出原因。目录列表成功返回时，会省略路径策略拒绝的子项。
+`ultipanel.files.editable-roots` 默认包含相对于服务器根目录的 `plugins` 和 `logs`。文件能力仍然适用，扩大根目录范围不会开放框架的私有状态目录或远程操作日志。已保存的云端凭据在 `<服务器根目录>/.ultikits/credentials.json`，位于所有默认可编辑根目录之外，远程文件 API 还会按文件名拒绝它。目录列表最多返回 2,000 项，超出时标记为已截断。远程文件 API 不会删除目录。请求被路径策略拒绝时返回 `path_not_allowed`，`message` 给出原因。目录列表成功返回时，会省略路径策略拒绝的子项。
 
 编辑模块配置不同于直接写文件。模块配置处理器通过 `global()` 执行，并遵守框架的配置写入规则。配置验证、写入被拒绝的情形和变更生效时机，见[配置文件](/zh/guide/essentials/config-file)。
 
@@ -73,15 +73,15 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 自 v7.7.2 起，框架使用实时日志剩余的容量，从旧到新补发启动日志。持续的实时日志可能延迟补发；连接关闭或被替换时会丢弃剩余的启动日志。Java 日志消息使用 `{0}` 等带编号的参数和资源包，百分号按原样处理。
 
-实时日志流总体上不做脱敏。它按服务器打印的原样转发控制台日志行，包括带参数的玩家命令行，例如 `<player> issued server command: /login <password>`。只有登记为敏感命令的命令，参数才会被替换为 `***`（见[敏感命令](#敏感命令)）。随附的 `config.yml` 把 `ultipanel.capabilities.logs` 设为 `true`；不希望面板收到控制台日志行时，把它设为 `false`。
+实时日志流总体上不做脱敏。它按服务器打印的原样转发控制台日志行，包括带参数的玩家命令行，例如 `<player> issued server command: /login <password>`。只有注册为敏感命令的命令，参数才会被替换为 `***`（见[敏感命令](#敏感命令)）。随附的 `config.yml` 把 `ultipanel.capabilities.logs` 设为 `true`；不希望面板收到控制台日志行时，把它设为 `false`。
 
 查找消息服务或渲染消息时若抛出 `RuntimeException`，部分框架诊断（包括服务器控制台、面板和 UltiCloud 诊断）只显示消息键（`namespace:path`），不含参数。例如，依赖启动失败或后台任务在停服后期写日志时可能出现这种情况。类加载失败等 `Error` 仍会传播。
 
 启用错误上报后，框架收集 `java.util.logging` 的 `SEVERE` 记录和经镜像转入的 Log4j `ERROR` 记录所附带的异常，包括 Paper 的命令错误。关闭 `logs` 不影响错误上报。若 Log4j 使用异步记录器，或找不到 Paper 的 JUL 转发器，原生 Log4j 记录既不转发也不用于错误上报；`java.util.logging` 记录仍可用于两者。
 
-自 v7.7.1 起，有效云凭据保存在当前位置时，框架从 `onLoad` 开始收集，无需等待连接就绪。从 v6.3.0 之前的版本直接升级时，迁移旧凭据之前的错误只写入本地日志。没有有效云凭据时，不为云端上报排队，包括首次配对前和管理员登出后；登出会丢弃原云端关联队列中的报告。v7.7.1 以前，未配对的服务器也可能排队收集报告。本地日志不受影响。
+自 v7.7.1 起，有效云凭据保存在当前位置时，框架从 `onLoad` 开始收集，无需等待连接就绪。从 v6.3.0 之前的版本直接升级时，迁移旧凭据之前的错误只写入本地日志。没有有效云凭据时，不为云端上报排队，包括首次配对前和服主登出后；登出会丢弃原云端绑定队列中的报告。v7.7.1 以前，未配对的服务器也可能排队收集报告。本地日志不受影响。
 
-尚未连上或已检测到断线时，同一云端关联的报告留在有上限的内存队列中，直到网关接受 `errors` 能力。连接拒绝发送的报告留在队列中。网关不逐条确认收件：如果网络已经中断，但心跳尚未检测到断线（约 90 秒），在此期间被连接接收的报告可能丢失。
+尚未连上或已检测到断线时，同一云端绑定的报告留在有上限的内存队列中，直到网关接受 `errors` 能力。连接拒绝发送的报告留在队列中。网关不逐条确认收件：如果网络已经中断，但心跳尚未检测到断线（约 90 秒），在此期间被连接接收的报告可能丢失。
 
 `ultipanel.logging.error-reporting.enabled` 控制是否收集。`/ul reload` 会应用错误上报设置；修改 `dedup-window-seconds` 后，定时重置去重窗口的周期也会更新。
 
@@ -140,7 +140,7 @@ public boolean registerSelf() {
 
 ### 外部插件 {#external-plugins}
 
-在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `getName()` 返回的名称，不要传入规范化后的标识符或 `plugin.yml` 中的原始值。Bukkit 会把 `plugin.yml` 插件名中的空格替换为下划线。断开时按插件名注销，以其他名称登记的响应器不会被这一操作释放。如果错误名称能形成合法标识符，但不匹配任何已加载模块或已连接插件，握手中的版本会是 `0.0.0`。
+在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `getName()` 返回的名称，不要传入规范化后的标识符或 `plugin.yml` 中的原始值。Bukkit 会把 `plugin.yml` 插件名中的空格替换为下划线。断开时按插件名注销，以其他名称注册的响应器不会被这一操作释放。如果错误名称能形成合法标识符，但不匹配任何已加载模块或已连接插件，握手中的版本会是 `0.0.0`。
 
 <!-- UltiCloudDocSnippetsTest: external-plugin-responders -->
 ```java
@@ -157,11 +157,11 @@ private void registerPanelResponders() {
 
 自 v7.2.0 起，握手使用已连接外部插件自己的描述文件版本来声明 `modules:<identifier>@<X.Y.Z>`，版本统一为 `X.Y.Z`。连接建立后，UltiTools 每五秒检查一次声明的能力集合。连续两次观察到相同的变更后集合会触发一次重连，通常在变更后约十秒内触发，另加正常的重连等待。晚注册和断开连接都会纳入检查，不必执行 `/ul reload`。为已经声明的能力增加响应器不会触发重连。
 
-外部插件可以在受管理 Bean 上用 `@ModuleEventHandler` 方法接收 [PanelMessageEvent](#观察每一条消息-panelmessageevent)。面板的「插件」页列出 Bukkit 插件，其中包括外部插件。模块网页功能尚未上线，该页面不列出响应器。
+外部插件可以在托管 Bean 上用 `@ModuleEventHandler` 方法接收 [PanelMessageEvent](#观察每一条消息-panelmessageevent)。面板的「插件」页列出 Bukkit 插件，其中包括外部插件。模块网页功能尚未上线，该页面不列出响应器。
 
-#### 玩家关联 {#external-plugin-player-links}
+#### 玩家链接 {#external-plugin-player-links}
 
-自 v7.2.0 起，通过 `UltiTools.getInstance().getCloudPlayerLinks()` 获取 `CloudPlayerLinks`，并将 `JavaPlugin` 实例作为第一个参数传入。`create` 返回一次性链接请求的 future。请求参数、结果和处理器约定见[玩家关联](/zh/guide/advanced/player-link)。
+自 v7.2.0 起，通过 `UltiTools.getInstance().getCloudPlayerLinks()` 获取 `CloudPlayerLinks`，并将 `JavaPlugin` 实例作为第一个参数传入。`create` 返回一次性链接请求的 future。请求参数、结果和处理器约定见[玩家链接](/zh/guide/advanced/player-link)。
 
 <!-- UltiCloudDocSnippetsTest: external-plugin-player-links -->
 ```java
@@ -180,6 +180,6 @@ private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler
 
 此示例需要导入 `com.ultikits.ultitools.UltiTools`、`com.ultikits.ultitools.websocket.CloudPlayerLinks`、`java.util.UUID`、`java.util.Set` 和 `java.util.concurrent.CompletableFuture`。
 
-在 `UltiToolsAPI.connect(this)` 成功后调用 `setHandler`。插件未连接或已有其他属主时，调用会抛出 `IllegalStateException`。每台服务器只有一个处理器，模块和外部插件不能同时持有它。处理器回调在专用工作线程上执行，不在服务端主线程上。需要调用服务端 API 时，将操作提交到拥有相应状态的调度上下文。
+在 `UltiToolsAPI.connect(this)` 成功后调用 `setHandler`。插件未连接或已有其他所有者时，调用会抛出 `IllegalStateException`。每台服务器只有一个处理器，模块和外部插件不能同时持有它。处理器回调在专用工作线程上执行，不在主线程上。需要调用服务端 API 时，将操作提交到拥有相应状态的调度上下文。
 
 调用 `links.removeHandler(this)` 可主动释放处理器。插件与框架断开连接时，UltiTools 也会释放处理器，包括 Paper 禁用插件引发的自动断开。如果框架的插件管理器已不可用，断开时无法执行这一步清理。

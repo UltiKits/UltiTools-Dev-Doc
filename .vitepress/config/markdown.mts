@@ -8,6 +8,16 @@ const markdownConfig: MarkdownOptions = {
         lazyLoad: true
     },
     config(md) {
+        // Javadoc is served outside VitePress. A target delegates clicks to the browser.
+        md.core.ruler.push("javadoc-links", state => {
+            for (const block of state.tokens) {
+                for (const token of block.children ?? []) {
+                    if (token.type === "link_open" && token.attrGet("href")?.startsWith("/api/") && !token.attrGet("target")) {
+                        token.attrSet("target", "_self")
+                    }
+                }
+            }
+        })
         md.use(tabsMarkdownPlugin)
         md.use(InlineLinkPreviewElementTransform)
         md.use(groupIconMdPlugin)

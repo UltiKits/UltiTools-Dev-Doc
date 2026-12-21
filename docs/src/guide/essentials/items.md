@@ -1,6 +1,6 @@
 # Items and Item Storage
 
-As of v7.0.0, a module describes an item with `ItemSpec` and turns it into an `ItemStack` with the framework's `ItemRenderer`, in the viewer's language. Both are in the package `com.ultikits.ultitools.item` and build on Paper's data components. `ItemStackUtils` still stores item arrays as strings; it writes Base64-encoded Paper item bytes and keeps reading the legacy Bukkit object streams.
+As of v7.0.0, a module or connected external plugin describes an item with `ItemSpec` and turns it into an `ItemStack` with the framework's `ItemRenderer`, in the viewer's language. Both are in the package `com.ultikits.ultitools.item` and build on Paper's data components. `ItemStackUtils` still stores item arrays as strings; it writes Base64-encoded Paper item bytes and keeps reading the legacy Bukkit object streams.
 
 ## Describing an item
 
@@ -15,7 +15,7 @@ ItemSpec spec = ItemSpec.builder(Material.DIAMOND)
         .build();
 ```
 
-`messages` is the module's injected `Messages` service; see [Messages and Languages](/guide/essentials/messages).
+`messages` is your module’s or connected plugin’s injected `Messages` service; see [Messages and Languages](/guide/essentials/messages).
 
 The builder offers these attributes:
 
@@ -63,7 +63,7 @@ public class ShopItems {
 }
 ```
 
-`ItemRenderer` is a framework singleton that every module's container resolves to the same instance. It has two methods:
+Modules and connected plugins can inject the same framework singleton, `ItemRenderer`. It has two methods:
 
 - `render(spec, viewer)` takes an Adventure `Audience` and chooses the language as `Messages` does: a player gets the forced `language` from `config.yml` if one is set, otherwise their client locale; the console and other non-player audiences get the fallback language. See [Language selection](/guide/essentials/messages#language-selection).
 - `render(spec, locale)` uses the given `Locale`.

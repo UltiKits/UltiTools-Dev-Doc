@@ -1,14 +1,18 @@
 # 配置校验
 
-本页以 UltiTools-API 7.0 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-validation.html)。
+本页以 UltiTools-API 7.x（示例面向 7.7） 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-validation.html)。
 
 UltiTools 为配置字段提供了声明式的校验注解。
+
+已连接外部插件的配置实体适用相同规则。下文示例中会导致模块启动失败的配置错误，在外部插件中会导致 `UltiToolsAPI.connect` 失败。请先修正文件再重新连接。
 
 ## 可用注解
 
 ### @Range
 
 校验数值是否在指定范围内（包含边界）。
+
+编译 `MyConfig` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/validation/MyConfig.java
 
@@ -39,7 +43,7 @@ private String serverName = "My Server";
 
 缺少键与写入空值不同：缺少键时使用声明默认值（重载还会比较内存修改）；空白字符串或显式 `null` 的 `String` 值通不过 `@NotEmpty`。
 
-`@NotEmpty` 也适用于集合、映射和数组，但结果不同。加载或重载时如果值为空（文件中为空或为 `null`，或列表中每一项都无法绑定），模块会在内存中改用字段声明的默认值，并输出一条警告，写明文件、键、值的种类、文件中写的值和默认值。字段名、某一级键名，或值与默认值中的映射键看起来像机密时，两个值都会隐去。模块照常加载，文件不会被写入。
+`@NotEmpty` 也适用于集合、映射和数组，但结果不同。加载或重载时如果值为空（文件中为空或为 `null`，或列表中每一项都无法绑定），模块会在内存中改用字段声明的默认值，并输出一条警告，写明文件、键、值的种类、文件中写的值和默认值。字段名、某一级键名，或值与默认值中的映射键形似密钥时，两个值都会隐去。模块照常加载，文件不会被写入。
 
 ```java
 @NotEmpty
@@ -156,4 +160,4 @@ private String displayName = "Default Name";
 - **重载失败**：失败的配置实体保留调用前的运行值，文件不变。改正后再次重载。此前已成功重载的其他文件不回滚；见[配置文件重载](/zh/guide/essentials/config-file#重载配置文件)。
 - **编辑被拒绝**：`validateProposedProperties` 和 `updateProperties` 的校验错误报告声明键（如 `allowed-commands`），不是 Java 字段名。修正拟写入的值后重试，不用重启。普通拒绝不会改变文件或运行值。
 
-启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值（疑似秘密时隐藏）。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。
+启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值（形似密钥时隐藏）。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。

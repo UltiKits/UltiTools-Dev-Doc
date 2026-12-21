@@ -8,13 +8,15 @@
 `ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），两者都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
-如果要手工创建 7.0 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
+
+如果要手工创建 7.7 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 
 ::: tip 推荐：本地发布
-官方 UltiTools 模块由维护者在本地发布：把验收通过的 JAR 附加到 GitHub Release，再用 CLI 将同一个文件发布到 UltiCloud。第三方开发者也可以使用相同的路径。
-[GitHub Actions](#ci-cd-github-actions) 是可选的手动工作流，不是官方模块的发布路径。
+将测试过的 JAR 附加到 GitHub Release，再用 CLI 将同一个文件发布到 UltiCloud。
+[GitHub Actions](#ci-cd-github-actions) 是可选的手动工作流。
 :::
 
 ## 安装
@@ -81,6 +83,8 @@ ultikits logout     # 删除已保存的凭据
 
 `ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.4`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+
 ```bash
 ultikits create
 ```
@@ -105,7 +109,7 @@ ultikits create --template external-plugin
 | `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
-| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。CLI 3.1.0 会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入；更新的版本线需要升级 CLI。 |
+| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。CLI 3.1.0 会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入。 |
 
 ### 生成的工程
 
@@ -186,7 +190,7 @@ mvn package
 
 将 JUnit Jupiter 测试放在 `src/test/java` 下，与被测代码使用相同的 Java 包。7.0 脚手架已添加 Jupiter 和 Mockito 测试依赖；手写工程需要将两者添加为 `test` 依赖，并使用支持 Jupiter 的 Surefire 版本。运行 `mvn test`。下列示例使用 JUnit Jupiter 6.1.3（`org.junit.jupiter.api`，与 7.0 脚手架一致）和 UltiTools 公开 API。模拟对象只记录或提供测试值，不运行 Paper。
 
-#### 消息文件
+#### 消息目录
 
 本例在两份文件的 `greeting:` 下各写一个缩进的 `named` 键：在 `src/main/resources/messages/en.yml` 写入 `named: "Hello, <name>!"`，在 `src/main/resources/messages/zh.yml` 中写入 `named: "你好，<name>！"`。比较两份文件中所有标量值的键，包括数字和布尔值，再给占位符传入可区分的测试值，分别渲染两种语言的消息。用 Paper API 提供的 SnakeYAML 读取标量原文，与框架加载消息时的处理一致。即使键集合相同，漏写、拼错或转义 `<name>` 也会导致结果与预期文本不符。为模块中每条带参数的消息添加这样的渲染断言。直接读取模块的资源目录，避免误读依赖 JAR 中的同名文件。这里不检查服务器的语言选择、覆盖文件或游戏内投递。
 
@@ -340,7 +344,7 @@ class ModuleUiTest {
 
 #### 配置绑定的调度
 
-使用[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)中的两个类。检查方法是否指向预期的配置类和 YAML 键；任务的业务逻辑可另用测试依赖直接调用。两种测试都不验证配置登记、首次触发的 tick、重复间隔或 `/ul reload` 应用新值的行为；这些需在 Paper 上确认。
+使用[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)中的两个类。检查方法是否指向预期的配置类和 YAML 键；任务的业务逻辑可另用测试依赖直接调用。两种测试都不验证配置注册、首次触发的 tick、重复间隔或 `/ul reload` 应用新值的行为；这些需在 Paper 上确认。
 
 ```java
 package com.example.mymodule.scheduling;
@@ -416,7 +420,7 @@ public class ConfigValidationTest {
 
 #### 数据实体
 
-使用[数据存储](../essentials/data-storage)中的 `PlayerNote` 和 `PlayerNoteStore`。检查实体的映射声明，以及模块是否调用了预期的数据操作。模拟操作器给记录赋一个 ID，测试只检查调用端是否返回该 ID，不验证作用域登记、ID 生成或持久化。请在 Paper 上验证登记，并用模块支持的存储后端验证写入和读回。
+使用[数据存储](../essentials/data-storage)中的 `PlayerNote` 和 `PlayerNoteStore`。检查实体的映射声明，以及模块是否调用了预期的数据操作。模拟操作器给记录赋一个 ID，测试只检查调用端是否返回该 ID，不验证作用域注册、ID 生成或持久化。请在 Paper 上验证注册，并用模块支持的存储后端验证写入和读回。
 
 ```java
 package com.example.mymodule.data;
@@ -458,7 +462,7 @@ class PlayerNoteStoreTest {
 
 #### 引导期内容
 
-使用[声明自定义内容](./startup-phases#bootstrap-content)中的 `MyModuleBootstrap`。模拟引导上下文即可验证钩子提交了哪些声明，无需初始化注册表。要验证 Paper 是否接受声明，请装入打包好的模块完整启动服务器，确认附魔、标签和内置数据包可用。
+使用[声明自定义内容](./startup-phases#bootstrap-content)中的 `MyModuleBootstrap`。模拟引导上下文即可验证钩子提交了哪些声明，无需初始化注册表。要验证 Paper 是否接受声明，请装入打包好的模块完整启动服务器，确认附魔、标签和内嵌数据包可用。
 
 ```java
 package com.example.mymodule;
@@ -580,8 +584,8 @@ ultikits publish target/MyPlugin-1.2.0.jar \
 | 参数 | 说明 |
 |------|------|
 | `--id <identifyString>` | 覆盖模块标识符 |
-| `--name <name>` | 显示名称，只在创建模块时使用 |
-| `--module-version <version>` | 覆盖版本号 |
+| `--name <名称>` | 显示名称，只在创建模块时使用 |
+| `--module-version <版本>` | 覆盖版本号 |
 | `--changelog <text>` | 版本更新日志 |
 | `--short-description <text>` | 简短描述，只在创建模块时使用 |
 | `--api-url <url>` | UltiCloud API 地址（默认 `ULTIKITS_API_URL`、登录时保存的地址或 `https://api.ultikits.com`） |
@@ -689,7 +693,7 @@ ultikits modules restore myplugin
 ultikits versions list myplugin
 ```
 
-该命令从公开目录列出所有已发布和已撤回的版本及其大小和发布时间；不含待上传版本，也不发送凭据。
+该命令从公开的云端目录列出所有已发布和已撤回的版本及其大小和发布时间；不含待上传版本，也不发送凭据。
 
 要核对上传的文件，读取该版本的元数据，将返回的 `sha256` 与 `sizeBytes` 与保留的 JAR 比对：
 
@@ -821,7 +825,7 @@ jobs:
             --changelog "$(cat release-notes.md)"
 ```
 
-提取器接受唯一的 `## [1.2.0]`、`## [v1.2.0]` 或 `## 1.2.0` 标题，后面可以带日期。它保留子标题和围栏代码，到下一个二级标题或文件末尾结束；版本无效、节缺失、重复或正文为空时，在构建和发布之前拒绝。检查所选 ref，确保更新说明描述的是准备构建的字节。
+提取器接受唯一的 `## [1.2.0]`、`## [v1.2.0]` 或 `## 1.2.0` 标题，后面可以带日期。它保留子标题和围栏代码，到下一个二级标题或文件末尾结束；版本无效、节缺失、重复或正文为空时，在构建和发布之前拒绝。检查所选 ref，确保发布说明描述的是准备构建的字节。
 
 ### 配置步骤
 
@@ -838,7 +842,7 @@ jobs:
 1. 检查源码和该版本的 `CHANGELOG.md` 一节。
 2. 打开 **Actions > Publish to UltiCloud > Run workflow**，选择准备发布的分支或标签。
 3. 只输入模块版本。工作流会从检出的 `CHANGELOG.md` 读取该版本完整节的正文，不使用多行表单输入。
-4. 明确启动工作流，然后核对上传的版本与文件。这个可选方案只构建一次并发布到 UltiCloud，不会创建 GitHub Release。如需在 GitHub 发布，从工作流运行页下载 `module-<version>` 产物，解压出其中的 JAR 并附加该文件，不要重新构建。
+4. 明确启动工作流，然后核对上传的版本与文件。这个可选方案只构建一次并发布到 UltiCloud，不会创建 GitHub Release。如需在 GitHub 发布，从工作流运行页下载 `module-<版本>` 产物，解压出其中的 JAR 并附加该文件，不要重新构建。
 
 ## 常见问题
 

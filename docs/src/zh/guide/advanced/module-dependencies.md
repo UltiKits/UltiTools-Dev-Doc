@@ -47,7 +47,7 @@ loadAfter:
 
 自 v6.3.0 起，同一次启动中既有缺失的依赖，又有互不相干的依赖环时，被拒绝的模块包括：声明缺失依赖的模块、通过 `depends` 要求它的模块、环成员，以及排在它们之后的所有模块。控制台会指出缺失的依赖、以 `Loop:` 开头给出每个环的路径，并在 `Not loaded:` 一行列出所有未加载的模块。没有缺失依赖的单纯依赖环，处理方式与以往相同。
 
-自 v7.7.2 起，如果必需模块注册失败，框架也会跳过直接或传递硬依赖它的模块。正常停服时，框架按注册顺序的逆序注销模块。使用默认加载器时，被依赖的模块会保持可用，直到依赖方执行完注销钩子和受管理的销毁回调。
+自 v7.7.2 起，如果必需模块注册失败，框架也会跳过直接或传递硬依赖它的模块。正常停服时，框架按注册顺序的逆序注销模块。使用默认加载器时，被依赖的模块会保持可用，直到依赖方执行完注销钩子和托管销毁回调。
 
 ## 缺少必需的服务器插件
 
@@ -55,9 +55,15 @@ loadAfter:
 
 自 v7.5.0 起，即使模块的 `plugin.yml` 选自单独的资源目录，UltiTools 仍只从编译类目录读取随包提供的 `messages/`。
 
-v6.3.0 起，如果模块的 `plugin.yml` 在 `depend:` 中列出的某个服务器插件没有安装，该模块会在构造之前被拒载，控制台只输出一行、不打印堆栈——例如 `[UltiTools-API] Module 'UltiTools-Economy' requires Vault, which is not installed or not enabled; the module is not loaded.`（中文环境下为对应的中文译文）。模块的任何部分都不会运行：不构造、不释放资源、不扫描类。这也会拒载那些在 `depend:` 中列出了未安装插件、但加载时从未用到该插件的类的模块，它们以前照常加载；Bukkit 自己也会拒绝 `depend:` 缺失的插件。
+如果模块 `plugin.yml` 的 `depend:` 中列出的服务器插件未安装，即使模块没用到它的类，框架也会在构造模块、释放资源或扫描类之前拒载。第一行使用框架配置的语言，后两行始终为英文。例如：
 
-所需插件已安装但尚未启用时不会被提前拒载，因为它仍可能在 UltiTools 之后启用。这种情况下，只有当加载因该插件的类缺失而失败时，模块才会被拒载，输出同样的一行。其他任何加载失败，包括 `depend:` 中的插件都在时发生的失败，仍然输出 `Cannot initialize plugin for …` 那一行及其堆栈（[issue #554](https://github.com/UltiKits/UltiTools-Reborn/issues/554)）。
+```text
+[ULTI-6003] What happened: 模块 'Shop' 需要 Vault，但它没有安装或没有启用；该模块未加载。
+How to fix: Install and enable a compatible version of the named dependency, or correct the module's dependency declaration if its name or requirement is wrong.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6003.md in the UltiTools-API JAR
+```
+
+所需插件已安装但尚未启用时不会被提前拒载，因为它仍可能在 UltiTools 之后启用。这种情况下，只有当加载因该插件的类缺失而失败时，模块才会被拒载，输出同样的诊断。其他任何加载失败，包括 `depend:` 中的插件都在时发生的失败，仍然输出 `Cannot initialize plugin for …` 那一行及其堆栈（[issue #554](https://github.com/UltiKits/UltiTools-Reborn/issues/554)）。
 
 ## 重复的 `plugin.yml` 名称
 

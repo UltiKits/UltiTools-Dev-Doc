@@ -16,7 +16,7 @@ Run these operator-only commands from the server console or RCON. `/ulticloud lo
 
 ## Linking a server
 
-`/ulticloud login` prints a verification address, a device code, a direct link and the remaining validity in minutes. Follow the instructions in the console. The framework polls in the background and starts a connection after it has saved the server credential. The credential is stored as the `cloud_credential` entry of `<server root>/.ultikits/credentials.json`, a framework-owned file that the [remote file API](/guide/advanced/panel-integration#remote-file-api-boundary) does not serve. Both login forms refuse to run when the server is already linked and share a 60-second login cooldown.
+`/ulticloud login` prints a verification address, a device code, a direct link and the remaining validity in minutes. Follow the instructions in the console. The framework polls in the background and starts a connection after it has saved the server credential. The credential is stored as the `cloud_credential` entry of `<server root>/.ultikits/credentials.json`, a framework-owned file that the [remote file API](/guide/advanced/panel-integration#remote-file-api-boundary) does not serve. Both login forms refuse to run when the server is already linked and share a 60-second login cooldown. As of v7.7.4, if the linked server has no name, both login forms and `/ulticloud status` use the same label (`an unnamed server` in English).
 
 Over RCON, the English reply to `/ulticloud login` is `Requesting a device code from UltiCloud. The code and the link will be printed in the server console.` For a re-pair request it is `Redeeming the re-pair code with UltiCloud. The result will be printed in the server console.` As of v7.7.3, the Chinese catalogue provides both replies in Chinese. Check the server console for the code, link or result.
 
@@ -26,7 +26,7 @@ As of v7.0.0, `/ulticloud logout` stops the local session before attempting remo
 
 ## Connection status and retries
 
-A linked server is not necessarily connected. In English, `/ulticloud status` prints `UltiCloud: Linked as <name> (server ID <server_id>)` and `Connection: <connection>` when linked, or `UltiCloud: Not linked` and `Use /ulticloud login to link this server.` when unlinked. As of v7.7.3, the Chinese catalogue translates both lines in each case. The framework still supplies the value of `<connection>` in English in both languages.
+A linked server is not necessarily connected. In English, `/ulticloud status` prints `UltiCloud: Linked as <name> (server ID <server_id>)` and `Connection: <connection>` when linked, or `UltiCloud: Not linked` and `Use /ulticloud login to link this server.` when unlinked. As of v7.7.3, the Chinese catalogue translates both lines in each case. As of v7.7.4, the connection detail follows the language of the reply. The table below shows the English messages.
 
 | `<connection>` | Meaning |
 |---|---|
@@ -45,7 +45,9 @@ As of v7.7.2, each of the first two normal reconnects waits a random 1–2 secon
 
 ### Credentials changed while the server is running
 
-As of v7.3.0, if UltiCloud rejects the credential used by the connection but a different credential is already saved in `credentials.json`, the console tells you to restart. The framework keeps the saved credential; `/ulticloud reconnect` does not reload it from disk. Restart the server to use the saved credential. Do not run `/ulticloud logout`, which would revoke it.
+As of v7.3.0, if UltiCloud rejects the credential used by the connection but a different credential is already saved in `credentials.json`, the console tells you to restart. The framework keeps the saved credential; `/ulticloud reconnect` does not reload it from disk. As of v7.7.4, `/ulticloud reconnect` also explains the rejection and tells you to restart the server to load the saved credential. Do not run `/ulticloud logout`, which would revoke it.
+
+As of v7.7.4, if the rejected credential is still on disk, the command tells you to check `credentials.json`. If the server started unlinked and you restored the credential file later, restart the server to load it.
 
 If another connection displaces this server three times in a row, UltiTools stops retrying but keeps the credential and the server remains linked. Make sure only one server uses the credential, then restart the server; `/ulticloud login` does not replace a credential while the server is linked.
 
@@ -53,4 +55,4 @@ If another connection displaces this server three times in a row, UltiTools stop
 
 See [Panel Integration](/guide/advanced/panel-integration#capabilities) for the defaults under `ultipanel.capabilities` in `plugins/UltiTools/config.yml`. `/ul reload` can renegotiate the offered capabilities but does not apply pending module changes or reload module JARs.
 
-`CloudAuthManager` is internal. Modules that need to link a player use the [player-link API](/guide/advanced/player-link), not the server login command. See [Sensitive commands](/guide/advanced/panel-integration#sensitive-commands) for command argument redaction.
+`CloudAuthManager` is internal. Modules and connected external plugins that need to link a player use the [player-link API](/guide/advanced/player-link), not the server login command. See [Sensitive commands](/guide/advanced/panel-integration#sensitive-commands) for command argument redaction.

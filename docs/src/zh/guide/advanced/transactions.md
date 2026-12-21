@@ -1,12 +1,12 @@
 # 事务
 
-本页介绍 UltiTools-API 7.0 的事务。请参阅[更新说明](../release-notes/7.0.0)和[升级指南](./upgrading-to-7)。使用 6.x 时请参阅[v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/transactions.html)。
+本页介绍 UltiTools-API 7.0 的事务。请参阅[发布说明](../release-notes/7.0.0)和[迁移指南](./upgrading-to-7)。使用 6.x 时请参阅[v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/transactions.html)。
 
 MySQL、SQLite 和 JSON 都支持 `DataOperator#transaction(...)` 与 `@Transactional`。事务覆盖同一线程上加入同一插件事务的操作，不覆盖调度到其他线程的工作、其他插件的存储或发送玩家消息等副作用。
 
-下方示例以模块及其已登记的实体为前提。把 `@Table` 类打包到模块自己的 JAR 中，或用 `@UltiToolsModule(additionalEntities = {...})` 声明额外的合格实体。独立 Paper 插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，再用 `UltiToolsAPI.getDataOperator(this, Entity.class)` 获取操作器。框架也扫描该插件自己 JAR 中的 `@Table` 类；额外的合格实体可用 `UltiToolsAPI.connect(this, Entity.class, ...)` 声明。两个入口都不能访问其他模块的数据。
+下方示例以模块及其已注册的实体为前提。把 `@Table` 类打包到模块自己的 JAR 中，或用 `@UltiToolsModule(additionalEntities = {...})` 声明额外的合格实体。独立 Paper 插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，再用 `UltiToolsAPI.getDataOperator(this, Entity.class)` 获取操作器。框架也扫描该插件自己 JAR 中的 `@Table` 类；额外的合格实体可用 `UltiToolsAPI.connect(this, Entity.class, ...)` 声明。两个入口都不能访问其他模块的数据。
 
-如果请求者的作用域未登记该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体登记](../essentials/data-storage#entity-registration)中列出的扫描包提示。
+如果请求者的作用域未注册该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体注册](../essentials/data-storage#entity-registration)中列出的扫描包提示。
 
 ## 基本用法
 
@@ -113,11 +113,11 @@ JSON 事务能读到自己暂存的写入，其他线程只看到已提交的数
 - 写入（包括事务外写入）或需要加锁的读取最多等表锁五秒，事务截止时间更早时则等到该时间。超时抛出 `DataAccessException`，消息以 `JSON write failed with a lock-wait timeout` 开头，读取也是如此。如果等待会形成环，调用立即失败，消息以 `JSON write failed with a deadlock` 开头。框架不会重试。事务内等待锁失败时，该事务会标记为仅回滚，已取得的锁保留到事务结束。
 - 在 JSON 上，`REQUIRES_NEW` 与 `NOT_SUPPORTED` 不等待同一线程上被挂起的调用方所持有的锁。如果它们写入外层事务已暂存的同一个键，外层稍后提交时可能覆盖内层写入。独立的 JDBC 事务仍可能与被挂起的调用方争用锁。
 
-有暂存改动的提交先在 `.ultitools-journal` 中写入记录并强制落盘，再以原子重命名将其标为已提交，最后发布内存中的改动。下次打开数据时先重放已提交的记录。检查点会写入表文件并清理已覆盖的记录。空事务提交不写记录。磁盘 I/O 在提交线程上执行，主线程上的事务应尽量短。
+有暂存改动的提交先在事务日志（journal）目录 `.ultitools-journal` 中写入记录并强制落盘，再以原子重命名将其标为已提交，最后发布内存中的改动。下次打开数据时先重放已提交的记录。检查点会写入表文件并清理已覆盖的记录。空事务提交不写记录。磁盘 I/O 在提交线程上执行，主线程上的事务应尽量短。
 
-在 Linux 上，如果存储设备遵守刷新请求，完成的提交能抵御断电。Windows 和 macOS 能抵御服务器进程崩溃，但断电或操作系统崩溃可能使最近的提交整笔丢失。若记录已提交但强制目录落盘时发生 I/O 错误，服务器会记录以 `Could not force the directory <directory> to disk` 开头的 `WARNING`；在一次检查点成功完成前，不能保证该提交能抵御断电。
+在 Linux 上，如果存储设备遵守落盘请求，完成的提交能抵御断电。Windows 和 macOS 能抵御服务器进程崩溃，但断电或操作系统崩溃可能使最近的提交整笔丢失。若记录已提交但强制目录落盘时发生 I/O 错误，服务器会记录以 `Could not force the directory <directory> to disk` 开头的 `WARNING`；在一次检查点成功完成前，不能保证该提交能抵御断电。
 
-备份表文件时一并备份日志目录，不要通过删除日志目录来消除告警。模块的日志目录为 `plugins/UltiTools/data/<module name>/.ultitools-journal`，已接入的独立插件为 `<plugin data folder>/data/.ultitools-journal`。已提交的记录损坏时，受影响插件的 JSON 数据保持关闭，错误会指明记录，恢复不会跳过它。只有能接受丢失该记录的改动时，才将其移出日志目录。如果模块因打开数据失败而未能加载，移出记录后请重启。参见 [JSON 存储的运维](/zh/guide/essentials/data-storage#json-存储的运维)。
+备份表文件时一并备份事务日志目录，不要通过删除事务日志目录来消除告警。模块的事务日志目录为 `plugins/UltiTools/data/<模块名>/.ultitools-journal`，已连接的独立插件为 `<插件数据目录>/data/.ultitools-journal`。已提交的记录损坏时，受影响插件的 JSON 数据保持关闭，错误会指明记录，恢复不会跳过它。只有能接受丢失该记录的改动时，才将其移出事务日志目录。如果模块因打开数据失败而未能加载，移出记录后请重启。参见 [JSON 存储的运维](/zh/guide/essentials/data-storage#json-存储的运维)。
 
 同一插件的一个 `@Table` 值只用于一个实体类。映射到同一张表的两个类可能使用不同的缓存和锁，上述保证不涵盖通过两个类访问数据的情况。
 
@@ -129,9 +129,9 @@ JSON 事务能读到自己暂存的写入，其他线程只看到已提交的数
 - 是 `.` 或 `..`，或以点或空格结尾；
 - 是 Windows 设备名（`CON`、`PRN`、`AUX`、`NUL`、`COM1` 至 `COM9`、`LPT1` 至 `LPT9`，以及 `COM` 或 `LPT` 后跟上标 `¹`、`²` 或 `³`，不分大小写），无论带不带扩展名：`con.txt` 也会被拒绝，因为检查的是第一个点之前的部分；
 - 使文件名 `<id>.json` 的 UTF-8 长度超过 255 字节；
-- 指向服务器自身文件系统无法命名的文件，或其路径规则会把它解读为表文件夹中 `<id>.json` 以外的文件。在 Windows 上即含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 id，包括以一个字母加冒号开头的 id（如 `c:foo` 或 `p:<uuid>`）：Windows 会把它当作盘符前缀，文件会变成另一个 id 的文件或落到数据文件夹之外。Linux 文件系统通常接受这些字符。
+- 指向服务器自身文件系统无法命名的文件，或其路径规则会把它解读为表目录中 `<id>.json` 以外的文件。在 Windows 上即含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 id，包括以一个字母加冒号开头的 id（如 `c:foo` 或 `p:<uuid>`）：Windows 会把它当作盘符前缀，文件会变成另一个 id 的文件或落到数据目录之外。Linux 文件系统通常接受这些字符。
 
-除最后一条由文件系统自己决定外，其余规则在所有操作系统上都一样。被拒绝的插入不会把事务标记为只能回滚。插入已有 id 不会替换已存条目，也不会触发新文件名检查。已有文件不会因该检查改名或重写，仍可按该 id 读取、更新和删除。删除一个这些规则会拒绝的已有 id 后再插入它（在同一个事务中也一样）算作创建新 id，会被拒绝：要替换这样的条目，请用 `update`。刷新若遇到文件系统无法命名的 id，会以指明表和 id 的错误失败，且不写入任何东西。启动恢复若在日志记录中遇到这样的 id（例如从 Linux 复制到 Windows 的记录），会以指明该记录、表和 id 的错误拒绝打开该插件的 JSON 数据，不改动任何文件，处理方式与损坏的记录相同。
+除最后一条由文件系统自己决定外，其余规则在所有操作系统上都一样。被拒绝的插入不会把事务标记为仅回滚。插入已有 id 不会替换已存条目，也不会触发新文件名检查。已有文件不会因该检查改名或重写，仍可按该 id 读取、更新和删除。删除一个这些规则会拒绝的已有 id 后再插入它（在同一个事务中也一样）算作创建新 id，会被拒绝：要替换这样的条目，请用 `update`。落盘时若遇到文件系统无法命名的 id，会以指明表和 id 的错误失败，且不写入任何东西。启动恢复若在事务日志记录中遇到这样的 id（例如从 Linux 复制到 Windows 的记录），会以指明该记录、表和 id 的错误拒绝打开该插件的 JSON 数据，不改动任何文件，处理方式与损坏的记录相同。
 
 建议使用小写 UUID 字符串。不要仅用字母大小写区分 id：在不区分大小写的文件系统上，它们可能指向同一个文件。
 
@@ -182,7 +182,7 @@ public class EconomyService {
 
 自 v7.7.2 起，如果 `@Transactional` 只写在接口方法上，容器会发出警告。请把注解写在实现方法上，必要时重写接口的默认方法。警告的触发时机见 [IoC 容器](./ioc-container)。
 
-让容器创建 Bean，例如扫描带 `@Service` 或 `@Component` 的类。容器会在注入依赖之前实例化 Byte Buddy 生成的子类。请调用托管实例，而不是自行 `new`；登记已经构造好的实例不会把它变成事务代理。
+让容器创建 Bean，例如扫描带 `@Service` 或 `@Component` 的类。容器会在注入依赖之前实例化 Byte Buddy 生成的子类。请调用托管实例，而不是自行 `new`；注册已经构造好的实例不会把它变成事务代理。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PaymentService.java
 
@@ -203,7 +203,7 @@ public class EconomyService {
 | `propagation` | `Propagation` | `REQUIRED` | 事务传播行为 |
 | `isolation` | `Isolation` | `DEFAULT` | 隔离级别 |
 | `timeout` | `int` | `-1` | 超时时间（秒），仅正值设置截止时间 |
-| `readOnly` | `boolean` | `false` | 请求 JDBC 只读模式；在 JSON 上拒绝写入 |
+| `readOnly` | `boolean` | `false` | SQLite 忽略此设置，MySQL 请求只读模式，JSON 拒绝写入 |
 | `rollbackFor` | `Class<? extends Throwable>[]` | `{}` | 触发回滚的异常类型 |
 | `noRollbackFor` | `Class<? extends Throwable>[]` | `{}` | 不触发回滚的异常类型 |
 
@@ -232,9 +232,9 @@ public class EconomyService {
 
 加入方沿用外层的 `isolation`、`readOnly` 和 `timeout`，但仍使用自己的回滚规则。异常命中这些规则，或嵌套的编程式回调向外抛出异常时，即使调用方捕获异常，事务也会标记为仅回滚。事务不会立即结束，后续写入仍属于它。最外层尝试提交时会回滚并抛出 `UnexpectedRollbackException`。
 
-同一方法还用了 `@ExceptionCatch` 时，事务拦截器在外层。如果内层把异常转换成正常返回，外层便不会按该异常触发回滚；但事务已有的仅回滚标记仍然有效。
+同一方法还用了 `@ExceptionCatch` 时，事务通知（advice）在外层。如果内层把异常转换成正常返回，外层便不会按该异常触发回滚；但事务已有的仅回滚标记仍然有效。
 
-如果加入方的异常继续传出外层注解方法，仍按外层方法的规则处理。回滚一般会继续抛出原异常。如果外层反而尝试提交已标记的事务，则优先抛出 `UnexpectedRollbackException`，原异常附为其 suppressed exception。需要独立提交或回滚时可用 `REQUIRES_NEW`，但仍需考虑后端的锁行为。
+如果加入方的异常继续传出外层注解方法，仍按外层方法的规则处理。回滚一般会继续抛出原异常。如果外层反而尝试提交已标记的事务，则优先抛出 `UnexpectedRollbackException`，原异常作为被抑制的异常附在其中。需要独立提交或回滚时可用 `REQUIRES_NEW`，但仍需考虑后端的锁行为。
 
 ### 隔离级别
 
@@ -284,7 +284,7 @@ class ValidationException extends OrderException { }
 @Transactional(rollbackFor = ValidationException.class, noRollbackFor = OrderException.class)
 public void processOrder(Order order) throws ValidationException {
     if (!order.hasShippingAddress()) {
-        throw new ValidationException("missing shipping address"); // 回滚：
+        throw new ValidationException(); // 回滚：
         // ValidationException 对 rollbackFor 是深度 0（精确）匹配，对 noRollbackFor 是
         // 深度 1 匹配（往上一层到 OrderException）——更浅的匹配胜出。
     }
@@ -293,7 +293,9 @@ public void processOrder(Order order) throws ValidationException {
 
 ### 只读事务
 
-`readOnly = true` 会在 JDBC 新事务中调用 `Connection.setReadOnly(true)`。这是给驱动的提示，不是跨后端的写入保护。设置失败时，管理器记录 `Failed to set read-only mode`。
+在 SQLite 上，`readOnly = true` 不生效，写入仍可提交。自 v7.7.4 起，UltiTools 跳过 SQLite 不支持的 `Connection.setReadOnly(true)` 调用，开启只读事务时不再记录 `Failed to set read-only mode` 警告。
+
+在 MySQL 上，UltiTools 开启只读事务时仍会调用 `Connection.setReadOnly(true)`。默认的 MySQL 驱动会拒绝只读事务中的写入。使用默认的驱动和连接池设置时，设置只读标志和归还连接时恢复标志各需要一次额外的数据库往返。如果驱动拒绝设置，事务管理器会记录 `Failed to set read-only mode` 警告。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PlayerRepository.java
 
@@ -308,9 +310,11 @@ JSON 拒绝写入时抛出 `DataAccessException`：`Write to JSON table '<table>
 
 ### 重要限制
 
+类级 `@Transactional` 也拦截符合条件的 getter 和通过虚方法分派的自身调用。使用默认传播方式且当前没有事务时，在 SQL 后端上即使 getter 只读缓存，也会开启 JDBC 事务，取得连接并调用 `setAutoCommit(false)`。可只给需要事务的方法加注解，或将频繁的缓存读取移至另一个 Bean。
+
 1. `private`、`static`、`final` 方法，以及在 Bean 所在包以外声明的包级可见方法不能被拦截。有事务管理器时，直接标注不合格的方法会被忽略并记录警告，格式为 `AOP annotation ignored on <bean>: <problem> The annotation has no effect; the module still loads.` 类级注解同样跳过不合格的方法。可以覆写的 `protected` 或同包包级可见方法可以拦截。
 2. 在托管子类上，调用合格的 `this.transactionalMethod()` 时，虚方法分派会到达生成的覆写方法，无需自注入。直接调用 `super` 或调用自行 `new` 出来的对象不会进入该覆写方法。
-3. 若至少有一个方法原本可以被拦截，Java `final` 或 `sealed` Bean 会创建失败。若没有方法可以被拦截，这类限制只会触发警告。无法使用子类代理时，请用已登记实体的操作器开启编程式事务。
+3. 若至少有一个方法原本可以被拦截，Java `final` 或 `sealed` Bean 会创建失败。若没有方法可以被拦截，这类限制只会触发警告。无法使用子类代理时，请用已注册实体的操作器开启编程式事务。
 
 ## 编程式 vs 声明式
 
