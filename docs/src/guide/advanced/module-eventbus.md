@@ -10,6 +10,8 @@ Modules and connected external plugins share one event bus. Both can publish thr
 
 Create a custom event by extending `ModuleEvent`:
 
+Before compiling the `BalanceChangeEvent` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/BalanceChangeEvent.java
 
 Every `ModuleEvent` automatically carries:

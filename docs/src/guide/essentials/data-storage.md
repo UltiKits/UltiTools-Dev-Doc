@@ -8,7 +8,7 @@ UltiTools provides one entity API for MySQL, SQLite and JSON. A module or extern
 
 In the UltiTools `config.yml`, set `datasource.type` to `sqlite`, `json`, or `mysql` (case-sensitive; whitespace is not trimmed). If you remove the key from the server's file, Bukkit's configuration uses the bundled default `sqlite`. For MySQL, also set `mysql.enable` to `true`, set `mysql.host`, `mysql.port`, `mysql.username`, `mysql.password`, and `mysql.database`, and create the database beforehand. Restart after changing this configuration. Switching backends does not move existing data. The storage choice is separate from your module's own [configuration files](./config-file).
 
-The shipped MySQL pool settings under `mysql` are `connectionTimeout` (`30000`), `keepaliveTime` (`60000`), and `maxLifetime` (`1800000`) in milliseconds, `maximumPoolSize` (`8`), and `connectionTestQuery` (`select 1`). Prepared-statement settings are `cachePrepStmts` (`true`), `prepStmtCacheSize` (`250`), and `prepStmtCacheSqlLimit` (`2048`).
+The shipped MySQL pool settings under `mysql` are `connectionTimeout` (`3000`), `failFastMillis` (`5000`), `keepaliveTime` (`60000`), and `maxLifetime` (`1800000`) in milliseconds, `maximumPoolSize` (`8`), and `connectionTestQuery` (`select 1`). Prepared-statement settings are `cachePrepStmts` (`true`), `prepStmtCacheSize` (`250`), and `prepStmtCacheSqlLimit` (`2048`). Files generated before 7.7.2 retain an existing `30000` timeout.
 
 | Backend | UltiTools module | External plugin |
 |---|---|---|
@@ -27,6 +27,8 @@ A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLi
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
+In 7.7.3, SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. Framework-created tables index only the primary key, so a lookup by a non-key column alone scans the table unless you add an index.
+
 ## Create Entity Class
 
 ### BaseDataEntity
@@ -39,7 +41,7 @@ Create a class that extends `BaseDataEntity<String>`, and use the `@Table` and `
 Changing an existing `balance` column from `FLOAT` to `DOUBLE` can change the values you read. Review the [MySQL migration steps](#mysql-balance) before changing the table.
 :::
 
-The `UserData` example uses Lombok to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
+The `UserData` example uses [Lombok](../quick-start#lombok) to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
 
 ```java
 package com.example.mymodule.data;
@@ -446,7 +448,7 @@ For `gt` and `lt` on a numeric field, pass a number of the field's type, not num
 
 - `INCLUDE`, `STARTSWITH` and `ENDSWITH` match the value literally as text on every backend: `%`, `_`, `!` and `\` are ordinary characters, not wildcards or escapes. For `Query#like`, see the [Query DSL](./query-dsl).
 - [`getLike`](#getlike) is a separate method with different pattern and validation rules.
-- For the three literal `WhereCondition` comparisons, letter case and accents follow the backend: SQLite ignores the case of ASCII letters only; MySQL compares under the `utf8mb3_general_ci` collation of the tables the framework creates, which ignores case and accents (`é` matches `e`); JSON compares exactly.
+- For the three literal `WhereCondition` comparisons, letter case and accents follow the backend: SQLite ignores the case of ASCII letters only; MySQL compares using each column’s collation. Both `utf8mb4_unicode_520_ci` (new tables since 7.7.2) and the older `utf8mb3_general_ci` ignore case and accents (`é` matches `e`); JSON compares exactly.
 - `GREATER` and `LESS` on a `byte`, `short`, `int`, `long`, `float` or `double` field (or its wrapper) compare numbers of the field's type on SQLite and JSON. Pass the value as a number of that type (`10`, not `"10"`): on MySQL a string value compares as text, so `"10"` sorts below `"2"`. On SQLite the typed comparison holds also in a column left on the default `VARCHAR(255)` type, with 64-bit integer precision, and a stored value compares the way it reads back: a `float` `0.1f` is neither greater nor less than `0.1f`. That read-back comparison applies to a value that is a finite number; a number beyond `double` range and any text are compared as bound. An infinite or NaN value is refused (see "Null and non-finite condition values" below).
 - On MySQL a numeric field left in a default text column compares in double precision, exact up to ±9,007,199,254,740,992 (2^53) and approximate beyond. Declare a numeric column `type` such as `BIGINT` where exact results matter. On JSON the values are compared as `double`, also approximate beyond 2^53.
 - Known limitations: on SQLite a `double` in a default column is stored with 15 significant digits, so `1/3.0` reads back and compares as `0.333333333333333`; declare `type = "DOUBLE"` to keep every digit. Non-numeric text written by hand into a numeric field's column compares on SQLite as its leading number (`'abc'` as 0, `'12abc'` as 12), while JSON compares it as text. On SQLite a number that agrees with a stored `float` to 15 significant digits but differs after them (for example a whole number of 10^15 or more such as `(1L << 53) + 1`, or a decimal with 16 or more significant digits) compares as equal to it, in a default and in a `REAL` column; pass a `float` value for a `float` field.

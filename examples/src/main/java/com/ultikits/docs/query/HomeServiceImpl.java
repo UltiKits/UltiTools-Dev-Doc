@@ -55,9 +55,12 @@ public class HomeServiceImpl implements HomeService {
 
     @Override
     public void deleteHome(String playerUuid, String homeName) {
-        plugin.getDataOperator(HomeEntity.class).query()
-            .where("player_id").eq(playerUuid)
-            .and("name").eq(homeName)
-            .delete();
+        DataOperator<HomeEntity> dataOperator = plugin.getDataOperator(HomeEntity.class);
+        dataOperator.transaction(() -> {
+            dataOperator.query()
+                .where("player_id").eq(playerUuid)
+                .and("name").eq(homeName)
+                .delete();
+        });
     }
 }

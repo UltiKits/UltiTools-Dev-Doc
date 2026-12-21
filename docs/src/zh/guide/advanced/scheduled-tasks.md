@@ -58,6 +58,8 @@
 
 用 `periodKey`、`delayKey` 或两者指定 `@ConfigEntry` 路径，取代对应的字面量。用 `config` 指定配置实体类。读取到的值以秒为单位，乘以 20 换算为 tick。默认值只写在配置字段上：
 
+编译 `BoundScheduleConfig` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/BoundScheduleConfig.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/BoundScheduleService.java

@@ -10,6 +10,8 @@
 
 通过继承 `ModuleEvent` 创建自定义事件：
 
+编译 `BalanceChangeEvent` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/BalanceChangeEvent.java
 
 每个 `ModuleEvent` 自动携带：

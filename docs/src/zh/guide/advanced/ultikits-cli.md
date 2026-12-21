@@ -10,7 +10,7 @@
 
 后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
 
-如果要手工创建 7.0 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+如果要手工创建 7.7 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 

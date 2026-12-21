@@ -28,6 +28,8 @@ Bukkit 在派发事件的线程上调用处理方法。UltiTools 不切换线程
 
 独立的 Paper 插件可以通过 [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) 注册发现的监听器 Bean。下面的示例演示在已有的 `UltiToolsPlugin` 连接器中手动注册；该连接器构造器接收七个参数，其中包括 `resourceFolderPath`。
 
+编译 `UltiToolsConnector` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/listener/UltiToolsConnector.java
 
 ## 临时事件监听
