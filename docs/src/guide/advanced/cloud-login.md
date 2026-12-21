@@ -47,6 +47,8 @@ As of v7.7.2, each of the first two normal reconnects waits a random 1–2 secon
 
 As of v7.3.0, if UltiCloud rejects the credential used by the connection but a different credential is already saved in `credentials.json`, the console tells you to restart. The framework keeps the saved credential; `/ulticloud reconnect` does not reload it from disk. As of v7.7.4, `/ulticloud reconnect` also explains the rejection and tells you to restart the server to load the saved credential. Do not run `/ulticloud logout`, which would revoke it.
 
+As of v7.7.4, if the rejected credential is still on disk, the command tells you to check `credentials.json`. If the server started unlinked and you restored the credential file later, restart the server to load it.
+
 If another connection displaces this server three times in a row, UltiTools stops retrying but keeps the credential and the server remains linked. Make sure only one server uses the credential, then restart the server; `/ulticloud login` does not replace a credential while the server is linked.
 
 ## Panel capabilities and module APIs
