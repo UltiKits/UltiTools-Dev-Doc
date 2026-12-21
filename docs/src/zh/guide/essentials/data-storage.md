@@ -264,6 +264,8 @@ public class PlayerNoteStore {
 
 ### 实体注册 {#entity-registration}
 
+自 v7.8.0 起，实体发现仍检查模块或已连接外部插件的整个 JAR。如果字节码能排除 `@Table`，框架会跳过该类的加载。实体发现时，这些类不再计入 `ULTI-6017` 或候选类超过 1,000 个时的警告。无法检查字节码时，框架仍会尝试加载该类。组件扫描仍可单独报告加载失败。
+
 - 模块启用时，框架会自动注册模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充注册；内置扫描仍然执行。
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
 - 如果任一种补充注册方式指定了属于另一个已知插件的实体，注册会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的注册错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
