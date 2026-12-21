@@ -10,6 +10,8 @@ UltiTools provides a decoupled publish/subscribe event system for inter-module c
 
 Create a custom event by extending `ModuleEvent`:
 
+Before compiling the `BalanceChangeEvent` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/BalanceChangeEvent.java
 
 Every `ModuleEvent` automatically carries:

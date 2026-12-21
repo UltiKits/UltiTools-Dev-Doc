@@ -1,6 +1,6 @@
 # 配置校验
 
-本页以 UltiTools-API 7.0 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-validation.html)。
+本页以 UltiTools-API 7.x（示例面向 7.7） 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-validation.html)。
 
 UltiTools 为配置字段提供了声明式的校验注解。
 
@@ -9,6 +9,8 @@ UltiTools 为配置字段提供了声明式的校验注解。
 ### @Range
 
 校验数值是否在指定范围内（包含边界）。
+
+编译 `MyConfig` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/validation/MyConfig.java
 

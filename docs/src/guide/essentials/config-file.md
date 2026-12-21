@@ -17,7 +17,7 @@ the `AbstractConfigEntity` class.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-This complete 7.0 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
+This complete 7.7 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
 
 ```java
 package com.example.mymodule.config;
@@ -131,7 +131,7 @@ An invalid key or a missing or unloaded world does not fall back to `world`. Pap
 
 #### @Getter and @Setter
 
-`@Getter` and `@Setter` are Lombok annotations, which are used to automatically generate `getter` and `setter` methods.
+To generate accessors with `@Getter` and `@Setter`, [configure Lombok](../quick-start#lombok). For a primitive `boolean`, the getter starts with `is`.
 
 ### Get configuration file object
 
@@ -144,6 +144,10 @@ SomeConfig someConfig = module.getConfig(SomeConfig.class);
 ```
 
 Now you can use the `getter` and `setter` methods to operate the configuration file.
+
+```java
+boolean something = someConfig.isSomething();
+```
 
 ::: tip Set and Save
 Nothing is saved when the server stops. Call `save()` when your code makes a change that should reach the file.
@@ -160,10 +164,6 @@ As of v7.7.2, bundled module files not bound to a configuration entity are avail
 Initialization, reload and ConfigManager registry operations are server-thread confined while a server runs. As of v7.1.0, off-thread calls report `ULTI-5014`. Off-thread void operations warn and do nothing; registry getters, JSON readers/writers warn and throw `IllegalStateException`. Panel update/upload/reconnect callbacks queue their complete operation on the server thread and reply after it runs. Entity monitors serialize persistence, but your own asynchronous field mutation is not protected by those monitors. Schedule module mutations/reloads on the server thread.
 
 `UltiToolsPlugin#getConfig(Class<T>)` returns the entity, not a mutable Bukkit YAML object. `isPresentInFile("entry.path")` checks the key in the last load, not the current field value; explicit null and undeclared keys count. It does not establish presence if the file could not be read or parsed. Change the declared field and use the entity’s `save()` or the module’s `saveConfig(String path, Class<T> type)` to persist it; both declare `throws IOException`.
-
-```java
-boolean something = someConfig.getSomething();
-```
 
 ::: tip Who writes configuration
 Configuration is the operator's to read and edit. Write to it only for a change the operator asked for, preferably with `saveOperatorChange` or `saveOperatorMapEntry` (see [Saving configuration files](#saving-configuration-files)).
@@ -301,7 +301,9 @@ Deleting a key is how an operator resets a setting: the next start inserts the d
 
 A key whose section the operator emptied is put back too ([#620](https://github.com/UltiKits/UltiTools-Reborn/issues/620)). When the deleted key was the last one of its section, the section key is left alone with nothing after the colon (`messages:`), which reads as no value at all; deleting every child is most likely accidental, so the insert expands that line instead of being refused at every start. That one line is the only line outside the inserted keys the write may touch: it keeps the key as written, the comment text and its line ending, and only its whitespace may be normalized (a space before the colon, the spaces before the comment, trailing spaces), so `messages :   # reset  ` comes back as `messages: # reset`. The section's value becomes exactly the inserted keys. A child the operator commented out under the line stays where it is, below the restored keys, when its comment lines follow the section line directly as one run at the file's indentation; a blank line before them, two runs split by a blank line, or a comment deeper than the file's indentation is refused instead, at every start, with the file unchanged. The same holds for `saveOperatorChange`, `saveOperatorMapEntry` and a panel edit, so a command that adds the first rule to an emptied `rules:` is written, not refused.
 
-A section written with an explicit empty value, `messages: {}`, `messages: ~` or `messages: null`, is the operator's own value and is never changed. An insert below it is refused with `the section messages (line 3) is written as an explicit empty value, which the framework does not change; to have keys added below it, delete that value so the line ends after the colon, or add the keys by hand` ([#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)); `saveOperatorMapEntry` throws `ConfigWriteRefusedException` with that reason.
+At startup, the framework preserves an explicit `messages: {}`, `messages: ~` or `messages: null` and refuses to insert missing settings below it. Look for `is written as an explicit empty value` in the warning. Delete the value so the line ends after the colon (`messages:`), or add the keys by hand ([#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)).
+
+For a map setting, `saveOperatorMapEntry` throws `ConfigWriteRefusedException` for `rules: ~` or `rules: null`. In 7.7.3 and earlier, `rules: {}` accepts only the first entry and refuses subsequent additions ([#1667](https://github.com/UltiKits/UltiTools-Reborn/issues/1667)). To allow repeated additions, delete the empty value so the line ends after the colon (`rules:`). With no child keys, the module reads `null` even if the field has an initializer. If the field is null, assign it a mutable map before adding and saving the first entry.
 
 A missing setting is inserted below the section the file already holds it in, never into a second form of that section ([#614](https://github.com/UltiKits/UltiTools-Reborn/issues/614)). With `a.b:` holding `c: 3` and a declared `a.b.d`, the start writes `d:` under `a.b:`, not a nested `a:` / `b:` copy that Bukkit's `YamlConfiguration` would read as replacing the flat section. When another setting of the section is written with the rest of its path as one dotted key (`a:` / `  b.c: 3`), the missing setting takes the same form beside it (`  b.d: 2`); siblings written in different splits leave it undecided, and the insert is refused. When the file holds that section in several forms, the setting goes below the one form holding another declared setting of the section; when none or more than one does, the insert is refused, naming the file and the setting, and the declared default runs in memory.
 

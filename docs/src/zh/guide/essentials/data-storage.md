@@ -8,7 +8,7 @@ UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块
 
 在 UltiTools 的 `config.yml` 中将 `datasource.type` 设为 `sqlite`、`json` 或 `mysql`（区分大小写，不去除空格）。从服务器上的文件删除该键后，Bukkit 配置会使用随包默认值 `sqlite`。选用 MySQL 时还需将 `mysql.enable` 设为 `true`，填写 `mysql.host`、`mysql.port`、`mysql.username`、`mysql.password` 和 `mysql.database`，并事先创建数据库。修改后重启服务器；切换后端不迁移既有数据。模块自身的配置与服务器的存储选择不同，参见[配置文件](./config-file)。
 
-MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`30000`）、`keepaliveTime`（`60000`）、`maxLifetime`（`1800000`）以毫秒为单位，`maximumPoolSize` 为 `8`，`connectionTestQuery` 为 `select 1`。预处理语句缓存选项是 `cachePrepStmts`（`true`）、`prepStmtCacheSize`（`250`）与 `prepStmtCacheSqlLimit`（`2048`）；括号内为随包配置值。
+MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`failFastMillis`（`5000`）、`keepaliveTime`（`60000`）、`maxLifetime`（`1800000`）以毫秒为单位，`maximumPoolSize` 为 `8`，`connectionTestQuery` 为 `select 1`。预处理语句缓存选项是 `cachePrepStmts`（`true`）、`prepStmtCacheSize`（`250`）与 `prepStmtCacheSqlLimit`（`2048`）；括号内为随包配置值。7.7.2 以前生成的文件会保留已配置的 `30000` 毫秒超时。
 
 | 后端 | 模块 | 外部插件 |
 |---|---|---|
@@ -27,6 +27,8 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
+在 7.7.3 中，SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。框架建表时只为主键建立索引，若未另建索引，仅按非主键列查询会扫描全表。
+
 ## 创建实体类
 
 ### BaseDataEntity
@@ -39,7 +41,7 @@ MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>
 将已有的 `balance` 列从 `FLOAT` 改为 `DOUBLE` 后，读回的余额可能会变化。改表前请先查看 [MySQL 迁移步骤](#mysql-balance)。
 :::
 
-`UserData` 示例用 Lombok 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
+`UserData` 示例用 [Lombok](../quick-start#lombok) 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
 
 ```java
 package com.example.mymodule.data;
@@ -446,7 +448,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 - `INCLUDE`、`STARTSWITH` 和 `ENDSWITH` 在所有后端都把值作为文本字面匹配：`%`、`_`、`!` 和 `\` 都是普通字符，不是通配符或转义符。`Query#like` 见[查询 DSL](./query-dsl)。
 - [`getLike`](#getlike) 是独立的方法，匹配模式和参数检查与上述比较不同。
-- 上述三种 `WhereCondition` 字面比较对字母大小写和重音的处理取决于后端：SQLite 只忽略 ASCII 字母的大小写；MySQL 按框架建表时使用的 `utf8mb3_general_ci` 排序规则比较，同时忽略大小写和重音（`é` 能匹配 `e`）；JSON 精确比较。
+- 上述三种 `WhereCondition` 字面比较对字母大小写和重音的处理取决于后端：SQLite 只忽略 ASCII 字母的大小写；MySQL 按各列的排序规则比较。7.7.2 起新表使用的 `utf8mb4_unicode_520_ci` 和旧表的 `utf8mb3_general_ci` 都忽略大小写和重音（`é` 能匹配 `e`）；JSON 精确比较。
 - `GREATER` 和 `LESS` 用于 `byte`、`short`、`int`、`long`、`float` 或 `double` 字段（或其包装类型）时，在 SQLite 和 JSON 上按该字段类型的数值比较。请以该类型的数字传值（`10`，而不是 `"10"`）：在 MySQL 上字符串值按文本比较，于是 `"10"` 排在 `"2"` 之前。在 SQLite 上，列保持默认 `VARCHAR(255)` 类型时同样按类型比较，整数保持 64 位精度，所存的值按读回时的值比较：`0.1f` 这样的 `float` 既不大于也不小于 `0.1f`。这种按读回值的比较只适用于有限数字的值；超出 `double` 范围的数字以及任何文本都按绑定时的值比较。无穷大或 NaN 值会被拒绝（见下文“null 与非有限条件值”）。
 - 在 MySQL 上，留在默认文本列中的数值字段按双精度比较，在 ±9,007,199,254,740,992（2^53）以内精确，超出则只是近似。需要精确结果时，请为该列声明数值 `type`，例如 `BIGINT`。在 JSON 上按 `double` 比较，超出 2^53 时同样是近似的。
 - 已知限制：在 SQLite 上，默认列中的 `double` 只保存 15 位有效数字，因此 `1/3.0` 读回和比较都按 `0.333333333333333`；要保留全部数字，请声明 `type = "DOUBLE"`。手工写入数值字段列的非数字文本，在 SQLite 上按其开头的数字比较（`'abc'` 为 0，`'12abc'` 为 12），JSON 则按文本比较。在 SQLite 上，与所存 `float` 前 15 位有效数字相同、之后才不同的任何数值（例如 10^15 及以上的整数如 `(1L << 53) + 1`，或有 16 位及以上有效数字的小数）会被视为与它相等，默认列和 `REAL` 列都如此；对 `float` 字段请传 `float` 值。

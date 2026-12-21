@@ -8,7 +8,7 @@
 `ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），两者都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
-如果要手工创建 7.0 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+如果要手工创建 7.7 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 
