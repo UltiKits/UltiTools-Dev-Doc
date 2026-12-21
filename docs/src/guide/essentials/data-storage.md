@@ -251,6 +251,8 @@ As of v7.7.2, when two callers request the same SQLite or MySQL operator for one
 
 ### Entity Registration {#entity-registration}
 
+As of v7.8.0, entity discovery still checks the entire JAR of a module or connected external plugin. It skips loading classes whose bytecode rules out `@Table`. These classes no longer contribute to `ULTI-6017` or the warning at more than 1,000 candidates during entity discovery. If the scanner cannot inspect a class file, it still tries to load the class. Component scanning can report separate failures.
+
 - On enable, the framework automatically registers loadable `@Table` classes packaged in the module's own JAR. If an entity your module owns is in a separate library JAR, add it with `@UltiToolsModule(additionalEntities = {UserData.class})` on the main class. The automatic scan still runs.
 - An ordinary Paper plugin calls `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`. The framework scans the plugin's own JAR; to include an owned entity in a library JAR, use `UltiToolsAPI.connect(this, UserData.class)` instead. After connecting, call the static `UltiToolsAPI.getDataOperator(this, UserData.class)`; do not construct an `UltiToolsPlugin`. Call `UltiToolsAPI.disconnect(this)` when the plugin disables. See the [External Plugin API](../advanced/external-plugin-api).
 - If either additional-registration mechanism names an entity that belongs to another known plugin, registration throws `PluginModuleException` with `ENTITY_NOT_OWNED` (`ULTI-3010`). The module fails to load; `UltiToolsAPI.connect` wraps that cause in `IllegalStateException`. This is a registration error, before any operator lookup. Use its exposed service or the `EventBus`, not its data operator.
