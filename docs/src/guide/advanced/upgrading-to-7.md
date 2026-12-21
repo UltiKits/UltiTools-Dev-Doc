@@ -525,7 +525,7 @@ To upgrade from 7.7.3, stop the server, replace the framework JAR and restart. M
 
 - Registering a configuration directory again keeps existing instances of the same class and their current values. To read edits, call the entity’s `reload()` or run `/ul reload`. Expand older single-line maps before adding entries and check the file after saving.
 - If module activation fails, the framework removes commands, aliases and listeners registered manually through its command and listener managers. Clean up direct Bukkit registrations and temporary listeners yourself. A listener instance shared through `ListenerManager` receives each matching event once.
-- SQLite no longer logs a warning about the unsupported read-only hint. Writes are still possible. If `ULTI-3006` leaves a commit outcome unknown, re-read the data or use a conditional write before retrying.
+- With `@Transactional(readOnly = true)`, the framework now skips the unsupported JDBC read-only hint on SQLite without logging a warning. SQLite still allows writes. If `ULTI-3006` leaves a commit outcome unknown, re-read the data or use a conditional write before retrying.
 - Update automation that matches English UltiCloud replies. Connection details follow the reply language, and a rejected credential and a server ID mismatch have distinct messages.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
