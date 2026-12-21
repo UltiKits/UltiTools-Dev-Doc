@@ -158,7 +158,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/external/GreetCommand.java
 
-经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<label>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。
+经 UltiTools 注册的命令使用 `ultitools:` 命名空间，例如 `/ultitools:<命令标签>`，不使用外部插件名。不需要在 `plugin.yml` 中声明 `commands:`。
 
 以下控制台结果在 UltiTools 7.7.0 和 Paper 26.3 build 258 上测得。同一外部插件先只使用注解命令，随后额外添加 Bukkit 的 `commands.d1dupe` 声明及执行器。
 

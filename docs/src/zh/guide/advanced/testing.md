@@ -501,7 +501,7 @@ class WelcomeServerIT {
 }
 ```
 
-`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项只匹配每条报告首行中区分大小写的子串。每次在 `target/ultitools-server/<class>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+`RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项只匹配每条报告首行中区分大小写的子串。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
 
 自 v7.7.1 起，如果探针无法标记待检查的日志终点，测试仍以探针诊断失败。`console.log` 中已记录且未被允许的错误会列在诊断的 `What happened`（发生了什么）部分；如果探针诊断有原始原因，它仍是直接原因。
 

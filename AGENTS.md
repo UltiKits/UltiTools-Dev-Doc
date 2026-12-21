@@ -12,7 +12,7 @@
 
 写之前先读一页现有内容对齐语感，推荐 `docs/src/zh/guide/essentials/data-storage.md`、`docs/src/zh/guide/advanced/transactions.md`、`docs/src/zh/guide/advanced/ioc-container.md`。它们的典型形态是这样：
 
-> UltiTools 封装了一套数据储存 API，它支持 MySQL 数据库、SQLite 数据库（6.1.0起）与 JSON 文件储存。数据存储对于开发者来说是透明的，UltiTools 将通过服主的配置判断使用哪种存储方式。
+> UltiTools 封装了一套数据存储 API，它支持 MySQL 数据库、SQLite 数据库（6.1.0起）与 JSON 文件存储。数据存储对于开发者来说是透明的，UltiTools 将通过服主的配置判断使用哪种存储方式。
 
 ## 可量化的限制
 

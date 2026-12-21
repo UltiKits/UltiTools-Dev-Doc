@@ -216,7 +216,7 @@ UltiTools 提供了校验注解来防止无效的配置值。详情请参阅[配
 显式写入被安全检查拒绝时抛出 `ConfigWriteRefusedException`，文件不变。发布文件时的 I/O 故障会抛出 `IOException`。如果原地写入失败，框架会尝试恢复原文件；恢复也失败时会报警、保留备份并禁止后续写入，直到成功重载。见[原子替换](#原子替换)。
 
 ::: tip 7.0 的消息目录
-自 v7.0.0 起，新的 `messages/<语言>.yml` 语言文件中的文本不通过复制文件来定制。服主只把要改的键写进覆盖文件，见[服主覆盖文件](/zh/guide/essentials/messages#operator-overrides)。
+自 v7.0.0 起，新的 `messages/<语言>.yml` 消息目录中的文本不通过复制文件来定制。服主只把要改的键写进覆盖文件，见[服主覆盖文件](/zh/guide/essentials/messages#operator-overrides)。
 :::
 
 ### `save()`
@@ -236,7 +236,7 @@ UltiTools 提供了校验注解来防止无效的配置值。详情请参阅[配
 config.setSpawn(player.getLocation());
 config.saveOperatorChange("spawn.location");
 
-// /autoreply add <name>：只写一个映射条目，服主手加的条目保留
+// /autoreply add <名称>：只写一个映射条目，服主手加的条目保留
 config.getRules().put(name, rule);
 try {
     config.saveOperatorMapEntry("autoreply.rules", name);
@@ -253,7 +253,7 @@ try {
 映射条目的写入还可以取决于该条目是否已在文件中。把 `EntryPresence` 作为 `saveOperatorMapEntry` 的第一个参数传入：新建条目的命令用 `MUST_BE_ABSENT`，这样不会替换服主在上次重载之后手动添加的同名条目；修改已有条目的命令用 `MUST_BE_PRESENT`，这样不会把服主删掉的条目写回去。模块不必自己读取文件：
 
 ```java
-// /autoreply add <name>：仅当文件里还没有同名规则时才新建
+// /autoreply add <名称>：仅当文件里还没有同名规则时才新建
 config.getRules().put(name, rule);
 try {
     config.saveOperatorMapEntry(EntryPresence.MUST_BE_ABSENT, "autoreply.rules", name);

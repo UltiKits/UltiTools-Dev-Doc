@@ -1,7 +1,5 @@
 package com.ultikits.docs.external;
 
-import com.ultikits.ultitools.annotations.*;
-import com.ultikits.ultitools.annotations.command.*;
 import com.ultikits.ultitools.api.UltiToolsAPI;
 import org.bukkit.plugin.java.JavaPlugin;
 

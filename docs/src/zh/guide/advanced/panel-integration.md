@@ -2,7 +2,7 @@
 
 本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 发布说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
 
-自 v7.7.3 起，框架随附的中文语言文件为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备码……`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `设备码将在 <minutes> 分钟后过期。正在等待确认……`。
+自 v7.7.3 起，框架随附的中文消息目录为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备码……`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `设备码将在 <minutes> 分钟后过期。正在等待确认……`。
 
 ## UltiCloud 协议 2.1.0 的历史 {#ulticloud-协议-2-1-0}
 
@@ -57,7 +57,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 ## 远程文件与配置 {#远程文件-api-边界}
 
-`ultipanel.files.editable-roots` 默认包含相对于服务器根目录的 `plugins` 和 `logs`。文件能力仍然适用，扩大根目录范围不会开放框架的私有状态目录或远程操作日志。已保存的云端凭据在 `<server root>/.ultikits/credentials.json`，位于所有默认可编辑根目录之外，远程文件 API 还会按文件名拒绝它。目录列表最多返回 2,000 项，超出时标记为已截断。远程文件 API 不会删除目录。请求被路径策略拒绝时返回 `path_not_allowed`，`message` 给出原因。目录列表成功返回时，会省略路径策略拒绝的子项。
+`ultipanel.files.editable-roots` 默认包含相对于服务器根目录的 `plugins` 和 `logs`。文件能力仍然适用，扩大根目录范围不会开放框架的私有状态目录或远程操作日志。已保存的云端凭据在 `<服务器根目录>/.ultikits/credentials.json`，位于所有默认可编辑根目录之外，远程文件 API 还会按文件名拒绝它。目录列表最多返回 2,000 项，超出时标记为已截断。远程文件 API 不会删除目录。请求被路径策略拒绝时返回 `path_not_allowed`，`message` 给出原因。目录列表成功返回时，会省略路径策略拒绝的子项。
 
 编辑模块配置不同于直接写文件。模块配置处理器通过 `global()` 执行，并遵守框架的配置写入规则。配置验证、写入被拒绝的情形和变更生效时机，见[配置文件](/zh/guide/essentials/config-file)。
 
@@ -115,7 +115,7 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 
 用 `@ModuleEventHandler` 订阅。自 v7.0.0 起，框架通过自身调度器的 `global()` 上下文，在服务器的全局 tick 线程上发布事件。处理器不应长时间占用线程。该事件用于观察，不能取消；事件送达时响应器不一定已经完成。
 
-###响应器注册：`PanelResponderRegistry` {#拥有一个请求-响应类型-panelresponderregistry}
+### 响应器注册：`PanelResponderRegistry` {#拥有一个请求-响应类型-panelresponderregistry}
 
 在 `registerSelf()` 中调用 `UltiTools.getInstance().getPanelResponderRegistry()`。将类型注册为 `<identifier>.<action>`，其中标识符是模块的 UltiCloud 标识符。框架去掉 `identify-string` 首尾的空白并转为小写。自 v6.5.0 起，如果该值缺失或无效，框架会对 `plugin.yml` 的名称做同样的处理，并在结果有效时用作标识符。两者都有效但不同时，使用 `identify-string`。
 

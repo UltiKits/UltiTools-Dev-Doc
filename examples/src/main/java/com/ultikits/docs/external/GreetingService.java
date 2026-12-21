@@ -1,7 +1,6 @@
 package com.ultikits.docs.external;
 
 import com.ultikits.ultitools.annotations.*;
-import com.ultikits.ultitools.annotations.command.*;
 import org.bukkit.entity.Player;
 
 @Service

@@ -190,7 +190,7 @@ API 首次随正式版本带上 `@Deprecated(forRemoval = true)` 后，至少再
 
 ```bash
 # 在 UltiTools-Dev-Doc 的 checkout 中执行
-python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<the floor you declare>.jar
+python3 scripts/symcheck.py 你的模块.jar UltiTools-API-<你声明的下限>.jar
 ```
 
 退出码为 0 表示没有缺失的符号。非零时会列出缺失的内容，该 JAR 在那个框架上第一次执行到对应调用点时就会出错。
@@ -308,7 +308,7 @@ UltiCloud 从发布到它上面的每个 JAR 的 `plugin.yml` 中读取 `api-ver
 
 自 v7.0.0 起，模块版本请求改为 `apiLevel` 和 `minApiLevel=700`，`/upm install` 与 `/upm update` 下载后也使用同一整数解析和 700 下限；高于框架自身级别的下载仍被拒绝。有已排队的变更可供识别模块时，`/upm update <模块名>` 不必等启动更新检查完成；`/upm check` 和 `/upm update all` 仍须等待该检查。
 
-以下下载位置、630 级别范围和回复示例适用于 6.x。`/upm` 还会检查下载到的文件。`/upm install` 先把 JAR 写入模块目录，文件名是模块加载器永远不读的 `<id>-<版本>.jar.part`，然后重新读取其中的 `plugin.yml`；`/upm update` 对它下载到 `.ultikits/upm-transactions/` 的副本做同样的检查。`api-version` 缺失、不是整数、低于 630 或高于框架级别的模块会被拒绝：下载的文件被删除，模块目录不写入任何东西。对 `/upm update` 来说，暂存的下载被丢弃，不记录任何更新。回复会写明模块声明的级别、框架的级别和接受的范围。使用 `language: zh` 时：
+以下下载位置、630 级别范围和回复示例适用于 6.x。`/upm` 还会检查下载到的文件。`/upm install` 先把 JAR 写入模块目录，文件名是模块加载器永远不读的 `<模块 ID>-<版本>.jar.part`，然后重新读取其中的 `plugin.yml`；`/upm update` 对它下载到 `.ultikits/upm-transactions/` 的副本做同样的检查。`api-version` 缺失、不是整数、低于 630 或高于框架级别的模块会被拒绝：下载的文件被删除，模块目录不写入任何东西。对 `/upm update` 来说，暂存的下载被丢弃，不记录任何更新。回复会写明模块声明的级别、框架的级别和接受的范围。使用 `language: zh` 时：
 
 ```text
 无法安装 example-shop：云端没有可以安装在本服务器上的版本。本 UltiTools-API 的 API 级别是 630，只安装声明 api-version 630 到 630 的模块。模块目录没有任何改动。
@@ -359,7 +359,7 @@ example-shop 没有可以安装在本服务器上的版本。本 UltiTools-API �
 
 自 v7.7.2 起，即使模块同名，只要已知标识符不同，待生效变更就会分别记录。`/upm revoke` 匹配多个待生效变更时，只列出匹配项，不撤销任何一项。请改用唯一的名称、标识符或暂存 JAR 文件名。类似地，如果 `/upm uninstall` 匹配多个等待安装的模块，会保留所有安装和下载。请改用唯一的名称或标识符重试。`/upm revoke` 的 Tab 补全首次使用时可能为空，后台刷新期间可能暂时显示旧名称。
 
-自 v7.7.2 起，`/upm update` 和 `/upm update all` 遇到云端目录中版本相同或更旧时会跳过该模块，并显示两个版本。确实需要降级时，请使用 `/upm install <id> <版本>`。
+自 v7.7.2 起，`/upm update` 和 `/upm update all` 遇到云端目录中版本相同或更旧时会跳过该模块，并显示两个版本。确实需要降级时，请使用 `/upm install <模块 ID> <版本>`。
 
 自 v7.7.2 起，通过 RCON 执行 `/upm list`、`install`、`versions`、`uninstall`、`update` 和 `pending` 时会立即收到确认。请到服务器控制台查看完整结果。玩家在异步结果返回前断线时，结果也会发到服务器控制台。
 

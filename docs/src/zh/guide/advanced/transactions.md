@@ -117,7 +117,7 @@ JSON 事务能读到自己暂存的写入，其他线程只看到已提交的数
 
 在 Linux 上，如果存储设备遵守落盘请求，完成的提交能抵御断电。Windows 和 macOS 能抵御服务器进程崩溃，但断电或操作系统崩溃可能使最近的提交整笔丢失。若记录已提交但强制目录落盘时发生 I/O 错误，服务器会记录以 `Could not force the directory <directory> to disk` 开头的 `WARNING`；在一次检查点成功完成前，不能保证该提交能抵御断电。
 
-备份表文件时一并备份事务日志目录，不要通过删除事务日志目录来消除告警。模块的事务日志目录为 `plugins/UltiTools/data/<模块名>/.ultitools-journal`，已连接的独立插件为 `<plugin data folder>/data/.ultitools-journal`。已提交的记录损坏时，受影响插件的 JSON 数据保持关闭，错误会指明记录，恢复不会跳过它。只有能接受丢失该记录的改动时，才将其移出事务日志目录。如果模块因打开数据失败而未能加载，移出记录后请重启。参见 [JSON 存储的运维](/zh/guide/essentials/data-storage#json-存储的运维)。
+备份表文件时一并备份事务日志目录，不要通过删除事务日志目录来消除告警。模块的事务日志目录为 `plugins/UltiTools/data/<模块名>/.ultitools-journal`，已连接的独立插件为 `<插件数据目录>/data/.ultitools-journal`。已提交的记录损坏时，受影响插件的 JSON 数据保持关闭，错误会指明记录，恢复不会跳过它。只有能接受丢失该记录的改动时，才将其移出事务日志目录。如果模块因打开数据失败而未能加载，移出记录后请重启。参见 [JSON 存储的运维](/zh/guide/essentials/data-storage#json-存储的运维)。
 
 同一插件的一个 `@Table` 值只用于一个实体类。映射到同一张表的两个类可能使用不同的缓存和锁，上述保证不涵盖通过两个类访问数据的情况。
 

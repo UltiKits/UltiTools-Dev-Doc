@@ -2,7 +2,6 @@ package com.ultikits.docs.external;
 
 import com.ultikits.ultitools.abstracts.data.BaseDataEntity;
 import com.ultikits.ultitools.annotations.*;
-import com.ultikits.ultitools.annotations.command.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

@@ -194,7 +194,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## 玩家可见文本
 
-自 v7.0.0 起，`Messages` 和 `messages/<语言>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
+自 v7.0.0 起，`Messages` 和 `messages/<语言>.yml` 是唯一的文本系统。将下面的消息目录以 UTF-8 编码保存在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的消息目录时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
 
 ```yaml
 # src/main/resources/messages/en.yml

@@ -141,12 +141,12 @@ api-version: 700
 
 自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 消息目录：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。
 - 旧文本 API：用 `Messages` 替换 `i18n(...)`。若确实需要服务器后备语言，注入 `LocaleResolver` 并调用 `fallback()`，不再调用 `getLanguageCode()` 或 `getConfiguredLanguage()`。
-- 语言声明：删除 `supported()` 覆盖和旧语言声明，随模块打包各受支持语言的消息目录。
+- 语言声明：删除 `supported()` 覆盖和旧语言声明，随模块打包各受支持语言的语言文件。
 
 ### 已删除的文本类型和入口 {#removed-text-apis}
 
@@ -156,7 +156,7 @@ api-version: 700
 | `String.format(i18n(k), x)` | 在消息模板中写 `<name>` 等命名标签，传入 `Arg.string("name", x)`；数值用 `Arg.number`。 |
 | `getLanguageCode()` | 需要服务器后备语言时注入 `LocaleResolver` 并调用 `fallback()`；给收件人发消息时直接用 `Messages`。 |
 | `supported()`、`@I18n`、`@UltiToolsModule(i18n = …)` | 移除覆盖或声明，随模块打包 `messages/<语言>.yml`。 |
-| `lang/<code>.json`、`.yml`、`.yaml` | 随包提供 `messages/<code>.yml`，用点分键替代句子键。 |
+| `lang/<语言>.json`、`.yml`、`.yaml` | 随包提供 `messages/<语言>.yml`，用点分键替代句子键。 |
 | `MessageUtils.sendMessage(...)` | 改用 `Messages.send(...)`；已有的 Adventure 组件用 `Text.literal(component)`。 |
 | `@ConfigEntry(comment = "{k}")` | 在模块的 `messages/<语言>.yml` 中定义 `k`。若措辞有变，把 6.x 的旧文字列入 `@ConfigEntry(previousComments = …)`，框架才能识别并替换旧注释。 |
 
@@ -234,7 +234,7 @@ config.lock.timeout: "等待获取锁的最长时间"
 
 自 v7.0.0 起，`ItemStackBuilder` 整体删除。用 `ItemSpec` 描述物品，再用注入的 `ItemRenderer` 按接收者语言渲染。
 
-名字和说明行移到模块的消息目录中，以 MiniMessage 编写。6.x 的构建器调用，例如
+名字和说明行移到模块的语言文件中，以 MiniMessage 编写。6.x 的构建器调用，例如
 
 ```java
 ItemStack item = ItemStackBuilder.of(Material.DIAMOND).name("&aShop").lore("&7Click to buy").amount(3).glow().build();
@@ -254,7 +254,7 @@ ItemStack item = itemRenderer.render(spec, player);
 
 `render(spec, player)` 按玩家语言渲染；已知语言时可用 `render(spec, locale)`，按语言直接生成文本。每次调用都创建新的独立 `ItemStack`；渲染器是框架单例。
 
-其余构建器方法的对应关系如下。表中 `builder` 是 `ItemSpec.Builder`，`stack` 是渲染出的或已有的 `ItemStack`，`key2` 和 `key3` 是模块消息目录中的 `MessageKey`：
+其余构建器方法的对应关系如下。表中 `builder` 是 `ItemSpec.Builder`，`stack` 是渲染出的或已有的 `ItemStack`，`key2` 和 `key3` 是模块语言文件中的 `MessageKey`：
 
 | 6.x 调用 | 7.x 替代 |
 | --- | --- |
@@ -360,7 +360,7 @@ notificationService.sendBossBarNotification(player, "Arena closes soon", 10);
 notifications.sendBossBarNotification(player, Text.of(messages.key("arena.closing")), Duration.ofSeconds(10));
 ```
 
-把文字移到模块的消息目录中。玩家或服主输入的内容以 `Arg.string` 传入，并在消息目录中写 `<name>` 这样的占位符，不要拼进模板；固定文字用 `Text.plain(string)`。再次发送 Boss 栏通知现在会替换文字、颜色和样式，并重新开始唯一的倒计时；6.x 中文字保持不变，重叠的倒计时还会让 Boss 栏提前消失。各方法使用的线程和已知限制见[通知](../essentials/notifications)。
+把文字移到模块的语言文件中。玩家或服主输入的内容以 `Arg.string` 传入，并在消息目录中写 `<name>` 这样的占位符，不要拼进模板；固定文字用 `Text.plain(string)`。再次发送 Boss 栏通知现在会替换文字、颜色和样式，并重新开始唯一的倒计时；6.x 中文字保持不变，重叠的倒计时还会让 Boss 栏提前消失。各方法使用的线程和已知限制见[通知](../essentials/notifications)。
 
 ### 进度弹窗与悬浮字 {#display-and-toast}
 
@@ -518,12 +518,12 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - `PluginManager.register(...)` 的两个重载都按 `getMainClass()` 的返回值识别模块。只有当返回值为 `"unknown"` 或 `null` 时，框架才使用实现类的全限定名。在 7.7.2 中，主类和版本都相同的实例可以同时运行。现在，注册主类相同的第二个实例时，如果两个版本比较相等，或任一版本为 `null`，框架会返回 `false` 并记录 `ULTI-6021`。只有严格更高的版本才能替换运行中的模块。如果多个实例需要同时运行，请为它们指定不同的主类。进程内测试注册模块时也遵循这些规则。
 - 当映射的 Java 字段为 `String` 时，SQLite 和 MySQL 在 `update(column, value, id)` 和 `WhereCondition` 比较中将 `java.util.UUID` 参数绑定为 `uuid.toString()` 返回的文本。升级不会自动重试失败的写入或修复已损坏的行。
 - 如果 Brigadier 别名直接重定向到模块或已连接的外部插件的命令，玩家补全时，补全钩子收到的别名不带命令开头的斜杠。如果代码原先匹配 `/short`，请改为匹配 `short`。用 `@CmdExecutor(alias = …)` 声明的别名不受影响。
-- 内置中文语言文件补齐了管理员（OP）进服时看到的更新提示和 23 条 UltiCloud 回复的译文。如果自动化脚本在选用中文时仍匹配原来的英文文案，请更新匹配规则。
+- 内置中文消息目录补齐了管理员（OP）进服时看到的更新提示和 23 条 UltiCloud 回复的译文。如果自动化脚本在选用中文时仍匹配原来的英文文案，请更新匹配规则。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。
-2. 打开构建后的 JAR，检查根目录 `plugin.yml` 中的 `main`、模块 `version` 和整数 `api-version` 是否符合预期。确认新的消息目录文件位于 `messages/<语言>.yml`，需要自行提供的私有库已打包，框架和 Paper API 未被打进产物。
+2. 打开构建后的 JAR，检查根目录 `plugin.yml` 中的 `main`、模块 `version` 和整数 `api-version` 是否符合预期。确认新的语言文件位于 `messages/<语言>.yml`，需要自行提供的私有库已打包，框架和 Paper API 未被打进产物。
 3. 按[检查产物](./module-versioning#检查产物)对照你声明支持的 UltiTools 版本检查字节码中的符号引用，不要只对照编译版本。手动检查工具不是已移除的加载器审计，也不能证明运行时兼容。
 4. 在匹配新基准的测试服务器验证功能：按适用情况用玩家和控制台运行命令，检查本地化输出、界面和确认操作、定时任务及有代表性的旧存储数据。也要查看启动日志；通过准入不代表所有调用路径都能正常运行。
 

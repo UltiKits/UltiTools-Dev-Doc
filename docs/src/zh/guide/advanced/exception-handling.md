@@ -105,7 +105,7 @@
 @Service
 public class MyService {
 
-    @ExceptionCatch  // 正确 - 方法在受管理的 @Service Bean 中
+    @ExceptionCatch  // 正确 - 方法在托管的 @Service Bean 中
     public void safeOperation() {
         // ...
     }

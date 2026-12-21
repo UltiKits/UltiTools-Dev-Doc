@@ -49,7 +49,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 |---|---|
 | `moduleName()` | 模块 `plugin.yml` 中的 `name:`；未声明时为 JAR 文件名 |
 | `moduleJar()` | 模块 JAR 的绝对、规范化路径 |
-| `logger()` | 一个 `java.util.logging.Logger`，输出进入 Paper 的引导日志，前缀为 `[UltiTools/<module name>]` |
+| `logger()` | 一个 `java.util.logging.Logger`，输出进入 Paper 的引导日志，前缀为 `[UltiTools/<模块名>]` |
 | `enchantments()` | `EnchantmentChannel`，用于声明自定义附魔 |
 | `tags()` | `TagChannel`，用于增补或替换标签 |
 | `datapacks()` | `DatapackChannel`，用于声明模块自带的数据包 |
@@ -78,7 +78,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-6013.md in the UltiTools-API 
 [UltiTools-API] 模块 'MyModule-1.0.0.jar' 在本次启动的引导阶段失败，未加载；原因见前面的引导错误。
 ```
 
-英文为 `[UltiTools-API] Module 'MyModule-1.0.0.jar' is not loaded because its bootstrap phase failed at this start; see the earlier bootstrap error.`。引导阶段的日志只有英文，因为此时消息目录尚未加载。在 `depends` 中列出该失败模块的模块，随后按[模块加载顺序](/zh/guide/advanced/module-dependencies)中的常规规则被拒载。
+英文为 `[UltiTools-API] Module 'MyModule-1.0.0.jar' is not loaded because its bootstrap phase failed at this start; see the earlier bootstrap error.`。引导阶段的日志只有英文，因为此时语言文件尚未加载。在 `depends` 中列出该失败模块的模块，随后按[模块加载顺序](/zh/guide/advanced/module-dependencies)中的常规规则被拒载。
 
 失败只影响本次启动，下次启动会再次调用该钩子。
 
@@ -127,7 +127,7 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 }
 ```
 
-自 v7.0.0 起，声明的数据包不能包含 `data/<namespace>/worldgen/`、`data/<namespace>/dimension/` 或 `data/<namespace>/dimension_type/`，叠加目录内也一样。即使钩子捕获声明时抛出的异常，UltiTools 仍会拒绝加载整个模块。启用日志会说明模块因指定的数据包带有世界生成内容而未加载，并列出命中的目录。
+自 v7.0.0 起，声明的数据包不能包含 `data/<命名空间>/worldgen/`、`data/<命名空间>/dimension/` 或 `data/<命名空间>/dimension_type/`，叠加目录内也一样。即使钩子捕获声明时抛出的异常，UltiTools 仍会拒绝加载整个模块。启用日志会说明模块因指定的数据包带有世界生成内容而未加载，并列出命中的目录。
 
 自 v7.7.0 起，如果内嵌数据包的 `pack.mcmeta` 包含顶层 `filter` 键，UltiTools 会拒绝加载整个模块，即使捕获了声明异常，或过滤规则为空。过滤规则可能隐藏原版世界生成文件，请删除该键。如需移除原版配方，请在模块的常规启用阶段调用 `Bukkit.removeRecipe`。
 

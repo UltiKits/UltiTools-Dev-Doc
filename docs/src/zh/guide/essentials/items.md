@@ -41,7 +41,7 @@ ItemSpec spec = ItemSpec.builder(Material.DIAMOND)
 
 ## 名字与说明行
 
-名字和说明行都是 `Text`：模块消息目录中的键加参数，或者固定文本，例如 `Text.literal(component)`。消息目录中的值和其他消息一样用 MiniMessage 编写，不解释 `&` 颜色码。
+名字和说明行都是 `Text`：模块语言文件中的键加参数，或者固定文本，例如 `Text.literal(component)`。语言文件中的值和其他消息一样用 MiniMessage 编写，不解释 `&` 颜色码。
 
 渲染器通常把名字写入 `ITEM_NAME` 组件，不追加样式。自 v7.3.0 起，带有 `PROFILE` 的 `PLAYER_HEAD` 改用关闭斜体的 `CUSTOM_NAME`，让指定的名字优先于档案所有者的名字。发给玩家时，这件物品按带自定义名字的物品处理。显式设置的 `CUSTOM_NAME` 组件仍然优先。
 
@@ -84,7 +84,7 @@ public class ShopItems {
 | `amount` 超出 1 到 99 | `amount` 抛出 `IllegalArgumentException` |
 | 键不在运行中服务器的物品注册表里，例如未知键或纯方块键 | `render` 抛出 `IllegalArgumentException` |
 | Paper 拒绝的组件值，例如说明行数超过 Paper 的上限 | `render` 抛出 Paper 的 `IllegalArgumentException`；框架不另存一份 Paper 的上限 |
-| 文本键在所有消息目录中都不存在 | 与其他消息一样，显示键本身并记录一条警告 |
+| 文本键在所有语言文件中都不存在 | 与其他消息一样，显示键本身并记录一条警告 |
 
 ## 存储物品
 

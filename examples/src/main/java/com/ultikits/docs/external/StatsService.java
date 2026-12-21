@@ -1,7 +1,6 @@
 package com.ultikits.docs.external;
 
 import com.ultikits.ultitools.annotations.*;
-import com.ultikits.ultitools.annotations.command.*;
 import com.ultikits.ultitools.api.UltiToolsAPI;
 import com.ultikits.ultitools.interfaces.DataOperator;
 import org.bukkit.entity.Player;
