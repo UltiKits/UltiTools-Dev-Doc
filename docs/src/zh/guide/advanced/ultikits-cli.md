@@ -10,7 +10,7 @@
 
 后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
 
-如果要手工创建 7.7 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+如果要手工创建 7.8 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 
@@ -83,7 +83,7 @@ ultikits logout     # 删除已保存的凭据
 
 `ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.4`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.8.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ```bash
 ultikits create

@@ -40,7 +40,7 @@ As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgr
 
 To allow more than the default three seconds to connect, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`. For long silent queries, increase `mysql.socketTimeout` or set it to `0` for unlimited reads. This limit applies per read, so a query can run longer. Framework table creation and column additions can time out on large tables or while waiting for a metadata lock. MySQL may still finish the operation. Wait for it to finish and check the schema before retrying operator creation or restarting. Check other timed-out writes before retrying too.
 
-In 7.7.4, SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
+SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
 
 ## Create Entity Class
 
@@ -199,20 +199,7 @@ On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric fie
 
 As of v7.8.0, module authors and connected Paper plugins can declare non-unique indexes on an entity for SQLite and MySQL. JSON ignores the declarations. Modules that rely on this feature should set `api-version: 780`.
 
-```java
-import com.ultikits.ultitools.abstracts.data.BaseDataEntity;
-import com.ultikits.ultitools.annotations.Column;
-import com.ultikits.ultitools.annotations.Index;
-import com.ultikits.ultitools.annotations.Table;
-
-@Table("travel_homes")
-@Index("owner_id")
-@Index(value = {"world", "owner_id"}, name = "travel_world_owner")
-public class Home extends BaseDataEntity<String> {
-    @Column("owner_id") public String owner;
-    @Column("world") public String world;
-}
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
 
 Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For a unique column, keep using a definition such as `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`.
 
