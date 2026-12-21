@@ -132,7 +132,7 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
         .delete());
 ```
 
-Always wrap `Query.delete()` in a transaction. In 7.7.3, SQLite and MySQL otherwise commit each row separately, so an error can leave a partial deletion. The value-returning `transaction` overload declares `throws Exception`.
+Always wrap `Query.delete()` in a transaction. In 7.7.4, SQLite and MySQL otherwise commit each row separately, so an error can leave a partial deletion. The value-returning `transaction` overload declares `throws Exception`.
 
 The builder is stateful; call `query()` again for an independent query. `delete()` checks all selected IDs first and throws `DataAccessException` (`ULTI-3007`) before deleting anything if any ID is `null`. The exception message is `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 

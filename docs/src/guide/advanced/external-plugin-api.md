@@ -8,7 +8,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.3`).
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.4`).
 
 ### 1. Build dependency
 
@@ -16,7 +16,7 @@ For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.7.3</version>
+    <version>7.7.4</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -280,13 +280,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.7.3 dependency shown above. A 7.7 kit cannot be paired with a 7.6.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.7.4 dependency shown above. A 7.7 kit cannot be paired with a 7.6.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.7.3</version>
+    <version>7.7.4</version>
     <scope>test</scope>
 </dependency>
 ```
