@@ -40,7 +40,7 @@ After calling `where()` or `and()`, chain one of these operators:
 | Operator | Description | Example |
 |----------|-------------|---------|
 | `eq(value)` | Backend `WhereCondition` with `EQUAL` | `.where("name").eq("base")` |
-| `ne(value)` | Non-null field value whose Java `equals` returns `false` | `.where("name").ne("base")` |
+| `ne(value)` | Non-null field value unequal to the operand in Java | `.where("name").ne("base")` |
 | `gt(value)` | Greater than | `.where("level").gt(10)` |
 | `lt(value)` | Less than | `.where("balance").lt(1000.0)` |
 | `gte(value)` | Greater than or equal to | `.where("level").gte(5)` |
@@ -48,7 +48,7 @@ After calling `where()` or `and()`, chain one of these operators:
 | `like(pattern)` | Matches the entire string representation of a non-null value (see below) | `.where("name").like("%base%")` |
 | `in(collection)` | Non-null field value matching an element of the collection (see below) | `.where("world").in(worlds)` |
 
-Match the field’s Java type. Here `playerUuid` is a `String` from `uuid.toString()`. While `eq` delegates to the backend, `ne` and `in` compare in memory. Against a string field, `ne(uuid)` with a `UUID` keeps every non-null value and `in(List.of(uuid))` matches none.
+Match the field’s Java type. In these examples, `playerUuid` is a `String` from `uuid.toString()`. As of v7.8.0, for a `String` field, `ne(uuid)` excludes the UUID’s text and `in(List.of(uuid))` matches it. Previously `ne(uuid)` kept every non-null string and `in(List.of(uuid))` matched none. Check the results with `list()` before using either filter for deletion. Both filters compare in memory and are case-sensitive for ordinary string equality. The database’s collation still applies to SQL `eq`.
 
 ```java
 // Find players with balance between 100 and 1000
@@ -112,9 +112,9 @@ Every query chain must end with a terminal operation:
 | Method | Return Type | Description |
 |--------|-------------|-------------|
 | `list()` | `List<T>` | Returns the filtered, sorted, and sliced results |
-| `first()` | `T` | Narrows the builder’s limit to at most one row, then calls `list()`; returns `null` if empty |
+| `first()` | `T` | Narrows the builder’s limit to at most one row and returns that row, or `null` if empty |
 | `exists()` | `boolean` | Tests `getAll()` for emptiness with no filters, or calls `exist(...)` with only `eq` filters. Both paths ignore pagination. Other filters use `first()` |
-| `count()` | `long` | Returns the size of `list()`, including pagination; does not issue SQL `COUNT` |
+| `count()` | `long` | Counts matching rows after applying the offset and limit |
 | `delete()` | `int` | Deletes the rows selected by `list()` individually by ID; built-in backends return the actual number removed |
 
 ```java
@@ -134,15 +134,23 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
         .delete());
 ```
 
-Always wrap `Query.delete()` in a transaction. In 7.7.4, SQLite and MySQL otherwise commit each row separately, so an error can leave a partial deletion. The value-returning `transaction` overload declares `throws Exception`.
+Use the explicit transaction above when the entire deletion must succeed or roll back together. The value-returning `transaction` overload declares `throws Exception`.
+
+As of v7.8.0, without an active transaction, SQLite and MySQL select and validate all IDs once before starting any batch. Selection calls `onLoad()` outside the batches. Each batch handles up to 100 IDs, replacing the per-row commits in v7.7.4. It takes the SQLite write lock or locks MySQL rows in ID order, then reads current values in the original query order. Missing rows skip `onDelete()`.
+
+`onDelete()` runs inside the batch. If a hook or statement fails, the batch rolls back, including callback writes through the same transaction manager. Earlier commits and external effects can survive. Catching an exception from a nested operation that joined the batch cannot undo a rollback-only mark. Check which original IDs still exist before retrying, especially if the commit itself failed.
+
+Get operators from the same store. Directly constructed operators without a shared JDBC transaction manager can time out waiting for a connection or lock even when they share a pool. Setting a non-JDBC manager disables automatic batching. JSON keeps its transaction behavior.
 
 The builder is stateful; call `query()` again for an independent query. `delete()` checks all selected IDs first and throws `DataAccessException` (`ULTI-3007`) before deleting anything if any ID is `null`. The exception message is `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 
 As of v7.7.2, `delete()` refuses an absent or incomplete filter before deleting anything. Give each comparison its own `where(column)` or `and(column)` with a mapped column and a non-null operand. An order, limit or offset isn't a filter. Skip the delete when an optional filter is absent. Unfiltered `list()` still returns all rows. To clear a table intentionally, read the rows once with `getAll()`, stop if any ID is null, then call `delById` for each checked ID. Use one `DataOperator.transaction(...)` for the read, checks and deletes when you need atomicity on the built-in backends.
 
-Built-in backends call `onDelete()` on an entity found by ID; a row already removed by another writer is not counted. Deletion does not recheck the original filters at write time or start a transaction for the batch. With a third-party operator using the default fallback, the count is estimated by checking existence before and after deletion.
+Built-in backends call `onDelete()` for each entity found by ID. They count only rows actually removed and do not recheck the original filters at write time. With a third-party operator using the default fallback, the count is estimated by checking existence before and after deletion.
 
-When the DSL reads through `getAll(...)`, the built-in backends call `onLoad()` for every candidate before in-memory processing, even if it does not appear in the final result. The `exists()` path for equality-only filters skips that read.
+As of v7.8.0, an unordered SQLite or MySQL query with no filters or only `eq` filters uses SQL `COUNT(*)` for `count()` and fetches at most one row for `first()` with `LIMIT 1` (zero with `limit(0)`). Previously both operations loaded every candidate. Now `count()` skips `onLoad()` and `first()` calls it only for the returned entity. Use an explicit order if you need a particular row.
+
+For ordered queries, other filters and JSON, `count()` and `first()` still use `list()`. Reads through `getAll(...)` call `onLoad()` for every candidate before in-memory processing. Call `list()` explicitly if you need those callbacks. The equality-only `exists()` path skips that read.
 
 ## Complete Example
 

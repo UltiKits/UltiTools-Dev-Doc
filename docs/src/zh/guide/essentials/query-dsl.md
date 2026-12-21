@@ -40,7 +40,7 @@ HomeEntity home = dataOperator.query()
 | 运算符 | 说明 | 示例 |
 |--------|------|------|
 | `eq(value)` | 交给后端的 `WhereCondition`，比较方式为 `EQUAL` | `.where("name").eq("base")` |
-| `ne(value)` | 非空字段值的 Java `equals` 返回 `false` | `.where("name").ne("base")` |
+| `ne(value)` | 字段值非空，按 Java 相等规则与操作数不相等 | `.where("name").ne("base")` |
 | `gt(value)` | 大于 | `.where("level").gt(10)` |
 | `lt(value)` | 小于 | `.where("balance").lt(1000.0)` |
 | `gte(value)` | 大于等于 | `.where("level").gte(5)` |
@@ -48,7 +48,7 @@ HomeEntity home = dataOperator.query()
 | `like(pattern)` | 匹配整个非空值的字符串表示（见下文） | `.where("name").like("%base%")` |
 | `in(collection)` | 字段值非空，且与集合中的某项匹配（见下文） | `.where("world").in(worlds)` |
 
-操作数应与字段的 Java 类型一致。这里的 `playerUuid` 是由 `uuid.toString()` 得到的 `String`。`eq` 交给后端比较，`ne` 和 `in` 则在内存中比较。对字符串字段传入 `UUID` 对象时，`ne(uuid)` 会保留所有非空值，`in(List.of(uuid))` 一行也匹配不到。
+操作数应与字段的 Java 类型一致。示例中的 `playerUuid` 是由 `uuid.toString()` 得到的 `String`。自 v7.8.0 起，对 `String` 字段使用 `ne(uuid)` 会排除该 UUID 的文本，`in(List.of(uuid))` 会匹配该文本。此前，前者会保留所有非空字符串，后者一行也匹配不到。用这两个条件删除数据前，请先用 `list()` 核对结果。两者在内存中比较，普通字符串相等判断区分大小写。SQL 中的 `eq` 仍使用数据库的排序规则。
 
 ```java
 // 查找余额在 100 到 1000 之间的玩家
@@ -112,9 +112,9 @@ List<PlayerEntity> pageResults = playerOperator.query()
 | 方法 | 返回类型 | 说明 |
 |------|----------|------|
 | `list()` | `List<T>` | 返回筛选、排序和分页后的结果 |
-| `first()` | `T` | 将构建器的上限收窄为最多一行，再调用 `list()`；无结果返回 `null` |
+| `first()` | `T` | 将构建器的上限收窄为最多一行并返回该行，无结果时返回 `null` |
 | `exists()` | `boolean` | 无条件时检查 `getAll()` 是否非空；仅有 `eq` 时调用 `exist(...)`。这两条路径忽略分页；含其他条件时使用 `first()` |
-| `count()` | `long` | 返回 `list()` 的大小，包含分页的影响，不执行 SQL `COUNT` |
+| `count()` | `long` | 统计应用偏移量和条数上限后的匹配行数 |
 | `delete()` | `int` | 按 ID 逐条删除 `list()` 选出的行；内置后端返回实际删除数 |
 
 ```java
@@ -134,15 +134,23 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
         .delete());
 ```
 
-请务必将 `Query.delete()` 放进事务。在 7.7.4 中，SQLite 和 MySQL 在事务外会逐行提交，出错时可能只删除了部分行。带返回值的 `transaction` 重载声明了 `throws Exception`。
+如果需要整次删除一起提交或回滚，请像上例一样显式开启事务。带返回值的 `transaction` 重载声明了 `throws Exception`。
+
+自 v7.8.0 起，没有活动事务时，SQLite 和 MySQL 先在事务外选取并检查全部 ID 一次，此时会调用 `onLoad()`。随后每批最多处理 100 个 ID，v7.7.4 则逐行提交。每批先取得 SQLite 写锁或按 ID 顺序锁定 MySQL 行，再按原查询顺序读取当前值。已被删除的行不会触发 `onDelete()`。
+
+`onDelete()` 在批事务内运行。回调或语句失败时，当前批次及回调通过同一事务管理器写入的数据一起回滚，之前的提交和外部操作仍可能生效。即使回调捕获了加入当前事务的嵌套操作的异常，事务已标记为仅回滚时仍会整批回滚。重试前逐个核对原 ID 是否仍在，提交失败时尤其如此。
+
+请通过同一个存储获取操作器。直接构造的多个操作器若不共享 JDBC 事务管理器，即使用同一个连接池也可能等待连接或锁而超时。显式指定非 JDBC 事务管理器时不会自动分批。JSON 的事务行为保持不变。
 
 构建器有状态，独立查询请重新调用 `query()`。`delete()` 先检查所选行的 ID；若任一 ID 为 `null`，会在删除任何行之前抛出 `DataAccessException`（`ULTI-3007`）。异常原文为 `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 
 自 v7.7.2 起，缺少过滤条件或条件不完整时，`delete()` 会在删除前拒绝调用。每次比较要有各自的 `where(column)` 或 `and(column)`，并使用映射列和非空操作数。排序、限制条数和偏移量不算过滤条件。缺少可选条件时请跳过删除。没有条件的 `list()` 仍返回所有行。如确实需要清空表，先用 `getAll()` 读取一次所有行；任一 ID 为空就停止，否则对检查过的 ID 逐个调用 `delById`。在内置后端上，如果需要原子性，将读取、检查和删除放在同一个 `DataOperator.transaction(...)` 中。
 
-内置后端对按 ID 找到的实体调用 `onDelete()`；其他写入方先删掉的行不计入结果。删除不会在写入时重新检查原查询条件，也不会自动为整批开启事务。第三方操作器的默认计数以删除前后的存在性检查估算。
+内置后端对按 ID 找到的每个实体调用 `onDelete()`，只统计实际删除的行，写入时不重新检查原查询条件。第三方操作器的默认计数以删除前后的存在性检查估算。
 
-通过 `getAll(...)` 读取时，内置后端会在 DSL 的内存处理前对每个候选实体调用 `onLoad()`，即使它最终不在结果中。仅含 `eq` 条件的 `exists()` 不走这条读取路径。
+自 v7.8.0 起，在 SQLite 或 MySQL 上，未指定排序且无过滤条件或只有 `eq` 条件时，`count()` 使用 SQL `COUNT(*)`，`first()` 通过 `LIMIT 1` 最多读取一行（设置 `limit(0)` 时为零行）。此前这两个操作都会加载所有候选行。现在 `count()` 不调用 `onLoad()`，`first()` 只对返回的实体调用一次。需要特定的一行时，请显式指定排序。
+
+指定了排序、使用其他过滤条件或使用 JSON 时，`count()` 和 `first()` 仍通过 `list()` 读取。通过 `getAll(...)` 读取时，内置后端会在内存处理前对每个候选实体调用 `onLoad()`。如果需要这些回调，请显式调用 `list()`。仅含 `eq` 条件的 `exists()` 不走这条读取路径。
 
 ## 完整示例
 
