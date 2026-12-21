@@ -85,7 +85,7 @@ The `path` forms use the namespace of the `Messages` view, just like `key(path)`
 
 ### Per-recipient delivery
 
-`send`, `sendActionBar` and `forEachRecipient(audience, text, action)` expand a forwarding audience, such as the server audience or a group of players, and render the text once per recipient in that recipient's language. The action is never called for the forwarding audience itself. A player who joins during the call may be skipped, and one who quits during the call may still be passed to the action, where sending does nothing.
+`send`, `sendActionBar` and `forEachRecipient(audience, text, action)` expand a forwarding audience, such as the server audience or a group of players, and resolve each recipient's locale. As of v7.8.0, recipients with the same locale share one rendered component within a call. The action still runs once for each recipient and never for the forwarding audience itself. A player who joins during the call may be skipped, and one who quits during the call may still be passed to the action, where sending does nothing.
 
 ### Shared objects
 
