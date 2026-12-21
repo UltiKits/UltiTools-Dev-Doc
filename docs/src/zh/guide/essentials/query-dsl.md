@@ -146,6 +146,8 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
 
 下面的模块服务通过查询 DSL 查找、列出、检查和删除家。请将带 `@Table` 的 `HomeEntity` 随所属模块打包。
 
+编译 `HomeServiceImpl` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
 
 ::: tip 直接使用条件

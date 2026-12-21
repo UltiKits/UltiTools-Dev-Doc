@@ -146,6 +146,8 @@ When the DSL reads through `getAll(...)`, the built-in backends call `onLoad()` 
 
 This module service uses the DSL to find, list, check, and delete homes. Package the `@Table`-annotated `HomeEntity` in the owning module’s JAR.
 
+Before compiling the `HomeServiceImpl` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
 
 ::: tip Direct conditions

@@ -238,6 +238,8 @@ public WorldCheckCommand() {
 
 模块可以绑定冷却时间，自 v7.2.0 起[已连接的外部插件](/zh/guide/advanced/external-plugin-api#config-bound-timing)也可以。用 `config` 指定配置实体类，用 `key` 指定 `@ConfigEntry` 路径（路径为空时用字段名）。不设置 `value`，将默认值写在配置字段上：
 
+编译 `BoundCooldownConfig` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownConfig.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownCommand.java

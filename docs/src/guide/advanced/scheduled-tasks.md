@@ -58,6 +58,8 @@ A module can let a server operator tune its task timing through the module's con
 
 Use `periodKey`, `delayKey`, or both to replace the corresponding literal with a `@ConfigEntry` path. Give the config entity class with `config`. The value is read in seconds and multiplied by 20 to get ticks. The default lives only in the config field:
 
+Before compiling the `BoundScheduleConfig` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/BoundScheduleConfig.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/BoundScheduleService.java

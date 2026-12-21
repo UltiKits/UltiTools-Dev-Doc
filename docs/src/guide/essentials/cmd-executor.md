@@ -238,6 +238,8 @@ As in v7.3.0, a failure thrown by the command body, including an `Error`, is han
 
 Modules and, as of v7.2.0, [connected external plugins](/guide/advanced/external-plugin-api#config-bound-timing) can bind cooldowns. Set `config` to the config entity class and `key` to its `@ConfigEntry` path (or the field name if the path is empty). Leave `value` unset and put the default on the config field:
 
+Before compiling the `BoundCooldownConfig` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownConfig.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownCommand.java

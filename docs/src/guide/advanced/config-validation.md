@@ -10,6 +10,8 @@ UltiTools provides declarative validation annotations for configuration fields.
 
 Validates that a numeric value falls within a specified range (inclusive).
 
+Before compiling the `MyConfig` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/validation/MyConfig.java
 
 If the module is named `MyModule` and an operator sets `maxHomes: 999`, the framework refuses the module and leaves the file intact. The validation reason appears as follows; this text is not translated:

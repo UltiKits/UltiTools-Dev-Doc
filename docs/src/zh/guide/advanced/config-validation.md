@@ -10,6 +10,8 @@ UltiTools 为配置字段提供了声明式的校验注解。
 
 校验数值是否在指定范围内（包含边界）。
 
+编译 `MyConfig` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/validation/MyConfig.java
 
 如果模块名是 `MyModule`，而服主设置 `maxHomes: 999`，框架会拒绝加载模块并保留文件。以下是错误中的配置校验原文；它不随语言设置翻译：

@@ -47,8 +47,10 @@ public class ServerMonitorService {
     public void cleanExpiredData() {
         DataOperator<TempDataEntity> dataOperator =
             plugin.getDataOperator(TempDataEntity.class);
-        dataOperator.query()
-            .where("expireTime").lt(System.currentTimeMillis())
-            .delete();
+        dataOperator.transaction(() -> {
+            dataOperator.query()
+                .where("expireTime").lt(System.currentTimeMillis())
+                .delete();
+        });
     }
 }
