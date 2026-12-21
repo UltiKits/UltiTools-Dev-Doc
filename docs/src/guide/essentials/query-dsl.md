@@ -134,7 +134,11 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
 
 Use the explicit transaction above when the entire deletion must succeed or roll back together. The value-returning `transaction` overload declares `throws Exception`.
 
-As of v7.8.0, without an active transaction, SQLite and MySQL select the IDs once and commit up to 100 IDs per transaction. In v7.7.4 they committed each deletion separately. A hook or statement failure rolls back the current batch and leaves earlier commits in place. If the commit itself fails, check the stored rows before retrying because the outcome may be unknown. JSON keeps its existing transaction behavior.
+As of v7.8.0, without an active transaction, SQLite and MySQL select and validate all IDs once before starting any batch. Selection calls `onLoad()` outside the batches. Each batch handles up to 100 IDs, replacing the per-row commits in v7.7.4. It takes the SQLite write lock or locks MySQL rows in ID order, then reads current values in the original query order. Missing rows skip `onDelete()`.
+
+`onDelete()` runs inside the batch. If a hook or statement fails, the batch rolls back, including callback writes through the same transaction manager. Earlier commits and external effects can survive. Catching an exception from a nested operation that joined the batch cannot undo a rollback-only mark. Check which original IDs still exist before retrying, especially if the commit itself failed.
+
+Get operators from the same store. Directly constructed operators without a shared JDBC transaction manager can time out waiting for a connection or lock even when they share a pool. Setting a non-JDBC manager disables automatic batching. JSON keeps its transaction behavior.
 
 The builder is stateful; call `query()` again for an independent query. `delete()` checks all selected IDs first and throws `DataAccessException` (`ULTI-3007`) before deleting anything if any ID is `null`. The exception message is `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 

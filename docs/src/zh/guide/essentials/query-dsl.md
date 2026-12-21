@@ -134,7 +134,11 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
 
 如果需要整次删除一起提交或回滚，请像上例一样显式开启事务。带返回值的 `transaction` 重载声明了 `throws Exception`。
 
-自 v7.8.0 起，在没有活动事务时，SQLite 和 MySQL 只选取一次 ID，每批最多处理 100 个 ID，分批提交。v7.7.4 会逐行提交。回调或语句执行失败时，当前批次回滚，之前已提交的批次仍然生效。如果提交本身失败，结果可能未知，请先核对存储中的数据再重试。JSON 的事务行为保持不变。
+自 v7.8.0 起，没有活动事务时，SQLite 和 MySQL 先在事务外选取并检查全部 ID 一次，此时会调用 `onLoad()`。随后每批最多处理 100 个 ID，v7.7.4 则逐行提交。每批先取得 SQLite 写锁或按 ID 顺序锁定 MySQL 行，再按原查询顺序读取当前值。已被删除的行不会触发 `onDelete()`。
+
+`onDelete()` 在批事务内运行。回调或语句失败时，当前批次及回调通过同一事务管理器写入的数据一起回滚，之前的提交和外部操作仍可能生效。即使回调捕获了加入当前事务的嵌套操作的异常，事务已标记为仅回滚时仍会整批回滚。重试前逐个核对原 ID 是否仍在，提交失败时尤其如此。
+
+请通过同一个存储获取操作器。直接构造的多个操作器若不共享 JDBC 事务管理器，即使用同一个连接池也可能等待连接或锁而超时。显式指定非 JDBC 事务管理器时不会自动分批。JSON 的事务行为保持不变。
 
 构建器有状态，独立查询请重新调用 `query()`。`delete()` 先检查所选行的 ID；若任一 ID 为 `null`，会在删除任何行之前抛出 `DataAccessException`（`ULTI-3007`）。异常原文为 `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 
