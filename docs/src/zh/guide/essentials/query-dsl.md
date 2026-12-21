@@ -132,7 +132,7 @@ int deleted = dataOperator.transaction(() -> dataOperator.query()
         .delete());
 ```
 
-请务必将 `Query.delete()` 放进事务。在 7.7.3 中，SQLite 和 MySQL 在事务外会逐行提交，出错时可能只删除了部分行。带返回值的 `transaction` 重载声明了 `throws Exception`。
+请务必将 `Query.delete()` 放进事务。在 7.7.4 中，SQLite 和 MySQL 在事务外会逐行提交，出错时可能只删除了部分行。带返回值的 `transaction` 重载声明了 `throws Exception`。
 
 构建器有状态，独立查询请重新调用 `query()`。`delete()` 先检查所选行的 ID；若任一 ID 为 `null`，会在删除任何行之前抛出 `DataAccessException`（`ULTI-3007`）。异常原文为 `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
 

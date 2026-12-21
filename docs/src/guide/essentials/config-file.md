@@ -74,8 +74,11 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 Here `module` is your `UltiToolsPlugin` instance. `getConfig` returns `null` when no entity is registered at that path.
 
-As of v7.7.4, a module can pick up new files in this directory by calling `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))` again on the server thread. Only unregistered files get new instances. The `spawn` reference above keeps its current values and receives later reloads. Use `/ul reload` to read edits to existing files. This registration call takes an `UltiToolsPlugin` module.
-Instances are reused only for the same class. If you register while `spawn.yml` is missing, the lookup returns `null` and the next registration after recreation loads a new instance. If you delete and recreate the file between calls, it looks like an edit. Call `spawn.reload()` to read the replacement.
+To pick up new files in this directory, call `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))` again on the server thread. This registration call takes an `UltiToolsPlugin` module.
+
+In 7.7.3, registering the directory again rebuilt the instances and re-read edited files. As of v7.7.4, the framework keeps each registered instance of the same class and its current values without re-reading those files. If your module used `register` to pick up edits, call `spawn.reload()` or run `/ul reload` instead. Both read file edits into the original `spawn` instance. [#1768](https://github.com/UltiKits/UltiTools-Reborn/pull/1768)
+
+If you register while `spawn.yml` is missing, the lookup returns `null` and the next registration after recreation loads a new instance. If you delete and recreate the file between calls, it looks like an edit. Call `spawn.reload()` to read the replacement.
 
 #### @ConfigEntry
 

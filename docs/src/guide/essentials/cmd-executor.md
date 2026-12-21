@@ -104,7 +104,7 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
-In 7.7.3, resolving an uncached `OfflinePlayer` name can block the main thread on a profile lookup. Argument resolution runs before cooldown checks and before `@RunAsync` dispatch. Accept a `String` instead and resolve the profile asynchronously in your handler.
+In 7.7.4, resolving an uncached `OfflinePlayer` name can block the main thread on a profile lookup. Argument resolution runs before cooldown checks and before `@RunAsync` dispatch. Accept a `String` instead and resolve the profile asynchronously in your handler.
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
 

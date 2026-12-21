@@ -73,8 +73,11 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 `module` 是当前 `UltiToolsPlugin` 实例。按路径找不到已注册的实体时，`getConfig` 返回 `null`。
 
-自 v7.7.4 起，模块可以在服务器主线程上再次调用 `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))`，加载目录中新增的文件。框架只为尚未注册的文件创建实例。上例中的 `spawn` 保留当前值，后续重载仍会更新这个实例。要读取已有文件的改动，请执行 `/ul reload`。这个注册方法只接受 `UltiToolsPlugin` 模块。
-只有实体类相同时才会复用实例。如果在 `spawn.yml` 缺失时再次注册，查询会返回 `null`，重建文件后再注册会加载新实例。如果在两次注册之间删除又重建同名文件，框架会把它当作普通编辑。请调用 `spawn.reload()` 读取新内容。
+模块可以在服务器主线程上再次调用 `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))`，加载目录中新增的文件。这个注册方法只接受 `UltiToolsPlugin` 模块。
+
+在 7.7.3 中，再次注册目录会重建实例并重新读取已修改的文件。自 v7.7.4 起，框架会保留同一配置类的已有实例及其当前值，不再重读这些文件。如果模块原先用 `register` 读取文件改动，请改为调用 `spawn.reload()` 或运行 `/ul reload`。两种方式都会将文件中的改动读入原来的 `spawn` 实例。[#1768](https://github.com/UltiKits/UltiTools-Reborn/pull/1768)
+
+如果在 `spawn.yml` 缺失时再次注册，查询会返回 `null`，重建文件后再注册会加载新实例。如果在两次注册之间删除又重建同名文件，框架会把它当作普通编辑。请调用 `spawn.reload()` 读取新内容。
 
 #### @ConfigEntry
 

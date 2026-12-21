@@ -104,7 +104,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
 | 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
 
-在 7.7.3 中，解析未缓存的 `OfflinePlayer` 名称可能因查询玩家档案而阻塞主线程。参数解析早于冷却检查和 `@RunAsync` 调度。可改收 `String`，在处理方法中自行异步查询档案。
+在 7.7.4 中，解析未缓存的 `OfflinePlayer` 名称可能因查询玩家档案而阻塞主线程。参数解析早于冷却检查和 `@RunAsync` 调度。可改收 `String`，在处理方法中自行异步查询档案。
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
 
