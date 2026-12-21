@@ -228,7 +228,7 @@ Example with `REQUIRES_NEW`:
 
 As of v7.7.2, SQLite requests write-ahead logging (WAL) when it opens a database. In WAL mode an independent write can commit while the outer reader is suspended. The reader retains its old snapshot and may need to end that transaction before writing. If SQLite refuses WAL, the warning names the database and its active journal mode; a suspended reader can still block an independent write in rollback-journal mode.
 
-As of v7.8.0, when SQLite can retry a lock held by another thread, it waits 1, 2, 4 and 8 ms, then up to 10 ms per retry. The total budget remains three seconds. This does not guarantee writer ordering. See [Data Storage](../essentials/data-storage) for WAL durability and the `FULL` setting.
+As of v7.8.0, when SQLite can retry a lock held by another thread, it waits 1, 2, 4 and 8 ms, then up to 10 ms per retry. The total budget remains three seconds. This does not guarantee writer ordering. A suspended outer transaction keeps its connection. Work under `REQUIRES_NEW` or `NOT_SUPPORTED` may need another one. If all ten connections for that file are in use, borrowing can take up to 30 seconds. See [Data Storage](../essentials/data-storage) for WAL durability and the `FULL` setting.
 
 As of v7.7.2, a same-thread `REQUIRES_NEW` or `NOT_SUPPORTED` write that conflicts with its suspended caller fails immediately on SQLite, even on a different table in the same database. Use `REQUIRED` if the audit and business changes should commit or roll back together. For a separate outcome, call the managed audit service after the outer transaction ends and releases its locks.
 
