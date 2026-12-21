@@ -296,7 +296,7 @@ public void processOrder(Order order) throws ValidationException {
 
 On SQLite, `readOnly = true` has no effect. Writes can still commit. As of v7.7.4, UltiTools skips the unsupported `Connection.setReadOnly(true)` call on SQLite and no longer logs `Failed to set read-only mode` for each transaction.
 
-On MySQL, UltiTools still calls `Connection.setReadOnly(true)` when it starts a read-only transaction. With the default driver and pool settings, setting the flag takes one extra round trip. Restoring it when the connection returns to the pool takes another. If the driver rejects the request, the manager logs `Failed to set read-only mode`.
+On MySQL, UltiTools still calls `Connection.setReadOnly(true)` when it starts a read-only transaction. The default MySQL driver rejects writes in read-only transactions. With the default driver and pool settings, setting the flag takes one extra round trip. Restoring it when the connection returns to the pool takes another. If the driver rejects the request, the manager logs `Failed to set read-only mode`.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PlayerRepository.java
 

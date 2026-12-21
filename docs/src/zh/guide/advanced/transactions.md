@@ -295,7 +295,7 @@ public void processOrder(Order order) throws ValidationException {
 
 在 SQLite 上，`readOnly = true` 不生效，写入仍可提交。自 v7.7.4 起，UltiTools 跳过 SQLite 不支持的 `Connection.setReadOnly(true)` 调用，开启只读事务时不再记录 `Failed to set read-only mode` 警告。
 
-在 MySQL 上，UltiTools 开启只读事务时仍会调用 `Connection.setReadOnly(true)`。使用默认的驱动和连接池设置时，设置只读标志和归还连接时恢复标志各需要一次额外的数据库往返。如果驱动拒绝设置，事务管理器会记录 `Failed to set read-only mode` 警告。
+在 MySQL 上，UltiTools 开启只读事务时仍会调用 `Connection.setReadOnly(true)`。默认的 MySQL 驱动会拒绝只读事务中的写入。使用默认的驱动和连接池设置时，设置只读标志和归还连接时恢复标志各需要一次额外的数据库往返。如果驱动拒绝设置，事务管理器会记录 `Failed to set read-only mode` 警告。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PlayerRepository.java
 
