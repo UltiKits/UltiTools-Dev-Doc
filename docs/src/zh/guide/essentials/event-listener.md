@@ -65,6 +65,6 @@ listener.register();
 
 外部插件也会在 `UltiToolsAPI.connect(this)` 期间注册 `@ModuleEventHandler` 方法，并可通过 `UltiToolsAPI.getEventBus()` 发布事件。以下是模块的生命周期。在托管 Bean 上用 `@ModuleEventHandler` 处理 `ModuleEvent`。`registerSelf()` 成功后，UltiTools 将这些方法注册到共享的 `EventBus`。卸载时会移除归属于该模块实例的订阅，包括在容器刷新或 `registerSelf()` 期间由加载线程建立的编程式订阅。对于之后建立且没有指定所属模块的订阅，请保留返回的 `Subscription` 并自行调用 `unsubscribe()`。见[模块事件总线](../advanced/module-eventbus)。
 
-`EventBus.publish(event)` 在发布者的线程上同步调用处理方法，该线程不一定是主线程。`publishAsync(event)` 通常使用工作线程，但线程池饱和时（工作线程全部忙碌，容量为 256 的队列已满）可以在调用线程上执行。它会拒绝 `Cancellable` 事件并抛出 `IllegalArgumentException`。
+`EventBus.publish(event)` 在发布者的线程上同步调用处理方法，该线程不一定是主线程。自 v7.8.0 起，`publishAsync(event)` 最多使用 4 个工作线程。已有 256 个事件排队时，主线程继续排队，其他线程在调用时直接执行处理方法。`publishAsync` 仍会拒绝 `Cancellable` 事件并抛出 `IllegalArgumentException`。
 
 自 v7.0.0 起，到达已注册响应器的模块请求由面板桥接层通过框架调度器的 `global()` 上下文发布 `PanelMessageEvent`。事件处理方法在 Paper 主线程上运行，响应器本身仍在工作线程上运行。这是该发布者的行为，不是事件总线的一般规则。见[框架调度的工作](../advanced/scheduled-tasks#框架调度的工作)。

@@ -98,7 +98,11 @@ eventBus.publish(event);
 
 ### Asynchronous
 
-Handlers run on a background thread pool (2 to 4 threads, with a queue of 256). When the queue is full, the handlers run on the publishing thread instead, so `publishAsync` can block the caller:
+As of v7.8.0, modules and external plugins share up to four workers. `publishAsync` returns immediately if no handler matches. With 256 events already waiting, the server thread keeps queueing events. Other publishers run the handlers on their own thread.
+
+When the server thread queues more events under load, a WARNING reports the queue depth at most once every 30 seconds. Sustained overload increases memory use. Reduce the publishing rate or shorten the handlers. If the queue reaches its physical limit of `Integer.MAX_VALUE` entries, publishing on the server thread throws `RejectedExecutionException`. Memory may run out much earlier.
+
+Queued events reach only handlers registered at publication and still registered at dispatch. Unloading a module or disconnecting an external plugin removes its handlers from future deliveries. At shutdown the bus stops accepting asynchronous events and allows up to five seconds for running and queued deliveries to finish. It then discards the remaining queue and interrupts workers. A running handler may still finish.
 
 ```java
 eventBus.publishAsync(event);

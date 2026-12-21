@@ -249,13 +249,13 @@ As of v7.0.0, the framework schedules its own background and main-thread work on
 
 As of v7.7.2, joins share one pending download per missing PlaceholderAPI expansion. Existing expansion JARs are left alone. Scheduling a download does not itself trigger a global PlaceholderAPI reload. If the new JAR only arrives after the roughly one-minute check, an administrator may need to reload PlaceholderAPI.
 
-- **Delayed teleport.** The countdown runs on the player's entity context and ends as soon as the player leaves the server. The move check reads player positions on the main thread, no longer from an async thread.
+- **Delayed teleport.** The countdown runs on the player's entity context. Another `delayTeleport` replaces a pending countdown for that player. As of v7.8.0, the framework requests an asynchronous chunk load at the start and calls Paper's `teleportAsync` at expiry. Detected movement or a world change cancels a positive countdown. A zero delay skips movement checks. Disconnect, destination world unload or framework disable cancels a pending request. Once submitted to Paper, the move can finish later. Only after Paper confirms success does the framework report it and record the player's location immediately before the move.
 - **Failures.** A framework one-shot task that throws logs the WARNING described in [Submitting tasks](#submitting-tasks), naming `UltiTools`. Log records emitted inside a framework scheduler task are attributed as a scheduled task named `Scheduler`; records from a `BukkitRunnable` keep their `BukkitRunnable` attribution.
 - **Lifetime.** `/ul reload` neither cancels nor restarts framework work; repeating framework tasks keep running once each. A module unload does not touch it. Framework work is cancelled when UltiTools is disabled, after every module has been unloaded. A panel message that arrives while UltiTools is disabling is dropped with one `FINE` log line instead of being scheduled.
 - **Threading for callbacks.** Handlers of `PanelMessageEvent` run on the main thread through the framework's `global()` context. A panel responder still runs on a framework worker thread; see [Panel Integration](/guide/advanced/panel-integration).
 
 ::: warning Known limitations
-A positive `datasource.flushRate` sets the JSON flush period in wall-clock seconds; a missing value or `0` uses `10` seconds, and a negative value disables periodic flushing and triggers one startup warning. Normal shutdown still attempts a final checkpoint. Calling `delayTeleport` twice for one player starts two countdowns.
+A positive `datasource.flushRate` sets the JSON flush period in wall-clock seconds; a missing value or `0` uses `10` seconds, and a negative value disables periodic flushing and triggers one startup warning. Normal shutdown still attempts a final checkpoint.
 :::
 
 As of v7.0.0, async command bodies (`@RunAsync`, `@AsyncCommand`) and the command timeout watcher run on the framework scheduler; during module unload the framework waits for bodies still running; see [Command Executor](../essentials/cmd-executor). The framework’s startup messages also use its `global()` context.
