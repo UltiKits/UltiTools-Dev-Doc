@@ -322,6 +322,8 @@ public final class ArenaMenuExample {
 
 `session.update(next)` 替换快照。调用返回时 `current()` 已经返回 `next`；后端在观看者实体上下文随后的任务中得到通知，在那之前的多次更新可能合并为一次。行数不能改变（`IllegalArgumentException`）。标题可以改变：后端会重新打开物品栏，这不会结束会话；玩家光标上拿着物品时不会重新打开。
 
+自 v7.8.0 起，槽位的 `ItemSpec`、观看者实际使用的语言、后备语言和消息目录均未改变时，箱子后端会复用已渲染的图标。只更换点击动作无需重新渲染图标。每次更新仍会核对物品栏的实际内容，恢复被其他插件改动的展示副本。消息参数和组件值请用不可变值。例如，给 `Arg.number` 传入 `counter.get()`，这样计数变化时图标也会更新。
+
 点击按后端在点击上报时持有的快照处理。玩家在旧画面上做的点击如果在重绘之后才到达服务器，执行的是重绘后该槽位的动作，因此每个动作都要对槽位当前显示的内容保持安全。绑定到容器的槽位会在容器变化时自动重绘。
 
 ### 打开前与关闭时的光标 {#cursor-on-close}
@@ -358,7 +360,9 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
 
-自 v7.3.0 起，若保护插件拒绝生成掉落物，相应物品计入 `Delivery.undelivered()` 而非 `Delivery.dropped()`。归还存储物品时，`UndeliveredHandler` 也会收到这些物品。传输策略与拒绝回调执行期间不得修改观看者的物品栏或光标；引擎写回自己的副本时可能覆盖这些修改。
+自 v7.3.0 起，若保护插件拒绝生成掉落物，相应物品计入 `Delivery.undelivered()` 而非 `Delivery.dropped()`。归还存储物品时，`UndeliveredHandler` 也会收到这些物品。
+
+自 v7.8.0 起，容器手势按需读取物品栈，只写回本次手势改动的玩家物品栏槽位和光标。模板容器手势不会写入玩家物品。传输策略与拒绝回调执行期间不得修改观看者的物品栏或光标。这些修改可能影响后续读取，也可能在手势提交时被覆盖。
 
 自 v7.7.2 起，`Undelivered` 回调及 `Delivery` 结果中的每一堆物品都符合该物品的堆叠上限。同一贡献者的返还物品可能拆成多堆。如需总数，请在该贡献者的批次内加总同类物品。`ContainerChanges` 仍使用汇总数量。
 
