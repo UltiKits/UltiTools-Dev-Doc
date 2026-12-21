@@ -1,7 +1,7 @@
 # 玩家链接
 
 ::: info 自 v6.3.1 起
-本页的玩家链接 API 是 UltiTools-API v6.3.1 新增的，需要服务器已通过 `/ulticloud login` 接入。
+本页的玩家链接 API 是 UltiTools-API v6.3.1 新增的，需要服务器已通过 `/ulticloud login` 完成绑定。
 :::
 
 玩家链接用来证明正在使用 UltiCloud 网页面板的人拥有本服务器上的某个游戏身份。玩家执行 `/panel` 这类命令时，模块申请一个链接，把一次性 URL 展示给玩家，之后再得知网页用户用什么方式证明了身份。模块看不到服务器的 UltiCloud 凭据，也不通过 HTTP 访问 UltiCloud：所有消息都由框架在它自己的连接上收发。
@@ -187,7 +187,7 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
 服务器停机时，尚未交给处理器的完成事件可能得不到回复，网关可以在下次启动后重新投递。
 
-自 v7.5.0 起，如果玩家绑定的工作线程因云功能正在停止而拒绝接收事件，框架不回复完成事件，等待网关再次投递；过期事件则记警告后丢弃，不发送回复。
+自 v7.5.0 起，如果玩家链接的工作线程因云功能正在停止而拒绝接收事件，框架不回复完成事件，等待网关再次投递；过期事件则记警告后丢弃，不发送回复。
 
 自 v6.5.0 起，框架在 `create(...)` 的同步回调结束后处理暂存的事件。如果连接断开导致创建请求失败，框架会解除对完成事件的暂存，让网关在重连后重新投递。暂存的过期事件不等待重投。
 
@@ -198,7 +198,7 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 如果回执没有写盘，重启后的重投可能再次调用处理器。写盘完成前崩溃也会有同样的风险。
 :::
 
-使用 `LinkCompletion#completionId()` 作为副作用去重的键。去重状态需要跨重启保留至少 24 小时，例如将该 ID 与账号变更一同保存。这条规则同时适用于模块和通过 `UltiToolsAPI.connect` 接入的外部插件的处理器。
+使用 `LinkCompletion#completionId()` 作为副作用去重的键。去重状态需要跨重启保留至少 24 小时，例如将该 ID 与账号变更一同保存。这条规则同时适用于模块和通过 `UltiToolsAPI.connect` 连接的外部插件的处理器。
 
 - 如果处理器在 30 秒内没有回复，即使它已经变更账号，网关也可能重新投递。
 - ID 被淘汰或过期时，回执也会被丢弃。共享缓存默认最多保留 1,000 个 ID，有效期为 24 小时，网关可以调整这两个上限。回执丢弃后，重新投递可能再次调用处理器。
@@ -213,5 +213,5 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 
 ## 参见
 
-- [云端登录](/zh/guide/advanced/cloud-login)：把服务器接入 UltiCloud
+- [云端登录](/zh/guide/advanced/cloud-login)：将服务器与 UltiCloud 绑定
 - [面板集成](/zh/guide/advanced/panel-integration)：来自面板的模块请求与敏感命令

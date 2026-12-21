@@ -86,6 +86,73 @@
 
 Java 示例由 `<<<` 引用同一份 `.java` 文件，中英共用，不要为中文另写一份。
 
+| 英文 | 中文 |
+|---|---|
+| operator, server owner, server administrator（运营服务器的人） | 服主 |
+| operator（有 OP 权限的玩家） | 管理员（OP） |
+| operator（使用面板的人） | 面板操作员 |
+| message catalogue | 消息目录 |
+| catalogue 指某个语言的那份文件；language file | 语言文件 |
+| UltiCloud catalogue | 云端目录 |
+| directory, folder | 目录（写全：模块目录、数据目录） |
+| release notes | 发布说明 |
+| player link | 玩家链接 |
+| link（服务器与 UltiCloud） | 绑定 |
+| connect, connected（外部插件与框架） | 连接、已连接 |
+| standalone Paper plugin | 独立 Paper 插件 |
+| server | 服务器 |
+| server thread | 服务器线程 |
+| main thread | 主线程 |
+| global tick thread | 全局 tick 线程 |
+| module main class, entry point | 模块主类 |
+| register（API、注解、命令、监听器、Bean、实体） | 注册 |
+| managed bean | 托管 Bean |
+| Bean | Bean（首字母大写） |
+| advice（AOP） | 通知（advice） |
+| advisor | 通知器（advisor） |
+| interceptor | 拦截器 |
+| bean post-processor | 后置处理器 |
+| ancestor container | 上级容器 |
+| rollback-only | 仅回滚 |
+| roll back | 回滚 |
+| suppressed exception | 被抑制的异常 |
+| fallback language | 后备语言 |
+| viewer | 观看者 |
+| slot | 槽位 |
+| widget | 组件；指类型时写 `Widget` |
+| owner | 所有者 |
+| lore | 说明行 |
+| inventory | 物品栏 |
+| storage | 存储 |
+| flush | 落盘 |
+| checkpoint | 检查点 |
+| journal | 事务日志（journal） |
+| wall-clock time | 实际时间 |
+| retire（调度器、任务） | 退役 |
+| pending change / pending list | 待生效变更 / 待生效清单 |
+| stage, staged | 暂存 |
+| revoke（待生效变更） / revoke（凭据） | 撤销 / 吊销 |
+| admit, admission | 准入 |
+| responder | 响应器 |
+| test kit | 测试包 |
+| real-server test | 真服务器测试 |
+| in-process test | 进程内测试 |
+| API level | API 级别 |
+| greedy argument | 贪婪参数 |
+| error code / diagnostic code / diagnostic key | 错误码 / 诊断码 / 诊断键 |
+| secret-shaped | 形似密钥的 |
+| embedded data pack | 内嵌数据包 |
+| programmatic | 编程式 |
+| handler（对象）/ handler method | 处理器 / 处理方法 |
+| allowlist | 允许列表 |
+| scheduler context | 调度上下文 |
+| bootstrap content | 引导期内容 |
+| transfer policy | 传输策略 |
+| live log streaming | 实时日志流 |
+| migration guide（指 `upgrading-to-7`） | 迁移指南 |
+| item stack | 物品栈 |
+| `<module>`, `<plugin name>`, `<locale>`, `<name>`, `<version>`（路径和命令） | `<模块名>`、`<插件名>`、`<语言>`、`<名称>`、`<版本>` |
+
 ## 提交前自检
 
 ```bash

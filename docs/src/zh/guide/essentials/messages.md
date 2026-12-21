@@ -8,7 +8,7 @@
 
 ## 消息目录
 
-模块在 JAR 根目录的 `messages/` 下为每种语言放一个 UTF-8 文件，在 Maven 项目中即 `src/main/resources/messages/<locale>.yml`：
+模块在 JAR 根目录的 `messages/` 下为每种语言放一个 UTF-8 文件，在 Maven 项目中即 `src/main/resources/messages/<语言>.yml`：
 
 ```text
 src/main/resources/messages/en.yml
@@ -65,12 +65,12 @@ public class HomeNotices {
 注入的实例绑定到模块的命名空间。命名空间是模块 `plugin.yml` 中的名称转为小写，并把 `a-z`、`0-9`、`_`、`.`、`-` 以外的字符替换为 `_`（`MessageKey.namespaceFor`）。框架自己的命名空间是 `ultitools`。
 
 - `messages.key(path)` 返回 `MessageKey` `<namespace>:<path>`。`MessageKey.of(namespace, path)` 与 `MessageKey.parse("namespace:path")` 可为任意命名空间构造键，所有命名空间都可以渲染。
-- `Text.of(key, args...)` 是延迟消息：一个键加它的参数，只在知道查看者的语言时才渲染。名称、标题、标签和说明文字这类在投递前就要保存的文本使用它。`Text.plain(string)` 与 `Text.literal(component)` 是固定文本，所有语言下相同。
+- `Text.of(key, args...)` 是延迟消息：一个键加它的参数，只在知道观看者的语言时才渲染。名称、标题、标签和说明文字这类在投递前就要保存的文本使用它。`Text.plain(string)` 与 `Text.literal(component)` 是固定文本，所有语言下相同。
 - `send(audience, text)` 与 `send(audience, key, args...)` 发送聊天文本，`sendActionBar(audience, text)` 发送动作栏文本。
 - `render(text, viewer)` 与 `render(text, locale)` 返回 `Component` 而不发送。两者都有 `(key, viewer 或 locale, args...)` 的简写形式。
 - `isDefined(key, locale)` 报告该语言（精确匹配或只看语言部分）是否定义了这个键，不经过后备。
 
-自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在注入的 `Messages` 上使用下列方法。模块必须在模块描述文件中声明 `api-version` 至少为 `730`。外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
+自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在注入的 `Messages` 上使用下列方法。模块必须在模块描述文件中声明 `api-version` 至少为 `730`。外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
 
 | 方法 | 结果 |
 | --- | --- |
@@ -115,7 +115,7 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 
 选择模式按数字选取文本，例如 `<n:choice:'0#no items|1#one item|1<<n> items'>`；选中的文本会带着同样的参数按 MiniMessage 解析，因此其中的 `<n>` 输出格式化后的数字。
 
-格式化使用请求的语言，即使消息文本来自后备消息目录。`Instant` 按服务器默认时区显示；带时区或偏移的值按其自身的时区或偏移显示。模式中含有 `:`、`<`、`>` 或引号时要加引号。引擎无法应用的格式不会让渲染抛出异常：该值按默认格式显示，并且每个键、语言和参数名各记录一次警告。7.0 没有布尔选择，也没有复数类别。
+格式化使用请求的语言，即使消息文本来自后备语言文件。`Instant` 按服务器默认时区显示；带时区或偏移的值按其自身的时区或偏移显示。模式中含有 `:`、`<`、`>` 或引号时要加引号。引擎无法应用的格式不会让渲染抛出异常：该值按默认格式显示，并且每个键、语言和参数名各记录一次警告。7.0 没有布尔选择，也没有复数类别。
 
 ```java
 messages.send(player, messages.key("shop.bought"),
@@ -156,7 +156,7 @@ fallback-language: "auto"
 
 自 v7.0.0 起，通过消息目录生成的框架日志（例如模块重载完成的日志）使用服务器后备语言。即使命令由玩家执行，完整 `/ul reload` 的汇总也使用后备语言。部分诊断（例如缺少配置注释键的警告）是固定英文。
 
-云主机和容器常用 UTC，因此在那里新装默认使用英文。中文客户端在消息目录有中文译文的地方仍看到中文。想要中文，写 `fallback-language: zh` 并执行完整的 `/ul reload`。
+云主机和容器常用 UTC，因此在那里新装默认使用英文。中文客户端在语言文件有中文译文的地方仍看到中文。想要中文，写 `fallback-language: zh` 并执行完整的 `/ul reload`。
 
 已有的配置文件绝不会被改写。已有具体 `language: zh` 或 `en` 且没有后备键的配置，以该语言作为后备语言。没有 `language` 键的配置按 `auto` 处理，而不是 `zh`，也不会把这个键写回文件。
 
@@ -170,8 +170,8 @@ fallback-language: "auto"
 
 | 文本所属 | 覆盖文件 |
 | --- | --- |
-| 模块 | `plugins/UltiTools/pluginConfig/<module>/messages/<locale>.yml` |
-| 框架 | `plugins/UltiTools/messages/<locale>.yml` |
+| 模块 | `plugins/UltiTools/pluginConfig/<模块名>/messages/<语言>.yml` |
+| 框架 | `plugins/UltiTools/messages/<语言>.yml` |
 
 使用新语言名称的覆盖文件会增加一种语言。覆盖文件遵守与随包文件相同的规则（只读 `.yml`、UTF-8、点分键、MiniMessage）。框架只读取这些文件，从不写入。
 
@@ -188,15 +188,15 @@ fallback-language: "auto"
 
 ## 重载 {#reloading}
 
-自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<locale>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <name>` 重载指定模块或外部插件的消息，不重载框架的消息。
+自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 重载指定模块或外部插件的消息，不重载框架的消息。
 
 重载消息时，框架读取覆盖文件，也会从磁盘上的模块或外部插件 JAR 重读随包消息目录。如果运行中的模块或插件 JAR 被替换或删除，重载可能读到另一版本的消息，或读不到随包消息，但不会重载类。请先停服，再替换或删除 JAR。
 
 | 改动 | 生效时机 |
 | --- | --- |
 | `config.yml` 中的 `language` 或 `fallback-language` | 成功的完整 `/ul reload`，或重启 |
-| 模块覆盖文件 | 重载该模块（`/ul reload <module>`）、完整的 `/ul reload`，或重启 |
-| 外部插件覆盖文件 | `/ul reload <name>`、完整的 `/ul reload` 或 `UltiToolsAPI.reload(this)`（v7.2.0 起）；也可在连接后调用 `UltiToolsAPI.reloadMessages(this)`，或重启 |
+| 模块覆盖文件 | 重载该模块（`/ul reload <模块名>`）、完整的 `/ul reload`，或重启 |
+| 外部插件覆盖文件 | `/ul reload <名称>`、完整的 `/ul reload` 或 `UltiToolsAPI.reload(this)`（v7.2.0 起）；也可在连接后调用 `UltiToolsAPI.reloadMessages(this)`，或重启 |
 | 框架覆盖文件 | 完整的 `/ul reload`，或重启 |
 | 玩家的客户端语言 | 下一条消息 |
 
@@ -204,7 +204,7 @@ fallback-language: "auto"
 
 自 v7.5.0 起，启动时先记录选定的后备语言，再报告框架自带消息目录和覆盖文件的问题。无法解析的覆盖文件不会替换随包文本。自 v7.6.0 起，如果消息目录载入后依赖初始化失败，框架仍会先记录这些警告，再记录初始化失败。
 
-启动时的旧 `lang/` 文件夹提示只检查框架数据目录和各直属模块配置目录，不检查外部插件的数据目录。自 v7.5.0 起，遇到无法访问的模块目录会跳过并继续检查；提示中的路径会把控制台控制字符和 `§` 显示为可见的转义序列（换行仍显示为空格）。自 v7.6.0 起，提示也会转义改变文字方向等 Unicode 格式字符，并将字面反斜杠写成两个反斜杠，以便与转义序列区分。提示不会改动旧文件。把这些文件迁到 `messages/<locale>.yml` 或服主覆盖文件的方法见[旧语言文件与配置注释](/zh/guide/advanced/upgrading-to-7#legacy-language-files)。
+启动时的旧 `lang/` 目录提示只检查框架数据目录和各直属模块配置目录，不检查外部插件的数据目录。自 v7.5.0 起，遇到无法访问的模块目录会跳过并继续检查；提示中的路径会把控制台控制字符和 `§` 显示为可见的转义序列（换行仍显示为空格）。自 v7.6.0 起，提示也会转义改变文字方向等 Unicode 格式字符，并将字面反斜杠写成两个反斜杠，以便与转义序列区分。提示不会改动旧文件。把这些文件迁到 `messages/<语言>.yml` 或服主覆盖文件的方法见[旧语言文件与配置注释](/zh/guide/advanced/upgrading-to-7#legacy-language-files)。
 
 ::: warning 更换框架 JAR 前先停服
 自 v7.0.0 起，完整的 `/ul reload` 也会从磁盘上的框架 JAR 重读内置消息目录。运行中替换 JAR，或在 JAR 尚未拷贝完整时重载，都可能导致框架消息在重启前异常。
@@ -212,9 +212,9 @@ fallback-language: "auto"
 
 ## 外部插件自己的消息目录 {#external-plugin-messages}
 
-自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 接入时，如果自己的 JAR 包含合规的 `messages/<locale>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包消息目录时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会生成消息文件夹。继承的实例目前在 `ultitools` 命名空间解析消息路径，但不保证该命名空间不变。
+自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 连接时，如果自己的 JAR 包含合规的 `messages/<语言>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包消息目录时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会创建消息文件所在的目录。继承的实例目前在 `ultitools` 命名空间解析消息路径，但不保证该命名空间不变。
 
-将覆盖文件放在 `plugins/<plugin name>/messages/<locale>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载、按名称重载和 `UltiToolsAPI.reload(this)` 都会在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。消息目录的文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
+将覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载、按名称重载和 `UltiToolsAPI.reload(this)` 都会在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。消息目录的文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
 
 断开连接会撤下已发布的消息目录。在该命名空间没有已发布的消息目录期间，旧的 `Messages` 视图查不到其中的键：`isDefined` 返回 `false`，渲染时使用带命名空间的键本身。之后若有消息目录在同一命名空间发布，旧视图可以渲染该消息目录的消息。断开时丢弃旧视图，重连后使用新注入的 `Messages`。
 

@@ -462,7 +462,7 @@ class PlayerNoteStoreTest {
 
 #### 引导期内容
 
-使用[声明自定义内容](./startup-phases#bootstrap-content)中的 `MyModuleBootstrap`。模拟引导上下文即可验证钩子提交了哪些声明，无需初始化注册表。要验证 Paper 是否接受声明，请装入打包好的模块完整启动服务器，确认附魔、标签和内置数据包可用。
+使用[声明自定义内容](./startup-phases#bootstrap-content)中的 `MyModuleBootstrap`。模拟引导上下文即可验证钩子提交了哪些声明，无需初始化注册表。要验证 Paper 是否接受声明，请装入打包好的模块完整启动服务器，确认附魔、标签和内嵌数据包可用。
 
 ```java
 package com.example.mymodule;
@@ -584,8 +584,8 @@ ultikits publish target/MyPlugin-1.2.0.jar \
 | 参数 | 说明 |
 |------|------|
 | `--id <identifyString>` | 覆盖模块标识符 |
-| `--name <name>` | 显示名称，只在创建模块时使用 |
-| `--module-version <version>` | 覆盖版本号 |
+| `--name <名称>` | 显示名称，只在创建模块时使用 |
+| `--module-version <版本>` | 覆盖版本号 |
 | `--changelog <text>` | 版本更新日志 |
 | `--short-description <text>` | 简短描述，只在创建模块时使用 |
 | `--api-url <url>` | UltiCloud API 地址（默认 `ULTIKITS_API_URL`、登录时保存的地址或 `https://api.ultikits.com`） |
@@ -693,7 +693,7 @@ ultikits modules restore myplugin
 ultikits versions list myplugin
 ```
 
-该命令从公开目录列出所有已发布和已撤回的版本及其大小和发布时间；不含待上传版本，也不发送凭据。
+该命令从公开的云端目录列出所有已发布和已撤回的版本及其大小和发布时间；不含待上传版本，也不发送凭据。
 
 要核对上传的文件，读取该版本的元数据，将返回的 `sha256` 与 `sizeBytes` 与保留的 JAR 比对：
 
@@ -825,7 +825,7 @@ jobs:
             --changelog "$(cat release-notes.md)"
 ```
 
-提取器接受唯一的 `## [1.2.0]`、`## [v1.2.0]` 或 `## 1.2.0` 标题，后面可以带日期。它保留子标题和围栏代码，到下一个二级标题或文件末尾结束；版本无效、节缺失、重复或正文为空时，在构建和发布之前拒绝。检查所选 ref，确保更新说明描述的是准备构建的字节。
+提取器接受唯一的 `## [1.2.0]`、`## [v1.2.0]` 或 `## 1.2.0` 标题，后面可以带日期。它保留子标题和围栏代码，到下一个二级标题或文件末尾结束；版本无效、节缺失、重复或正文为空时，在构建和发布之前拒绝。检查所选 ref，确保发布说明描述的是准备构建的字节。
 
 ### 配置步骤
 
@@ -842,7 +842,7 @@ jobs:
 1. 检查源码和该版本的 `CHANGELOG.md` 一节。
 2. 打开 **Actions > Publish to UltiCloud > Run workflow**，选择准备发布的分支或标签。
 3. 只输入模块版本。工作流会从检出的 `CHANGELOG.md` 读取该版本完整节的正文，不使用多行表单输入。
-4. 明确启动工作流，然后核对上传的版本与文件。这个可选方案只构建一次并发布到 UltiCloud，不会创建 GitHub Release。如需在 GitHub 发布，从工作流运行页下载 `module-<version>` 产物，解压出其中的 JAR 并附加该文件，不要重新构建。
+4. 明确启动工作流，然后核对上传的版本与文件。这个可选方案只构建一次并发布到 UltiCloud，不会创建 GitHub Release。如需在 GitHub 发布，从工作流运行页下载 `module-<版本>` 产物，解压出其中的 JAR 并附加该文件，不要重新构建。
 
 ## 常见问题
 

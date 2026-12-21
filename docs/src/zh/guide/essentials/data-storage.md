@@ -12,8 +12,8 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 
 | 后端 | 模块 | 外部插件 |
 |---|---|---|
-| SQLite | `plugins/UltiTools/sqliteDB/<module name>.db` | 插件数据目录下的 `data.db` |
-| JSON | `plugins/UltiTools/data/<module name>/<table>/<id>.json` | 插件数据目录下的 `data/<table>/<id>.json` |
+| SQLite | `plugins/UltiTools/sqliteDB/<模块名>.db` | 插件数据目录下的 `data.db` |
+| JSON | `plugins/UltiTools/data/<模块名>/<表名>/<id>.json` | 插件数据目录下的 `data/<表名>/<id>.json` |
 | MySQL | 共用 `mysql.database` 指定的数据库 | 同左，表名不自动添加插件前缀 |
 
 若请求的后端不可用（例如 MySQL 未启用或连接池创建失败，或后端名称写错），框架改用 JSON。启动时的存储方式、后端降级和 MySQL 连接失败消息均按控制台语言显示。中文日志中的 `数据存储方式：<store>` 显示实际使用的后端；配置与实际不符时，服务器会记录以下 `SEVERE` 消息（尖括号为实际值的占位符）：
@@ -255,7 +255,7 @@ public class PlayerNoteStore {
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
 - 如果任一种补充注册方式指定了属于另一个已知插件的实体，注册会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的注册错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
 
-自 v7.2.0 起，UltiTools 在创建组件前预留实体归属。初始化方法中的 `connect` 调用不能认领正在加载的插件已经预留的实体。加载失败、卸载或断开连接时，会释放对应数据作用域的归属；原归属方不再有任何作用域后，另一个插件才可以认领共享库中的实体。卸载旧版模块不会释放替代版本的归属。另一个插件自身 JAR 中定义的实体仍不能通过 `additionalEntities` 认领。
+自 v7.2.0 起，UltiTools 在创建组件前预留实体归属。初始化方法中的 `connect` 调用不能认领正在加载的插件已经预留的实体。加载失败、卸载或断开连接时，会释放对应数据作用域的归属；原所有者不再有任何作用域后，另一个插件才可以认领共享库中的实体。卸载旧版模块不会释放替代版本的归属。另一个插件自身 JAR 中定义的实体仍不能通过 `additionalEntities` 认领。
 
 当请求方已有作用域，但请求的实体类不在该作用域内，操作器入口抛出带 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `DataAccessException`。`getMessage()` 会根据实体归属和加载方式给出以下消息（占位符替换为实际值）：
 
@@ -306,9 +306,9 @@ List<UserData> list = dataOperator.getAll(
 UserData entity = dataOperator.getById("some-id");
 ```
 
-自 v7.3.0 起，`DataOperator.findById(id)` 返回 `Optional.ofNullable(getById(id))`：查到时返回包含同一记录的 `Optional`，没有匹配记录时返回 `Optional.empty()`。查询抛出的异常仍会传播。模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以在各自的数据操作器上调用此方法。
+自 v7.3.0 起，`DataOperator.findById(id)` 返回 `Optional.ofNullable(getById(id))`：查到时返回包含同一记录的 `Optional`，没有匹配记录时返回 `Optional.empty()`。查询抛出的异常仍会传播。模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。
 
-使用 `findById` 或 `WhereCondition` 工厂方法的模块必须在模块描述文件中声明 `api-version` 至少为 `730`。接入的外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
+使用 `findById` 或 `WhereCondition` 工厂方法的模块必须在模块描述文件中声明 `api-version` 至少为 `730`。连接的外部插件需要服务器安装 UltiTools 7.3.0 或更高版本，其描述文件仍填写 Paper API 版本。
 
 获取所有实体：
 
@@ -429,7 +429,7 @@ WhereCondition.builder().column("somecol").value(someval).build();
 
 `column` 是映射列名，`value` 是用于比较的值。`comparison` 的默认值是 `Comparison.EQUAL`；多个条件之间取逻辑与。
 
-自 v7.3.0 起，模块和已接入的外部插件可以用下列工厂方法代替 `builder()`。这些方法沿用相同的比较与参数检查规则：
+自 v7.3.0 起，模块和已连接的外部插件可以用下列工厂方法代替 `builder()`。这些方法沿用相同的比较与参数检查规则：
 
 | 工厂方法 | 比较方式 |
 | --- | --- |
@@ -504,12 +504,12 @@ dataOperator.transaction(() -> {
 
 ## JSON 存储的取舍
 
-自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和日志请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
+自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和事务日志（journal）请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
 
 - Windows 和 macOS 上的持久性覆盖服务器进程崩溃，不保证断电或操作系统崩溃后最后几次完整提交不丢失。请按需要的保证选择存储与备份，不要把 Linux 行为推广为跨平台断电保证。
-- 有改动的提交在提交线程上同步强制刷新日志，该线程常是服务器主线程。世界保存等磁盘争用可能增加 tick 延迟；频繁事务选择 JSON 时应计入这一成本。
-- Windows 的移动重试不包括删除：文件被占用会使本次刷新失败，下次刷新再尝试。应查看失败并解除外部占用，不要认为 150 毫秒移动重试覆盖所有文件操作。
-- 直接构造的操作器各有独立的存储身份及相邻的 `<table folder>.ultitools-journal`；共同的父目录不会把分别构造的操作器组成一个事务。需要协调同一插件的多张表时，使用框架管理的操作器。
+- 有改动的提交在提交线程上同步强制将事务日志落盘，该线程常是主线程。世界保存等磁盘争用可能增加 tick 延迟；频繁事务选择 JSON 时应计入这一成本。
+- Windows 的移动重试不包括删除：文件被占用会使本次落盘失败，下次落盘再尝试。应查看失败并解除外部占用，不要认为 150 毫秒移动重试覆盖所有文件操作。
+- 直接构造的操作器各有独立的存储身份及相邻的 `<表目录>.ultitools-journal`；共同的父目录不会把分别构造的操作器组成一个事务。需要协调同一插件的多张表时，使用框架管理的操作器。
 - 同线程的 `REQUIRES_NEW` 和 `NOT_SUPPORTED` 工作不会等待被挂起调用方持有的线程级表锁。两者写同一键时，外层提交可能替换内层结果；不要把挂起理解为对该键独立加锁。
 - JDBC 与 JSON 的超时不同：JDBC 预算耗尽后仍允许语句以一秒查询超时执行；JSON 拒绝期限后的操作，并标记仅回滚。等待锁的 JSON 读取也使用 `JSON write failed ...` 错误前缀。应处理失败和回滚状态，不要根据 “write” 一词认定调用就是写入。见[超时配置](/zh/guide/advanced/transactions#超时配置)。
 - JSON 保留原始 `<id>.json` 名称，没有版本化的可移植编码或自动迁移。Windows 禁用的字符在 Linux 上可能有效。迁移前请检查已有 ID，而不是删除记录来绕过限制。
@@ -517,18 +517,18 @@ dataOperator.transaction(() -> {
 
 ## JSON 存储的运维
 
-每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 文件夹。已提交的事务在 `commit` 返回前写入日志并强制落盘；恢复时重放到表文件。模块的日志位于 `plugins/UltiTools/data/<module name>/.ultitools-journal`；外部插件的日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。
+每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 目录。已提交的事务在 `commit` 返回前写入事务日志并强制落盘；恢复时重放到表文件。模块的事务日志位于 `plugins/UltiTools/data/<模块名>/.ultitools-journal`；外部插件的事务日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。
 
-自 v7.0.0 起，JSON 使用异步调度按墙钟时间周期落盘。`datasource.flushRate` 的单位为秒：正数设置周期，缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘。此时 UltiTools 会在启动时记录一条警告，列出配置的数值和恢复办法：在 `config.yml` 中将周期设为正数，然后重启服务器。正常停服仍尝试最后一次落盘；修改该值后需重启。
+自 v7.0.0 起，JSON 使用异步调度按实际时间周期落盘。`datasource.flushRate` 的单位为秒：正数设置周期，缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘。此时 UltiTools 会在启动时记录一条警告，列出配置的数值和恢复办法：在 `config.yml` 中将周期设为正数，然后重启服务器。正常停服仍尝试最后一次检查点写入；修改该值后需重启。
 
-- 一个数据文件夹只运行一个服务器进程：两个服务器绝不能同时使用同一个 `plugins` 数据文件夹。
-- 备份时把 `.ultitools-journal` 文件夹与各表文件夹一起备份，或者在服务器停止时备份。`cp dir/*` 这类复制会跳过以点开头的文件夹。
+- 一个数据目录只运行一个服务器进程：两个服务器绝不能同时使用同一个 `plugins` 数据目录。
+- 备份时把 `.ultitools-journal` 目录与各表目录一起备份，或者在服务器停止时备份。`cp dir/*` 这类复制会跳过以点开头的目录。
 - 永远不要删除 `.ultitools-journal`，崩溃之后也不要：里面保存着尚未写入表文件的提交。
-- 崩溃之后，手工编辑任何 JSON 数据文件之前先启动一次服务器：启动会重放日志，并会覆盖你的编辑。
-- 断电后发现最新的日志记录损坏，通常说明磁盘或其控制器没有遵守刷盘请求。该插件的 JSON 数据会保持关闭，直到你把指明的文件移出日志文件夹并重启服务器。在加载时就获取数据操作器的模块会在那次启动时被拒绝加载；只有在加载完成之后才首次请求数据的插件，会在下一次请求时恢复，无需重启。
-- 某个实体文件持续无法移动（例如被其他程序一直锁着）会使该插件的每次刷新都无法清空日志：记录不断累积，启动恢复变慢，每次失败的刷新都会出现在服务器日志里。
-- 在 Windows 上，被其他程序（杀毒软件、索引器、备份工具）短暂占用的日志文件移动，最多重试 150 毫秒，之后提交失败。
-- id 中含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 JSON 数据文件夹无法从 Linux 复制到 Windows：Windows 无法创建这些文件。id 只有大小写不同的数据也无法迁移到 Windows 或默认设置的 macOS 卷：文件会互相冲突。若含这类 id 的日志记录到了 Windows 服务器上，启动时该插件的 JSON 数据会保持关闭，错误信息指明该记录：请在写下它的 Linux 服务器上应用它，或把它移出日志文件夹并放弃其中的改动。
+- 崩溃之后，手工编辑任何 JSON 数据文件之前先启动一次服务器：启动会重放事务日志，并会覆盖你的编辑。
+- 断电后发现最新的事务日志记录损坏，通常说明磁盘或其控制器没有遵守落盘请求。该插件的 JSON 数据会保持关闭，直到你把指明的文件移出事务日志目录并重启服务器。在加载时就获取数据操作器的模块会在那次启动时被拒绝加载；只有在加载完成之后才首次请求数据的插件，会在下一次请求时恢复，无需重启。
+- 某个实体文件持续无法移动（例如被其他程序一直锁着）会使该插件的每次落盘都无法清空事务日志：记录不断累积，启动恢复变慢，每次失败的落盘都会出现在服务器日志里。
+- 在 Windows 上，被其他程序（杀毒软件、索引器、备份工具）短暂占用的事务日志文件移动，最多重试 150 毫秒，之后提交失败。
+- id 中含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 JSON 数据目录无法从 Linux 复制到 Windows：Windows 无法创建这些文件。id 只有大小写不同的数据也无法迁移到 Windows 或默认设置的 macOS 卷：文件会互相冲突。若含这类 id 的事务日志记录到了 Windows 服务器上，启动时该插件的 JSON 数据会保持关闭，错误信息指明该记录：请在写下它的 Linux 服务器上应用它，或把它移出事务日志目录并放弃其中的改动。
 - 新 id 在创建时检查，已有文件绝不会被改名，见 [JSON 实体 id](/zh/guide/advanced/transactions#json-实体-id)。普通 UUID 字符串是可移植的 id；小写字母、数字、`-` 和 `_` 仅在该 id 不是 Windows 设备名（`con`、`nul`、`aux`、`prn`、`com1`–`com9`、`lpt1`–`lpt9`）时才安全。不要用玩家名作为实体 id（`Con` 和 `Nul` 都是合法的玩家名）。这些规则会拒绝的已有 id 仍可读取、`update` 和删除，但删除后再插入会被拒绝：请用 `update` 替换。
 
 ## 物品存档

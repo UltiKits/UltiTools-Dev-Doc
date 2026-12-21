@@ -5,9 +5,9 @@
 | 能力 | UltiTools 模块 | 普通 `JavaPlugin` |
 | --- | --- | --- |
 | 进程内启动与注解命令 | 在 `value` 中列出模块入口类 | 在 `externalPlugins` 中列出插件入口类，由插件自行连接 |
-| 向测试字段注入 bean | 可以，来自列出的模块 | 不可以，扩展只查询模块容器 |
+| 向测试字段注入 Bean | 可以，来自列出的模块 | 不可以，扩展只查询模块容器 |
 | 比较聊天消息、推进 tick | 可以 | 可以，使用已连接插件自己的消息目录 |
-| 注入前替换 bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
+| 注入前替换 Bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
 | 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
 | 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
 | 在 Paper 上检查打包的 JAR、安装依赖 | `MODULE`（默认） | `EXTERNAL_PLUGIN` |
@@ -136,9 +136,9 @@ class WelcomeCommandTest {
 
 ## 外部插件进程内测试
 
-保留普通 `JavaPlugin` 入口。主类不能是 `final`，须有 public 无参构造函数。把测试类放在测试源码目录。本例的测试类与入口类同包是为了访问包内可见成员，测试包没有这项要求。编译后的类旁边须有匹配的 `plugin.yml`，声明 `depend: [UltiTools]`；也可使用 `paper-plugin.yml`，声明必需的 UltiTools 服务端依赖、`load: BEFORE` 和类路径访问。Gradle 默认将资源单独输出，请把描述符和 `messages/` 输出到编译后的类所在的目录。测试包依次启用 UltiTools、列出的模块和外部插件。插件自己在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，在 `onDisable()` 中调用 `UltiToolsAPI.disconnect(this)`。
+保留普通 `JavaPlugin` 入口。主类不能是 `final`，须有 public 无参构造函数。把测试类放在测试源码目录。本例的测试类与入口类同包是为了访问包内可见成员，测试包没有这项要求。编译后的类旁边须有匹配的 `plugin.yml`，声明 `depend: [UltiTools]`；也可使用 `paper-plugin.yml`，声明必需的 UltiTools 服务器依赖、`load: BEFORE` 和类路径访问。Gradle 默认将资源单独输出，请把描述符和 `messages/` 输出到编译后的类所在的目录。测试包依次启用 UltiTools、列出的模块和外部插件。插件自己在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，在 `onDisable()` 中调用 `UltiToolsAPI.disconnect(this)`。
 
-测试包不直接提供外部插件的 bean。本例的服务在构造时把自己交给插件，测试在插件启用后通过插件读取该服务。测试还需要一个处理 `/welcomeguide hello` 并回复 `Hello from WelcomePlugin!` 的命令。
+测试包不直接提供外部插件的 Bean。本例的服务在构造时把自己交给插件，测试在插件启用后通过插件读取该服务。测试还需要一个处理 `/welcomeguide hello` 并回复 `Hello from WelcomePlugin!` 的命令。
 
 ```java
 package example.guide.welcome;
@@ -240,7 +240,7 @@ class WelcomeCommandTest {
 }
 ```
 
-连接断言检查插件实例；另行分派插件自己的命令，才会检查注册和回复。测试类的字段不能注入外部插件的 bean。插件组件可以通过构造函数注入 `JavaPlugin` 或自己的主类类型。随包消息的位置和 `@Table` 实体的扫描范围见[外部插件 API](./external-plugin-api#命令测试)。
+连接断言检查插件实例；另行分派插件自己的命令，才会检查注册和回复。测试类的字段不能注入外部插件的 Bean。插件组件可以通过构造函数注入 `JavaPlugin` 或自己的主类类型。随包消息的位置和 `@Table` 实体的扫描范围见[外部插件 API](./external-plugin-api#命令测试)。
 
 ## 消息与定时任务
 
@@ -290,11 +290,11 @@ class WelcomeCommandTest {
 
 自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
 
-如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制异常附在其中。否则，直接原因是 `TimeoutException`。
+如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制的异常附在其中。否则，直接原因是 `TimeoutException`。
 
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
 
-## 模块 bean 替换
+## 模块 Bean 替换
 
 ```java
 package org.example.welcome;
@@ -335,7 +335,7 @@ class GreetingReplacementTest {
 
 如果替身取代的是 `@Configuration` 实例，其 `@Bean` 方法仍会执行，单独替换的工厂方法除外。请在测试中准备这些方法所需的状态；框架不会先向替身注入字段或调用其生命周期方法。
 
-要替换的类型必须能唯一匹配一个扫描组件或 bean 工厂。已由框架或配置注册的类型（如配置实体和 `UiService`）不能替换。要覆盖配置实体的值，使用 `@ConfigOverride`。原组件以多个类型注册时，替换其中一个类型也会移除其他类型对原组件的绑定，不能依赖替身没有实现的类型。选择依据是原始 `Class`，无法区分仅泛型参数不同的两个 bean。`ULTI-TEST-INPROC-019` 至 `022` 分别对应缺失或有歧义的定义、重复请求、无效替身和未列出的模块。
+要替换的类型必须能唯一匹配一个扫描组件或 Bean 工厂。已由框架或配置注册的类型（如配置实体和 `UiService`）不能替换。要覆盖配置实体的值，使用 `@ConfigOverride`。原组件以多个类型注册时，替换其中一个类型也会移除其他类型对原组件的绑定，不能依赖替身没有实现的类型。选择依据是原始 `Class`，无法区分仅泛型参数不同的两个 Bean。`ULTI-TEST-INPROC-019` 至 `022` 分别对应缺失或有歧义的定义、重复请求、无效替身和未列出的模块。
 
 ## 模块配置覆盖
 
@@ -373,7 +373,7 @@ class WelcomeConfigTest {
 
 `file` 选择随包 YAML 中已有的键；`entity` 选择用 `@ConfigEntry` 声明的字段，包括只有 Java 字段初始值的键。后者检查字段类型，写入 `@ConfigEntity` 指定的路径，而不是模块手动注册的其他路径。`value` 接受一个 YAML 流式值。未加 YAML 引号的逗号可能分隔出多个值，花括号可能表示映射。如上例 `"'Hello, friend'"`，在 Java 字符串内保留 YAML 引号即可保留逗号。字符串看起来像数字或布尔值，或含有 `[`、`]`、`#`、冒号加空格时，也要加 YAML 引号。例如，`"'Use #1'"` 保留井号，`"'true'"` 读作字符串。
 
-测试包在指定模块加载前创建新的 YAML，启动条件也能读到覆盖值。它不覆盖随包默认配置、已有配置文件、外部插件配置或真服务器设置，也不改变更早执行的引导钩子。自 v7.5.0 起，读取随包默认值不再清理资源旁的临时文件或备份。`ULTI-TEST-INPROC-015` 至 `017` 分别与键或目标、值和文件准备有关。指定未列入测试的模块时，配置覆盖报告 `015`，bean 替换报告 `022`。
+测试包在指定模块加载前创建新的 YAML，启动条件也能读到覆盖值。它不覆盖随包默认配置、已有配置文件、外部插件配置或真服务器设置，也不改变更早执行的引导钩子。自 v7.5.0 起，读取随包默认值不再清理资源旁的临时文件或备份。`ULTI-TEST-INPROC-015` 至 `017` 分别与键或目标、值和文件准备有关。指定未列入测试的模块时，配置覆盖报告 `015`，Bean 替换报告 `022`。
 
 ## SQLite 数据
 
@@ -418,10 +418,10 @@ class WelcomeConfigTest {
 - 资源目录（两类项目）：Gradle 将资源单独输出时，启动时可能找不到描述符，消息也可能只显示键名。测试包从入口类的输出目录读取资源。按[模块](#模块进程内测试)或[外部插件](#外部插件进程内测试)的布局，把描述符和 `messages/` 放在类的输出目录中，或测试打好的 JAR。
 - 注册顺序（模块）：测试包按 `@UltiToolsTest` 中列出的顺序注册模块，不会发现未列出的依赖，也不像真服务器那样按依赖排序。按[模块进程内测试](#模块进程内测试)列全所需模块，把依赖放在使用它的模块之前。
 - 异步定时任务（两类项目）：在 Paper 上，异步 `@Scheduled` 的字面量延迟或周期按实际经过的时间计算，推进模拟 tick 不能验证其执行频率。[推进 tick 的辅助方法](#消息与定时任务)适用于按 tick 触发的任务；要验证实际时间间隔，请在 Paper 上测。
-- 服务器启动（两类项目）：为避免联网和改变外部状态，框架在测试启动时跳过 bStats、更新检查及管理员加入时的更新提示、UltiCloud 登录与 WebSocket 连接，以及控制台日志镜像。这些行为要在真服务器上检查。
+- 服务器启动（两类项目）：为避免联网和改变外部状态，框架在测试启动时跳过 bStats、更新检查及管理员（OP）加入时的更新提示、UltiCloud 登录与 WebSocket 连接，以及控制台日志镜像。这些行为要在真服务器上检查。
 - 命令注册（两类项目）：MockBukkit 只在首次分派命令时触发注册事件，之后注册的命令可能不可用。按[模块进程内测试](#模块进程内测试)的说明，预先列出所有模块和外部插件，不要在模块启动时分派命令。
-- 监听器测试替身（两类项目）：自 v7.2.0 起，两种加载方式都不会向 Bukkit 注册进程内测试的监听器替身。需要验证事件分派时，请使用真实的监听器 Bean。
 - 存储后端（两类项目）：每个测试类使用独立的 [SQLite 数据](#sqlite-数据)。模块配置覆盖不会切换框架的存储后端。要验证 MySQL 或 JSON 行为，请在配置了相应后端的服务器上测试。
+- 监听器测试替身（两类项目）：自 v7.2.0 起，两种加载方式都不会向 Bukkit 注册进程内测试的监听器替身。需要验证事件分派时，请使用真实的监听器 Bean。
 
 ### 进程内不支持的功能
 
@@ -507,7 +507,7 @@ class WelcomeServerIT {
 
 自 v7.7.1 起，低于 `ERROR` 或 `SEVERE` 级别的带标签消息（如 `[Plugin] Error: status`）不会成为错误条目的首行。如果该日志记录后紧跟堆栈帧，第一帧会成为首行，因此针对状态文本的允许项不会匹配该条目。`ERROR` 或 `SEVERE` 级别的记录仍会作为首行。形似 Java 类名的文本（如 `[Plugin] ConfigError: status`）后面紧跟堆栈帧时，仍可能成为首行。记录异常时，把异常对象传给日志记录器，不要自行打印堆栈帧。
 
-自 v7.5.0 起，打包的外部插件可在 `paper-plugin.yml` 中用以下两种方式声明必需的 UltiTools 服务端依赖。新项目请使用当前格式：
+自 v7.5.0 起，打包的外部插件可在 `paper-plugin.yml` 中用以下两种方式声明必需的 UltiTools 服务器依赖。新项目请使用当前格式：
 
 ```yaml
 dependencies: {server: {UltiTools: {load: BEFORE, required: true, join-classpath: true}}}
@@ -520,7 +520,7 @@ dependencies: [{name: UltiTools, required: true}]
 load-after: [{name: UltiTools}]
 ```
 
-Paper 不会单凭旧式依赖列表推断加载顺序。可选依赖、仅引导阶段的依赖、缺少 `load-after` 或服务端 `load-before` 冲突都会收到 `ULTI-TEST-SERVER-018`。外部插件的进程内测试仍须使用当前格式。YAML 键不得重复，`name` 须为字符串；布尔值不加引号，也不要显式写空值。外部插件的 JAR 不得命名为 `UltiTools-API.jar` 或 `UltiTools-TestProbe.jar`，这两个名称由测试包保留。
+Paper 不会单凭旧式依赖列表推断加载顺序。可选依赖、仅引导阶段的依赖、缺少 `load-after` 或服务器 `load-before` 冲突都会收到 `ULTI-TEST-SERVER-018`。外部插件的进程内测试仍须使用当前格式。YAML 键不得重复，`name` 须为字符串；布尔值不加引号，也不要显式写空值。外部插件的 JAR 不得命名为 `UltiTools-API.jar` 或 `UltiTools-TestProbe.jar`，这两个名称由测试包保留。
 
 ### 附加 JAR
 
@@ -569,9 +569,9 @@ class WelcomeWithCompanionIT {
 
 ### Paper JVM 与缓存
 
-自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务端 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务端包时使用的 JVM。
+自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务器 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务器包时使用的 JVM。
 
-`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务端包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。自 v7.7.1 起，无效的路径字符串会在创建运行目录或下载 Paper 之前使测试类的初始化失败，并报告 `ULTI-TEST-SERVER-002`。
+`ultitools.test.paperCacheDirectory` 设置 Paper 启动器和服务器包的缓存根目录，默认为 `${user.home}/.cache/ultitools-testkit/paper`。相对路径以测试 JVM 的工作目录为基准。自 v7.7.1 起，无效的路径字符串会在创建运行目录或下载 Paper 之前使测试类的初始化失败，并报告 `ULTI-TEST-SERVER-002`。
 
 ### 网络访问与超时
 
@@ -587,7 +587,7 @@ class WelcomeWithCompanionIT {
 | 发出 `stop` 后等待退出 | 注解 `shutdownTimeoutSeconds` | 30 |
 | HTTP 等待响应头或后续数据的空闲时间，非整个传输时长 | `ultitools.test.paperDownloadIdleTimeoutSeconds` | 30 |
 | 等待缓存锁的总时长 | `ultitools.test.paperCacheLockTimeoutSeconds` | 600 |
-| Paperclip 首次准备服务端包 | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
+| Paperclip 首次准备服务器包 | `ultitools.test.paperBundleTimeoutSeconds` | 180 |
 | 每次测试探针请求等待回复的时间（自 v7.7.0 起） | `ultitools.test.probeTimeoutSeconds` | 10 |
 
 探针超时必须为正整数秒。超时只结束测试对回复的等待，不会取消 Paper 内的操作。
@@ -598,7 +598,7 @@ class WelcomeWithCompanionIT {
 
 MockBukkit 不支持的操作若传播到 Jupiter，会中止该测试。同一类的全部测试都因此中止时，测试包会给出提示。若框架命令代码捕获并记录了不支持的操作，它只计入提示，不计为中止。设置 `-Dultitools.test.failOnSkip=true` 后，每个因不支持的操作而中止的测试都会失败；测试结束前，框架命令代码记录到不支持的操作时也会失败。测试返回前须等待异步命令完成。命令日志检查不覆盖定时任务的方法体，请断言任务结果。
 
-当测试模块声明了启动内容时，`ULTI-TEST-INPROC-004` 会中止整个类，不受 `ultitools.test.failOnSkip` 影响。测试方法都不会运行，测试工具可能把该类下的各项显示为跳过。
+当测试模块声明了引导期内容时，`ULTI-TEST-INPROC-004` 会中止整个类，不受 `ultitools.test.failOnSkip` 影响。测试方法都不会运行，测试工具可能把该类下的各项显示为跳过。
 
 自 v7.7.0 起，如果测试包与解析到的 `UltiTools-API` JAR 的主版本或次版本不一致，真服务器测试会在 Paper 启动前失败，并报告 `ULTI-TEST-SERVER-003`。诊断会列出两个版本。请对齐主版本和次版本；补丁版本以及是否带快照后缀不必一致。模块和外部插件都适用。
 

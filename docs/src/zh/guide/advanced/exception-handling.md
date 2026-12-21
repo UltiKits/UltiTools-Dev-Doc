@@ -2,11 +2,11 @@
 
 本指南介绍 UltiTools-API 7.x（示例面向 7.7） 的异常处理，另见[发布说明](../release-notes/7.0.0)和[UltiTools 6.x 迁移](./upgrading-to-7)。
 
-当受管 Bean 的方法遇到预期故障后可以返回合适的后备值时，可以使用 `@ExceptionCatch`。框架通过 Bean 的代理拦截调用。注解不会改变 Java 对受检异常的要求。
+当托管 Bean 的方法遇到预期故障后可以返回合适的后备值时，可以使用 `@ExceptionCatch`。框架通过 Bean 的代理拦截调用。注解不会改变 Java 对受检异常的要求。
 
 ## 基本用法
 
-在受管 Bean（如 `@Service`）的可覆盖实例方法上添加 `@ExceptionCatch`：
+在托管 Bean（如 `@Service`）的可覆盖实例方法上添加 `@ExceptionCatch`：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/exception/FileService.java
 
@@ -54,8 +54,8 @@
 
 在数据操作中，`DataAccessException` 和 `UnexpectedRollbackException` 都继承 `UltiToolsException`，后者继承 `RuntimeException`。这两种异常都不是 `SQLException` 的子类，`UnexpectedRollbackException` 也不是 `DataAccessException` 的子类。请用 `getErrorCode()` 区分框架错误，不要解析消息。`getFormattedMessage()` 返回 `[ULTI-xxxx] <message>`，`getMessage()` 不会加上错误码前缀。
 
-- `ULTI-3010`（`ENTITY_NOT_OWNED`）：请求的实体未注册到调用模块或外部插件，或模块、已接入的外部插件没有数据作用域。尚未接入的外部插件会收到 `IllegalStateException`。注册方法和拒绝消息见[数据存储](../essentials/data-storage)。这是配置或归属问题，不表示查不到某一行。
-- `ULTI-3009`（`TRANSACTION_ROLLBACK_ONLY`）：最外层提交时发现事务已被标记为只能回滚，因此执行回滚。异常原文为 `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.`，另见[事务](./transactions)。
+- `ULTI-3010`（`ENTITY_NOT_OWNED`）：请求的实体未注册到调用模块或外部插件，或模块、已连接的外部插件没有数据作用域。尚未连接的外部插件会收到 `IllegalStateException`。注册方法和拒绝消息见[数据存储](../essentials/data-storage)。这是配置或归属问题，不表示查不到某一行。
+- `ULTI-3009`（`TRANSACTION_ROLLBACK_ONLY`）：最外层提交时发现事务已被标记为仅回滚，因此执行回滚。异常原文为 `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.`，另见[事务](./transactions)。
 
 ## 默认返回值
 
@@ -128,7 +128,7 @@ public class NonManagedClass {
 
 符合条件的 getter 和通过虚方法分派的自身调用每次都会产生拦截开销，即使没有抛出异常。可改用方法级注解，或把频繁的缓存读取移至另一个 Bean。
 
-同一方法同时使用 `@Transactional` 与 `@ExceptionCatch` 时，事务通知（顺序 `100`）在异常通知（顺序 `200`）外层。若内层返回后备值，外层看到的是正常返回，会按正常路径完成事务；该异常不会触发回滚。若事务已被标记为只能回滚，仍不能提交。若异常向外传播，事务通知按回滚规则处理；外层开始或提交事务时的失败不在该方法内层的 `@ExceptionCatch` 范围内。如果你要先回滚再返回后备值，请在事务调用外层处理异常。
+同一方法同时使用 `@Transactional` 与 `@ExceptionCatch` 时，事务通知（顺序 `100`）在异常通知（顺序 `200`）外层。若内层返回后备值，外层看到的是正常返回，会按正常路径完成事务；该异常不会触发回滚。若事务已被标记为仅回滚，仍不能提交。若异常向外传播，事务通知按回滚规则处理；外层开始或提交事务时的失败不在该方法内层的 `@ExceptionCatch` 范围内。如果你要先回滚再返回后备值，请在事务调用外层处理异常。
 
 ## 完整示例
 

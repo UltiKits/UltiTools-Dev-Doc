@@ -56,7 +56,7 @@ public class PluginMain extends UltiToolsPlugin {
 新的独立 Bukkit 插件优先在自己的 `JavaPlugin` 中调用 `UltiToolsAPI.connect(this)`，见[外部插件 API](/zh/guide/advanced/external-plugin-api)。
 :::
 
-`@UltiToolsModule` 包含 `@EnableAutoRegister`。如果不使用 `@UltiToolsModule`，可以直接在 `UltiToolsPlugin` 的子类上添加 `@EnableAutoRegister`。它不控制[通过 `connect` 接入的 `JavaPlugin` 的自动注册](./external-plugin-api#组件扫描)。
+`@UltiToolsModule` 包含 `@EnableAutoRegister`。如果不使用 `@UltiToolsModule`，可以直接在 `UltiToolsPlugin` 的子类上添加 `@EnableAutoRegister`。它不控制[通过 `connect` 连接的 `JavaPlugin` 的自动注册](./external-plugin-api#组件扫描)。
 
 自 v7.7.1 起，如果模块主类及其父类都没有直接或通过组合注解声明这两个注解中的任意一个，UltiTools 会在模块加载时记录一条 `ULTI-6000` 警告。模块仍然加载并扫描 Bean，但不会自动注册命令、监听器或标有 `@ConfigEntity` 的类。
 

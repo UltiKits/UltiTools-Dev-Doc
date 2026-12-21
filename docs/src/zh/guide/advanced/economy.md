@@ -46,7 +46,7 @@ if (EconomyUtils.withdraw(player, 10.0)) {
 
 ## 外部 JavaPlugin 调用方
 
-声明对 UltiTools 的依赖，并在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`。经济操作使用同一组 `EconomyUtils` 静态方法；`UltiToolsAPI` 没有单独的经济接口。若在 `onDisable()` 中显式断开连接，调用 `UltiToolsAPI.disconnect(this)`。接入方式见[外部插件 API](./external-plugin-api.md)。
+声明对 UltiTools 的依赖，并在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`。经济操作使用同一组 `EconomyUtils` 静态方法；`UltiToolsAPI` 没有单独的经济接口。若在 `onDisable()` 中显式断开连接，调用 `UltiToolsAPI.disconnect(this)`。连接方式见[外部插件 API](./external-plugin-api.md)。
 
 ## 服务不可用警告
 

@@ -4,7 +4,7 @@
 模块事件总线从 UltiTools-API v6.2.2 开始可用。
 :::
 
-模块和已连接外部插件共用同一个事件总线。两者都可以通过 `UltiToolsAPI.getEventBus()` 发布事件，在受管 Bean 上用 `@ModuleEventHandler` 订阅。双方需要使用同一个事件类。
+模块和已连接外部插件共用同一个事件总线。两者都可以通过 `UltiToolsAPI.getEventBus()` 发布事件，在托管 Bean 上用 `@ModuleEventHandler` 订阅。双方需要使用同一个事件类。
 
 ## 定义事件
 

@@ -139,7 +139,7 @@ source-language: en
 
 编写 `src/main/java/com/example/hellomodule/HelloModule.java`。`@UltiToolsModule` 启用扫描包内受支持组件的自动注册。实现 `registerSelf()` 并返回 `true`，允许模块启动。`onReload()` 和 `onUnregister()` 是可选钩子，用于自定义重载与清理。
 
-自 v7.2.0 起，UltiTools 在调用 `registerSelf()` 前预留实体归属、组装容器并[校验玩家缓存](./advanced/player-cache)。钩子成功后，框架再注册受管任务、缓存、事件处理器、命令和监听器。如果加载失败，UltiTools 撤销框架自身的注册并保留原始失败，清理失败作为附带异常保留。插件代码产生的副作用需要自行撤销。
+自 v7.2.0 起，UltiTools 在调用 `registerSelf()` 前预留实体归属、组装容器并[校验玩家缓存](./advanced/player-cache)。钩子成功后，框架再注册托管任务、缓存、事件处理器、命令和监听器。如果加载失败，UltiTools 撤销框架自身的注册并保留原始失败，清理失败作为被抑制的异常保留。你自己的代码产生的副作用需要自行撤销。
 
 卸载时，UltiTools 先在[命令等待限额](./essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令，再结束模块的界面会话、取消任务并移除缓存注册，然后调用 `onUnregister()`。钩子结束后关闭容器。
 
@@ -194,7 +194,7 @@ public class HelloCommand extends BaseCommandExecutor {
 
 ## 玩家可见文本
 
-自 v7.0.0 起，`Messages` 和 `messages/<locale>.yml` 是唯一的文本系统。将下面的 UTF-8 消息目录放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的消息目录时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
+自 v7.0.0 起，`Messages` 和 `messages/<语言>.yml` 是唯一的文本系统。将下面的 UTF-8 语言文件放在 `src/main/resources/` 下。`messages.key("command.hello")` 引用当前模块的消息键；消息值使用 MiniMessage 为问候文字着色。默认配置 `language: auto` 下，模块有匹配的语言文件时，玩家会收到客户端语言的问候；否则框架会尝试后备语言。见[消息与语言](/zh/guide/essentials/messages)。
 
 ```yaml
 # src/main/resources/messages/en.yml
@@ -220,13 +220,13 @@ mvn clean package
 
 Maven 生成 `target/HelloModule-1.0.0.jar`。安装本地构建时，先停止服务器，把 JAR 放进 `plugins/UltiTools/plugins/`（如无此目录则创建），再启动服务器。替换自己的构建时，在停服期间移除旧副本。
 
-自 v7.0.0 起，`/upm install <module>`、`/upm update <module>` 和 `/upm uninstall <module>` 将变更排队到下次重启，不会改变正在运行的模块。`/upm install` 用于安装 UltiCloud 目录中的兼容模块，不用于安装刚构建的本地 JAR。关于待生效清单与 `/upm pending`，见[模块版本规范](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。
+自 v7.0.0 起，`/upm install <模块名>`、`/upm update <模块名>` 和 `/upm uninstall <模块名>` 将变更排队到下次重启，不会改变正在运行的模块。`/upm install` 用于安装 UltiCloud 目录中的兼容模块，不用于安装刚构建的本地 JAR。关于待生效清单与 `/upm pending`，见[模块版本规范](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。
 
 自 v7.0.0 起，不支持 Bukkit `/reload`；`/ul reload` 不加载新的 JAR，也不应用排队的变更。JAR 发生变更后，请完整重启服务器。
 
 ## 验证安装
 
-启动后，在服务器控制台执行 `ul list`，或以管理员身份在游戏中执行 `/ul list`。输出应包含 `HelloModule 1.0.0`。在游戏中执行 `/hellomodule hello`，英文回复为 `Hello from HelloModule!`，中文回复为 `HelloModule 向你问好！`。如果列表中没有模块，先检查服务器启动日志；如果模块已列出但没有命令，请确认 `HelloCommand` 位于扫描包内。
+启动后，在服务器控制台执行 `ul list`，或以管理员（OP）身份在游戏中执行 `/ul list`。输出应包含 `HelloModule 1.0.0`。在游戏中执行 `/hellomodule hello`，英文回复为 `Hello from HelloModule!`，中文回复为 `HelloModule 向你问好！`。如果列表中没有模块，先检查服务器启动日志；如果模块已列出但没有命令，请确认 `HelloCommand` 位于扫描包内。
 
 ## 6.x 文档
 

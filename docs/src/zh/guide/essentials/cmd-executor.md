@@ -47,13 +47,13 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 - [外部 Paper 插件](/zh/guide/advanced/external-plugin-api)应声明依赖，让 UltiTools 先启用，再在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。连接时的注册会将合格的 Bean 交给同一个 Paper 事件处理，正常启动时可赶上首次事件。这些注解命令无需在外部插件的 `plugin.yml` 中声明 `commands:`。同时声明同名 Bukkit 命令时的实测调用结果见[命令注册](/zh/guide/advanced/external-plugin-api#命令注册)。手动注册方法仅适用于模块。
 - 两种所有者都可以提供实现 `com.ultikits.ultitools.command.BrigadierCommand` 的容器 Bean。`node()` 返回 `LiteralCommandNode<CommandSourceStack>`，每次注册调用一次；`aliases()` 和可返回 `null` 的 `description()` 可选。Bean 按实例去重。手写树需要自行检查权限和提供补全，不使用注解校验器、冷却或 `@CmdParam` 补全。指向所提供命令树以外的重定向目标不受卸载控制，也不会随实例替换而重新绑定；请通过下次命令事件或重启刷新。
 
-注册时可将模块描述作为消息目录中的路径解析；未解析时使用原文。外部执行器的描述直接使用原文。[外部插件消息 API](/zh/guide/advanced/external-plugin-api)不会让外部命令的描述或自动补全提示从外部目录解析。
+模块命令的 `description` 可以写成消息路径，注册时从该模块的消息目录解析。解析不到时使用原文。外部执行器的描述直接使用原文。[外部插件消息 API](/zh/guide/advanced/external-plugin-api)不会让外部命令的描述或自动补全提示从外部插件的消息目录解析。
 
 ### 启动后注册的命令
 
-自 v7.7.2 起，模块或插件重新接入后，如果手写命令的参数设置或自定义解析器发生变化，要等到下一次 Paper 命令事件才会启用。即使复用同一个解析器实例，也要在重新接入时再次注册。可用 `/minecraft:reload` 或重启启用新命令树；`/ul reload` 不注册命令树。
-
 首次命令事件后，Paper 已收到命令树结构。注销所有者会隐藏其命令树并阻止执行。实际注册签名相同的替换实例时，可重新绑定到已有结构。新根命令或签名不同的替换命令要等到 `/minecraft:reload` 或重启才可用。
+
+自 v7.7.2 起，模块或插件重新连接后，如果手写命令的参数设置或自定义解析器发生变化，要等到下一次 Paper 命令事件才会启用。即使复用同一个解析器实例，也要在重新连接时再次注册。可用 `/minecraft:reload` 或重启启用新命令树；`/ul reload` 不注册命令树。
 
 自 v7.1.0 起，本页所列的命令声明诊断分三行：`What happened:` 描述具体情况，`How to fix:` 给出该错误码的修复建议，`Where to read:` 指向 UltiTools-API JAR 内的错误码文档。以下是启动后注册命令的完整警告；后续示例只列首行。
 
@@ -74,7 +74,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ### 被拒绝的格式 {#被拒绝的格式}
 
-以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略可变参数后得到的执行路径重合。
+以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。
 
 编译失败只回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因，`How to fix:` 行给出该错误码的修复建议。自 v7.1.0 起，首行会说明已注销该所有者的全部命令：
 
@@ -82,7 +82,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 [ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>
 ```
 
-格式被拒绝时，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。对于 `ULTI-4016`，若参数异名，原因为 `competing parameter '<name>' with '<sibling>' in <sibling method>`。自 v7.1.0 起，若同名参数的类型或是否为 `<name...>` 形式不同，原因会列出双方的类型，例如 `competing parameter 'n' (java.lang.String) with 'n' (int) in count`；若某个参数是 `<name...>` 形式的可变参数，其类型后会加上 `, greedy`。其他格式错误的原因包括 `duplicate path with <other method>` 和 `greedy parameter must be last: <part>`。
+格式被拒绝时，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。对于 `ULTI-4016`，若参数异名，原因为 `competing parameter '<name>' with '<sibling>' in <sibling method>`。自 v7.1.0 起，若同名参数的类型或是否为 `<name...>` 形式不同，原因会列出双方的类型，例如 `competing parameter 'n' (java.lang.String) with 'n' (int) in count`；若某个参数是 `<name...>` 形式的贪婪参数，其类型后会加上 `, greedy`。其他格式错误的原因包括 `duplicate path with <other method>` 和 `greedy parameter must be last: <part>`。
 
 自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。构建手写命令树时抛出的其他异常不按这种方式报告。对于 `ULTI-4022`，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
 
@@ -112,7 +112,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 自 v7.4.0 起，`@CmdParam(value = "name", raw = true) String name` 原样读取由空白分隔的一个参数。例如，`"abc` 保留开头的引号，`a\b` 保留反斜杠。引号不能再把空格包进此参数，其他参数仍按各自的规则解析。
 
-对于没有后续命令节点的 `raw` 参数，客户端按贪婪参数显示，避免把特殊字符标红；服务端仍只读一个词元，多余文本会报错。有后续节点时，客户端按单词处理，并能在可解析的单词后提供后续补全。引号、`@`、`!` 或反斜杠可能标红，但原版客户端仍会发送命令，服务端也仍按原样解析。
+对于没有后续命令节点的 `raw` 参数，客户端按贪婪参数显示，避免把特殊字符标红；服务器仍只读一个词元，多余文本会报错。有后续节点时，客户端按单词处理，并能在可解析的单词后提供后续补全。引号、`@`、`!` 或反斜杠可能标红，但原版客户端仍会发送命令，服务器也仍按原样解析。
 
 模块和外部插件的命令都可以使用此选项。参数绑定到已注册的 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
 
@@ -134,7 +134,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 字面量由 Brigadier 补全。框架合并使用该参数节点的可用映射所指定的补全提供者（`@CmdParam(suggest = ...)`）。只有这些映射都未指定提供者时，`protected List<String> suggest(CommandSender sender, String label, String[] args)` 接收实际输入的标签和参数（包括当前未输完的部分）。返回 `null` 保留原生补全，返回列表则替换原生补全，空列表表示没有候选。
 
-自 v7.7.3 起，如果 Brigadier 别名直接重定向到模块或已接入的外部插件的命令，玩家补全时的标签不含命令开头的斜杠。输入 `/short info ch` 时，`suggest` 收到的 `label` 为 `short`，命名补全提供者通过 `TabCompletionContext.getCommandName()` 也会得到 `short`。选中 `choice` 后，只有 `ch` 被替换，输入框中显示 `/short info choice`。对于用 `@CmdExecutor(alias = …)` 声明的别名，Paper 会复制命令树，补全行为保持不变。
+自 v7.7.3 起，如果 Brigadier 别名直接重定向到模块或已连接的外部插件的命令，玩家补全时的标签不含命令开头的斜杠。输入 `/short info ch` 时，`suggest` 收到的 `label` 为 `short`，命名补全提供者通过 `TabCompletionContext.getCommandName()` 也会得到 `short`。选中 `choice` 后，只有 `ch` 被替换，输入框中显示 `/short info choice`。对于用 `@CmdExecutor(alias = …)` 声明的别名，Paper 会复制命令树，补全行为保持不变。
 
 如果直接重定向的别名本身以 `/` 开头，且补全从第一个字符开始解析（例如在控制台或通过 `Command#tabComplete` 补全），钩子收到的标签会少一个斜杠。例如，别名为 `/short` 时，钩子收到 `short`。补全的替换范围保持不变。建议在这些入口使用不以斜杠开头的别名。
 
@@ -150,13 +150,13 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，自 v7.1.0 起首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
 
-自 v7.7.0 起，启动检查和默认执行校验也识别从父类继承的类级 `@CmdExecutor` 和 `@CmdTarget`，以及通过运行时保留的自定义注解声明的这两种注解。该规则同时适用于模块和已接入的外部插件的命令。映射方法上的 `@CmdTarget` 必须直接声明，方法上的自定义注解不会设置发送者类型。
+自 v7.7.0 起，启动检查和默认执行校验也识别从父类继承的类级 `@CmdExecutor` 和 `@CmdTarget`，以及通过运行时保留的自定义注解声明的这两种注解。该规则同时适用于模块和已连接的外部插件的命令。映射方法上的 `@CmdTarget` 必须直接声明，方法上的自定义注解不会设置发送者类型。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
 
 ### 可见性
 
-根节点的条件隐藏不可用的命令，映射的条件隐藏专属路径，共用的前缀仍然可见。框架会过滤用法和参数补全提供者，补全时不运行会改变状态的校验器。如果真实的补全参数与隐藏字面量同级，服务端分派器仍可能把同级字面量合并进补全结果。需要保密命令名时请避免这种结构。看到名称不代表能执行。
+根节点的条件隐藏不可用的命令，映射的条件隐藏专属路径，共用的前缀仍然可见。框架会过滤用法和参数补全提供者，补全时不运行会改变状态的校验器。如果真实的补全参数与隐藏字面量同级，服务器分派器仍可能把同级字面量合并进补全结果。需要保密命令名时请避免这种结构。看到名称不代表能执行。
 
 截至 v7.2，在可用的根节点下输入不可用的子命令，与输入未知子命令走同一回复路径。自 v7.3.0 起，如果完整输入匹配的分支仅因缺少 `@CmdMapping` 权限而被拒绝，回复会指出缺少的权限。分支不会执行，输入也不会转而执行同级任意文字参数的映射。未匹配的输入仍收到原有的未知指令或用法提示。如果根命令本身不可用，不应期待框架的权限或发送者类型提示。
 
@@ -168,21 +168,21 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 在线修改权限不会自动刷新客户端命令树，可重新登录或执行 `/minecraft:reload`；执行时始终检查当前权限。
 
-自 v7.7.2 起，Paper 不再仅因为普通命令要求由玩家执行，就弹出管理员操作确认。如果根路径或中间路径本身可执行仅管理员能用的操作，客户端在到达普通子命令前仍可能弹出确认。请把管理员操作放到独立的字面量路径下，使普通路径不受影响。
+自 v7.7.2 起，Paper 不再仅因为普通命令要求由玩家执行，就弹出管理员（OP）操作确认。如果根路径或中间路径本身可执行仅管理员能用的操作，客户端在到达普通子命令前仍可能弹出确认。请把管理员操作放到独立的字面量路径下，使普通路径不受影响。
 
 ### 框架回复
 
-框架在非贪婪节点下增加接收余下整行的兜底参数 `args`（重名时用 `args_`，需要时继续追加下划线），该参数不向服务端请求补全。这可能让错误输入在客户端看起来有效，但不代表它会匹配到业务方法。输入到达框架恢复逻辑时：
+框架在非贪婪节点下增加贪婪兜底参数 `args`（重名时用 `args_`，需要时继续追加下划线），该参数不向服务器请求补全。这可能让错误输入在客户端看起来有效，但不代表它会匹配到业务方法。输入到达框架恢复逻辑时：
 
 - 首段无法匹配时发送 `command.reply.unknown` 并调用受限帮助。更深位置匹配失败时，可能用 `command.reply.usage` 列出已匹配的最深节点下可用的映射。例如子命令之后应输入 `int` 却输入 `abc`，会收到用法而非自定义解析器错误；找不到玩家的选择器也可能走用法路径。
 - 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其未经翻译的详情。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
-- 恢复逻辑可规范化连续或末尾空白，并保留引号内容与接收余下整行的参数内容。原生字面量末尾恰好有一个空格（例如 `ul reload `）时，可能在回调前失败。控制台或面板分派前应去除末尾空白。
+- 恢复逻辑可规范化连续或末尾空白，并保留引号内容与贪婪参数的内容。原生字面量末尾恰好有一个空格（例如 `ul reload `）时，可能在回调前失败。控制台或面板分派前应去除末尾空白。
 
 框架回复中的 `<label>` 是主标签。帮助字面量默认为 `help`（`getHelpCommand()`）。默认帮助路径（包括没有对应映射时只输入根命令）受根节点条件约束，在调用 `handleHelp` 前运行链中适用的发送者类型与权限校验器，不运行冷却或执行锁校验器。
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 13 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<locale>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 13 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -220,7 +220,7 @@ public WorldCheckCommand() {
 
 这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。
 
-`ValidationResult.failure(Text, String)` 接收延迟渲染的文本和诊断键。先读取 `getErrorText()`；由 `Text` 构造的失败，其 `getErrorMessage()` 为 `null`。现有的 `failure(String)` 与 `failure(String, String)` 通过 `getErrorMessage()` 读取。校验链返回首个失败。自定义字符串失败原样发送，不做消息目录翻译。
+`ValidationResult.failure(Text, String)` 接收延迟渲染的文本和诊断码。先读取 `getErrorText()`；由 `Text` 构造的失败，其 `getErrorMessage()` 为 `null`。现有的 `failure(String)` 与 `failure(String, String)` 通过 `getErrorMessage()` 读取。校验链返回首个失败。自定义字符串失败原样发送，不做消息目录翻译。
 
 ### 冷却与执行锁
 
@@ -230,7 +230,7 @@ public WorldCheckCommand() {
 
 ### 命令失败处理 {#command-failure-handling}
 
-自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为附加异常保留，不会取代原异常。
+自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为被抑制的异常保留，不会取代原异常。
 
 与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。外部插件的命令失败不归属于任何模块。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
 
@@ -252,7 +252,7 @@ public WorldCheckCommand() {
 
 没有异步注解时，方法体在全局 tick 线程上立即执行；由其他线程调用时则提交给 `global().run(...)`。立即执行可能阻塞服务器，嵌套的同步命令可以在外层调用返回前运行。如果 GUI 点击回调要分派会打开或关闭物品栏的命令，应把分派推迟到点击事件之后。使用面板的捕获式发送者时，分派返回前发送的回复可随命令结果返回；之后的回复进入控制台日志流。见[面板集成](/zh/guide/advanced/panel-integration#远程命令的结果)。
 
-`@RunAsync` 和 `@AsyncCommand` 的方法体由框架的 `Scheduler.async()` 执行，不使用模块调度器，也不是玩家实体任务。CPU 或 I/O 工作可以在异步方法体运行；世界、实体、方块、区块和物品栏的访问应提交到适当的[调度器上下文](/zh/guide/advanced/scheduled-tasks#调度器-api)，例如用模块注入的 `Scheduler` 调用 `scheduler.entity(player).run(...)`。玩家离线不会跳过已经接受的方法体或其完成钩子。方法体的失败提示可能由工作线程发送。
+`@RunAsync` 和 `@AsyncCommand` 的方法体由框架的 `Scheduler.async()` 执行，不使用模块调度器，也不是玩家实体任务。CPU 或 I/O 工作可以在异步方法体运行；世界、实体、方块、区块和物品栏的访问应提交到适当的[调度上下文](/zh/guide/advanced/scheduled-tasks#调度器-api)，例如用模块注入的 `Scheduler` 调用 `scheduler.entity(player).run(...)`。玩家离线不会跳过已经接受的方法体或其完成钩子。方法体的失败提示可能由工作线程发送。
 
 在下面的模块执行器方法中，`scheduler` 是注入的 `Scheduler`，`buildReport` 是你自己实现的计算或 I/O 操作，不访问 Bukkit 状态。结果由调度后的回调发送给玩家。
 
@@ -266,7 +266,7 @@ public void report(Player player, @CmdParam("name") String name) {
 }
 ```
 
-`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应目录定义。值为空或无效时使用 `ultitools:command.async.processing`。自 v7.1.0 起，每个执行器对每个方法和无效值的组合只记录一次 `ULTI-4021` 警告，在该命令首次执行时记录。自 v7.7.0 起，警告包含参数类型以区分同名重载：
+`@AsyncCommand` 可显示处理中提示。`processingMessageKey` 使用 `<namespace>:<path>`（例如 `my-module:backup.processing`），颜色由相应的消息目录定义。值为空或无效时使用 `ultitools:command.async.processing`。自 v7.1.0 起，每个执行器对每个方法和无效值的组合只记录一次 `ULTI-4021` 警告，在该命令首次执行时记录。自 v7.7.0 起，警告包含参数类型以区分同名重载：
 
 ```text
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.

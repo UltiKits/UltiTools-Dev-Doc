@@ -2,7 +2,7 @@
 
 本页介绍自 v7.0.0 起的调度行为。6.x 示例见 [v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/scheduled-tasks.html)。
 
-用 `@Scheduled` 声明受管理 Bean 的定时任务。需要直接提交任务时，注入 `com.ultikits.ultitools.scheduling.Scheduler`。
+用 `@Scheduled` 声明托管 Bean 的定时任务。需要直接提交任务时，注入 `com.ultikits.ultitools.scheduling.Scheduler`。
 
 ## 基本用法
 
@@ -11,7 +11,7 @@
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/AutoSaveService.java
 
 ::: tip Tick 换算
-服务器以每秒 20 tick 运行时，20 个服务端 tick 等于一秒；服务器卡顿时所需时间会增加。使用字面量的异步任务则按每个配置 tick 固定换算为 50 毫秒。
+服务器以每秒 20 tick 运行时，20 个服务器 tick 等于一秒；服务器卡顿时所需时间会增加。使用字面量的异步任务则按每个配置 tick 固定换算为 50 毫秒。
 :::
 
 ## 注解属性
@@ -26,7 +26,7 @@
 
 ## 继承的方法
 
-框架在 Bean 类及其父类上查找注解。每个继承了父类方法的受管理 Bean 都会调度该方法。对于重写的方法，只看最具体的声明；若该声明未标注 `@Scheduled`，则不调度。配置绑定的方法也遵循同样的规则。
+框架在 Bean 类及其父类上查找注解。每个继承了父类方法的托管 Bean 都会调度该方法。对于重写的方法，只看最具体的声明；若该声明未标注 `@Scheduled`，则不调度。配置绑定的方法也遵循同样的规则。
 
 自 v7.3.0 起，框架检查同一个 Bean 的配置绑定时采用与任务注册相同的顺序：先按方法名称排序，再按参数类型名称排序。
 
@@ -44,7 +44,7 @@
 
 ## 异步任务
 
-不访问非线程安全 Bukkit 状态的工作（如 I/O 或计算）可以设置 `async = true`。使用字面量时，延迟和周期都按实际时间计（每个配置 tick 为 50 毫秒）；下面的方法未设置首次延迟，之后按 30 分钟的周期调度，不取决于服务端 tick 速率。[配置绑定的异步执行](#配置绑定的异步执行)不同，触发器按服务端 tick 计时。
+不访问非线程安全 Bukkit 状态的工作（如 I/O 或计算）可以设置 `async = true`。使用字面量时，延迟和周期都按实际时间计（每个配置 tick 为 50 毫秒）；下面的方法未设置首次延迟，之后按 30 分钟的周期调度，不取决于服务器 tick 速率。[配置绑定的异步执行](#配置绑定的异步执行)不同，触发器按服务器 tick 计时。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/InterestService.java
 
@@ -130,7 +130,7 @@ public class BoundScheduleService {
 
 ### 配置绑定的异步执行
 
-绑定方法可以设置 `async = true`。`global()` 触发器先记录服务端 tick，再把方法体提交到 `async()`，按实际时间延迟 50 毫秒。这不是等待下一次服务端 tick。周期与重载相位按触发器的 tick 计算，不按工作线程的开始或完成时间计算。
+绑定方法可以设置 `async = true`。`global()` 触发器先记录服务器 tick，再把方法体提交到 `async()`，按实际时间延迟 50 毫秒。这不是等待下一次服务器 tick。周期与重载相位按触发器的 tick 计算，不按工作线程的开始或完成时间计算。
 
 重载不会影响已派发的方法体。不同触发派发的耗时方法体可能重叠。卸载会取消尚未触发的任务和排队的方法体，已经运行的方法体可以完成。
 
@@ -144,7 +144,7 @@ public class BoundScheduleService {
 
 ## 调度器 API {#调度器-api}
 
-每个模块实例拥有一个 `Scheduler`。自 v7.2.0 起，每次外部插件连接也拥有自己的 `Scheduler`。可将它注入受管 Bean：
+每个模块实例拥有一个 `Scheduler`。自 v7.2.0 起，每次外部插件连接也拥有自己的 `Scheduler`。可将它注入托管 Bean：
 
 ```java
 @Service
@@ -162,10 +162,10 @@ public class RewardService {
 
 | 方法 | 运行位置 | 用途 |
 |------|----------|------|
-| `global()` | 服务器主线程，按 tick 计时 | 世界时间、天气、服务器状态 |
-| `region(Location)` / `region(World, chunkX, chunkZ)` | 服务器主线程，按 tick 计时 | 方块与区块；`region(Location)` 在位置没有世界时抛出 `IllegalArgumentException` |
-| `entity(Entity)` | 服务器主线程，按 tick 计时 | 跟随某个实体或玩家的工作 |
-| `async()` | 异步线程池，按真实时间计时 | I/O、网络、计算；不要做 Bukkit API 相关工作 |
+| `global()` | 主线程，按 tick 计时 | 世界时间、天气、服务器状态 |
+| `region(Location)` / `region(World, chunkX, chunkZ)` | 主线程，按 tick 计时 | 方块与区块；`region(Location)` 在位置没有世界时抛出 `IllegalArgumentException` |
+| `entity(Entity)` | 主线程，按 tick 计时 | 跟随某个实体或玩家的工作 |
+| `async()` | 异步线程池，按实际时间计时 | I/O、网络、计算；不要做 Bukkit API 相关工作 |
 
 在 Paper 上，三种 tick 上下文都运行在主线程；该契约不声明支持 Folia。
 
@@ -183,7 +183,7 @@ public class RewardService {
 
 tick 上下文使用 `Ticks.ceil(Duration)` 将时长向上取整为整数 tick，例如 51 毫秒向上取整为两个 tick。一个 tick 名义上是 50 毫秒，服务器卡顿时，按 tick 计算的延迟可能变长。tick 上下文的周期至少为一个 tick，异步上下文的周期必须为正。`Ticks.of(long)` 按每 tick 50 毫秒将 tick 数转换为 `Duration`。
 
-自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 接入的外部插件都可以使用下列 `TaskContext` 重载：
+自 v7.3.0 起，模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以使用下列 `TaskContext` 重载：
 
 | 方法 | 等效调用 |
 |------|----------|
@@ -191,13 +191,13 @@ tick 上下文使用 `Ticks.ceil(Duration)` 将时长向上取整为整数 tick�
 | `runRepeating(Duration period, Consumer<? super TaskHandle> task)` | `runRepeating(Duration.ZERO, period, task)` |
 | `runRepeating(long delayTicks, long periodTicks, Consumer<? super TaskHandle> task)` | `runRepeating(Ticks.of(delayTicks), Ticks.of(periodTicks), task)` |
 
-tick 数不能为负，按 tick 传入的周期至少为一个 tick。在 tick 上下文中，初始延迟为零时在下一个 tick 开始。在 `async()` 上下文中，tick 数固定按每 tick 50 毫秒的实际经过时间换算，不随服务器 tick 速率变化；换算结果只设定延迟，不保证任务最迟何时开始。
+tick 数不能为负，按 tick 传入的周期至少为一个 tick。在 tick 上下文中，初始延迟为零时在下一个 tick 开始。在 `async()` 上下文中，tick 数固定按每 tick 50 毫秒的实际时间换算，不随服务器 tick 速率变化；换算结果只设定延迟，不保证任务最迟何时开始。
 
 自 v7.3.0 起，`Ticks.seconds(long)` 和 `Ticks.minutes(long)` 按非负的秒数或分钟数返回 `Duration`。例如，`Ticks.seconds(5)` 返回五秒，而不是五个 tick。
 
 使用这些 `TaskContext` 重载和 `Ticks` 辅助方法时，模块作者须在模块描述文件中声明至少为 `730` 的 `api-version`；外部插件要求服务器安装 UltiTools 7.3.0 或更高版本，插件描述文件仍填写 Paper API 版本。
 
-重复任务的某次执行抛出错误时，会连同所属者名称记录日志，不会中断重复。一次性任务抛出错误则以 `FAILED` 结束。无法提交下一次执行也可能结束重复任务，这不同于当前任务体抛出错误。
+重复任务的某次执行抛出错误时，会连同所有者名称记录日志，不会中断重复。一次性任务抛出错误则以 `FAILED` 结束。无法提交下一次执行也可能结束重复任务，这不同于当前任务体抛出错误。
 
 自 v7.0.0 起，通过 `run`、`runLater` 或 `execute` 提交的一次性任务抛出异常时，还会恰好记录一条 WARNING（`[UltiTools-API] Error executing scheduled task of <owner>`），附带原始异常及其堆栈；其 `completion()` 仍以该异常失败。`supply` 失败只交给返回的 future，不记录日志；只有 future 在任务开始后被取消、异常已无法被观察时，才记录一次。
 
@@ -232,13 +232,13 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 
 ### 卸载与关服
 
-卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前停用其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已停用的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会停用该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
+卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
 
 自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
 
 ### 框架调度的工作 {#框架调度的工作}
 
-自 v7.0.0 起，框架把自己的后台与主线程工作提交到一个框架自有的 `Scheduler`，其所属者名称为 `UltiTools`，上下文和规则与模块的调度器相同（[#963](https://github.com/UltiKits/UltiTools-Reborn/pull/963)）。模块代码无需改动，可以观察到的差异如下：
+自 v7.0.0 起，框架把自己的后台与主线程工作提交到一个框架自有的 `Scheduler`，其所有者名称为 `UltiTools`，上下文和规则与模块的调度器相同（[#963](https://github.com/UltiKits/UltiTools-Reborn/pull/963)）。模块代码无需改动，可以观察到的差异如下：
 
 | 框架工作 | 上下文 |
 |----------|--------|
@@ -250,19 +250,19 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 自 v7.7.2 起，玩家加入时会共用每个缺失 PlaceholderAPI 扩展的一次下载。框架不改动已有的扩展 JAR，只安排下载不会触发 PlaceholderAPI 的全局重载。如果新 JAR 在约一分钟的检查结束后才下载完成，服主可能需要手动重载 PlaceholderAPI。
 
 - **延迟传送。** 倒计时运行在该玩家的实体上下文中，玩家离开服务器时立即结束。移动检查在主线程上读取玩家位置，不再在异步线程上读取。
-- **失败。** 框架的一次性任务抛出异常时，记录[提交任务](#提交任务)中所述的 WARNING，所属者为 `UltiTools`。在框架调度器任务中产生的日志记录，归因为名为 `Scheduler` 的定时任务；来自 `BukkitRunnable` 的记录仍归因为 `BukkitRunnable`。
+- **失败。** 框架的一次性任务抛出异常时，记录[提交任务](#提交任务)中所述的 WARNING，所有者为 `UltiTools`。在框架调度器任务中产生的日志记录，归因为名为 `Scheduler` 的定时任务；来自 `BukkitRunnable` 的记录仍归因为 `BukkitRunnable`。
 - **生命周期。** `/ul reload` 不会取消或重启框架的工作，框架的重复任务仍各自只运行一份。卸载模块不影响它们。UltiTools 被禁用时，在所有模块卸载之后取消框架的工作。UltiTools 正在禁用时到达的面板消息不再调度，只记录一条 `FINE` 日志后丢弃。
-- **回调线程。** `PanelMessageEvent` 的处理器通过框架的 `global()` 上下文在主线程上运行。面板 responder 仍在框架的工作线程上运行，见[面板集成](/zh/guide/advanced/panel-integration)。
+- **回调线程。** `PanelMessageEvent` 的处理器通过框架的 `global()` 上下文在主线程上运行。面板响应器仍在框架的工作线程上运行，见[面板集成](/zh/guide/advanced/panel-integration)。
 
 ::: warning 已知限制
-`datasource.flushRate` 为正数时按实际时间设置 JSON 落盘周期（单位为秒）；缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘，并在启动时记录一条警告。正常停服仍尝试最后一次落盘。对同一玩家调用两次 `delayTeleport` 会启动两个倒计时。
+`datasource.flushRate` 为正数时按实际时间设置 JSON 落盘周期（单位为秒）；缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘，并在启动时记录一条警告。正常停服仍尝试最后一次检查点写入。对同一玩家调用两次 `delayTeleport` 会启动两个倒计时。
 :::
 
 自 v7.0.0 起，异步命令方法体（`@RunAsync`、`@AsyncCommand`）与命令超时监视器运行在框架调度器上；卸载时框架会等待仍在运行的方法体，详见[命令执行器](../essentials/cmd-executor)。框架的启动消息也由框架调度器通过 `global()` 提交。
 
 ## 自动生命周期管理
 
-对于模块，`registerSelf()` 成功后，UltiTools 调度符合条件的 Bean 方法。对于外部插件，UltiTools 在 `connect` 期间调度这些方法。模块卸载或外部插件断开时，所属调度器取消排队与重复任务，已经运行的方法可以完成。若被注解的方法抛出异常，框架会记录指明方法的 WARNING，自 v7.3.0 起也会标明所属者。重复任务仍会在之后触发。该警告来自注解处理逻辑，不适用上文直接使用 `Scheduler` 时的任务失败约定。
+对于模块，`registerSelf()` 成功后，UltiTools 调度符合条件的 Bean 方法。对于外部插件，UltiTools 在 `connect` 期间调度这些方法。模块卸载或外部插件断开时，所属调度器取消排队与重复任务，已经运行的方法可以完成。若被注解的方法抛出异常，框架会记录指明方法的 WARNING，自 v7.3.0 起也会标明所有者。重复任务仍会在之后触发。该警告来自注解处理逻辑，不适用上文直接使用 `Scheduler` 时的任务失败约定。
 
 ## 使用要求
 
