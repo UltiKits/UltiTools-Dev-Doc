@@ -203,7 +203,7 @@ public class EconomyService {
 | `propagation` | `Propagation` | `REQUIRED` | 事务传播行为 |
 | `isolation` | `Isolation` | `DEFAULT` | 隔离级别 |
 | `timeout` | `int` | `-1` | 超时时间（秒），仅正值设置截止时间 |
-| `readOnly` | `boolean` | `false` | 请求 JDBC 只读模式；在 JSON 上拒绝写入 |
+| `readOnly` | `boolean` | `false` | SQLite 忽略此设置，MySQL 请求只读模式，JSON 拒绝写入 |
 | `rollbackFor` | `Class<? extends Throwable>[]` | `{}` | 触发回滚的异常类型 |
 | `noRollbackFor` | `Class<? extends Throwable>[]` | `{}` | 不触发回滚的异常类型 |
 
@@ -293,7 +293,9 @@ public void processOrder(Order order) throws ValidationException {
 
 ### 只读事务
 
-`readOnly = true` 会在 JDBC 新事务中调用 `Connection.setReadOnly(true)`。这是给驱动的提示，不是跨后端的写入保护。设置失败时，管理器记录 `Failed to set read-only mode`。
+在 SQLite 上，`readOnly = true` 不生效，写入仍可提交。自 v7.7.4 起，UltiTools 跳过 SQLite 不支持的 `Connection.setReadOnly(true)` 调用，开启只读事务时不再记录 `Failed to set read-only mode` 警告。
+
+在 MySQL 上，UltiTools 开启只读事务时仍会调用 `Connection.setReadOnly(true)`。默认的 MySQL 驱动会拒绝只读事务中的写入。使用默认的驱动和连接池设置时，设置只读标志和归还连接时恢复标志各需要一次额外的数据库往返。如果驱动拒绝设置，事务管理器会记录 `Failed to set read-only mode` 警告。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PlayerRepository.java
 

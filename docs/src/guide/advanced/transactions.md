@@ -203,7 +203,7 @@ The `@Transactional` annotation accepts several configuration options:
 | `propagation` | `Propagation` | `REQUIRED` | Transaction propagation behavior |
 | `isolation` | `Isolation` | `DEFAULT` | Isolation level |
 | `timeout` | `int` | `-1` | Timeout in seconds; only positive values set a deadline |
-| `readOnly` | `boolean` | `false` | Request JDBC read-only mode or reject writes on JSON |
+| `readOnly` | `boolean` | `false` | SQLite ignores it, MySQL receives a read-only request, and JSON rejects writes |
 | `rollbackFor` | `Class<? extends Throwable>[]` | `{}` | Exception types that trigger rollback |
 | `noRollbackFor` | `Class<? extends Throwable>[]` | `{}` | Exception types that do NOT trigger rollback |
 
@@ -294,7 +294,9 @@ public void processOrder(Order order) throws ValidationException {
 
 ### Read-Only Transactions
 
-`readOnly = true` calls `Connection.setReadOnly(true)` for a new JDBC transaction. It is a driver hint, not a portable write guard. If setting it fails, the manager logs `Failed to set read-only mode`.
+On SQLite, `readOnly = true` has no effect. Writes can still commit. As of v7.7.4, UltiTools skips the unsupported `Connection.setReadOnly(true)` call on SQLite and no longer logs `Failed to set read-only mode` for each transaction.
+
+On MySQL, UltiTools still calls `Connection.setReadOnly(true)` when it starts a read-only transaction. The default MySQL driver rejects writes in read-only transactions. With the default driver and pool settings, setting the flag takes one extra round trip. Restoring it when the connection returns to the pool takes another. If the driver rejects the request, the manager logs `Failed to set read-only mode`.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PlayerRepository.java
 
