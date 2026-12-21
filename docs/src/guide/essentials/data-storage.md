@@ -40,7 +40,7 @@ As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgr
 
 To allow more than the default three seconds to connect, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`. For long silent queries, increase `mysql.socketTimeout` or set it to `0` for unlimited reads. This limit applies per read, so a query can run longer. Framework table creation and column additions can time out on large tables or while waiting for a metadata lock. MySQL may still finish the operation. Wait for it to finish and check the schema before retrying operator creation or restarting. Check other timed-out writes before retrying too.
 
-In 7.7.4, SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. Framework-created tables index only the primary key, so a lookup by a non-key column alone scans the table unless you add an index.
+In 7.7.4, SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
 
 ## Create Entity Class
 
@@ -194,6 +194,37 @@ As of v7.7.2, SQLite and MySQL decode JSON text back into collections, maps, nes
 As of v7.7.2, JSON, SQLite and MySQL preserve explicitly stored nulls in reference fields, even when the field has an initializer. Missing properties in older JSON files and nulls for primitive fields leave the value Gson constructed. Supply a no-argument constructor if you rely on initializers. If an added SQL column contains `NULL` for existing rows, backfill the intended values rather than relying on a Java initializer.
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
+
+### @Index (experimental) {#declared-indexes}
+
+As of v7.8.0, module authors and connected Paper plugins can declare non-unique indexes on an entity for SQLite and MySQL. JSON ignores the declarations. Modules that rely on this feature should set `api-version: 780`.
+
+```java
+import com.ultikits.ultitools.abstracts.data.BaseDataEntity;
+import com.ultikits.ultitools.annotations.Column;
+import com.ultikits.ultitools.annotations.Index;
+import com.ultikits.ultitools.annotations.Table;
+
+@Table("travel_homes")
+@Index("owner_id")
+@Index(value = {"world", "owner_id"}, name = "travel_world_owner")
+public class Home extends BaseDataEntity<String> {
+    @Column("owner_id") public String owner;
+    @Column("world") public String world;
+}
+```
+
+Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For a unique column, keep using a definition such as `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`.
+
+For numeric lookups on MySQL, declare a numeric column first, for example `@Column(value = "lvl", type = "INT") int level`. Comparing the default `VARCHAR(255)` to a number converts each row, so `WhereCondition.eq("lvl", 77)` cannot use that index to locate rows. The framework warns and builds the index anyway. It never changes existing column types. SQLite casts numeric columns for `GREATER` and `LESS`, so a plain column index cannot locate the range. The query DSL evaluates `gt`, `lt`, `like`, `in` and `orderBy` in memory, where database indexes cannot help those operations.
+
+Put each `@Index` directly on the `@Table` class. Subclasses do not inherit index declarations. The default name is stable for the table and ordered columns. An explicit name can contain up to 64 ASCII letters, digits or underscores and must start with a letter or underscore. SQLite index names must be unique across the database. To reuse a manual index with the same ordered columns, specify its `name`. A different name creates a second index.
+
+The first operator open adds missing columns and builds missing indexes synchronously, blocking the calling thread. Doing this on the main thread pauses the server. Other writes may wait for locks. For scale, on one machine SQLite took 1.8 seconds for 6 million rows and MySQL took 4.5 seconds for 1 million. Open operators at startup (for example, in `onEnable`). Schedule large upgrades in a maintenance window. Avoid first opens in commands, event handlers or transactions.
+
+SQLite has no fixed time limit for an index build. MySQL needs room for the full key, up to 1,020 bytes per default `VARCHAR(255)` under `utf8mb4`. For a large composite key, choose narrower columns when designing the table. Use a bounded scalar column for lookups on `TEXT` or `JSON` data.
+
+Ordinary creation failures log a warning naming the table and columns and leave the operator usable. If SQLite cannot roll back to a savepoint, the framework throws an exception. Abort the transaction. `mysql.socketTimeout` limits individual socket reads (30 seconds by default). The whole call can take longer. A connection timeout skips the remaining indexes for this open, but MySQL may still finish the current build. A build in progress may be absent from `SHOW INDEX`. Before retrying manually, confirm that the original statement has finished, then check `SHOW INDEX FROM travel_homes`. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
 
 ### SQL Schema Upgrades
 

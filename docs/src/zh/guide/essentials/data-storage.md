@@ -40,7 +40,7 @@ SQLite 启用预写日志（WAL）时，`sqlite.synchronous` 默认改为 `NORMA
 
 要把建连等待延长到 3 秒以上，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。对于长时间没有响应的查询，可调高 `mysql.socketTimeout` 或设为 `0` 关闭读取超时。它只限制单次读取，整条查询可能运行更久。框架建表、给大表加列或等待元数据锁时也可能超时。MySQL 仍可能完成操作，请等执行结束后核实表结构，再重试获取操作器或重启。其他写入超时后也应先核实结果。
 
-在 7.7.4 中，SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。框架建表时只为主键建立索引，若未另建索引，仅按非主键列查询会扫描全表。
+在 7.7.4 中，SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。仅按非主键列查询可能会扫描全表。自 v7.8.0 起，你可以为常用查询[声明索引](#declared-indexes)。
 
 ## 创建实体类
 
@@ -194,6 +194,37 @@ if (entry != null && entry.wasModified()) {
 自 v7.7.2 起，JSON、SQLite 和 MySQL 会保留引用字段显式存储的空值，即使该字段有初始值。旧 JSON 文件中缺失的属性以及基本类型字段的空值，会保留 Gson 构造对象时的值。若依赖字段初始值，请提供无参构造器。如果新增的 SQL 列在旧行中是 `NULL`，请显式补填所需的值，不要依赖 Java 字段初始值。
 
 在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本存储，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
+
+### @Index 注解（实验性） {#declared-indexes}
+
+自 v7.8.0 起，模块作者和已连接框架的 Paper 插件开发者可以在实体类上为 SQLite 和 MySQL 声明非唯一索引。JSON 存储忽略这些声明。依赖该功能的模块应设置 `api-version: 780`。
+
+```java
+import com.ultikits.ultitools.abstracts.data.BaseDataEntity;
+import com.ultikits.ultitools.annotations.Column;
+import com.ultikits.ultitools.annotations.Index;
+import com.ultikits.ultitools.annotations.Table;
+
+@Table("travel_homes")
+@Index("owner_id")
+@Index(value = {"world", "owner_id"}, name = "travel_world_owner")
+public class Home extends BaseDataEntity<String> {
+    @Column("owner_id") public String owner;
+    @Column("world") public String world;
+}
+```
+
+按索引中的列顺序填写映射后的列名。示例中的第一个索引适用于按 `owner_id` 查询，第二个适用于同时按 `world` 和 `owner_id` 查询。每个索引都会增加存储开销和写入成本。需要唯一约束时，请继续使用 `@Column(value = "code", type = "VARCHAR(64) UNIQUE")` 这样的列定义。
+
+MySQL 上要按数值查找，请先声明数值列，例如 `@Column(value = "lvl", type = "INT") int level`。默认的 `VARCHAR(255)` 列与数字比较时需要逐行转换，`WhereCondition.eq("lvl", 77)` 无法通过该索引定位记录。框架会在建索引时警告并继续创建，不会更改已有列的类型。SQLite 的数值 `GREATER` 和 `LESS` 对列做了转换，也无法用普通列索引定位范围。查询 DSL 的 `gt`、`lt`、`like`、`in`、`orderBy` 在内存中执行，这些步骤用不到数据库索引。
+
+把每个 `@Index` 直接写在带 `@Table` 的实体类上，父类的索引声明不会继承。表名、列名和列顺序相同时，框架生成的索引名保持不变。自定义名称最多包含 64 个英文字母、数字或下划线，首字符须为字母或下划线。SQLite 要求索引名在整个数据库中唯一。若已有相同列和顺序的手工索引，请用 `name` 指定它的名称。名称不同时框架会再建一个。
+
+首次获取操作器时，框架补齐列后会同步创建缺失的索引，阻塞调用线程。在主线程上执行会使服务器暂停，其他写入也可能等待锁。仅作量级参考，在一台机器上，SQLite 为 600 万行建索引用了 1.8 秒，MySQL 为 100 万行用了 4.5 秒。请在启动时（如 `onEnable`）打开操作器，大表升级安排在维护窗口。避免在命令、事件处理器或事务里首次打开。
+
+SQLite 建索引没有固定的耗时上限。MySQL 需要容纳完整的索引键，在 `utf8mb4` 下每个默认的 `VARCHAR(255)` 列最多占 1,020 字节。设计表时，若联合索引过长，可缩短列宽。需要按 `TEXT` 或 `JSON` 中的值查询时，请用单独的定长或限长标量列存储查询值。
+
+一般的创建失败会记录包含表名和列名的警告，操作器仍可使用。若 SQLite 无法回滚到保存点，框架会抛出异常，请中止整个事务。`mysql.socketTimeout` 限制每次套接字读取（默认 30 秒），整个调用可能更久。连接超时后框架会跳过本次剩余索引，MySQL 仍可能完成当前索引。正在创建的索引可能还没有出现在 `SHOW INDEX` 的结果中。手动重试前，请先确认原语句已执行结束，再用 `SHOW INDEX FROM travel_homes` 核实结果。下次启动时，操作器会读取现有索引，跳过名称和列顺序都一致的索引。同名索引的列或顺序不同时，框架会记录警告并保留原索引。移除注解也会保留原索引。
 
 ### SQL 架构升级
 
