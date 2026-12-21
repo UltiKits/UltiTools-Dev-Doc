@@ -80,7 +80,7 @@ BeanRegistry registry = UltiToolsAPI.getBeanRegistry(this);
 
 - `registerType(Class, instance)` 将现有实例绑定到指定类型，不注入字段，也不执行生命周期钩子。
 - `registerSingleton(name, instance)` 在容器首次组装该实例时注入字段并执行 `@PostConstruct`。它不能给已有对象补建 AOP 代理，因此组装时会拒绝需要 `@Transactional` 或 `@ExceptionCatch` 拦截却未代理的实例。
-- `registerBean(Class, Object...)` 和组件扫描一样登记 Bean 定义，由容器构造实例。需要由容器创建代理时，使用这两种方式。要在依赖方首次使用前登记；`registerSelf()` 执行时，容器已完成初次组装。
+- `registerBean(Class, Object...)` 和组件扫描一样注册 Bean 定义，由容器构造实例。需要由容器创建代理时，使用这两种方式。要在依赖方首次使用前注册；`registerSelf()` 执行时，容器已完成初次组装。
 
 扫描所得和通过 `registerBean` 注册的 Bean 定义默认是单例，同一容器内的查找会复用实例。`BeanRegistry` 不支持配置原型作用域（每次查找都创建新实例）。
 
@@ -152,11 +152,11 @@ public final class ExistingClockProvider implements BeanInstantiationExtension {
 }
 ```
 
-`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例应用切面。
+`existingInstance` 的首个非空结果必须能赋给 Bean 的声明类型。容器直接使用该实例，不另行构造；对新 Bean 仍执行字段注入和生命周期回调。容器不会为实现提供的实例创建 AOP 代理，因此 `@Transactional`、`@ExceptionCatch` 等注解不会对原本没有代理的实例执行通知（advice）。
 
 自 v7.7.2 起，对于容器构造的 Bean，如果 `@Transactional` 或 `@ExceptionCatch` 只写在接口方法上，解析器会在首次解析时发出警告，通常是在启动时或首次使用惰性 Bean 时。若需要拦截，请把注解写在实现方法上；必要时重写接口的默认方法。通过 `registerSingleton` 提供的现成实例（包括 `@Bean` 工厂方法的返回值）不经过此检查。
 
-并发解析 Bean 类之前，先完成 AOP 通知器和不可用注解的注册。v7.7.2 补充说明了这条规则，行为不变。
+并发解析 Bean 类之前，先完成 AOP 通知器（advisor）和不可用注解的注册。v7.7.2 补充说明了这条规则，行为不变。
 
 自 v7.7.0 起，如果扩展提供了带 AOP 注解、尚未代理的新实例，容器会按 Bean 名称记录一次警告，但仍会使用该实例。如果没有扩展提供实例，容器自行构造 Bean，且仅在有匹配的 AOP 通知器时创建代理。要把构造交给容器，请让 `existingInstance` 返回 `null`；如需限制构造器的选择，可使用 `constructorCandidates`。
 
@@ -239,7 +239,7 @@ private MyPlugin plugin;
 
 自 v7.5.0 起，如果模块或通过 `UltiToolsAPI.connect(this)` 接入的外部插件在 `@Bean` 方法中返回一个注入进来的上级容器单例，当前容器只添加本地名称。这些名称指向上级容器实际发布的实例；如果原对象已被替换，则指向替换后的实例。子容器不再执行 Bean 后处理器、字段注入或 `@PostConstruct`。如果 Bean 需要由子容器管理生命周期，请返回新实例。
 
-与 v7.4 相比，子容器的资源登记视图（`getSingletonValues()`）不再包含只通过本地别名引用的上级容器单例，因此子容器不会通过该视图为这些实例注册 `@Scheduled` 任务、`@PlayerCache` 缓存或 `@ModuleEventHandler` 处理器，也不会校验它们的配置绑定；卸载模块时也不再为这类根容器服务调用 `unregisterBean`。
+与 v7.4 相比，子容器的资源注册视图（`getSingletonValues()`）不再包含只通过本地别名引用的上级容器单例，因此子容器不会通过该视图为这些实例注册 `@Scheduled` 任务、`@PlayerCache` 缓存或 `@ModuleEventHandler` 处理器，也不会校验它们的配置绑定；卸载模块时也不再为这类根容器服务调用 `unregisterBean`。
 
 ## 插件实例注入 <Badge type="tip" text="v6.2.0+" />
 

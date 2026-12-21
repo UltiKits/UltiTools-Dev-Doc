@@ -1,12 +1,12 @@
 # 流式查询 DSL
 
-本页介绍自 v7.0.0 起适用的查询 API，概览见 [7.0.0 更新说明](../release-notes/7.0.0)。
+本页介绍自 v7.0.0 起适用的查询 API，概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
 
 `DataOperator#query()` 创建一个可链式调用的查询构建器。
 
 ## 基本用法
 
-在模块中，通过 `plugin.getDataOperator(HomeEntity.class)` 获取操作器。实体必须登记在当前模块的数据作用域中。普通 Paper 插件调用 `UltiToolsAPI.connect(this)` 成功后，使用 `UltiToolsAPI.getDataOperator(this, HomeEntity.class)`。实体发现、额外登记和所有权错误见[实体登记](./data-storage#entity-registration)。
+在模块中，通过 `plugin.getDataOperator(HomeEntity.class)` 获取操作器。实体必须注册在当前模块的数据作用域中。普通 Paper 插件调用 `UltiToolsAPI.connect(this)` 成功后，使用 `UltiToolsAPI.getDataOperator(this, HomeEntity.class)`。实体发现、额外注册和所有权错误见[实体注册](./data-storage#entity-registration)。
 
 ```java
 DataOperator<HomeEntity> dataOperator = plugin.getDataOperator(HomeEntity.class);

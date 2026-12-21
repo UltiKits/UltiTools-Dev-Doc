@@ -1,8 +1,8 @@
 # 面板集成
 
-本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 版本说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
+本页说明自 v7.0.0 起框架如何处理 UltiPanel 集成；该版本的变更概览见 [7.0.0 发布说明](/zh/guide/release-notes/7.0.0)。服务器绑定与连接状态见[云端登录](/zh/guide/advanced/cloud-login)。
 
-自 v7.7.3 起，框架随附的中文语言文件为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备码……`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `设备码将在 <minutes> 分钟后过期。正在等待确认……`。
+自 v7.7.3 起，框架随附的中文消息目录为[设备码登录](./cloud-login.md)提供中文提示。在控制台执行 `/ulticloud login` 时会显示 `正在向 UltiCloud 请求设备码……`。收到设备码后，控制台先显示验证地址和设备码，再显示 ` 或直接打开此链接：<uri>` 和 `设备码将在 <minutes> 分钟后过期。正在等待确认……`。
 
 ## UltiCloud 协议 2.1.0 的历史 {#ulticloud-协议-2-1-0}
 
@@ -29,7 +29,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 ## 远程命令黑名单 {#远程命令黑名单}
 
-对不可信的操作员，应保持 `ultipanel.capabilities.commands: false`。开启远程命令时，框架在启动时读取 `ultipanel.commands.blocklist`。要修改黑名单，先停服，编辑 `plugins/UltiTools/config.yml`，然后启动服务器；`/ul reload` 不会更新名单。
+对不可信的服主，应保持 `ultipanel.capabilities.commands: false`。开启远程命令时，框架在启动时读取 `ultipanel.commands.blocklist`。要修改黑名单，先停服，编辑 `plugins/UltiTools/config.yml`，然后启动服务器；`/ul reload` 不会更新名单。
 
 默认值为 `op`、`deop`、`stop`、`restart`、`reload`、`ban-ip`、`pardon-ip`、`whitelist`、`save-off`、`save-all`、`execute`、`return`、`function`。缺少该键时使用默认列表；格式不合规时整份列表被拒绝。框架不会扩充已有的有效列表，`[]` 可停用这份可配置的名单。无论名单内容如何，框架都拒绝从面板发起 `/ulticloud login`、`/ulticloud login <code>` 和 `/ulticloud logout`。
 
@@ -73,13 +73,13 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 自 v7.7.2 起，框架使用实时日志剩余的容量，从旧到新补发启动日志。持续的实时日志可能延迟补发；连接关闭或被替换时会丢弃剩余的启动日志。Java 日志消息使用 `{0}` 等带编号的参数和资源包，百分号按原样处理。
 
-实时日志流总体上不做脱敏。它按服务器打印的原样转发控制台日志行，包括带参数的玩家命令行，例如 `<player> issued server command: /login <password>`。只有登记为敏感命令的命令，参数才会被替换为 `***`（见[敏感命令](#敏感命令)）。随附的 `config.yml` 把 `ultipanel.capabilities.logs` 设为 `true`；不希望面板收到控制台日志行时，把它设为 `false`。
+实时日志流总体上不做脱敏。它按服务器打印的原样转发控制台日志行，包括带参数的玩家命令行，例如 `<player> issued server command: /login <password>`。只有注册为敏感命令的命令，参数才会被替换为 `***`（见[敏感命令](#敏感命令)）。随附的 `config.yml` 把 `ultipanel.capabilities.logs` 设为 `true`；不希望面板收到控制台日志行时，把它设为 `false`。
 
 查找消息服务或渲染消息时若抛出 `RuntimeException`，部分框架诊断（包括服务器控制台、面板和 UltiCloud 诊断）只显示消息键（`namespace:path`），不含参数。例如，依赖启动失败或后台任务在停服后期写日志时可能出现这种情况。类加载失败等 `Error` 仍会传播。
 
 启用错误上报后，框架收集 `java.util.logging` 的 `SEVERE` 记录和经镜像转入的 Log4j `ERROR` 记录所附带的异常，包括 Paper 的命令错误。关闭 `logs` 不影响错误上报。若 Log4j 使用异步记录器，或找不到 Paper 的 JUL 转发器，原生 Log4j 记录既不转发也不用于错误上报；`java.util.logging` 记录仍可用于两者。
 
-自 v7.7.1 起，有效云凭据保存在当前位置时，框架从 `onLoad` 开始收集，无需等待连接就绪。从 v6.3.0 之前的版本直接升级时，迁移旧凭据之前的错误只写入本地日志。没有有效云凭据时，不为云端上报排队，包括首次配对前和管理员登出后；登出会丢弃原云端关联队列中的报告。v7.7.1 以前，未配对的服务器也可能排队收集报告。本地日志不受影响。
+自 v7.7.1 起，有效云凭据保存在当前位置时，框架从 `onLoad` 开始收集，无需等待连接就绪。从 v6.3.0 之前的版本直接升级时，迁移旧凭据之前的错误只写入本地日志。没有有效云凭据时，不为云端上报排队，包括首次配对前和服主登出后；登出会丢弃原云端关联队列中的报告。v7.7.1 以前，未配对的服务器也可能排队收集报告。本地日志不受影响。
 
 尚未连上或已检测到断线时，同一云端关联的报告留在有上限的内存队列中，直到网关接受 `errors` 能力。连接拒绝发送的报告留在队列中。网关不逐条确认收件：如果网络已经中断，但心跳尚未检测到断线（约 90 秒），在此期间被连接接收的报告可能丢失。
 
@@ -140,7 +140,7 @@ public boolean registerSelf() {
 
 ### 外部插件 {#external-plugins}
 
-在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `getName()` 返回的名称，不要传入规范化后的标识符或 `plugin.yml` 中的原始值。Bukkit 会把 `plugin.yml` 插件名中的空格替换为下划线。断开时按插件名注销，以其他名称登记的响应器不会被这一操作释放。如果错误名称能形成合法标识符，但不匹配任何已加载模块或已连接插件，握手中的版本会是 `0.0.0`。
+在 `JavaPlugin` 中成功调用 `UltiToolsAPI.connect(this)` 后，通过 `UltiTools.getInstance().getPanelResponderRegistry()` 获取注册表。使用三参数的 `registerResponder` 重载，第三个参数传入 `getName()` 返回的名称，不要传入规范化后的标识符或 `plugin.yml` 中的原始值。Bukkit 会把 `plugin.yml` 插件名中的空格替换为下划线。断开时按插件名注销，以其他名称注册的响应器不会被这一操作释放。如果错误名称能形成合法标识符，但不匹配任何已加载模块或已连接插件，握手中的版本会是 `0.0.0`。
 
 <!-- UltiCloudDocSnippetsTest: external-plugin-responders -->
 ```java

@@ -4,7 +4,7 @@ footer: false
 
 # 简介
 
-本指南介绍 UltiTools-API 7.x（示例面向 7.7），版本变更见[7.0.0 更新说明](/zh/guide/release-notes/7.0.0)。快速开始中的模块声明了 `api-version: 770`，因此 7.0 至 7.6 的服务器会拒绝加载它。
+本指南介绍 UltiTools-API 7.x（示例面向 7.7），版本变更见[7.0.0 发布说明](/zh/guide/release-notes/7.0.0)。快速开始中的模块声明了 `api-version: 770`，因此 7.0 至 7.6 的服务器会拒绝加载它。
 
 ## 什么是 UltiTools？
 
@@ -18,7 +18,7 @@ UltiTools 是一个 Paper 插件，负责加载模块，并提供模块使用的
 
 ## 模块 API
 
-UltiTools 提供[依赖注入](/zh/guide/advanced/ioc-container)、[配置](/zh/guide/essentials/config-file)和[数据存储](/zh/guide/essentials/data-storage)。自 v7.0.0 起，注解式[命令](/zh/guide/essentials/cmd-executor)通过 Paper 注册为 Brigadier 命令树，模块通过 [`Messages`](/zh/guide/essentials/messages) 使用 `messages/<locale>.yml` 语言文件发送译文。
+UltiTools 提供[依赖注入](/zh/guide/advanced/ioc-container)、[配置](/zh/guide/essentials/config-file)和[数据存储](/zh/guide/essentials/data-storage)。自 v7.0.0 起，注解式[命令](/zh/guide/essentials/cmd-executor)通过 Paper 注册为 Brigadier 命令树，模块通过 [`Messages`](/zh/guide/essentials/messages) 使用 `messages/<locale>.yml` 消息目录发送译文。
 
 参阅[快速开始](/zh/guide/quick-start)，构建一个模块，将它安装到服务器并运行它的第一个命令。
 

@@ -1,14 +1,14 @@
 # 消息与语言
 
-自 v7.0.0 起，框架在 `com.ultikits.ultitools.text` 包中提供一套文本引擎。消息是用 MiniMessage 编写的 Adventure 组件，每个玩家看到的是自己 Minecraft 客户端语言的版本，文本来自使用点分键的 YAML 语言文件。服主在覆盖文件里修改文本；玩家的语言没有译文时，以及控制台输出，使用后备语言。
+自 v7.0.0 起，框架在 `com.ultikits.ultitools.text` 包中提供一套文本引擎。消息是用 MiniMessage 编写的 Adventure 组件，每个玩家看到的是自己 Minecraft 客户端语言的版本，文本来自使用点分键的 YAML 消息目录。服主在覆盖文件里修改文本；玩家的语言没有译文时，以及控制台输出，使用后备语言。
 
 ::: info 自 v7.0.0 起
 本页描述自 v7.0.0 起的框架行为。
 :::
 
-## 语言文件
+## 消息目录
 
-模块在 JAR 根目录的 `messages/` 下为每种语言放一个 UTF-8 文件，在 Maven 项目中即 `src/main/resources/messages/<语言>.yml`：
+模块在 JAR 根目录的 `messages/` 下为每种语言放一个 UTF-8 文件，在 Maven 项目中即 `src/main/resources/messages/<locale>.yml`：
 
 ```text
 src/main/resources/messages/en.yml
@@ -29,7 +29,7 @@ home.set.success: "<green>已设置家 <home>。</green>"
 
 加载时的规则：
 
-- 只读取 `.yml` 文件。`.yaml` 文件会被跳过并告警。文件名由字母、数字、`_` 或 `-` 加上 `.yml` 组成；`messages/` 的子目录不是语言目录。
+- 只读取 `.yml` 文件。`.yaml` 文件会被跳过并告警。文件名由字母、数字、`_` 或 `-` 加上 `.yml` 组成；`messages/` 的子目录中的文件不作为消息目录加载。
 - 文件必须是 UTF-8，允许带 UTF-8 BOM。
 - 标量键和值一律按文字读取。不加引号的 `yes`、`no`、`Yes`、`true`、`123`、`null` 和 `~` 保持为文本，不会转换成 YAML 的布尔值、数字或空值。
 - 列表和非标量键会被拒绝并告警。嵌套映射只用于给点分路径分组。
@@ -44,7 +44,7 @@ home.set.success: "<green>已设置家 <home>。</green>"
 source-language: en
 ```
 
-省略这个键时，源语言为 `en`。无效的值会记录为 `Module '<name>' has invalid source-language '<value>'; using en`。源语言是查找过程中显示键本身之前最后尝试的语言文件（见[语言选择](#language-selection)），因此请为它提供完整的文件。
+省略这个键时，源语言为 `en`。无效的值会记录为 `Module '<name>' has invalid source-language '<value>'; using en`。源语言是查找过程中显示键本身之前最后尝试的消息目录（见[语言选择](#language-selection)），因此请为它提供完整的文件。
 
 ## 使用 `Messages`
 
@@ -64,7 +64,7 @@ public class HomeNotices {
 
 注入的实例绑定到模块的命名空间。命名空间是模块 `plugin.yml` 中的名称转为小写，并把 `a-z`、`0-9`、`_`、`.`、`-` 以外的字符替换为 `_`（`MessageKey.namespaceFor`）。框架自己的命名空间是 `ultitools`。
 
-- `messages.key(path)` 返回 `MessageKey` `<命名空间>:<路径>`。`MessageKey.of(namespace, path)` 与 `MessageKey.parse("namespace:path")` 可为任意命名空间构造键，所有命名空间都可以渲染。
+- `messages.key(path)` 返回 `MessageKey` `<namespace>:<path>`。`MessageKey.of(namespace, path)` 与 `MessageKey.parse("namespace:path")` 可为任意命名空间构造键，所有命名空间都可以渲染。
 - `Text.of(key, args...)` 是延迟消息：一个键加它的参数，只在知道查看者的语言时才渲染。名称、标题、标签和说明文字这类在投递前就要保存的文本使用它。`Text.plain(string)` 与 `Text.literal(component)` 是固定文本，所有语言下相同。
 - `send(audience, text)` 与 `send(audience, key, args...)` 发送聊天文本，`sendActionBar(audience, text)` 发送动作栏文本。
 - `render(text, viewer)` 与 `render(text, locale)` 返回 `Component` 而不发送。两者都有 `(key, viewer 或 locale, args...)` 的简写形式。
@@ -81,7 +81,7 @@ public class HomeNotices {
 
 接受 `path` 的方法与 `key(path)` 一样使用当前 `Messages` 视图的命名空间；传入 `home.set.success`，不要传入 `namespace:home.set.success`。这些发送方法与直接传入 `Text` 的 `send` 和 `sendActionBar` 一样，按各接收者的语言渲染。
 
-`Messages` 是线程安全的，可以在任何线程调用。缺少语言文件或键时不会抛出异常。
+`Messages` 是线程安全的，可以在任何线程调用。缺少消息目录或键时不会抛出异常。
 
 ### 按接收者投递
 
@@ -115,7 +115,7 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 
 选择模式按数字选取文本，例如 `<n:choice:'0#no items|1#one item|1<<n> items'>`；选中的文本会带着同样的参数按 MiniMessage 解析，因此其中的 `<n>` 输出格式化后的数字。
 
-格式化使用请求的语言，即使消息文本来自后备语言文件。`Instant` 按服务器默认时区显示；带时区或偏移的值按其自身的时区或偏移显示。模式中含有 `:`、`<`、`>` 或引号时要加引号。引擎无法应用的格式不会让渲染抛出异常：该值按默认格式显示，并且每个键、语言和参数名各记录一次警告。7.0 没有布尔选择，也没有复数类别。
+格式化使用请求的语言，即使消息文本来自后备消息目录。`Instant` 按服务器默认时区显示；带时区或偏移的值按其自身的时区或偏移显示。模式中含有 `:`、`<`、`>` 或引号时要加引号。引擎无法应用的格式不会让渲染抛出异常：该值按默认格式显示，并且每个键、语言和参数名各记录一次警告。7.0 没有布尔选择，也没有复数类别。
 
 ```java
 messages.send(player, messages.key("shop.bought"),
@@ -130,7 +130,7 @@ shop:
 
 ### 来自玩家和服主的文本
 
-玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有语言文件中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
+玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有消息目录中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
 
 ## 语言选择 {#language-selection}
 
@@ -156,7 +156,7 @@ fallback-language: "auto"
 
 自 v7.0.0 起，通过消息目录生成的框架日志（例如模块重载完成的日志）使用服务器后备语言。即使命令由玩家执行，完整 `/ul reload` 的汇总也使用后备语言。部分诊断（例如缺少配置注释键的警告）是固定英文。
 
-云主机和容器常用 UTC，因此在那里新装默认使用英文。中文客户端在语言文件有中文译文的地方仍看到中文。想要中文，写 `fallback-language: zh` 并执行完整的 `/ul reload`。
+云主机和容器常用 UTC，因此在那里新装默认使用英文。中文客户端在消息目录有中文译文的地方仍看到中文。想要中文，写 `fallback-language: zh` 并执行完整的 `/ul reload`。
 
 已有的配置文件绝不会被改写。已有具体 `language: zh` 或 `en` 且没有后备键的配置，以该语言作为后备语言。没有 `language` 键的配置按 `auto` 处理，而不是 `zh`，也不会把这个键写回文件。
 
@@ -170,8 +170,8 @@ fallback-language: "auto"
 
 | 文本所属 | 覆盖文件 |
 | --- | --- |
-| 模块 | `plugins/UltiTools/pluginConfig/<模块>/messages/<语言>.yml` |
-| 框架 | `plugins/UltiTools/messages/<语言>.yml` |
+| 模块 | `plugins/UltiTools/pluginConfig/<module>/messages/<locale>.yml` |
+| 框架 | `plugins/UltiTools/messages/<locale>.yml` |
 
 使用新语言名称的覆盖文件会增加一种语言。覆盖文件遵守与随包文件相同的规则（只读 `.yml`、UTF-8、点分键、MiniMessage）。框架只读取这些文件，从不写入。
 
@@ -188,21 +188,21 @@ fallback-language: "auto"
 
 ## 重载 {#reloading}
 
-自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 重载指定模块或外部插件的消息，不重载框架的消息。
+自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<locale>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <name>` 重载指定模块或外部插件的消息，不重载框架的消息。
 
 重载消息时，框架读取覆盖文件，也会从磁盘上的模块或外部插件 JAR 重读随包消息目录。如果运行中的模块或插件 JAR 被替换或删除，重载可能读到另一版本的消息，或读不到随包消息，但不会重载类。请先停服，再替换或删除 JAR。
 
 | 改动 | 生效时机 |
 | --- | --- |
 | `config.yml` 中的 `language` 或 `fallback-language` | 成功的完整 `/ul reload`，或重启 |
-| 模块覆盖文件 | 重载该模块（`/ul reload <模块>`）、完整的 `/ul reload`，或重启 |
-| 外部插件覆盖文件 | `/ul reload <名称>`、完整的 `/ul reload` 或 `UltiToolsAPI.reload(this)`（v7.2.0 起）；也可在连接后调用 `UltiToolsAPI.reloadMessages(this)`，或重启 |
+| 模块覆盖文件 | 重载该模块（`/ul reload <module>`）、完整的 `/ul reload`，或重启 |
+| 外部插件覆盖文件 | `/ul reload <name>`、完整的 `/ul reload` 或 `UltiToolsAPI.reload(this)`（v7.2.0 起）；也可在连接后调用 `UltiToolsAPI.reloadMessages(this)`，或重启 |
 | 框架覆盖文件 | 完整的 `/ul reload`，或重启 |
 | 玩家的客户端语言 | 下一条消息 |
 
-自 v7.0.0 起，如果覆盖文件无法解析为 YAML 语言目录，框架会记录一条警告，注明文件名；解析器若提供错误位置，警告也会包含该位置。重载会跳过该文件并继续，有随包文本时恢复随包文本，不沿用上一次有效的覆盖。删除覆盖文件后，下一次重载也会按同样的方式回退。
+自 v7.0.0 起，如果覆盖文件无法解析为 YAML 消息目录，框架会记录一条警告，注明文件名；解析器若提供错误位置，警告也会包含该位置。重载会跳过该文件并继续，有随包文本时恢复随包文本，不沿用上一次有效的覆盖。删除覆盖文件后，下一次重载也会按同样的方式回退。
 
-自 v7.5.0 起，启动时先记录选定的后备语言，再报告框架自带消息目录和覆盖文件的问题。无法解析的覆盖文件不会替换随包文本。自 v7.6.0 起，如果目录载入后依赖初始化失败，框架仍会先记录这些警告，再记录初始化失败。
+自 v7.5.0 起，启动时先记录选定的后备语言，再报告框架自带消息目录和覆盖文件的问题。无法解析的覆盖文件不会替换随包文本。自 v7.6.0 起，如果消息目录载入后依赖初始化失败，框架仍会先记录这些警告，再记录初始化失败。
 
 启动时的旧 `lang/` 文件夹提示只检查框架数据目录和各直属模块配置目录，不检查外部插件的数据目录。自 v7.5.0 起，遇到无法访问的模块目录会跳过并继续检查；提示中的路径会把控制台控制字符和 `§` 显示为可见的转义序列（换行仍显示为空格）。自 v7.6.0 起，提示也会转义改变文字方向等 Unicode 格式字符，并将字面反斜杠写成两个反斜杠，以便与转义序列区分。提示不会改动旧文件。把这些文件迁到 `messages/<locale>.yml` 或服主覆盖文件的方法见[旧语言文件与配置注释](/zh/guide/advanced/upgrading-to-7#legacy-language-files)。
 
@@ -210,13 +210,13 @@ fallback-language: "auto"
 自 v7.0.0 起，完整的 `/ul reload` 也会从磁盘上的框架 JAR 重读内置消息目录。运行中替换 JAR，或在 JAR 尚未拷贝完整时重载，都可能导致框架消息在重启前异常。
 :::
 
-## 外部插件自己的消息文件 {#external-plugin-messages}
+## 外部插件自己的消息目录 {#external-plugin-messages}
 
-自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 接入时，如果自己的 JAR 包含合规的 `messages/<语言>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包语言文件时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会生成消息文件夹。继承的实例目前在 `ultitools` 命名空间解析消息路径，但不保证该命名空间不变。
+自 v7.0.0 起，普通 `JavaPlugin` 通过 `UltiToolsAPI.connect(this)` 接入时，如果自己的 JAR 包含合规的 `messages/<locale>.yml`，就会获得绑定到自己命名空间的 `Messages`。文件格式和[语言选择](#language-selection)相同。没有随包消息目录时，插件继承框架的 `Messages` 实例，不会得到自己的消息目录，也不会生成消息文件夹。继承的实例目前在 `ultitools` 命名空间解析消息路径，但不保证该命名空间不变。
 
-将覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载、按名称重载和 `UltiToolsAPI.reload(this)` 都会在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。语言文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
+将覆盖文件放在 `plugins/<plugin name>/messages/<locale>.yml`，不要放到 `messages/reference/`。自 v7.2.0 起，完整重载、按名称重载和 `UltiToolsAPI.reload(this)` 都会在插件的类型化配置重载成功后刷新这些覆盖文件。连接成功后也可以用 `UltiToolsAPI.reloadMessages(this)` 只刷新消息，即使类型化配置无法重载也可以使用。v7.2.0 之前，`/ul reload` 不刷新外部插件的覆盖文件。消息目录的文件名、源语言和重载限制见[外部插件 API](/zh/guide/advanced/external-plugin-api#external-plugin-messages)。
 
-断开连接会撤下已发布的消息目录。在该命名空间没有已发布目录期间，旧的 `Messages` 视图查不到其中的键：`isDefined` 返回 `false`，渲染时使用带命名空间的键本身。之后若有目录在同一命名空间发布，旧视图可以渲染该目录的消息。断开时丢弃旧视图，重连后使用新注入的 `Messages`。
+断开连接会撤下已发布的消息目录。在该命名空间没有已发布的消息目录期间，旧的 `Messages` 视图查不到其中的键：`isDefined` 返回 `false`，渲染时使用带命名空间的键本身。之后若有消息目录在同一命名空间发布，旧视图可以渲染该消息目录的消息。断开时丢弃旧视图，重连后使用新注入的 `Messages`。
 
 使用[旧式连接器构造器](../advanced/auto-register)的模块不发布消息目录，可以在同命名空间的外部插件之后加载，但不会替换外部插件的消息目录。
 

@@ -17,7 +17,7 @@ enableWarp: true
 
 如果 `enableWarp` 为 `false` 或缺失，扫描器会跳过 `WarpCommands`，不会记录条件不满足的日志。正常扫描流程不会为它创建 Bean 或注册命令。自 v7.0.0 起，将此项设为 `true` 后，执行器通过 Paper 注册为 Brigadier 命令。此示例只提供根命令的帮助处理方法。
 
-自 v7.2.0 起，[外部插件连接](./external-plugin-api#typed-configuration)时也会判定条件。YAML 路径相对于插件数据目录 `plugins/<插件名>/`。旧版本不读取设置，默认注册外部插件的组件。请确认所需组件的配置键为 `true`，或用 `negate = true` 反转条件。
+自 v7.2.0 起，[外部插件连接](./external-plugin-api#typed-configuration)时也会判定条件。YAML 路径相对于插件数据目录 `plugins/<plugin name>/`。旧版本不读取设置，默认注册外部插件的组件。请确认所需组件的配置键为 `true`，或用 `negate = true` 反转条件。
 
 如果无法取得所属模块或插件，或无法确定其配置目录，框架会记录警告，并按条件满足继续扫描。中英文环境下，警告均以 `@ConditionalOnConfig on <class> could not be evaluated:` 开头，以 `Registering by default (fail-open).` 结尾。这和 YAML 文件缺失不同：文件缺失时，先按 `false` 处理，再应用 `negate`。
 
@@ -25,7 +25,7 @@ enableWarp: true
 
 ## 重载漂移报告 <Badge type="tip" text="v6.3.0+" />
 
-组件扫描决定注册哪些组件。执行 `/ul reload` 或 `/ul reload <名称>` 时，框架对照当前文件检查已记录的启动判定，但不会因此创建或移除组件。自 v7.2.0 起，已连接的外部插件也适用此行为，包括调用 `UltiToolsAPI.reload(this)` 时。已记录的判定结果发生变化，或检查本身失败时，会记录警告。重载成功不表示已注册的组件集合发生了变化。
+组件扫描决定注册哪些组件。执行 `/ul reload` 或 `/ul reload <name>` 时，框架对照当前文件检查已记录的启动判定，但不会因此创建或移除组件。自 v7.2.0 起，已连接的外部插件也适用此行为，包括调用 `UltiToolsAPI.reload(this)` 时。已记录的判定结果发生变化，或检查本身失败时，会记录警告。重载成功不表示已注册的组件集合发生了变化。
 
 警告说明新的判定结果，以及容器中是否已有构造完成的实例。中英文环境均使用同一条英文诊断：
 

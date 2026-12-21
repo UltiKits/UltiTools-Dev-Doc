@@ -63,7 +63,7 @@ How to fix: Register the command during module startup or, for an external plugi
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-如果另一 UltiTools 所有者已占用同一根标签或别名，框架记录一条 `SEVERE` 日志，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未登记请求的标签，框架记录一条 `WARNING` 日志：
+如果另一 UltiTools 所有者已占用同一根标签或别名，框架记录一条 `SEVERE` 日志，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未注册请求的标签，框架记录一条 `WARNING` 日志：
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.

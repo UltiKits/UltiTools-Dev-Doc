@@ -1,8 +1,8 @@
-# 数据储存
+# 数据存储
 
-本页描述自 v7.0.0 起的行为，参见[发布说明](../release-notes/7.0.0)。使用 6.x 时请查阅 [v6.5.0 数据储存归档](/zh/v6.5.0/guide/essentials/data-storage.html)。
+本页描述自 v7.0.0 起的行为，参见[发布说明](../release-notes/7.0.0)。使用 6.x 时请查阅 [v6.5.0 数据存储归档](/zh/v6.5.0/guide/essentials/data-storage.html)。
 
-UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块或外部插件定义并登记实体，再用 `DataOperator<T>` 显式读写；服主选择全服后端。
+UltiTools 为 MySQL、SQLite 和 JSON 提供统一的实体读写接口。模块或外部插件定义并注册实体，再用 `DataOperator<T>` 显式读写；服主选择全服后端。
 
 ## 后端选择
 
@@ -12,8 +12,8 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 
 | 后端 | 模块 | 外部插件 |
 |---|---|---|
-| SQLite | `plugins/UltiTools/sqliteDB/<模块名>.db` | 插件数据目录下的 `data.db` |
-| JSON | `plugins/UltiTools/data/<模块名>/<表名>/<id>.json` | 插件数据目录下的 `data/<表名>/<id>.json` |
+| SQLite | `plugins/UltiTools/sqliteDB/<module name>.db` | 插件数据目录下的 `data.db` |
+| JSON | `plugins/UltiTools/data/<module name>/<table>/<id>.json` | 插件数据目录下的 `data/<table>/<id>.json` |
 | MySQL | 共用 `mysql.database` 指定的数据库 | 同左，表名不自动添加插件前缀 |
 
 若请求的后端不可用（例如 MySQL 未启用或连接池创建失败，或后端名称写错），框架改用 JSON。启动时的存储方式、后端降级和 MySQL 连接失败消息均按控制台语言显示。中文日志中的 `数据存储方式：<store>` 显示实际使用的后端；配置与实际不符时，服务器会记录以下 `SEVERE` 消息（尖括号为实际值的占位符）：
@@ -65,7 +65,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 }
 ```
 
-将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[登记到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会登记从其他位置解析出的同名类。
+将 `PlayerNote` 随所属模块打包。模块启用时，UltiTools 扫描整个 JAR 中带 `@Table` 的类，将实体[注册到模块的数据作用域](#entity-registration)；这不是 IoC Bean 注册，也不受 `scanBasePackages` 限制。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内发现实体，默认是主类所在包及其子包。自 v7.2.0 起，[扫描会检查类的代码来源](../advanced/ioc-container#自动扫描)，不会注册从其他位置解析出的同名类。
 
 `BaseDataEntity<String>` 自带 `@Column("id")` 字段。`insert` 遇到空 ID 时，在 `onCreate()` 之前用 `setId` 填入 UUID 字符串；SQL 的 `id` 是主键，写入时从 `getId()` 取值，JSON 用 `getId()` 定位记录并命名文件。不要重新声明 `id` 字段；如果覆写其访问器，确保写入和读取使用同一个 ID。
 
@@ -85,7 +85,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 |------|--------|
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前 |
 | `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
-| `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已储存的实体，在删除之前；没有任何行具有该 id 时不调用 |
+| `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
 | `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 |
 
 `update(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
@@ -102,7 +102,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 
 如果表中同时有这两组列，请找出属于 `AuditEntry` 的记录，将其复制到列与该实体对应的独立表 `audit_entry` 中。核对复制后的数据，再按 ID 从 `audit_log` 中移除已核实的这些记录。确认两张表的记录数分别与迁移前对应实体的记录数一致。
 
-如果使用 JSON 储存，请在更新模块前正常关闭服务器并备份数据。只将 `audit_log/` 中属于 `AuditEntry` 的文件移到同级目录 `audit_entry/`，将 `AuditLogEntity` 的文件留在 `audit_log/` 中。重启后，确认两个实体都能按 ID 读取各自的记录。
+如果使用 JSON 存储，请在更新模块前正常关闭服务器并备份数据。只将 `audit_log/` 中属于 `AuditEntry` 的文件移到同级目录 `audit_entry/`，将 `AuditLogEntity` 的文件留在 `audit_log/` 中。重启后，确认两个实体都能按 ID 读取各自的记录。
 
 `AuditableDataEntity<String>` 继承了 `BaseDataEntity<String>`，自动管理以下字段：
 
@@ -180,7 +180,7 @@ if (entry != null && entry.wasModified()) {
 
 自 v7.7.2 起，JSON、SQLite 和 MySQL 会保留引用字段显式存储的空值，即使该字段有初始值。旧 JSON 文件中缺失的属性以及基本类型字段的空值，会保留 Gson 构造对象时的值。若依赖字段初始值，请提供无参构造器。如果新增的 SQL 列在旧行中是 `NULL`，请显式补填所需的值，不要依赖 Java 字段初始值。
 
-在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本储存，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
+在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本存储，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
 
 ### SQL 架构升级
 
@@ -249,11 +249,11 @@ public class PlayerNoteStore {
 
 自 v7.7.2 起，在同一个模块或外部插件中并发获取同一个 SQLite 或 MySQL 数据操作器时，如果另一个调用方正在初始化操作器，本次获取可能抛出 `DataAccessException`。如果存储仍处于打开状态，请待初始化完成后重试；初始化失败时，下次获取会重新尝试。
 
-### 实体登记 {#entity-registration}
+### 实体注册 {#entity-registration}
 
-- 模块启用时，框架会自动登记模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充登记；内置扫描仍然执行。
+- 模块启用时，框架会自动注册模块自身 JAR 中能加载且标有 `@Table` 的类。如果本模块的实体放在另一个库 JAR 中，可通过模块主类的 `@UltiToolsModule(additionalEntities = {UserData.class})` 补充注册；内置扫描仍然执行。
 - 普通 Paper 插件在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。框架自动扫描该插件自己的 JAR；若有放在库 JAR 中的自有实体，改用 `UltiToolsAPI.connect(this, UserData.class)`。连接后调用静态方法 `UltiToolsAPI.getDataOperator(this, UserData.class)`，不需要构造 `UltiToolsPlugin`。插件禁用时调用 `UltiToolsAPI.disconnect(this)`。详见[外部插件 API](../advanced/external-plugin-api)。
-- 如果任一种补充登记方式指定了属于另一个已知插件的实体，登记会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的登记错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
+- 如果任一种补充注册方式指定了属于另一个已知插件的实体，注册会抛出带有 `ENTITY_NOT_OWNED`（`ULTI-3010`）的 `PluginModuleException`。模块因此加载失败；`UltiToolsAPI.connect` 则抛出以该异常为原因的 `IllegalStateException`。这是查询操作器之前的注册错误。跨插件访问请使用对方公开的服务或 `EventBus`，不要直接取其操作器。
 
 自 v7.2.0 起，UltiTools 在创建组件前预留实体归属。初始化方法中的 `connect` 调用不能认领正在加载的插件已经预留的实体。加载失败、卸载或断开连接时，会释放对应数据作用域的归属；原归属方不再有任何作用域后，另一个插件才可以认领共享库中的实体。卸载旧版模块不会释放替代版本的归属。另一个插件自身 JAR 中定义的实体仍不能通过 `additionalEntities` 认领。
 
@@ -262,14 +262,14 @@ public class PlayerNoteStore {
 - 已知归属模块：`Entity <fully-qualified class name> belongs to module '<owner>', not '<requesting plugin>' -- use <owner>'s exposed service or the EventBus instead.`
 - 未知归属模块，且不符合下列类目录条件：`Entity <fully-qualified class name> is not registered to '<requesting plugin>' -- use the owning module's exposed service or the EventBus instead.`
 
-自 v7.1.0 起，如果未登记的 `@Table` 实体没有已知归属模块，与入口类位于同一编译输出目录，但不在任何扫描包或其子包内，则会收到与加载方式对应的提示：
+自 v7.1.0 起，如果未注册的 `@Table` 实体没有已知归属模块，与入口类位于同一编译输出目录，但不在任何扫描包或其子包内，则会收到与加载方式对应的提示：
 
 - 模块：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only these scan packages and their subpackages: <scan packages>. A module JAR is scanned in full. Add the class to @UltiToolsModule(additionalEntities = {<simple class name>.class}), keeping existing entries, or move the entity under one of the listed scan packages.`
 - 外部插件：`Entity <fully-qualified class name> is not registered to '<requesting plugin>'. In a class directory, automatic discovery covers only <entry package> and its subpackages; this entity is outside that package. Use UltiToolsAPI.connect(plugin, <simple class name>.class) or move the entity under <entry package>.`
 
-模块提示以逗号分隔列出全部扫描包。这些消息不影响哪些实体被发现或登记。显式登记和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
+模块提示以逗号分隔列出全部扫描包。这些消息不影响哪些实体被发现或注册。显式注册和移动实体只适用于自己的实体，不能用来认领其他插件的实体。模块从 JAR 加载时不给扫描包建议；实体在单独的输出目录（如 `target/test-classes`）时也不给。
 
-先确认实体类能加载、带 `@Table`，并随调用方打包或已补充登记。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但消息与上述情况不同；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
+先确认实体类能加载、带 `@Table`，并随调用方打包或已补充注册。未加载模块的实例缺少作用域时也会用 `ULTI-3010` 拒绝，但消息与上述情况不同；从未连接的外部插件则收到 `IllegalStateException`：`Plugin <plugin name> is not connected to UltiTools`。错误码与格式化消息见[异常处理](../advanced/exception-handling)。
 
 ### 插入
 
@@ -363,7 +363,7 @@ try {
 
 自 v7.7.2 起，SQLite 和 MySQL 在更新实体或检查其是否存在时，对在同一数据源、同一张表中加载或插入的实例使用存储键。查询删除使用 `onLoad()` 前读取到的键。复制为其他键时请用新实例；对已加载实例按另一个键插入会被拒绝。插入使用 `getId()`，回滚会恢复原有绑定。未绑定的实例使用 `getId()`；显式传入 ID 的方法使用该 ID。请先修复缺少存储键的旧行，再更新或删除它们。
 
-读取返回的实体与已储存的数据彼此独立，插入后继续修改原对象也不会改变储存内容。修改字段后必须显式写回。
+读取返回的实体与已存储的数据彼此独立，插入后继续修改原对象也不会改变存储内容。修改字段后必须显式写回。
 
 `update(T)`、`update(column, value, id)`、`delById` 与 `updateAll` 拒绝 `null` ID，抛出 `DataAccessException`；`updateAll` 在写入之前检查全部实体。
 
@@ -381,7 +381,7 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 ### 条件更新
 
-`updateIf(entity, expected...)` 只在已储存的记录满足全部预期条件时写入，并返回是否写入。它会写回整份映射实体，不只写入条件中的字段。下面示例假定账户除了 ID 只映射 `balance`；若还映射其他可变列，也应检查这些列的旧值，避免用旧快照覆盖并发修改。
+`updateIf(entity, expected...)` 只在已存储的记录满足全部预期条件时写入，并返回是否写入。它会写回整份映射实体，不只写入条件中的字段。下面示例假定账户除了 ID 只映射 `balance`；若还映射其他可变列，也应检查这些列的旧值，避免用旧快照覆盖并发修改。
 
 ```java
 Account read = dataOperator.getById(accountId);
@@ -394,7 +394,7 @@ if (!written) {
 }
 ```
 
-在 MySQL 与 SQLite 上，检查与写入是同一条 `UPDATE ... WHERE id = ? AND <条件>` 语句。共用 MySQL 数据库的服务器也能使用这个原子检查；不要共用运行中的 SQLite 文件。在 JSON 后端上，检查与写入在表锁下一起完成；JSON 储存只属于一台服务器。条件的含义与 `getAll(WhereCondition...)` 中相同。
+在 MySQL 与 SQLite 上，检查与写入是同一条 `UPDATE ... WHERE id = ? AND <conditions>` 语句。共用 MySQL 数据库的服务器也能使用这个原子检查；不要共用运行中的 SQLite 文件。在 JSON 后端上，检查与写入在表锁下一起完成；JSON 存储只属于一台服务器。条件的含义与 `getAll(WhereCondition...)` 中相同。
 
 没有任何一行同时具有该实体的 id 并满足全部条件时，`updateIf` 返回 `false`，不写入任何内容；id 为 `null`、条件为 `null`、条件使用了实体没有用 `@Column` 映射的列，或在默认 `EQUAL` 以外的比较下条件的值为 `null` 时，各个后端都抛出 `DataAccessException`。默认比较下的 `null` 期望值表示 `IS NULL`（JSON：字段不存在或为 JSON null），因此对读取时仍未设置的列做比较后写入时，若其间另一个写入方已写入该列，本次写入不生效；这一含义只属于 `updateIf`（[#640](https://github.com/UltiKits/UltiTools-Reborn/issues/640)）。框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
 
@@ -509,7 +509,7 @@ dataOperator.transaction(() -> {
 - Windows 和 macOS 上的持久性覆盖服务器进程崩溃，不保证断电或操作系统崩溃后最后几次完整提交不丢失。请按需要的保证选择存储与备份，不要把 Linux 行为推广为跨平台断电保证。
 - 有改动的提交在提交线程上同步强制刷新日志，该线程常是服务器主线程。世界保存等磁盘争用可能增加 tick 延迟；频繁事务选择 JSON 时应计入这一成本。
 - Windows 的移动重试不包括删除：文件被占用会使本次刷新失败，下次刷新再尝试。应查看失败并解除外部占用，不要认为 150 毫秒移动重试覆盖所有文件操作。
-- 直接构造的操作器各有独立的存储身份及相邻的 `<表目录>.ultitools-journal`；共同的父目录不会把分别构造的操作器组成一个事务。需要协调同一插件的多张表时，使用框架管理的操作器。
+- 直接构造的操作器各有独立的存储身份及相邻的 `<table folder>.ultitools-journal`；共同的父目录不会把分别构造的操作器组成一个事务。需要协调同一插件的多张表时，使用框架管理的操作器。
 - 同线程的 `REQUIRES_NEW` 和 `NOT_SUPPORTED` 工作不会等待被挂起调用方持有的线程级表锁。两者写同一键时，外层提交可能替换内层结果；不要把挂起理解为对该键独立加锁。
 - JDBC 与 JSON 的超时不同：JDBC 预算耗尽后仍允许语句以一秒查询超时执行；JSON 拒绝期限后的操作，并标记仅回滚。等待锁的 JSON 读取也使用 `JSON write failed ...` 错误前缀。应处理失败和回滚状态，不要根据 “write” 一词认定调用就是写入。见[超时配置](/zh/guide/advanced/transactions#超时配置)。
 - JSON 保留原始 `<id>.json` 名称，没有版本化的可移植编码或自动迁移。Windows 禁用的字符在 Linux 上可能有效。迁移前请检查已有 ID，而不是删除记录来绕过限制。
@@ -517,7 +517,7 @@ dataOperator.transaction(() -> {
 
 ## JSON 存储的运维
 
-每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 文件夹。已提交的事务在 `commit` 返回前写入日志并强制落盘；恢复时重放到表文件。模块的日志位于 `plugins/UltiTools/data/<模块名>/.ultitools-journal`；外部插件的日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。
+每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 文件夹。已提交的事务在 `commit` 返回前写入日志并强制落盘；恢复时重放到表文件。模块的日志位于 `plugins/UltiTools/data/<module name>/.ultitools-journal`；外部插件的日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。
 
 自 v7.0.0 起，JSON 使用异步调度按墙钟时间周期落盘。`datasource.flushRate` 的单位为秒：正数设置周期，缺省或 `0` 时使用 `10` 秒，负数禁用周期落盘。此时 UltiTools 会在启动时记录一条警告，列出配置的数值和恢复办法：在 `config.yml` 中将周期设为正数，然后重启服务器。正常停服仍尝试最后一次落盘；修改该值后需重启。
 

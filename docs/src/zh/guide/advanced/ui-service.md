@@ -111,7 +111,7 @@ Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
 
 没有密码（遮蔽）输入，因为 Paper 对话框的文本输入没有这个选项。
 
-调用方提供 `CreateHome` 回调来处理表单提交；关闭而未提交时不会调用它。示例用 `Text.plain`，不需要消息词典。
+调用方提供 `CreateHome` 回调来处理表单提交；关闭而未提交时不会调用它。示例用 `Text.plain`，不需要消息目录。
 
 ```java
 package com.example.mymodule.ui;
@@ -386,7 +386,7 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 ## 卸载与停服 {#unload-and-server-stop}
 
-自 v7.0.0 起，`/upm uninstall <模块>` 将卸载排到下次重启，不会卸载正在运行的模块或关闭它的界面。见[服务器上的模块变更](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。模块真正卸载时，例如服务器停止或取得界面服务后加载失败时，框架先结束它的界面，然后才取消模块的 `@Scheduled` 任务、运行 `onUnregister()`。在卸载线程上，框架依次执行待处理的发放，开始写入每个有改动的 `COMMIT` 容器，以 `Closed(OWNER_UNLOADED)`（或已经选定的结果）结束每个打开的会话，然后等待存储的回答。卸载期间或之后调用 `show`，返回的会话已经是 `Closed(OWNER_UNLOADED)`，不会打开任何界面。
+自 v7.0.0 起，`/upm uninstall <module>` 将卸载排到下次重启，不会卸载正在运行的模块或关闭它的界面。见[服务器上的模块变更](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。模块真正卸载时，例如服务器停止或取得界面服务后加载失败时，框架先结束它的界面，然后才取消模块的 `@Scheduled` 任务、运行 `onUnregister()`。在卸载线程上，框架依次执行待处理的发放，开始写入每个有改动的 `COMMIT` 容器，以 `Closed(OWNER_UNLOADED)`（或已经选定的结果）结束每个打开的会话，然后等待存储的回答。卸载期间或之后调用 `show`，返回的会话已经是 `Closed(OWNER_UNLOADED)`，不会打开任何界面。
 
 自 v7.2.0 起，外部插件断开时（包括 Paper 禁用插件时）也按上述方式结束会话，且先于调度器停用及受管 Bean 的 `@PreDestroy`。断开后通过旧服务调用 `show` 会返回 `Closed(OWNER_UNLOADED)`，不会打开界面。请在服务器线程调用 `disconnect`。
 

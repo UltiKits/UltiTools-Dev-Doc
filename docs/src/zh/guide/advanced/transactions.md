@@ -1,12 +1,12 @@
 # 事务
 
-本页介绍 UltiTools-API 7.0 的事务。请参阅[更新说明](../release-notes/7.0.0)和[升级指南](./upgrading-to-7)。使用 6.x 时请参阅[v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/transactions.html)。
+本页介绍 UltiTools-API 7.0 的事务。请参阅[发布说明](../release-notes/7.0.0)和[升级指南](./upgrading-to-7)。使用 6.x 时请参阅[v6.5.0 归档指南](/zh/v6.5.0/guide/advanced/transactions.html)。
 
 MySQL、SQLite 和 JSON 都支持 `DataOperator#transaction(...)` 与 `@Transactional`。事务覆盖同一线程上加入同一插件事务的操作，不覆盖调度到其他线程的工作、其他插件的存储或发送玩家消息等副作用。
 
-下方示例以模块及其已登记的实体为前提。把 `@Table` 类打包到模块自己的 JAR 中，或用 `@UltiToolsModule(additionalEntities = {...})` 声明额外的合格实体。独立 Paper 插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，再用 `UltiToolsAPI.getDataOperator(this, Entity.class)` 获取操作器。框架也扫描该插件自己 JAR 中的 `@Table` 类；额外的合格实体可用 `UltiToolsAPI.connect(this, Entity.class, ...)` 声明。两个入口都不能访问其他模块的数据。
+下方示例以模块及其已注册的实体为前提。把 `@Table` 类打包到模块自己的 JAR 中，或用 `@UltiToolsModule(additionalEntities = {...})` 声明额外的合格实体。独立 Paper 插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，再用 `UltiToolsAPI.getDataOperator(this, Entity.class)` 获取操作器。框架也扫描该插件自己 JAR 中的 `@Table` 类；额外的合格实体可用 `UltiToolsAPI.connect(this, Entity.class, ...)` 声明。两个入口都不能访问其他模块的数据。
 
-如果请求者的作用域未登记该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体登记](../essentials/data-storage#entity-registration)中列出的扫描包提示。
+如果请求者的作用域未注册该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体注册](../essentials/data-storage#entity-registration)中列出的扫描包提示。
 
 ## 基本用法
 
@@ -182,7 +182,7 @@ public class EconomyService {
 
 自 v7.7.2 起，如果 `@Transactional` 只写在接口方法上，容器会发出警告。请把注解写在实现方法上，必要时重写接口的默认方法。警告的触发时机见 [IoC 容器](./ioc-container)。
 
-让容器创建 Bean，例如扫描带 `@Service` 或 `@Component` 的类。容器会在注入依赖之前实例化 Byte Buddy 生成的子类。请调用托管实例，而不是自行 `new`；登记已经构造好的实例不会把它变成事务代理。
+让容器创建 Bean，例如扫描带 `@Service` 或 `@Component` 的类。容器会在注入依赖之前实例化 Byte Buddy 生成的子类。请调用托管实例，而不是自行 `new`；注册已经构造好的实例不会把它变成事务代理。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/PaymentService.java
 
@@ -232,7 +232,7 @@ public class EconomyService {
 
 加入方沿用外层的 `isolation`、`readOnly` 和 `timeout`，但仍使用自己的回滚规则。异常命中这些规则，或嵌套的编程式回调向外抛出异常时，即使调用方捕获异常，事务也会标记为仅回滚。事务不会立即结束，后续写入仍属于它。最外层尝试提交时会回滚并抛出 `UnexpectedRollbackException`。
 
-同一方法还用了 `@ExceptionCatch` 时，事务拦截器在外层。如果内层把异常转换成正常返回，外层便不会按该异常触发回滚；但事务已有的仅回滚标记仍然有效。
+同一方法还用了 `@ExceptionCatch` 时，事务通知（advice）在外层。如果内层把异常转换成正常返回，外层便不会按该异常触发回滚；但事务已有的仅回滚标记仍然有效。
 
 如果加入方的异常继续传出外层注解方法，仍按外层方法的规则处理。回滚一般会继续抛出原异常。如果外层反而尝试提交已标记的事务，则优先抛出 `UnexpectedRollbackException`，原异常附为其 suppressed exception。需要独立提交或回滚时可用 `REQUIRES_NEW`，但仍需考虑后端的锁行为。
 
@@ -312,7 +312,7 @@ JSON 拒绝写入时抛出 `DataAccessException`：`Write to JSON table '<table>
 
 1. `private`、`static`、`final` 方法，以及在 Bean 所在包以外声明的包级可见方法不能被拦截。有事务管理器时，直接标注不合格的方法会被忽略并记录警告，格式为 `AOP annotation ignored on <bean>: <problem> The annotation has no effect; the module still loads.` 类级注解同样跳过不合格的方法。可以覆写的 `protected` 或同包包级可见方法可以拦截。
 2. 在托管子类上，调用合格的 `this.transactionalMethod()` 时，虚方法分派会到达生成的覆写方法，无需自注入。直接调用 `super` 或调用自行 `new` 出来的对象不会进入该覆写方法。
-3. 若至少有一个方法原本可以被拦截，Java `final` 或 `sealed` Bean 会创建失败。若没有方法可以被拦截，这类限制只会触发警告。无法使用子类代理时，请用已登记实体的操作器开启编程式事务。
+3. 若至少有一个方法原本可以被拦截，Java `final` 或 `sealed` Bean 会创建失败。若没有方法可以被拦截，这类限制只会触发警告。无法使用子类代理时，请用已注册实体的操作器开启编程式事务。
 
 ## 编程式 vs 声明式
 

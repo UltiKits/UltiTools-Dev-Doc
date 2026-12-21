@@ -190,7 +190,7 @@ mvn package
 
 将 JUnit Jupiter 测试放在 `src/test/java` 下，与被测代码使用相同的 Java 包。7.0 脚手架已添加 Jupiter 和 Mockito 测试依赖；手写工程需要将两者添加为 `test` 依赖，并使用支持 Jupiter 的 Surefire 版本。运行 `mvn test`。下列示例使用 JUnit Jupiter 6.1.3（`org.junit.jupiter.api`，与 7.0 脚手架一致）和 UltiTools 公开 API。模拟对象只记录或提供测试值，不运行 Paper。
 
-#### 消息文件
+#### 消息目录
 
 本例在两份文件的 `greeting:` 下各写一个缩进的 `named` 键：在 `src/main/resources/messages/en.yml` 写入 `named: "Hello, <name>!"`，在 `src/main/resources/messages/zh.yml` 中写入 `named: "你好，<name>！"`。比较两份文件中所有标量值的键，包括数字和布尔值，再给占位符传入可区分的测试值，分别渲染两种语言的消息。用 Paper API 提供的 SnakeYAML 读取标量原文，与框架加载消息时的处理一致。即使键集合相同，漏写、拼错或转义 `<name>` 也会导致结果与预期文本不符。为模块中每条带参数的消息添加这样的渲染断言。直接读取模块的资源目录，避免误读依赖 JAR 中的同名文件。这里不检查服务器的语言选择、覆盖文件或游戏内投递。
 
@@ -344,7 +344,7 @@ class ModuleUiTest {
 
 #### 配置绑定的调度
 
-使用[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)中的两个类。检查方法是否指向预期的配置类和 YAML 键；任务的业务逻辑可另用测试依赖直接调用。两种测试都不验证配置登记、首次触发的 tick、重复间隔或 `/ul reload` 应用新值的行为；这些需在 Paper 上确认。
+使用[绑定到配置项的时间](./scheduled-tasks#绑定到配置项的时间)中的两个类。检查方法是否指向预期的配置类和 YAML 键；任务的业务逻辑可另用测试依赖直接调用。两种测试都不验证配置注册、首次触发的 tick、重复间隔或 `/ul reload` 应用新值的行为；这些需在 Paper 上确认。
 
 ```java
 package com.example.mymodule.scheduling;
@@ -420,7 +420,7 @@ public class ConfigValidationTest {
 
 #### 数据实体
 
-使用[数据存储](../essentials/data-storage)中的 `PlayerNote` 和 `PlayerNoteStore`。检查实体的映射声明，以及模块是否调用了预期的数据操作。模拟操作器给记录赋一个 ID，测试只检查调用端是否返回该 ID，不验证作用域登记、ID 生成或持久化。请在 Paper 上验证登记，并用模块支持的存储后端验证写入和读回。
+使用[数据存储](../essentials/data-storage)中的 `PlayerNote` 和 `PlayerNoteStore`。检查实体的映射声明，以及模块是否调用了预期的数据操作。模拟操作器给记录赋一个 ID，测试只检查调用端是否返回该 ID，不验证作用域注册、ID 生成或持久化。请在 Paper 上验证注册，并用模块支持的存储后端验证写入和读回。
 
 ```java
 package com.example.mymodule.data;

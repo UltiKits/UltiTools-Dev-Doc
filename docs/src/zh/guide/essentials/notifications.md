@@ -86,7 +86,7 @@ Boss 栏从满格开始，在给定的 `Duration` 内减少到空后消失。较
 
 每个 `Text` 都通过文本引擎按收件玩家渲染，玩家看到的是自己语言的消息。可以使用任意模块命名空间的键。[消息与语言](/zh/guide/essentials/messages)中的规则全部适用。
 
-玩家或服主输入的内容作为参数传入，通常用 `Arg.string`，并在语言文件中写占位符，例如 `<player>`。引擎不会解释参数中的 MiniMessage 标签，因此不需要转义；不要把这类输入拼进模板。固定文字用 `Text.plain(string)`，已经构建好的组件用 `Text.literal(component)`。参见[来自玩家和服主的文本](/zh/guide/essentials/messages#来自玩家和服主的文本)。
+玩家或服主输入的内容作为参数传入，通常用 `Arg.string`，并在消息目录中写占位符，例如 `<player>`。引擎不会解释参数中的 MiniMessage 标签，因此不需要转义；不要把这类输入拼进模板。固定文字用 `Text.plain(string)`，已经构建好的组件用 `Text.literal(component)`。参见[来自玩家和服主的文本](/zh/guide/essentials/messages#来自玩家和服主的文本)。
 
 ## 线程 {#threads}
 

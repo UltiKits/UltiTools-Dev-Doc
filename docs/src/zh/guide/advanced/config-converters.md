@@ -2,7 +2,7 @@
 
 本页以 UltiTools-API 7.x（示例面向 7.7） 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-converters.html)。
 
-`ConfigConverter<T>` 在声明 Java 值与普通配置数据之间双向转换。通过模块或已连接外部插件的扫描包内的 `@ConfigConverterFor` 在配置构造前登记。文档存储和注册表协调桥接是内部实现，不是模块事务 API。
+`ConfigConverter<T>` 在声明 Java 值与普通配置数据之间双向转换。通过模块或已连接外部插件的扫描包内的 `@ConfigConverterFor` 在配置构造前注册。文档存储和注册表协调桥接是内部实现，不是模块事务 API。
 
 ## 转换器 API
 
@@ -47,7 +47,7 @@ fromPlain(toPlain(fromPlain(q))) equals fromPlain(q)
 1. 模块注册表：精确类、非 exact 父类链、非 exact 接口。
 2. 框架注册表，同样顺序。
 3. 泛型集合、映射、数组、枚举、`Object` 转换。
-4. 有登记别名的 Bukkit `ConfigurationSerializable` 后备转换。
+4. 有注册别名的 Bukkit `ConfigurationSerializable` 后备转换。
 5. 所选字段类型缺少转换器时，模块加载或外部插件连接失败。
 
 在读取或创建选中的配置文件前，框架会检查字段完整的继承泛型类型。自 v7.1.0 起，拒绝信息还会写出声明该字段的类和字段名，带上错误码，并给出 API JAR 中的说明文件。模块加载警告所附异常的消息例如：
