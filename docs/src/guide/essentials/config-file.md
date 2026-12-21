@@ -74,6 +74,9 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 Here `module` is your `UltiToolsPlugin` instance. `getConfig` returns `null` when no entity is registered at that path.
 
+As of v7.7.4, a module can pick up new files in this directory by calling `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))` again on the server thread. Only unregistered files get new instances. The `spawn` reference above keeps its current values and receives later reloads. Use `/ul reload` to read edits to existing files. This registration call takes an `UltiToolsPlugin` module.
+Instances are reused only for the same class. If you register while `spawn.yml` is missing, the lookup returns `null` and the next registration after recreation loads a new instance. If you delete and recreate the file between calls, it looks like an edit. Call `spawn.reload()` to read the replacement.
+
 #### @ConfigEntry
 
 `@ConfigEntry` binds a field to YAML. `path` and `comment` default to the empty string, and `previousComments` defaults to an empty array. With no `path`, the field name is used.
@@ -249,6 +252,11 @@ try {
 
 Naming a map setting in `saveOperatorChange` writes the whole map and drops entries the operator added by hand; use `saveOperatorMapEntry` for a command that changes one entry. A refusal throws `com.ultikits.ultitools.config.ConfigWriteRefusedException`, an `IOException` whose `getReason()` names the reason without a value: reply that nothing was saved and why, and roll back the in-memory change so the running state matches the file. A path that is not a declared entry throws `IllegalArgumentException`. Both methods run on the server thread.
 
+As of v7.7.4, for both modules and connected plugins, an empty map setting stays `rules: {}` until you add an entry. When the write owns that empty map, `saveOperatorMapEntry` and `save()` put the first entry on its own indented line. You can then add more entries one at a time.
+
+The following restriction applies to single-entry writes with `saveOperatorMapEntry` (throws `ConfigWriteRefusedException`) and `save()` (logs a warning without throwing). If the operator wants to replace the entire map, `saveOperatorChange("rules")` can write it directly, overwriting any hand edits since the last read.
+If an older file already contains `rules: {first: hello}`, adding a second entry would also rewrite the line holding `first`. The framework refuses that edit. Back up the file, put each entry on a separate line under `rules:` with its original value, run `/ul reload` and retry.
+
 ### Presence conditions
 
 A map-entry write can also depend on whether the entry is already in the file. Pass an `EntryPresence` as the first argument of `saveOperatorMapEntry`. Use `MUST_BE_ABSENT` for a command that creates an entry, so it never replaces one the operator added by hand since the last reload. Use `MUST_BE_PRESENT` for a command that changes an existing entry, so it never writes back one the operator deleted. The module does not need to read the file itself:
@@ -303,6 +311,7 @@ A key whose section the operator emptied is put back too ([#620](https://github.
 
 At startup, the framework preserves an explicit `messages: {}`, `messages: ~` or `messages: null` and refuses to insert missing settings below it. Look for `is written as an explicit empty value` in the warning. Delete the value so the line ends after the colon (`messages:`), or add the keys by hand ([#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)).
 
+As of v7.7.4, keep `rules: {}` for an empty map. The workaround below that leaves the line ending in `rules:` applies only to 7.7.3 and earlier.
 For a map setting, `saveOperatorMapEntry` throws `ConfigWriteRefusedException` for `rules: ~` or `rules: null`. In 7.7.3 and earlier, `rules: {}` accepts only the first entry and refuses subsequent additions ([#1667](https://github.com/UltiKits/UltiTools-Reborn/issues/1667)). To allow repeated additions, delete the empty value so the line ends after the colon (`rules:`). With no child keys, the module reads `null` even if the field has an initializer. If the field is null, assign it a mutable map before adding and saving the first entry.
 
 A missing setting is inserted below the section the file already holds it in, never into a second form of that section ([#614](https://github.com/UltiKits/UltiTools-Reborn/issues/614)). With `a.b:` holding `c: 3` and a declared `a.b.d`, the start writes `d:` under `a.b:`, not a nested `a:` / `b:` copy that Bukkit's `YamlConfiguration` would read as replacing the flat section. When another setting of the section is written with the rest of its path as one dotted key (`a:` / `  b.c: 3`), the missing setting takes the same form beside it (`  b.d: 2`); siblings written in different splits leave it undecided, and the insert is refused. When the file holds that section in several forms, the setting goes below the one form holding another declared setting of the section; when none or more than one does, the insert is refused, naming the file and the setting, and the declared default runs in memory.

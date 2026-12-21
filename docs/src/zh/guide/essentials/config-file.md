@@ -73,6 +73,9 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 `module` 是当前 `UltiToolsPlugin` 实例。按路径找不到已注册的实体时，`getConfig` 返回 `null`。
 
+自 v7.7.4 起，模块可以在服务器主线程上再次调用 `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))`，加载目录中新增的文件。框架只为尚未注册的文件创建实例。上例中的 `spawn` 保留当前值，后续重载仍会更新这个实例。要读取已有文件的改动，请执行 `/ul reload`。这个注册方法只接受 `UltiToolsPlugin` 模块。
+只有实体类相同时才会复用实例。如果在 `spawn.yml` 缺失时再次注册，查询会返回 `null`，重建文件后再注册会加载新实例。如果在两次注册之间删除又重建同名文件，框架会把它当作普通编辑。请调用 `spawn.reload()` 读取新内容。
+
 #### @ConfigEntry
 
 `@ConfigEntry` 把字段绑定到 YAML。`path` 和 `comment` 默认是空字符串，`previousComments` 默认为空数组。省略 `path` 时使用字段名。
@@ -248,6 +251,11 @@ try {
 
 用 `saveOperatorChange` 指定整个映射设置会整体写入，并丢掉服主手加的条目；只改一个条目的命令应使用 `saveOperatorMapEntry`。被拒绝时抛出 `com.ultikits.ultitools.config.ConfigWriteRefusedException`，它是 `IOException`，`getReason()` 说明原因、不含任何值：请回复服主未保存及原因，并撤回内存中的改动，使运行状态与文件一致。路径不是已声明的配置项时抛 `IllegalArgumentException`。两个方法都在服务器线程执行。
 
+自 v7.7.4 起，模块和已接入的外部插件都可以逐条向空映射设置添加条目。空映射在文件中仍写成 `rules: {}`。当本次写入可以修改整个空映射时，`saveOperatorMapEntry` 和 `save()` 会把第一条写在下一行并缩进，之后就可以继续添加。
+
+以下限制适用于逐条写入的 `saveOperatorMapEntry`（抛出 `ConfigWriteRefusedException`）和 `save()`（只记录警告，不抛异常）。如果服主要求替换整个映射，可直接调用 `saveOperatorChange("rules")`，这会覆盖上次读取后手动修改的内容。
+如果旧文件里已有 `rules: {first: hello}`，添加第二条时就要改写 `first` 所在的行，框架会拒绝这次写入。请先备份文件，保留各条目的原值，在 `rules:` 下把每个条目分别写在单独的缩进行上，执行 `/ul reload` 后再试。
+
 ### 存在性条件
 
 映射条目的写入还可以取决于该条目是否已在文件中。把 `EntryPresence` 作为 `saveOperatorMapEntry` 的第一个参数传入：新建条目的命令用 `MUST_BE_ABSENT`，这样不会替换服主在上次重载之后手动添加的同名条目；修改已有条目的命令用 `MUST_BE_PRESENT`，这样不会把服主删掉的条目写回去。模块不必自己读取文件：
@@ -302,6 +310,7 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 启动时，若节写成 `messages: {}`、`messages: ~` 或 `messages: null`，框架会保留服主写的值，拒绝在下面补入缺失的设置。日志会提示 `is written as an explicit empty value`。请删掉该值，让这一行止于冒号（`messages:`），或手动添加子键（[#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)）。
 
+自 v7.7.4 起，空映射请保留 `rules: {}`。下文让这一行止于冒号（`rules:`）的变通办法只适用于 7.7.3 及更早版本。
 对于映射设置，`saveOperatorMapEntry` 在遇到 `rules: ~` 或 `rules: null` 时会抛出 `ConfigWriteRefusedException`。在 7.7.3 及更早版本中，`rules: {}` 只接受第一条，后续新增条目会被拒绝（[#1667](https://github.com/UltiKits/UltiTools-Reborn/issues/1667)）。要连续添加条目，请删掉空值，让这一行止于冒号（`rules:`）。没有子键时，模块读到的映射字段为 `null`，即使字段声明时已初始化。添加第一条前请先判空，若为 `null`，给字段赋一个可变映射，再添加并保存。
 
 缺少的设置插入到文件已有的那个节下面，绝不写成该节的第二种形式（[#614](https://github.com/UltiKits/UltiTools-Reborn/issues/614)）。文件中 `a.b:` 下有 `c: 3`、模块声明了 `a.b.d` 时，启动会把 `d:` 写在 `a.b:` 下面，而不是另加一份嵌套的 `a:` / `b:`——Bukkit 的 `YamlConfiguration` 会把后者当作替换了扁平的节。如果该节的另一个设置把路径的剩余部分写成一个带点键（`a:` / `  b.c: 3`），缺少的设置会以同样的形式写在它旁边（`  b.d: 2`）；兄弟设置拆分方式不同时无法决定，拒绝插入。如果文件把这个节写了几种形式，设置会插入到其中唯一一个还持有该节其他声明设置的形式下；没有或不止一个形式持有时拒绝插入，写明文件和设置，内存中使用声明默认值。
