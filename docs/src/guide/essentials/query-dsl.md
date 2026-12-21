@@ -46,7 +46,7 @@ After calling `where()` or `and()`, chain one of these operators:
 | `gte(value)` | Greater than or equal to | `.where("level").gte(5)` |
 | `lte(value)` | Less than or equal to | `.where("balance").lte(500.0)` |
 | `like(pattern)` | Matches the entire string representation of a non-null value (see below) | `.where("name").like("%base%")` |
-| `in(collection)` | Non-null field value present in the collection | `.where("world").in(worlds)` |
+| `in(collection)` | Non-null field value matching an element of the collection (see below) | `.where("world").in(worlds)` |
 
 Match the field’s Java type. In these examples, `playerUuid` is a `String` from `uuid.toString()`. As of v7.8.0, for a `String` field, `ne(uuid)` excludes the UUID’s text and `in(List.of(uuid))` matches it. Previously `ne(uuid)` kept every non-null string and `in(List.of(uuid))` matched none. Check the results with `list()` before using either filter for deletion. Both filters compare in memory and are case-sensitive for ordinary string equality. The database’s collation still applies to SQL `eq`.
 
@@ -68,7 +68,9 @@ As of v7.7.2, `like` matches the entire non-null value for reads and deletes. `%
 
 As of v7.7.2, JSON text equality keeps `"007"` distinct from `"7"`. Use a numeric field for numeric equality. Every condition must match the same stored row, regardless of entity equality or condition order. `id` refers to the same key as `getById`, including for entities with a derived ID. Keep derived IDs stable across serialization and lifecycle callbacks.
 
-A `null` field never satisfies a range filter. Standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
+As of v7.8.0, ID operands use `toString()` and columns declared as `JSON` retain their previous bindings. On non-key text columns mapped to Java `String`, `eq`, `ne`, `in` and range filters use [`Number.toString()`](./data-storage#string-operands) for finite numbers (both signs of floating-point zero become `"0.0"`) and Gson names for enums. For example, `where("label").in(List.of(7, Mode.OPEN))` matches `"7"` and `"OPEN"` if Gson writes `Mode.OPEN` as `"OPEN"`. It excludes `"007"`. MySQL applies the column collation to `eq`, while in-memory filters compare case sensitively. Check the result with `list()` before calling `delete()`.
+
+A `null` field never satisfies a range filter. In range filters on numeric fields, standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
 
 ## Ordering
 
