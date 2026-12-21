@@ -16,7 +16,9 @@ Download the framework JAR from the [v7.7.3 release on GitHub](https://github.co
 
 ## Project Setup
 
-Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1; use the manual setup below for 7.7.
+Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1. You can also set up 7.7 manually as shown below.
+
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.3`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ### Initial Project Layout
 
@@ -72,6 +74,12 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
       <resource>
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
       </resource>
     </resources>
     <plugins>
@@ -84,6 +92,33 @@ Use this `pom.xml` to build against UltiTools-API 7.7.3. The `provided` dependen
     </plugins>
   </build>
 </project>
+```
+
+Filter only `plugin.yml` so Maven expands its version but leaves `${…}` and `@…@` in messages and configuration untouched.
+
+### Lombok
+
+HelloModule needs no Lombok. For module or external plugin examples that import `lombok.*`, add this dependency inside `<dependencies>`.
+
+```xml
+<dependency>
+  <groupId>org.projectlombok</groupId>
+  <artifactId>lombok</artifactId>
+  <version>1.18.48</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+On JDK 25 the dependency alone does not generate methods. Add this processor path inside the `maven-compiler-plugin` configuration alongside `<release>`. If you already have `annotationProcessorPaths`, append just the `path` entry.
+
+```xml
+<annotationProcessorPaths>
+  <path>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <version>1.18.48</version>
+  </path>
+</annotationProcessorPaths>
 ```
 
 ### Module Descriptor

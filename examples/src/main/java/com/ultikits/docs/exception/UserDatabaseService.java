@@ -62,7 +62,9 @@ public class UserDatabaseService {
     public void deleteUser(String userId) {
         // No @ExceptionCatch - exceptions must be handled by caller
         DataOperator<User> op = plugin.getDataOperator(User.class);
-        op.query().where("id").eq(userId).delete();
+        op.transaction(() -> {
+            op.query().where("id").eq(userId).delete();
+        });
     }
 
     private String readFile(String filename) { return ""; }

@@ -90,6 +90,8 @@
 
 使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
 
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.3`）。
+
 ## 模块进程内测试
 
 把生产类和资源放在同一个编译输出目录（通常是 `target/classes`），根目录要有 `plugin.yml`。自 v7.5.0 起，模块描述符和随包 YAML 默认值也可放在单独的资源目录中，例如 Gradle 的默认布局。将两个目录都加入测试类路径，并且只在一份目录中的 `plugin.yml` 里用 `main:` 声明模块入口类的全限定名。配置覆盖从该描述符所在的目录读取默认值。`messages/` 仍要放在编译类旁。测试类可与模块放在同一个 Java 包，编译后仍位于 `target/test-classes`。用 `mvn test` 运行 Jupiter 测试。

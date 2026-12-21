@@ -16,7 +16,9 @@ footer: false
 
 ## 项目创建
 
-新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.7 项目请按下文手动创建。
+新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.7 项目也可以按下文手动创建。
+
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.3`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ### 初始目录结构
 
@@ -72,6 +74,12 @@ src/main/
       <resource>
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
       </resource>
     </resources>
     <plugins>
@@ -84,6 +92,33 @@ src/main/
     </plugins>
   </build>
 </project>
+```
+
+只过滤 `plugin.yml`，让 Maven 填入版本号，同时原样保留消息和配置中的 `${…}` 与 `@…@`。
+
+### Lombok
+
+HelloModule 无需 Lombok。模块或外部插件示例若导入了 `lombok.*`，请在 `<dependencies>` 中添加以下依赖。
+
+```xml
+<dependency>
+  <groupId>org.projectlombok</groupId>
+  <artifactId>lombok</artifactId>
+  <version>1.18.48</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+在 JDK 25 上，仅添加依赖不会生成方法。请在 `maven-compiler-plugin` 的 `<configuration>` 中，与 `<release>` 并列添加以下注解处理器路径。若已有 `annotationProcessorPaths`，只追加 `path` 条目。
+
+```xml
+<annotationProcessorPaths>
+  <path>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <version>1.18.48</version>
+  </path>
+</annotationProcessorPaths>
 ```
 
 ### 模块描述文件

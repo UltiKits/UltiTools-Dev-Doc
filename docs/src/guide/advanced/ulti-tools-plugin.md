@@ -101,12 +101,8 @@ equals, getClass, hashCode, notify, notifyAll, toString, wait, wait, wait
 :::
 
 ### Methods Inherited from Interfaces
-::: info com.ultikits.ultitools.interfaces.IPlugin
-reloadSelf, unregisterSelf
-:::
-
 ::: info com.ultikits.ultitools.interfaces.Configurable
-getAllConfigs, getConfig, saveConfig
+getAllConfigs
 :::
 
 ## Constructor Details

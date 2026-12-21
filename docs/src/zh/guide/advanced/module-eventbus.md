@@ -4,11 +4,13 @@
 模块事件总线从 UltiTools-API v6.2.2 开始可用。
 :::
 
-UltiTools 提供了一套解耦的发布/订阅事件系统，用于模块间通信。模块可以发布事件并订阅来自其他模块的事件，而无需相互直接调用。订阅方只需要事件类，由发布事件的模块（或一个小型共享 API JAR）提供。
+模块和已连接外部插件共用同一个事件总线。两者都可以通过 `UltiToolsAPI.getEventBus()` 发布事件，在受管 Bean 上用 `@ModuleEventHandler` 订阅。双方需要使用同一个事件类。
 
 ## 定义事件
 
 通过继承 `ModuleEvent` 创建自定义事件：
+
+编译 `BalanceChangeEvent` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/BalanceChangeEvent.java
 
@@ -53,7 +55,7 @@ public void onHighPriority(BalanceChangeEvent event) {
 对于动态订阅（如临时监听器），可以直接使用 EventBus API：
 
 ```java
-EventBus eventBus = UltiTools.getInstance().getEventBus();
+EventBus eventBus = UltiToolsAPI.getEventBus();
 
 // 简单订阅
 Subscription sub = eventBus.subscribe(BalanceChangeEvent.class, event -> {
@@ -87,10 +89,10 @@ Subscription sub = eventBus.subscribe(
 处理器在调用线程上按优先级顺序执行：
 
 ```java
-EventBus eventBus = UltiTools.getInstance().getEventBus();
+EventBus eventBus = UltiToolsAPI.getEventBus();
 
 BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 100.0);
-event.setSourceModule("UltiEconomy");
+event.setSourceModule("ExampleBank");
 eventBus.publish(event);
 ```
 
@@ -146,6 +148,8 @@ public void onAnyEvent(ModuleEvent event) {
 
 ## 自动生命周期
 
+外部插件连接时注册带注解的处理器，断开时移除该连接拥有的处理器。下面的 `registerSelf()` 和模块替换流程仅适用于模块。
+
 - **注册**：`registerSelf()` 返回 `true` 之后，模块容器中每个单例上的 `@ModuleEventHandler` 方法都会被注册。通过 `registerType(...)` 添加的对象不会被扫描：手动创建的处理器对象请用 `registerSingleton(...)` 注册，或通过 `EventBus#subscribe(...)` 订阅
 - **清理**：当模块卸载时，该模块拥有的所有处理器会被自动注销
 
@@ -162,7 +166,7 @@ v7.7.3 的文档明确了处理器的恢复条件。如果新实例在 `register
 **经济模块**在余额变化时发布事件：
 
 ```java
-// 在 UltiEconomy 模块中
+// 在 ExampleBank 模块中
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
     @Getter private final double oldBalance;
@@ -186,7 +190,7 @@ public class EconomyService {
 
         BalanceChangeEvent event = new BalanceChangeEvent(player, old, amount);
         event.setSourceModule(plugin.getPluginName());
-        UltiTools.getInstance().getEventBus().publish(event);
+        UltiToolsAPI.getEventBus().publish(event);
     }
 }
 ```

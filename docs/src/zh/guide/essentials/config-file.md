@@ -16,7 +16,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-下面是一个完整的 7.0 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
+下面是一个完整的 7.7 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
 
 ```java
 package com.example.mymodule.config;
@@ -74,6 +74,7 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 `module` 是当前 `UltiToolsPlugin` 实例。按路径找不到已注册的实体时，`getConfig` 返回 `null`。
 
 自 v7.7.4 起，模块可以在服务器主线程上再次调用 `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))`，加载目录中新增的文件。框架只为尚未注册的文件创建实例。上例中的 `spawn` 保留当前值，后续重载仍会更新这个实例。要读取已有文件的改动，请执行 `/ul reload`。这个注册方法只接受 `UltiToolsPlugin` 模块。
+只有实体类相同时才会复用实例。如果在 `spawn.yml` 缺失时再次注册，查询会返回 `null`，重建文件后再注册会加载新实例。如果在两次注册之间删除又重建同名文件，框架会把它当作普通编辑。请调用 `spawn.reload()` 读取新内容。
 
 #### @ConfigEntry
 
@@ -132,7 +133,7 @@ config.lock.timeout: "Maximum time to wait for the lock"
 
 #### @Getter 和 @Setter
 
-`@Getter` 和 `@Setter` 则为Lombok注解，用于自动生成 `getter` 和 `setter` 方法。
+要用 `@Getter` 和 `@Setter` 生成访问方法，请先[配置 Lombok](../quick-start#lombok)。基本类型 `boolean` 的读取方法以 `is` 开头。
 
 ### 获取配置文件对象
 
@@ -147,7 +148,7 @@ SomeConfig someConfig = module.getConfig(SomeConfig.class);
 然后，你就可以使用 `getter` 和 `setter` 方法来操作配置文件了。
 
 ```java
-boolean something = someConfig.getSomething();
+boolean something = someConfig.isSomething();
 ```
 
 ::: tip 设置与保存
@@ -252,6 +253,7 @@ try {
 
 自 v7.7.4 起，模块和已接入的外部插件都可以逐条向空映射设置添加条目。空映射在文件中仍写成 `rules: {}`。当本次写入可以修改整个空映射时，`saveOperatorMapEntry` 和 `save()` 会把第一条写在下一行并缩进，之后就可以继续添加。
 
+以下限制适用于逐条写入的 `saveOperatorMapEntry`（抛出 `ConfigWriteRefusedException`）和 `save()`（只记录警告，不抛异常）。如果服主要求替换整个映射，可直接调用 `saveOperatorChange("rules")`，这会覆盖上次读取后手动修改的内容。
 如果旧文件里已有 `rules: {first: hello}`，添加第二条时就要改写 `first` 所在的行，框架会拒绝这次写入。请先备份文件，保留各条目的原值，在 `rules:` 下把每个条目分别写在单独的缩进行上，执行 `/ul reload` 后再试。
 
 ### 存在性条件
@@ -306,7 +308,10 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 所在的节被服主清空的键也会补回（[#620](https://github.com/UltiKits/UltiTools-Reborn/issues/620)）。如果删除的是节里的最后一个键，节的键名会单独留在一行、冒号后什么都没有（`messages:`），读作“没有值”；删光所有子键多半是误删，所以补键会展开这一行，而不是每次启动都被拒绝。这一行是写入在补入的键之外唯一可以改动的行：它按原样保留键、注释文字和换行符，只有空白可能被规整（冒号前的空格、注释前的空格、行尾空格），所以 `messages :   # reset  ` 会变成 `messages: # reset`。节的值变成恰好是补入的那些键。服主在这一行下面注释掉的子键行留在原处、位于补回的键下面，前提是这些注释行紧跟节所在行、连成一段，并位于文件的缩进处；若前面有空行、两段注释被空行隔开，或注释比文件缩进更深，则每次启动都会拒绝补键，文件不变。`saveOperatorChange`、`saveOperatorMapEntry` 和面板编辑同样如此，所以向被清空的 `rules:` 添加第一条规则的命令会被写入，而不是被拒绝。
 
-写成显式空值的节（`messages: {}`、`messages: ~` 或 `messages: null`）是服主自己写的值，绝不会被改动。在它下面插入会被拒绝，原因为 `the section messages (line 3) is written as an explicit empty value, which the framework does not change; to have keys added below it, delete that value so the line ends after the colon, or add the keys by hand`（[#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)）；`saveOperatorMapEntry` 会以这个原因抛出 `ConfigWriteRefusedException`。
+启动时，若节写成 `messages: {}`、`messages: ~` 或 `messages: null`，框架会保留服主写的值，拒绝在下面补入缺失的设置。日志会提示 `is written as an explicit empty value`。请删掉该值，让这一行止于冒号（`messages:`），或手动添加子键（[#610](https://github.com/UltiKits/UltiTools-Reborn/issues/610)）。
+
+自 v7.7.4 起，空映射请保留 `rules: {}`。下文让这一行止于冒号（`rules:`）的变通办法只适用于 7.7.3 及更早版本。
+对于映射设置，`saveOperatorMapEntry` 在遇到 `rules: ~` 或 `rules: null` 时会抛出 `ConfigWriteRefusedException`。在 7.7.3 及更早版本中，`rules: {}` 只接受第一条，后续新增条目会被拒绝（[#1667](https://github.com/UltiKits/UltiTools-Reborn/issues/1667)）。要连续添加条目，请删掉空值，让这一行止于冒号（`rules:`）。没有子键时，模块读到的映射字段为 `null`，即使字段声明时已初始化。添加第一条前请先判空，若为 `null`，给字段赋一个可变映射，再添加并保存。
 
 缺少的设置插入到文件已有的那个节下面，绝不写成该节的第二种形式（[#614](https://github.com/UltiKits/UltiTools-Reborn/issues/614)）。文件中 `a.b:` 下有 `c: 3`、模块声明了 `a.b.d` 时，启动会把 `d:` 写在 `a.b:` 下面，而不是另加一份嵌套的 `a:` / `b:`——Bukkit 的 `YamlConfiguration` 会把后者当作替换了扁平的节。如果该节的另一个设置把路径的剩余部分写成一个带点键（`a:` / `  b.c: 3`），缺少的设置会以同样的形式写在它旁边（`  b.d: 2`）；兄弟设置拆分方式不同时无法决定，拒绝插入。如果文件把这个节写了几种形式，设置会插入到其中唯一一个还持有该节其他声明设置的形式下；没有或不止一个形式持有时拒绝插入，写明文件和设置，内存中使用声明默认值。
 

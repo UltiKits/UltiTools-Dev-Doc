@@ -4,7 +4,7 @@ footer: false
 
 # 简介
 
-本指南介绍 UltiTools-API 7.0，版本变更见[7.0.0 更新说明](/zh/guide/release-notes/7.0.0)。
+本指南介绍 UltiTools-API 7.x（示例面向 7.7），版本变更见[7.0.0 更新说明](/zh/guide/release-notes/7.0.0)。快速开始中的模块声明了 `api-version: 770`，因此 7.0 至 7.6 的服务器会拒绝加载它。
 
 ## 什么是 UltiTools？
 
@@ -12,7 +12,7 @@ UltiTools 是一个 Paper 插件，负责加载模块，并提供模块使用的
 
 ## 运行环境
 
-自 v7.0.0 起，框架的目标环境为 Paper 26.3（build 258）和 Java 25。不支持更早的 Paper 版本或普通 Spigot。构建 7.0 模块需要 JDK 25 和 Maven，模块模板使用 `--release 25` 编译。
+自 v7.0.0 起，框架的目标环境为 Paper 26.3（build 258）和 Java 25。不支持更早的 Paper 版本或普通 Spigot。构建 7.7 模块需要 JDK 25 和 Maven，模块模板使用 `--release 25` 编译。
 
 每个模块 JAR 根目录的 `plugin.yml` 都必须声明整数 `api-version`，取值范围为 `700` 至运行中的框架 API 级别，含两端。
 

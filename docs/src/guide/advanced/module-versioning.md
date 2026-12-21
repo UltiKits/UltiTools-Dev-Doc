@@ -63,7 +63,7 @@ The v7.7.3 documentation clarifies the replacement order in place since v6.3.0. 
 
 The first two rows of the table above do not apply to two JARs of the same module in the modules folder. All module JARs share one class loader, so both copies resolve to the same class and are never loaded side by side. Among API-admitted copies, which copy supplies the classes is decided by file name, not by version, as described in [Two copies of one module](#two-copies-of-one-module).
 
-Nor does anything resolve one module from Maven for another module to use. None of the official modules declares a dependency on a sibling module in its pom. A module built as a multi-module project, such as the discontinued `UltiBot`, depends on its own submodules, which is internal to that build rather than one module depending on another. The linkage argument that constrains the framework's version number therefore does not apply to a module's. If you publish your own module for others to compile and link against, that argument starts applying to yours: your version number now has to answer a compatibility question, so what you need is a stricter contract that preserves compatibility, not the framework's looser one.
+If other developers compile against your module, use a versioning policy that tells them which upgrades preserve binary compatibility.
 
 So the split is that the order of a module's version is machine-consumed while the meaning of MAJOR, MINOR and PATCH is not. That produces one mandatory rule and leaves the rest to the author's judgement.
 
@@ -120,7 +120,7 @@ A successful build only shows that the source still compiles. What breaks an alr
 
 ### Removed API
 
-A MINOR release of the framework may remove API, as described in `COMPATIBILITY.md`. Which linkage error you get depends on what was removed: removing a type produces `NoClassDefFoundError`, while removing a method, constructor or field produces `NoSuchMethodError` or `NoSuchFieldError`. The second case is not hypothetical, as the current removal list includes a constructor and not only types.
+A MINOR release of the framework may remove API, as described in `COMPATIBILITY.md`. Which linkage error you get depends on what was removed: removing a type produces `NoClassDefFoundError`, while removing a method, constructor or field produces `NoSuchMethodError` or `NoSuchFieldError`.
 
 Raising the pin and rebuilding produces one of two outcomes, and you cannot tell which until you run it:
 
@@ -138,10 +138,10 @@ The cost only arrives if you publish the raised pin: building against a newer fr
 
 For APIs that carry deprecation notices, follow those notices and migrate before the removal is released.
 
-::: tip Reading a deprecation notice for its deadline
-As of v6.3.0, every `@Deprecated(forRemoval = true)` member carries a machine-checked `{@removeIn X.Y.Z}` javadoc tag naming the concrete removal version.
-A build-time check fails the framework's own CI if the member is still declared once the project version reaches that target, so the tag is an enforced promise, not just documentation.
-See [`compatibility/DEPRECATIONS.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md) for every currently `ANNOUNCED` removal and its deadline in one place.
+::: tip Removal eligibility in 7.x
+An API becomes eligible for removal only after at least one MINOR release has passed since the first release carrying `@Deprecated(forRemoval = true)`.
+The `since` value can be backdated and gives no removal deadline.
+See the [deprecation registry](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md).
 :::
 
 ### 7.0 API baseline {#modules-6x-to-7}
@@ -244,10 +244,12 @@ If the linkage error you have is neither of the two situations above, it belongs
 - Yes. It should appear on the removal list. If it does not, please open an issue; that is a gap in the process rather than a problem only on your side.
 - No. Try the rebuild path above: raise the pin, rebuild, raise `api-version`. If the rebuild **fails to compile**, the change broke source compatibility as well, and what you need is a migration rather than a rebuild.
 
-As of v6.3.0, a framework API linkage error naming a type under `com.ultikits.ultitools` when loading the module's declared main class produces one English `SEVERE` line with the JAR name, `plugin.yml`'s `version` and `api-version` (when declared), and the original exception message after `Cause:`. `built against an older UltiTools-API version` means you should upgrade the module to a release built for the current framework and consult `COMPATIBILITY.md`; if the declared `api-version` is higher than the installed framework's, the message instead says `requires a newer UltiTools-API`, so upgrade the framework. The full stack trace is logged only at `FINE` (hidden by Paper's default logging), and this refusal is not sent as a panel error report. Missing third-party or Bukkit classes still produce the generic `SEVERE` error with a stack trace. As of v6.3.2, the diagnostic links directly to the public compatibility record, both here and in the skipped-class summary. For example, UltiLogin 1.0.0 on v6.3.2:
+As of v6.3.0, a framework API linkage error naming a type under `com.ultikits.ultitools` when loading the module's declared main class produces an English `SEVERE` diagnostic with the JAR name, `plugin.yml`'s `version` and `api-version` (when declared), and the original exception message after `Cause:`. `built against an older UltiTools-API version` means you should upgrade the module to a release built for the current framework and consult `COMPATIBILITY.md`; if the declared `api-version` is higher than the installed framework's, the message instead says `requires a newer UltiTools-API`, so upgrade the framework. The full stack trace is logged only at `FINE` (hidden by Paper's default logging), and this refusal is not sent as a panel error report. Missing third-party or Bukkit classes still produce the generic `SEVERE` error with a stack trace. For example:
 
 ```text
-[UltiTools-API] Module 'UltiLogin-1.0.0.jar' (version 1.0.0, api-version 620) declares main: 'com.ultikits.plugins.login.UltiLogin', but it was built against an older UltiTools-API version and is not compatible with this one -- refusing to load. Upgrade it to a release of the module built for the current UltiTools-API version -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release. Cause: java.lang.IncompatibleClassChangeError: class com.ultikits.plugins.login.UltiLogin overrides final method com.ultikits.ultitools.abstracts.UltiToolsPlugin.unregisterSelf()V
+[ULTI-6011] What happened: Module 'Shop-1.0.0.jar' (version 1.0.0, api-version 710) declares main: 'com.example.Shop', but it was built against an older UltiTools-API version and is not compatible with this one -- refusing to load. Cause: java.lang.IncompatibleClassChangeError: class com.example.Shop overrides final method com.ultikits.ultitools.abstracts.UltiToolsPlugin.unregisterSelf()V
+How to fix: Install or rebuild a module compatible with the running UltiTools API, or upgrade UltiTools-API if the module declares a higher api-version. Changing only api-version does not repair binary compatibility.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6011.md in the UltiTools-API JAR
 ```
 
 As of v6.3.0, a module refused this way is counted in the `Failed` number of the start-up summary `[UltiTools-API] Succeeded loaded <s>, Failed <f>.`, as is every other module JAR of that start that did not load: one refused while its main class is read, one excluded for a missing required plugin or a dependency cycle, and one whose registration failed. A second API-admitted copy of a module that did load is not counted; as of v7.0.0, an API-refused copy still counts once in `Failed`. When every JAR in the modules folder is refused, the summary reads `Succeeded loaded 0, Failed <n>.`; `No UltiTools plugin found.` appears only when the folder holds no module JAR. Before v6.3.0 the summary counted only modules that reached registration, so a start that refused a module could still print `Failed 0`.
@@ -271,7 +273,9 @@ As of v6.3.0, UltiTools reads the JARs in `plugins/UltiTools/plugins/` in file-n
 A module JAR is identified by the `main:` entry of its `plugin.yml`. When two or more admitted JARs declare the same `main:` class, the class comes from the first of them in that order that carries it, and the other copies are refused. When at least one JAR supplies the classes, one warning at start-up names every copy declaring that main class, including API-refused copies as of v7.0.0, and the JAR the classes load from:
 
 ```text
-[UltiTools-API] These JAR files all declare the same module main class com.example.MyModule: MyModule-1.0.0.jar, MyModule-1.1.0.jar. The module's classes load only from MyModule-1.0.0.jar; the other copies are not loaded. Keep only one of them.
+[ULTI-6021] What happened: These JAR files all declare the same module main class com.example.MyModule: MyModule-1.0.0.jar, MyModule-1.1.0.jar. The module's classes load only from MyModule-1.0.0.jar; the other copies are not loaded.
+How to fix: Stop the server, keep only the intended compatible module JAR, and restart.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6021.md in the UltiTools-API JAR
 ```
 
 As of v7.0.0, only that first copy's early hook can run at start-up, once; see [Start-up Phases and Early Hooks](/guide/advanced/startup-phases#duplicate-copies-and-order).
@@ -307,16 +311,16 @@ As of v7.0.0, module version requests carry `apiLevel` and `minApiLevel=700`. `/
 The download locations, 630 range and reply examples below apply to 6.x. `/upm` also checks what it downloads. `/upm install` writes the JAR into the modules folder as `<id>-<version>.jar.part`, a name the module loader never reads, and reads its `plugin.yml` again; `/upm update` makes the same check on the copy it downloads into `.ultikits/upm-transactions/`. A module whose `api-version` is absent, not an integer, below 630 or above the framework's level is refused: the download is deleted and nothing is written to the modules folder. For `/upm update` the staged download is discarded and no update is recorded. The reply names the declared level, the framework's level and the accepted range. With `language: en`:
 
 ```text
-Cannot install ultirecipe: UltiCloud has no version of it that this server can install. This UltiTools-API is at API level 630 and installs only modules declaring api-version 630 to 630. Nothing was written to the modules folder.
-Refused to install ultirecipe 1.0.0: the downloaded JAR declares api-version 620. This UltiTools-API is at API level 630 and installs only modules declaring api-version 630 to 630. The download was deleted; nothing was written to the modules folder.
-No version of ultirecipe can be installed on this server. This UltiTools-API is at API level 630 and installs only modules declaring api-version 630 to 630.
+Cannot install example-shop: UltiCloud has no version of it that this server can install. This UltiTools-API is at API level 630 and installs only modules declaring api-version 630 to 630. Nothing was written to the modules folder.
+Refused to install example-shop 1.0.0: the downloaded JAR declares api-version 620. This UltiTools-API is at API level 630 and installs only modules declaring api-version 630 to 630. The download was deleted; nothing was written to the modules folder.
+No version of example-shop can be installed on this server. This UltiTools-API is at API level 630 and installs only modules declaring api-version 630 to 630.
 ```
 
 The first line answers an install when UltiCloud reports that no version is compatible, the second an install whose download declares another level, and the third `/upm versions` with no compatible version. An update that is refused for the same reason replies `The update of <module> was not staged:` followed by the reason.
 
 This has three consequences for a module author:
 
-- Declare `api-version: 630` as an integer for the module to be installable through `/upm` on 6.3.0. A build for 6.2.x (`api-version: 620`) is refused by `/upm` on 6.3.0. Every first-party module built for 6.2.x overrides `UltiToolsPlugin.unregisterSelf()`, which 6.3.0 made final, so those builds could not load anyway.
+- Declare `api-version: 630` as an integer for the module to be installable through `/upm` on 6.3.0. A build for 6.2.x (`api-version: 620`) is refused by `/upm` on 6.3.0.
 - Raising `api-version` above 630 hides the version from servers whose framework level is lower, in addition to the loader refusing it there.
 - A JAR an operator copies into the modules folder by hand is judged only by the loader rule; `/upm` is not involved.
 
@@ -404,7 +408,3 @@ As of v6.3.0, before the next start deletes a recorded JAR it confirms that the 
 If the deletion cannot be recorded either, for example on a read-only file system, the reply to `/upm uninstall` names only the module JARs to delete by hand and says on a separate line that the deletion could not be recorded, so the next start will not delete them.
 
 If a module's own unload hook throws, including a checked exception it does not declare, the framework still releases everything the module registered: its commands, listeners, scheduled tasks, tab-completion completers, EventBus handlers and panel responders, and its container is closed. The reply to `/upm uninstall` is then an error line saying the module was removed from the loaded modules but its unload threw (details are in the console), followed by a line saying the module's JARs were deleted.
-
-## Current state of the modules
-
-For UltiTools-API 6.3.0 every first-party module released a new MAJOR version: `2.0.0`, and `3.0.0` for UltiEconomy. Before that, two of them had made a decision before this page existed and reached opposite conclusions: one used MINOR for a bug fix, the other MAJOR for a new feature, and neither matches the table above. Those earlier versions were not renumbered retroactively, because a published version number may already have been written down by server owners.

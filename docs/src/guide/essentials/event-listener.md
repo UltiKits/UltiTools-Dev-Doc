@@ -28,6 +28,8 @@ Use the class-taking overload; the old overloads that accept a listener object o
 
 For a standalone Paper plugin, use [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) to register discovered listener beans. The following example shows manual registration in a connector that already extends `UltiToolsPlugin`; the connector constructor takes seven arguments, including `resourceFolderPath`.
 
+Before compiling the `UltiToolsConnector` example, [configure Lombok](../quick-start#lombok).
+
 <<< @/../examples/src/main/java/com/ultikits/docs/listener/UltiToolsConnector.java
 
 ## Temporary Listener
@@ -57,7 +59,7 @@ Use the builder or `new SimpleTempListener<>(eventClass, priority, handler, filt
 
 ## Module Event Bus {#module-event-bus}
 
-Use `@ModuleEventHandler` on a managed bean to handle a `ModuleEvent`. UltiTools registers those methods on the shared `EventBus` after `registerSelf()` succeeds. On unload it removes subscriptions owned by that module instance, including programmatic subscriptions made on the loading thread within container refresh or `registerSelf()`. For subscriptions created later without an owner, retain the returned `Subscription` and call `unsubscribe()` yourself. See [Module EventBus](../advanced/module-eventbus).
+Connected plugins also register `@ModuleEventHandler` methods during `UltiToolsAPI.connect(this)` and can publish through `UltiToolsAPI.getEventBus()`. The lifecycle below applies to modules. Use `@ModuleEventHandler` on a managed bean to handle a `ModuleEvent`. UltiTools registers those methods on the shared `EventBus` after `registerSelf()` succeeds. On unload it removes subscriptions owned by that module instance, including programmatic subscriptions made on the loading thread within container refresh or `registerSelf()`. For subscriptions created later without an owner, retain the returned `Subscription` and call `unsubscribe()` yourself. See [Module EventBus](../advanced/module-eventbus).
 
 `EventBus.publish(event)` invokes handlers synchronously on the publisher's thread, not necessarily the main thread. `publishAsync(event)` normally uses workers, but can run handlers on the calling thread if the pool is saturated (all workers busy and its 256-entry queue full). It rejects `Cancellable` events with `IllegalArgumentException`.
 

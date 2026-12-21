@@ -59,7 +59,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 
 ```text
 [ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.
-How to fix: Register the command during module startup where possible. To activate a late binding, run /minecraft:reload or restart the server.
+How to fix: Register the command during module startup or, for an external plugin, call UltiToolsAPI.connect(this) during onEnable(), before Paper builds its initial command tree. To activate a late binding, run /minecraft:reload or restart the server.
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
@@ -104,6 +104,8 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
 | 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
 
+在 7.7.3 中，解析未缓存的 `OfflinePlayer` 名称可能因查询玩家档案而阻塞主线程。参数解析早于冷却检查和 `@RunAsync` 调度。可改收 `String`，在处理方法中自行异步查询档案。
+
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
 
 ### 原样参数
@@ -136,7 +138,10 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 如果直接重定向的别名本身以 `/` 开头，且补全从第一个字符开始解析（例如在控制台或通过 `Command#tabComplete` 补全），钩子收到的标签会少一个斜杠。例如，别名为 `/short` 时，钩子收到 `short`。补全的替换范围保持不变。建议在这些入口使用不以斜杠开头的别名。
 
-- `@players`、`@worlds`、`@materials`（也可写成 `@blocks` 或 `@items`）、`@boolean`（也可写成 `@toggle`）是内置键。自定义键用 `TabCompletionManager.getInstance().register(key, completer)` 在校验命令声明前注册。未知 `@key` 会导致加载失败。`TabCompletionContext.getSender()` 返回请求者；对非玩家，`getPlayer()` 返回 `null`。
+- `@players` 补全在线玩家名，`@worlds` 补全已加载的世界名。
+- `@materials` 补全非旧版材质枚举名，`@blocks` 只选方块，`@items` 只选物品。三者都返回 `STONE` 这样的大写名称。`Material` 参数请使用原生补全提供的小写资源键。
+- `boolean` 参数请用 `@boolean` 补全 `true` 和 `false`。`@toggle` 提供 `on`、`off`、`enable` 和 `disable`，布尔参数会拒绝这些值，请用字符串接收。
+- 在被扫描的 Bean 的 `@PostConstruct` 中调用 `TabCompletionManager.getInstance().register(key, completer)` 注册自定义键。框架在容器刷新后校验命令，此时尚未调用模块的 `registerSelf()`，外部插件的 `connect(this)` 也尚未返回。未知键会导致加载或连接失败（`ULTI-4007`）。`TabCompletionContext.getSender()` 返回请求者；对非玩家，`getPlayer()` 返回 `null`。
 - 使用方法提供者时，将方法名填入 `suggest`。返回 `List<String>`，参数列表只能为 `()`、`(String)`、`(Player)`、`(Player, String)`、`(Player, Command, String[])`、`(CommandSender)`、`(CommandSender, String)` 或 `(CommandSender, Command, String[])`。`String` 是未输完的参数，`Command` 按标签从公开命令表查找，`String[]` 包含命令参数。非玩家请求会跳过只接受玩家的方法。不支持的参数签名会在加载时被拒绝。
 - 方法优先在执行器中查找。模块可以用类级 `@CmdSuggest({PointSuggest.class})` 指定容器中的 Bean 来共享提供者。外部执行器应把方法写在执行器本身；共享提供者的 Bean 查找只支持模块。
 - 如果没有匹配的方法，模块可用[模块消息路径](/zh/guide/essentials/messages#module-annotation-text)作为补全提示；路径无效或键不存在时使用原文。外部执行器在此分支不提供提示，即使外部插件有自己的消息目录。
@@ -232,6 +237,8 @@ public WorldCheckCommand() {
 ### 配置项绑定的冷却时间 {#配置项绑定的冷却时间}
 
 模块可以绑定冷却时间，自 v7.2.0 起[已连接的外部插件](/zh/guide/advanced/external-plugin-api#config-bound-timing)也可以。用 `config` 指定配置实体类，用 `key` 指定 `@ConfigEntry` 路径（路径为空时用字段名）。不设置 `value`，将默认值写在配置字段上：
+
+编译 `BoundCooldownConfig` 示例前，请先[配置 Lombok](../quick-start#lombok)。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownConfig.java
 

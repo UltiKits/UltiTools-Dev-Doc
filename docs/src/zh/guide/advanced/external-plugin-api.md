@@ -1,12 +1,14 @@
 # 外部插件 API
 
-本指南说明自 v7.0.0 起在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
+本指南介绍 UltiTools 7.x（示例面向 7.7）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
 
 外部插件仍是普通 `JavaPlugin`，由 Paper 从 `plugins/` 目录加载，不由 UltiTools 作为模块加载。连接后，插件组件可以使用 UltiTools 的依赖注入、命令、数据等功能，无需继承 `UltiToolsPlugin`。
 
 ## 快速开始
 
 如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。在 CLI 3.1.0 中，该模板仅支持 UltiTools 7.0.x 和 7.1.x，参见[模板选择](./ultikits-cli#模板选择)。
+
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.7.3`）。
 
 ### 1. 构建依赖
 
@@ -20,6 +22,8 @@
 ```
 
 从 Maven Central 获取编译依赖。不要把 UltiTools-API 打进插件 JAR；Gradle 使用 `compileOnly`。框架 JAR 可从 GitHub Releases 或 Maven Central 下载，详见[快速开始](/zh/guide/quick-start)。
+
+若示例导入了 Lombok，还需[配置 Lombok](../quick-start#lombok)，同时声明 `provided` 依赖和注解处理器。
 
 ### 2. 插件描述文件中的依赖
 

@@ -1,12 +1,14 @@
 # External Plugin API
 
-This guide describes the API as of v7.0.0 on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
+This guide describes the API for UltiTools 7.x (examples target 7.7) on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
 
 An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plugins/`; UltiTools does not load it as a module. Connecting gives its components access to UltiTools dependency injection, commands, data and other services without extending `UltiToolsPlugin`.
 
 ## Quick Start
 
 To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
+
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.7.3`).
 
 ### 1. Build dependency
 
@@ -20,6 +22,8 @@ To generate a project instead of setting it up by hand, run `ultikits create --t
 ```
 
 Resolve the build dependency from Maven Central. Do not bundle UltiTools-API in your JAR; Gradle uses `compileOnly`. Download the framework JAR from GitHub Releases or Maven Central, as described in [Quick Start](/guide/quick-start).
+
+For examples with Lombok imports, also [configure Lombok](../quick-start#lombok) as a provided dependency and annotation processor.
 
 ### 2. Dependencies in plugin descriptors
 

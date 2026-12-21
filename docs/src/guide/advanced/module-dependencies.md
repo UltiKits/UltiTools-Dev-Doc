@@ -55,9 +55,15 @@ As of v7.5.0, registration from a class directory uses the same `plugin.yml` for
 
 As of v7.5.0, UltiTools still reads bundled `messages/` only from the compiled classes directory, even when the module's `plugin.yml` is selected from a separate resource directory.
 
-As of v6.3.0, a module whose `plugin.yml` lists a server plugin under `depend:` that is not installed is refused before it is constructed, with one console line and no stack trace, for example `[UltiTools-API] Module 'UltiTools-Economy' requires Vault, which is not installed or not enabled; the module is not loaded.` Nothing of the module runs: it is not constructed, no resource is extracted and no class is scanned. This also refuses a module that lists an uninstalled plugin under `depend:` but never used that plugin's classes while loading, which used to load anyway; Bukkit itself refuses a plugin whose `depend:` is missing.
+If a server plugin listed under `depend:` in the module’s `plugin.yml` is missing, UltiTools refuses the module before construction, resource extraction or scanning, even if the module never uses the missing plugin’s classes. The first line follows the framework language. The next two are always in English. For example:
 
-A required plugin that is installed but not enabled yet is not refused early, because it may still be enabled after UltiTools. In that case the module is refused only if loading fails because that plugin's classes are missing, with the same single line. Any other load failure, including one while every `depend:` plugin is present, still prints the `Cannot initialize plugin for …` line with its trace ([issue #554](https://github.com/UltiKits/UltiTools-Reborn/issues/554)).
+```text
+[ULTI-6003] What happened: Module 'Shop' requires Vault, which is not installed or not enabled; the module is not loaded.
+How to fix: Install and enable a compatible version of the named dependency, or correct the module's dependency declaration if its name or requirement is wrong.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6003.md in the UltiTools-API JAR
+```
+
+A required plugin that is installed but not enabled yet is not refused early, because it may still be enabled after UltiTools. In that case the module is refused only if loading fails because that plugin's classes are missing, with the same diagnostic. Any other load failure, including one while every `depend:` plugin is present, still prints the `Cannot initialize plugin for …` line with its trace ([issue #554](https://github.com/UltiKits/UltiTools-Reborn/issues/554)).
 
 ## Duplicate `plugin.yml` names
 

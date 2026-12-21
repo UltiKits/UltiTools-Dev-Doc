@@ -44,17 +44,21 @@ v7.2.0 之前各版本的打包要求见 [7.1.0 的已知限制](../release-note
 - 配置扫描会输出不带错误码的 `could not load scanned class` 警告。
 - 创建 Bean 时会输出带错误码的 `Skipping bean` 警告。如果缺少服务端类，可能先输出一条含 `was skipped because server class` 且不带错误码的警告。
 
-插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文：
+插件日志以 `SEVERE` 输出以下汇总（控制台显示为 `ERROR`，面板日志流显示为 `error`）。中英文环境均输出英文原文。
+
+扫描对象可以是 `Module 'Shop'`、已连接外部插件 `Plugin 'Shop'` 或包 `Package 'com.example'`。
 
 ```text
-Module '<module or package>' skipped <count> class(es) that failed to load during startup and continued loading without them: <classes> -- see https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md for the list of APIs removed or changed in this release.
+[ULTI-6017] What happened: Module 'Shop' skipped 1 class(es) that failed to load or initialize during startup and continued loading without them: <classes>.
+How to fix: Correct the named classes' packaging or names, supply missing runtime dependencies, or rebuild against the running API; then restart to scan the corrected JAR.
+Where to read: META-INF/ultitools-docs/errors/ULTI-6017.md in the UltiTools-API JAR
 ```
 
 自 v7.0.0 起，旧的类名过滤审计及其启动汇总已移除，但上述跳过诊断仍保留。被跳过的类不会由该次扫描注册。
 
 ### 上下文连接器
 
-`@ContextEntry(Connector.class)` 在容器初次刷新后，通过无参构造器另行创建连接器，以类的简单名注册，再对模块实例执行一次注入。它不复用扫描所得的 Bean。不要把该连接器同时作为扫描组件注册，以免创建第二个实例。
+仅适用于模块。`@ContextEntry(Connector.class)` 在容器初次刷新后，通过无参构造器另行创建连接器，以类的简单名注册，再对模块实例执行一次注入。它不复用扫描所得的 Bean。不要把该连接器同时作为扫描组件注册，以免创建第二个实例。
 
 ### 手动注册
 
@@ -241,6 +245,8 @@ private MyPlugin plugin;
 
 框架将每个模块的 `UltiToolsPlugin` 实例注册到该模块的容器。
 
+已连接的外部插件可以注入自己的主类、`JavaPlugin` 或 `Plugin`。下方的 `UltiToolsPlugin` 示例仅适用于模块。
+
 ### 为什么使用此模式
 
 优先注入模块实例，而不是调用静态 `getInstance()`。这样依赖关系是显式的，测试也可以提供自己的实例。
@@ -287,7 +293,7 @@ List<PaymentProcessor> processors = registry.getOrderedBeansOfType(PaymentProces
 
 ## 条件注册 <Badge type="tip" text="v6.2.0+" />
 
-用 `@ConditionalOnConfig` 根据模块 YAML 设置决定扫描器是否注册组件。
+用 `@ConditionalOnConfig` 根据模块或已连接外部插件的 YAML 设置决定扫描器是否注册组件。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/EconomyService.java
 

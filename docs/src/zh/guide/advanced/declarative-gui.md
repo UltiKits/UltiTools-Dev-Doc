@@ -8,14 +8,14 @@
 ## 7.0 的变化 {#_7-0-的变化}
 
 ::: info 自 v7.0.0 起
-每次构建都会产生整个界面的不可变 `Grid` 快照，并交给模块的 `UiService`，由它负责显示、点击分发和关闭结果。该包仍标记为 `@ApiStatus.Experimental`。
+每次构建都会产生整个界面的不可变 `Grid` 快照，并交给注入的 `UiService`，由它负责显示、点击分发和关闭结果。该包仍标记为 `@ApiStatus.Experimental`。
 :::
+
+在模块或[已连接外部插件](./external-plugin-api#plugin-injection)的受管 Bean 中注入 `UiService` 和 `Scheduler`。每个连接都有独立的这两项服务。
 
 `DeclarativeGui` 是箱子页面基类。分页用保存页码的 `State` 加显示当前切片的 `GridView` 完成；确认改用[界面服务](/zh/guide/advanced/ui-service#notice-and-confirm)的 `Confirm`。
 
-引擎目前只在内存版界面服务上验证过，尚未在真实服务器上验证。
-
-**构造。** 传入模块自己注入的 `UiService`、[`Scheduler`](/zh/guide/advanced/scheduled-tasks#调度器-api) 和 `Text` 标题；行数固定为 1 到 6：
+**构造。** 传入注入的 `UiService`、[`Scheduler`](/zh/guide/advanced/scheduled-tasks#调度器-api) 和 `Text` 标题；行数固定为 1 到 6：
 
 ```java
 public class ShopPage extends DeclarativeGui {
@@ -42,6 +42,8 @@ public class ShopPage extends DeclarativeGui {
 **组件。** `ItemDisplay.builder` 接收 `ItemSpec`（见[物品与物品存储](/zh/guide/essentials/items)）；`TextButton` 的名称和说明使用 `Text`。`onClick(GridAction)` 收到 `GridClick`（观看者、槽位、点击类型和会话），`onClick(Runnable)` 仍可用。在 `build` 中描述内容，把动作放在组件上；需要关闭结果时实现 `onGuiClose(UiResult<Ack>)`，观看者通过 `viewer()` 取得。`ItemSlotArea` 把已有容器的下标绑定到网格：默认只读（`VIEW`），允许移动物品必须显式 `.mode(BindingMode.EDITABLE)`。
 
 **重新渲染。** `setState(Runnable)` 先在调用线程上立即执行你的动作，然后请求重建。重建总是在之后的某个 tick、在观看者的实体上下文中执行；重建执行前到达的多个请求合并为一帧，构建过程中发出的请求在构建结束后补发，不会重入。一帧中排入的工作在下一帧执行。构建成功后，引擎把完整网格发给会话，由后端决定改写哪些槽位。来自后台线程的结果，请先用 `scheduler.entity(player).run(...)` 切回观看者线程，再修改状态。
+
+点击处理器调用 `setState` 时，从点击到画面变化目前需要 3 个服务器 tick。
 
 **错误处理。** 构建抛出异常时不会到达会话，观看者仍看到上一幅画面。延迟帧中的异常以 WARNING 记录（`Error executing GUI frame task`）；JVM `Error` 以 SEVERE 记录并重新抛出。组件树嵌套超过 64 层会抛出 `RenderDepthExceededException`，并同时上报给错误收集器。槽位在网格之外的节点会被跳过，重复占用同一容器下标的节点会被跳过；第二个占用同一槽位的节点会替换第一个；每种情况每个槽位只记录一次警告。`initState` 不断请求重建又抛出异常的页面，只要还开着就每 tick 重试一次；请在组件内捕获失败并构建错误状态。会话结束时，引擎先释放组件树再调用 `onGuiClose`；两者中的异常都会以 WARNING 记录，并写明界面和模块名。
 
@@ -76,7 +78,7 @@ Widget 是用户界面的不可变描述。它们是轻量级的配置对象。
 ## 3. 快速开始 (Getting Started)
 
 ### 3.1 创建一个简单的 GUI
-继承 `DeclarativeGui`，并将模块注入的 `UiService` 和 `Scheduler` 传给页面构造器。
+继承 `DeclarativeGui`，并将注入的 `UiService` 和 `Scheduler` 传给页面构造器。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/declarative/MyFirstGui.java
 
@@ -226,7 +228,7 @@ if (navigator != null) {
 ### 6.3 性能优化
 *   避免在 build 中做耗时操作: `build` 方法可能会被频繁调用，不要在里面读写数据库或进行复杂计算。
 *   提取常量 Widget: 如果一个组件（如背景板）永远不会变，可以将其定义为 `static final` 字段，直接复用。
-*   局部刷新: 尽量将状态下沉到叶子节点。例如，只有一个按钮需要变色，就只把那个按钮做成 `StatefulWidget`，而不是刷新整个页面。
+*   让每个 `build()` 都保持轻量。`StatefulWidget` 可以独立保存状态，但 `setState` 请求的帧会重建整个页面，并运行所有已挂载的 `State.build()`，包括兄弟组件。
 
 ### 6.4 树深度上限
 

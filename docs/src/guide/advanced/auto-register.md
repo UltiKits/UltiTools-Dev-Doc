@@ -62,11 +62,13 @@ As of v7.7.1, UltiTools logs one `ULTI-6000` warning at load time if a module's 
 
 To enable automatic registration, add `@UltiToolsModule` or `@EnableAutoRegister` to the main class. If the module intentionally registers components manually, add `@EnableAutoRegister(cmdExecutor = false, eventListener = false, config = false)` instead to keep automatic registration disabled and silence the warning. Rebuild the module JAR and restart the server.
 
+Component scanning uses `@ComponentScan` and defaults to the main class’s package. Configuration and converter discovery combines explicit component packages with `scanPackage`. It falls back to the main package only when neither supplies a package. Setting only `scanPackage` therefore limits that discovery to the selected package without moving component scanning.
+
 Add this annotation above the class that extends `UltiToolsPlugin`, UltiTools will automatically register according to your configuration when loading your module:
 
 ```java
 @EnableAutoRegister(
-    scanPackage = "",     // package to scan
+    scanPackage = "",     // config entities and converters only
     eventListener = true, // whether to register listener
     cmdExecutor = true,   // whether to register command executor
     config = true        // whether to register config
@@ -93,6 +95,8 @@ public class UltiToolsConnector extends UltiToolsPlugin {
 The connector constructor in this example is the same seven-parameter overload described under `@EnableAutoRegister`.
 
 Add this annotation above the class that extends `UltiToolsPlugin`. The named class is constructed with its no-argument constructor and registered as a singleton under its simple name, and the main class is then autowired again. As of v6.3.0 this happens both when UltiTools loads your module as a standard JAR and on the `register(UltiToolsPlugin)` connector path described above; through v6.2.5 only the connector path read it. Standard modules should still prefer `@Service` or `@Bean`.
+
+Keep `MyBean` out of [component scanning](./ioc-container). If you also annotate it with `@Service` in a scanned package, the container holds two separate instances.
 
 ```java
 @ContextEntry(MyBean.class)
