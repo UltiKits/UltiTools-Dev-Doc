@@ -98,15 +98,23 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `int`, `long`, `float`, `double`, `boolean` and their boxed types | Brigadier's corresponding argument types. Boolean accepts only `true` and `false`. |
 | `short`, `byte` and their boxed types | Integer argument constrained to the Java type's range. |
 | `Player` | Paper player selector resolved for the source. A missing player is refused. |
-| `OfflinePlayer` | Player-name token resolved by Bukkit; suggests online names. |
+| `OfflinePlayer` | Online or cached name for synchronous mappings. Async mappings can look up profiles. |
 | `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. |
 | `Material` | Lowercase resource key such as `minecraft:diamond`. |
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
-In 7.7.4, resolving an uncached `OfflinePlayer` name can block the main thread on a profile lookup. Argument resolution runs before cooldown checks and before `@RunAsync` dispatch. Accept a `String` instead and resolve the profile asynchronously in your handler.
-
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
+
+### Offline player names
+
+As of v7.8.0, synchronous commands in modules and connected external plugins check for an exact online name, then consult Paper's profile cache. If any name in an `OfflinePlayer` or `OfflinePlayer[]` argument misses both checks, the sender sees `Player not found: <name>` and the entire invocation stops. Default Tab completion suggests online names without looking up profiles, including earlier elements of an array.
+
+In v7.7.4 an uncached name could block the main thread before the cooldown check, even on an async mapping. If your command needs uncached names, use `@RunAsync` or `@AsyncCommand` as of v7.8.0. The framework calls `Bukkit.getOfflinePlayer(name)` on a worker, finishes validation on the main thread and submits the body for asynchronous execution. Processing feedback and the timeout start at body submission. Schedule any world or entity access on the appropriate thread.
+
+A failed lookup releases the usage lock and starts no cooldown. The framework discards a pending result if the sending player leaves, the plugin disables or module replacement unbinds the command. The usual unload rules apply once the body has been submitted.
+
+On offline-mode servers (`online-mode=false`), synchronous mappings still require an online or cached name. Async lookups follow the server's offline UUID rules. A returned `OfflinePlayer` does not establish that the player has ever joined.
 
 ### Verbatim arguments
 
@@ -182,7 +190,7 @@ The `<label>` in framework replies is the primary root. The help literal default
 
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the thirteen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the fourteen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|
@@ -196,6 +204,7 @@ With `language: auto`, framework feedback uses the player's client language; non
 | `command.error.sender_locked` | `Please wait for last Command Processing!` | `请先等待上一条命令执行完毕！` |
 | `command.error.server_locked` | `Please wait for last Command Processing which sent by other players!` | `请先等待其他玩家发送的命令执行完毕！` |
 | `command.error.cooldown` | `Frequent operations, please try again in <seconds> seconds` | `操作频繁，请 <seconds> 秒后再试` |
+| `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
@@ -206,7 +215,9 @@ The default unknown and argument-error replies are red. The usage prefix is yell
 
 `CommandContext` supplies the sender, the primary command name (`getCommandName()`), the typed label (`getAlias()`), raw arguments (`getRawArgs()`), and the matched method and format. `getArgCount()` counts the raw arguments; `getArg(index)` reads a zero-based raw argument and returns `null` if the index is out of range. Read typed arguments from `getParsedParams()` or `getParam(name)`; `getParamValue(name)` returns the first element for an array. Use this typed result instead of re-parsing `getRawArgs()`.
 
-After resolving arguments, the framework runs validators in ascending `getOrder()` order. The defaults are `SenderTypeValidator` (100), `PermissionValidator` (200), `UsageLockValidator` (250) and `CooldownValidator` (300). A custom validator defaults to `0`. Use `addValidator(...)` to keep the default chain. `super(chain)` replaces the defaults but does not bypass the command tree's requirements. A declared `@CmdCD` or active `@UsageLimit` without the corresponding validator is refused at load.
+Normally, after resolving arguments, the framework runs validators in ascending `getOrder()` order. The defaults are `SenderTypeValidator` (100), `PermissionValidator` (200), `UsageLockValidator` (250) and `CooldownValidator` (300). A custom validator defaults to `0`. Use `addValidator(...)` to keep the default chain. `super(chain)` replaces the defaults but does not bypass the command tree's requirements. A declared `@CmdCD` or active `@UsageLimit` without the corresponding validator is refused at load.
+
+As of v7.8.0, mappings with `OfflinePlayer` or `OfflinePlayer[]` parameters run the four built-in validator types present in the chain before any profile lookup. All remaining validators receive the resolved players. Each group retains its own `getOrder()` ordering.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/WorldRestrictionValidator.java
 

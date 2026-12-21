@@ -98,15 +98,23 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `int`、`long`、`float`、`double`、`boolean` 及其装箱类型 | Brigadier 对应的参数类型。布尔值只接受 `true` 和 `false`。 |
 | `short`、`byte` 及其装箱类型 | 限定在 Java 类型取值范围内的整数。 |
 | `Player` | Paper 玩家选择器，按命令来源解析。找不到玩家时拒绝。 |
-| `OfflinePlayer` | 由 Bukkit 解析的玩家名，补全在线玩家名。 |
+| `OfflinePlayer` | 同步命令只匹配在线或已缓存的玩家名，异步命令可查询档案。 |
 | `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。 |
 | `Material` | 小写资源键，例如 `minecraft:diamond`。 |
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
 | 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
 
-在 7.7.4 中，解析未缓存的 `OfflinePlayer` 名称可能因查询玩家档案而阻塞主线程。参数解析早于冷却检查和 `@RunAsync` 调度。可改收 `String`，在处理方法中自行异步查询档案。
-
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
+
+### 离线玩家名
+
+自 v7.8.0 起，模块和已连接外部插件的同步命令只按玩家名精确匹配在线玩家，再查 Paper 的档案缓存。`OfflinePlayer` 或 `OfflinePlayer[]` 中有一个名字未命中，发送者就会收到「没找到这个玩家」和该名字，整个方法都不会执行。默认 Tab 补全只列出在线玩家名，补全数组的后续元素时也不会查询档案。
+
+在 v7.7.4 中，未缓存的名字可能在冷却检查前阻塞主线程，即使方法带有异步注解。如果命令需要解析未缓存的名字，可在 v7.8.0 起使用 `@RunAsync` 或 `@AsyncCommand`。框架在异步线程调用 `Bukkit.getOfflinePlayer(name)`，解析成功后回到主线程完成校验，再异步执行方法体。只有提交方法体时才开始处理提示和超时计时。若方法体需要操作世界或实体，请将相应操作交给调度器。
+
+解析失败会释放本次取得的使用锁，不开始冷却。解析期间，若发送命令的玩家下线、插件停用或命令随模块替换而解绑，框架会丢弃结果。已提交的方法体沿用原有的卸载规则。
+
+离线模式（`online-mode=false`）下，同步命令也只接受在线或已缓存的名字。异步查询沿用服务器的离线 UUID 规则。即使返回了 `OfflinePlayer`，也不能据此判断玩家曾登录该服。
 
 ### 原样参数
 
@@ -182,7 +190,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 13 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 14 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -196,6 +204,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `command.error.sender_locked` | `Please wait for last Command Processing!` | `请先等待上一条命令执行完毕！` |
 | `command.error.server_locked` | `Please wait for last Command Processing which sent by other players!` | `请先等待其他玩家发送的命令执行完毕！` |
 | `command.error.cooldown` | `Frequent operations, please try again in <seconds> seconds` | `操作频繁，请 <seconds> 秒后再试` |
+| `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
@@ -206,7 +215,9 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 `CommandContext` 提供发送者、主命令名（`getCommandName()`）、实际输入的标签（`getAlias()`）、原始参数（`getRawArgs()`）以及匹配的方法与格式。`getArgCount()` 返回原始参数的数量；`getArg(index)` 从下标 0 开始读取原始参数，越界时返回 `null`。用 `getParsedParams()` 或 `getParam(name)` 读取类型化参数；参数为数组时，`getParamValue(name)` 返回首个元素。读取解析结果，不要重新解析 `getRawArgs()`。
 
-参数解析后，框架按 `getOrder()` 从小到大执行校验器。默认有 `SenderTypeValidator`（100）、`PermissionValidator`（200）、`UsageLockValidator`（250）和 `CooldownValidator`（300）。自定义校验器的默认顺序值为 `0`。用 `addValidator(...)` 可保留默认链；`super(chain)` 会替换默认链，但不会绕过命令树的条件。声明了 `@CmdCD` 或启用了 `@UsageLimit` 而没有相应校验器时，加载会被拒绝。
+通常，框架在解析参数后按 `getOrder()` 从小到大执行校验器。默认有 `SenderTypeValidator`（100）、`PermissionValidator`（200）、`UsageLockValidator`（250）和 `CooldownValidator`（300）。自定义校验器的默认顺序值为 `0`。用 `addValidator(...)` 可保留默认链；`super(chain)` 会替换默认链，但不会绕过命令树的条件。声明了 `@CmdCD` 或启用了 `@UsageLimit` 而没有相应校验器时，加载会被拒绝。
+
+自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 参数的映射分两次校验。框架先执行链中上述四类内置校验器，全部通过后才查询玩家。其余校验器收到解析后的玩家对象。每组内部仍按 `getOrder()` 排序。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/WorldRestrictionValidator.java
 
