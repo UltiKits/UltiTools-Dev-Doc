@@ -53,6 +53,8 @@ Keep constructors cheap and side-effect-free: validation and save preparation ma
 
 `value` specifies a path relative to the module's configuration directory. For a single file, scan registration tries `public MyConfig(String configFilePath)` first. If that constructor is absent, it tries a public no-argument constructor; keep its `super("config/config.yml")` path consistent with the annotation. `SomeConfig` above uses a single-file path with no extension; prefer a `.yml` name such as `config/config.yml`.
 
+As of v7.8.0, if discovery fails to construct a configuration class, the error message tells you whether both constructors are missing, the selected constructor is inaccessible, or it threw an exception. In the last case the message includes the exception type. If the class declares a `(String)` constructor, make it public and fix any exception it throws. Adding a no-argument constructor alone will not change which one runs.
+
 A directory path must already be a directory when registration runs. A missing path is treated as a single file, not created as a directory. Only immediate `.yml` files are loaded, without recursion, each using the same class's `(String)` constructor. To have the directory on a fresh server, ship its files in the JAR under `config/`, for example `src/main/resources/config/warps/spawn.yml`: bundled files under `config/` are copied out before registration, so the directory exists when the entity registers:
 
 ```java
@@ -256,6 +258,8 @@ try {
 Naming a map setting in `saveOperatorChange` writes the whole map and drops entries the operator added by hand; use `saveOperatorMapEntry` for a command that changes one entry. A refusal throws `com.ultikits.ultitools.config.ConfigWriteRefusedException`, an `IOException` whose `getReason()` names the reason without a value: reply that nothing was saved and why, and roll back the in-memory change so the running state matches the file. A path that is not a declared entry throws `IllegalArgumentException`. Both methods run on the server thread.
 
 As of v7.7.4, for both modules and connected plugins, an empty map setting stays `rules: {}` until you add an entry. When the write owns that empty map, `saveOperatorMapEntry` and `save()` put the first entry on its own indented line. You can then add more entries one at a time.
+
+As of v7.8.0, modules and connected plugins can also save a nested key directly into `rules: {}`. If the in-memory entry `a` contains `k1` and `k2`, calling `saveOperatorMapEntry("rules", "a", "k1")` creates `a` and writes only `k1`. Each missing parent must be created by that same write. The call still refuses a write if a parent map is explicitly `null` or if the line is shared with another entry. It replaces a `null` at the named key itself.
 
 The following restriction applies to single-entry writes with `saveOperatorMapEntry` (throws `ConfigWriteRefusedException`) and `save()` (logs a warning without throwing). If the operator wants to replace the entire map, `saveOperatorChange("rules")` can write it directly, overwriting any hand edits since the last read.
 If an older file already contains `rules: {first: hello}`, adding a second entry would also rewrite the line holding `first`. The framework refuses that edit. Back up the file, put each entry on a separate line under `rules:` with its original value, run `/ul reload` and retry.

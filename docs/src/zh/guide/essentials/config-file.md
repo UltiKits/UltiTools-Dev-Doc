@@ -52,6 +52,8 @@ public class ExampleConfig extends AbstractConfigEntity {
 
 `value` 指定模块配置目录下的相对路径。扫描注册单文件时优先调用 `public MyConfig(String configFilePath)`；没有这个构造器才尝试公开无参构造器，此时 `super("config/config.yml")` 里的路径应与注解一致。`SomeConfig` 示例用的是无扩展名的单文件路径；通常使用 `.yml`，例如 `config/config.yml`。
 
+自 v7.8.0 起，扫描注册失败时，错误消息会指出配置类是否缺少这两种构造器，或选中的构造器是否不可访问。如果构造器抛出了异常，消息会显示异常类型。如果类中声明了 `(String)` 构造器，请将它设为公开并修复它抛出的异常。仅添加无参构造器不会改变框架的选择。
+
 目录模式要求路径在注册时已经是一个目录。如果路径不存在，框架按单文件处理，不会把它创建为目录。框架仅扫描直属的 `.yml` 文件，不递归，每个文件用同一个配置类的 `(String)` 构造器实例化。要让新服务器上也有这个目录，把其中的文件放在 JAR 的 `config/` 下，例如 `src/main/resources/config/warps/spawn.yml`：`config/` 下自带的文件会在注册之前复制出来，注册时目录已经存在：
 
 ```java
@@ -255,6 +257,8 @@ try {
 用 `saveOperatorChange` 指定整个映射设置会整体写入，并丢掉服主手加的条目；只改一个条目的命令应使用 `saveOperatorMapEntry`。被拒绝时抛出 `com.ultikits.ultitools.config.ConfigWriteRefusedException`，它是 `IOException`，`getReason()` 说明原因、不含任何值：请回复服主未保存及原因，并撤回内存中的改动，使运行状态与文件一致。路径不是已声明的配置项时抛 `IllegalArgumentException`。两个方法都在服务器线程执行。
 
 自 v7.7.4 起，模块和已接入的外部插件都可以逐条向空映射设置添加条目。空映射在文件中仍写成 `rules: {}`。当本次写入可以修改整个空映射时，`saveOperatorMapEntry` 和 `save()` 会把第一条写在下一行并缩进，之后就可以继续添加。
+
+自 v7.8.0 起，模块和已连接的外部插件也可以直接向 `rules: {}` 写入嵌套键。假设内存中的条目 `a` 包含 `k1` 和 `k2`，调用 `saveOperatorMapEntry("rules", "a", "k1")` 会创建 `a`，并且只写入 `k1`。缺失的各级父映射都必须由这次写入创建。如果某一级父映射显式写成 `null`，或所在行与其他条目共用，框架仍会拒绝写入。指定的键本身为 `null` 时，写入会替换这个值。
 
 以下限制适用于逐条写入的 `saveOperatorMapEntry`（抛出 `ConfigWriteRefusedException`）和 `save()`（只记录警告，不抛异常）。如果服主要求替换整个映射，可直接调用 `saveOperatorChange("rules")`，这会覆盖上次读取后手动修改的内容。
 如果旧文件里已有 `rules: {first: hello}`，添加第二条时就要改写 `first` 所在的行，框架会拒绝这次写入。请先备份文件，保留各条目的原值，在 `rules:` 下把每个条目分别写在单独的缩进行上，执行 `/ul reload` 后再试。
