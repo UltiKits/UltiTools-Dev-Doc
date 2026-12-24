@@ -9,6 +9,7 @@
 | 比较聊天消息、推进 tick | 可以 | 可以，使用已连接插件自己的消息目录 |
 | 注入前替换 Bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
 | 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
+| 断言日志（v7.10.0+） | 可以 | 可以，包括 `JavaPlugin.getLogger()` |
 | 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
 | 在 Paper 上检查打包的 JAR、安装依赖 | `MODULE`（默认） | `EXTERNAL_PLUGIN` |
 
@@ -273,6 +274,21 @@ class WelcomeCommandTest {
 
 外部插件的 `/welcomeguide greet` 子命令发送 `welcome.greeting`，英文消息定义在插件的 `messages/en.yml` 中。
 
+自 v7.10.0 起，测试方法和生命周期方法还可以像 `ServerMock` 那样声明一个 `CapturedLog` 参数，用来检查写了哪些日志。下例中 `messages` 是被测模块或外部插件的 `Messages`，被测操作会把 `kit.unknown` 记为警告：
+
+```java
+@Test
+void warnsAboutAnUnknownKit(CapturedLog log) {
+    log.clear();
+    kits.give(player, "missing");
+    log.assertWarning(messages.key("kit.unknown"), Arg.string("kit", "missing"));
+}
+```
+
+`assertWarning` 和 `assertError` 分别查找 WARNING 和 SEVERE 级别的日志，内容须等于按服务器语言渲染、去掉样式后的消息。模块日志自带的 `[名称] ` 前缀会被忽略，多出其他文字则不匹配。键没有译文时以 `ULTI-TEST-INPROC-014` 失败。`assertNoWarnings()` 检查当前能看到的全部日志，包括框架自己写的。要检查固定文字或附带的异常，读取 `log.entries()`。
+
+每个测试方法能看到两部分日志：本测试类的模块和插件启动期间写的，以及本方法的准备阶段开始之后写的。调用 `clear()` 可以排除此前的日志。这里只收集 `java.util.logging`，模块和 `JavaPlugin` 的 `getLogger()` 都在其中；SLF4J 的输出和发给控制台的消息不在其中。
+
 下一个模块测试中的 `heartbeat` 是注入的 `WelcomeHeartbeat` 服务。它的 `markReady` 方法标有 `@Scheduled(delay = 2)`，每次执行都会增加 `runs()` 返回的次数。这个测试类只有一个测试方法。
 
 ```java
@@ -291,6 +307,14 @@ class WelcomeCommandTest {
 自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
 
 如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制的异常附在其中。否则，直接原因是 `TimeoutException`。
+
+自 v7.10.0 起，如果被测工作先转到后台、再回到服务器线程，用 `advanceUntil`；这类工作只推进一次 tick 往往太早。它交替执行「推进一个 tick」和「短暂等待」，在传入的 `CompletionStage` 完成后停止，并返回其结果：
+
+```java
+Profile profile = new TestTime(server).advanceUntil(profiles.load(id), Duration.ofSeconds(5));
+```
+
+传入时已经完成的，不再推进 tick。失败、被取消或超时都会让测试失败。推进多少个 tick 取决于后台工作用时，而且比真实服务器上快，因此其他定时任务也可能执行。要断言准确的 tick，仍用 `advanceTicks`。
 
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
 
