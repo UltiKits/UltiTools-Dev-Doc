@@ -213,6 +213,16 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 - 方法优先在执行器中查找。模块可以用类级 `@CmdSuggest({PointSuggest.class})` 指定容器中的 Bean 来共享提供者。外部执行器应把方法写在执行器本身；共享提供者的 Bean 查找只支持模块。
 - 如果没有匹配的方法，模块可用[模块消息路径](/zh/guide/essentials/messages#module-annotation-text)作为补全提示；路径无效或键不存在时使用原文。外部执行器在此分支不提供提示，即使外部插件有自己的消息目录。
 
+### 含空格的候选值
+
+自 v7.10.0 起，补全提供者和 `suggest` 钩子直接返回原值即可，例如 `my shop`。参数是单个 `String`，或是已注册 `TypeParser` 的类型时，框架会自动加引号：玩家选中后输入框中是 `"my shop"`，方法收到的是一个参数 `my shop`。以双引号开头的值也会加引号，引号内的双引号和反斜杠会自动转义。模块和已连接的外部插件都适用。在更早的版本中，选中的值会被拆成两个参数。
+
+- 玩家输入 `my` 或 `"my` 都能找到这个值。在未闭合的引号内补全时，提供者收到的是去掉引号的一个参数，例如 `my sh`。如果没有匹配的候选，框架会再调用一次提供者，这次的输入与以前的版本相同：保留引号并按空白拆分。例如输入 `"my sh` 时，当前参数是 `sh`，只有 `TabCompletionContext.getPartialArg()` 是完整的原文。
+- 你已经加好引号的值（如 `"my shop"`）会原样提供。如果你还自行过滤这些值，玩家输入空格后就不再匹配，建议改为返回原值。
+- 设置了 `raw = true` 的参数、`<name...>` 参数、其他参数类型和固定的提示文字都不加引号。如果候选要填满余下的整行，请用 `String` 类型的 `<name...>`。
+- 提供者或钩子收到的 `String[]` 数组中，前面已输完的带引号参数如果含空格，仍会占用多个元素，与以前的版本相同。
+- 从控制台或面板发送命令时，引号内的连续空白会在解析前合并为一个空格。
+
 ## 权限与回复
 
 类和映射分别声明权限时，两者都须满足；任一层设置 `requireOp = true`，发送者还必须是 OP。方法的 `@CmdTarget` 可以重复或收窄类级目标，但不能放宽，也不能在 `PLAYER` 与 `CONSOLE` 之间切换。这同样适用于继承来的映射。扫描到违反此规则的执行器时，UltiTools 拒绝该类，不为它注册 Bean，并为每处违规记录一条 `SEVERE` 日志，自 v7.1.0 起首行为 `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`。
