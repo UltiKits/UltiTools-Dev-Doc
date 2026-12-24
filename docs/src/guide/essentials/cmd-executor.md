@@ -165,6 +165,11 @@ public class CurrencyParser implements TypeParser<Currency> {
     }
 
     @Override
+    public List<Class<?>> getSupportedTypes() {
+        return List.of(Currency.class);
+    }
+
+    @Override
     public Currency parse(String value) {
         Currency currency = currencies.find(value);
         if (currency == null) {
