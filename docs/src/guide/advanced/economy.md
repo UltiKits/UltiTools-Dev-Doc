@@ -29,11 +29,11 @@ The player operations accept `OfflinePlayer` or `UUID` (`transfer` takes two pla
 | `has(player, amount)` | Provider's answer, or `false` when unavailable. |
 | `deposit(player, amount)`, `withdraw(player, amount)` | `false` when unavailable, when the amount is non-positive, or when the provider reports failure. Withdrawal also returns `false` if the provider's `has` check fails. |
 | `transfer(from, to, amount)` | Returns `false` for a non-positive amount, a failed funds check, or a failed withdrawal. Otherwise withdraws first, then deposits. If the recipient deposit returns `false`, it attempts to refund the sender and returns `false` without checking the refund result. This is not an atomic transaction. |
-| `format(amount)` | Provider formatting, or `String.format("%.2f", amount)` when unavailable. |
+| `format(amount)` | Provider formatting, or `String.format("%.2f", amount)` when unavailable. As of v7.10.0, the same fallback applies when the provider's formatting returns `null` or throws, and one WARNING per provider and server session names it. |
 | `getCurrencyName()`, `getCurrencyNamePlural()` | Provider's singular and plural names respectively; both fall back to `coins`. |
 | `getEconomy()` | Raw Vault `Economy`, or `null` when unavailable. Its signature uses a Vault type; prefer the other methods if your code must not depend on Vault classes. |
 
-The unavailable-service defaults do not handle exceptions thrown by Bukkit or the provider. Those exceptions can propagate; in particular, an exception from the recipient deposit does not trigger the transfer refund. Check the operation's result even if an earlier availability check succeeded:
+Except for `format` as of v7.10.0, the unavailable-service defaults do not handle exceptions thrown by Bukkit or the provider. Those exceptions can propagate; in particular, an exception from the recipient deposit does not trigger the transfer refund. Check the operation's result even if an earlier availability check succeeded:
 
 ```java
 import com.ultikits.ultitools.utils.EconomyUtils;

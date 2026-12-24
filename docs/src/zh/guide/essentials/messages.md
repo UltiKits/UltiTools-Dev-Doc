@@ -81,6 +81,12 @@ public class HomeNotices {
 
 接受 `path` 的方法与 `key(path)` 一样使用当前 `Messages` 视图的命名空间；传入 `home.set.success`，不要传入 `namespace:home.set.success`。这些发送方法与直接传入 `Text` 的 `send` 和 `sendActionBar` 一样，按各接收者的语言渲染。
 
+自 v7.10.0 起，`plain(text)` 返回可写入日志的 `String`：使用服务器的[后备语言](#language-selection)，不带颜色、装饰以及点击和悬停事件，保留换行。模块（`api-version` 至少为 `71000`）和已连接的外部插件都可以使用：
+
+```java
+getLogger().info(messages.plain(messages.text("shop.loaded", Arg.number("count", count))));
+```
+
 `Messages` 是线程安全的，可以在任何线程调用。缺少消息目录或键时不会抛出异常。
 
 ### 按接收者投递
