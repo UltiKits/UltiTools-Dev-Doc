@@ -166,7 +166,9 @@ File 'config/config.yml', key 'volume': value 300.0 is out of range [0.0, 1.0]; 
 
 Choose per setting. For money or permissions, continuing with a different value can do more harm than refusing.
 
-- The file is never changed, and a later `save()` does not write the default over the operator's value.
+- The file is not changed. A later `save()` leaves the setting out and logs a warning that names it.
+- While the default stands in for the value in the file, `saveOperatorChange` and `saveOperatorMapEntry` throw `ConfigWriteRefusedException` for that setting, because writing would lose what the operator wrote. Show the reason in your command. The operator corrects the file and reloads, or sets the whole setting to a valid value in the panel.
+- The fallback covers what the file holds. If the map in the file is valid but entries your code added in memory exceed its `@Size`, the reload is refused.
 - A panel edit that violates the constraint is still refused.
 - The declared default must exist and satisfy every constraint on the field. Otherwise the class is refused at load, whatever the file holds.
 - If the value also violates a constraint on the same field that refuses, it is refused.
@@ -190,7 +192,7 @@ protected void check(ConfigProblems problems) {
 
 `refuse` has the same outcome as a violated `@Range`. `warn` accepts the values, logs one warning and lists it in the reload report. The framework adds the file name to both. Do not put secret values in the text.
 
-Only read this configuration's own settings in `check`. A field changed there counts as a change by your code, which a later `save()` may write to the file. `save()` and `saveOperatorChange` do not run `check`. When one panel edit changes several settings, they are judged together.
+Only read this configuration's own settings in `check`. A field changed there counts as a change by your code, which a later `save()` may write to the file. `save()` and `saveOperatorChange` do not run `check`. When one panel edit changes several settings, they are judged together with the running values. If the file changed since it was last read, a panel edit of a class that overrides `check` is refused until the configuration is reloaded.
 
 Modules and connected external plugins can use both features.
 
