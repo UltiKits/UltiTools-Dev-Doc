@@ -96,7 +96,24 @@ Documentation preparation targets `alpha`; `master` remains the released site. K
 
 ## 文档发布
 
-发版前先运行 `git fetch origin`。如果 `git log --oneline origin/alpha..origin/master` 有输出，说明 `master` 上有 `alpha` 没有的提交，需要先把 `master` 合进 `alpha`。例如，只修主题的提交先合进 `alpha`，再用 `cherry-pick` 挑进 `master`，两边内容相同，提交却不同。用 `git merge-tree --write-tree origin/master origin/alpha` 预查发版合并时，如果报冲突，也先按以下步骤同步：
+发版前，在完整克隆中运行以下命令（`git merge-tree --write-tree` 需要 Git 2.38 或更高版本）：
+
+```bash
+git fetch origin
+git log --oneline origin/alpha..origin/master
+git merge-base --all origin/master origin/alpha
+git diff --stat origin/alpha...origin/master
+git merge-tree --write-tree origin/master origin/alpha
+git rev-parse 'origin/alpha^{tree}'
+```
+
+`git log` 没有输出时，`master` 上没有 `alpha` 缺少的提交，不需要同步。有输出时也不一定需要：每次发版合并都会在 `master` 上新增一个合并提交，内容却可能没有变化。同时满足以下条件时，直接开发布 PR：
+
+- `git merge-base --all` 只输出一个提交。
+- `git diff --stat` 没有输出，即 `master` 的内容与合并基准一致。
+- `git merge-tree` 没有报冲突，输出的树哈希与 `git rev-parse` 的输出相同，即发版合并的结果就是 `alpha` 的内容。
+
+`git log` 有输出且任一条件不满足时，先把 `master` 合进 `alpha`。常见情况是合并冲突，或 `master` 上有合并基准之后的内容改动。例如，只修主题的提交先合进 `alpha`，再用 `cherry-pick` 挑进 `master`，两边内容相同，提交却不同，此时 `git diff --stat` 有输出，仍需同步。站点工具链改动合入 `master` 后立即同步回 `alpha`，不等到发版（见「`alpha` 上可以写什么」）。同步步骤：
 
 - 从最新的 `origin/alpha` 切出分支，运行 `git merge --no-ff origin/master`。解决冲突时，保留 `alpha` 上的下一版内容，同时并入 `master` 上的修复。
 - 如果 `package-lock.json` 冲突，不手工合并。先用 `git checkout --ours -- package-lock.json` 取 `alpha` 一侧，再运行 `npm install --package-lock-only` 重新生成锁文件。

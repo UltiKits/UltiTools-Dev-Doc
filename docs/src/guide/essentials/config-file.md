@@ -336,7 +336,7 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `read`) or `REFUSED` (a layout or anchors, with the gate's WARNING). Each key in the list is one whole key, so a name containing `.` stays one key. `OperatorFiles` never creates, deletes or renames a file and is not for `@ConfigEntity` files.
 
-As of v7.7.2, `OperatorFiles.write` accepts immutable key paths created with `List.of(...)`. In v7.7.1, passing such a path could throw `NullPointerException` ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support that version.
+As of v7.7.2, `OperatorFiles.write` and `CrashSafeYamlFiles.write` accept immutable key paths created with `List.of(...)`. In v7.7.1 and earlier, both methods throw `NullPointerException` for such a path ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support those versions.
 
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 
