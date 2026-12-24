@@ -34,6 +34,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 | `@CmdSuggest` | Required `value` array of provider classes. Put it on the executor class: the completion lookup reads it there, not on the mapped method. |
 | `@CmdCD` (class or method) | `value` defaults to `0` seconds, `key` to `""`, `config` to `AbstractConfigEntity.class`. |
 | `@UsageLimit` (class or method) | Required `value`: `SENDER`, `ALL`, or `NONE`. `ContainConsole` defaults to `true`. |
+| `@CmdConfirm` (method, v7.10.0+) | `seconds` defaults to `30` (1 to 43200) and `message` to `""`. See [Confirmation](#confirmation). |
 | `@RunAsync` (method) | No attributes. |
 | `@AsyncCommand` (method) | `showProcessing = true`, `processingMessageKey = ""`, `timeout = 30` seconds by default. |
 
@@ -143,7 +144,7 @@ A compilation failure rolls back only the failing module or external plugin conn
 
 For a rejected format, `<detail>` is `<class>#<method> [<format>]: <reason>`. For `ULTI-4016`, parameters with different names give the reason `competing parameter '<name>' with '<sibling>' in <sibling method>`. As of v7.1.0, if the names match but the types or the greedy form differ, the reason shows both types, for example `competing parameter 'n' (java.lang.String) with 'n' (int) in count`. A greedy parameter has `, greedy` after its type. Other format errors include `duplicate path with <other method>` and `greedy parameter must be last: <part>`.
 
-As of v7.1.0, a compilation failure that carries no specific diagnostic code uses `ULTI-4022` (`Command registration failed`). The framework's own compilation checks always report a specific code, so ordinary command declarations do not reach this fallback. Other exceptions thrown while a hand-written tree is built are not reported this way. For `ULTI-4022`, `<detail>` is `executor <class>: <cause message>`, and the thrown registration exception keeps the original exception as its cause. The advice is:
+As of v7.1.0, a compilation failure that carries no specific diagnostic code uses `ULTI-4022` (`Command registration failed`). The framework's own compilation checks always report a specific code, so ordinary command declarations do not reach this fallback. The exception, as of v7.10.0, is an invalid [`@CmdConfirm`](#confirmation): it uses `ULTI-4022`, and `<detail>` is `<class>#<method> [<format>]: <reason>`. Other exceptions thrown while a hand-written tree is built are not reported this way. For a hand-written tree, `<detail>` is `executor <class>: <cause message>`, and the thrown registration exception keeps the original exception as its cause. The advice is:
 
 `How to fix: Fix the command tree that the named executor declares, using the cause below; every command of this owner has been unregistered.`
 
@@ -389,6 +390,11 @@ With `language: auto`, framework feedback uses the player's client language; non
 | `command.error.invalid_choice` (v7.10.0+) | `<value> is not an accepted value. Accepted values: <accepted>` | `<value> 不是可用的值。可用的值：<accepted>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
+| `command.confirm.title` (v7.10.0+) | `Confirm command` | `确认命令` |
+| `command.confirm.question` (v7.10.0+) | `Run <command>?` | `要执行 <command> 吗？` |
+| `command.confirm.repeat` (v7.10.0+) | `Not run yet. Repeat the same command within <seconds> seconds to confirm.` | `尚未执行。请在 <seconds> 秒内再次输入同一条命令来确认。` |
+| `command.confirm.not_run` (v7.10.0+) | `<command> was not run.` | `<command> 没有执行。` |
+| `command.confirm.unsupported` (v7.10.0+) | `This command needs confirmation. Only players, the console and the panel can run it.` | `这条命令需要确认，只能由玩家、控制台或面板执行。` |
 
 The default unknown and argument-error replies are red. The usage prefix is yellow and the command format is grey. Access checks on the tree can stop a dispatch before the validators emit their denial messages.
 
@@ -421,6 +427,41 @@ Here the class is `WorldCheckCommand`. To supply your own chain, build it with `
 `@UsageLimit(UsageLimit.LimitType.SENDER)` locks a mapping per player. `ALL` uses one lock per mapping across players; with `ContainConsole = true`, non-player senders are blocked while a player holds it, but cannot acquire it. Non-player senders never acquire a `SENDER` lock either. `NONE` disables the limit; `ContainConsole = false` exempts non-player senders. A method-level annotation overrides the class default. The lock is acquired without waiting, released when the body finishes (even if it throws), and released if a later validation step refuses the invocation. A nested dispatch of the same mapping can therefore be refused while the outer invocation still holds the lock. On unload, shared built-in validator state is retained until its last executor releases it.
 
 As of v7.9.0, in modules and connected external plugins, a lock belongs to the command call that acquired it, and only that call releases it. When a player quits, the framework clears the player's locks but does not stop an asynchronous body that is still running, so after reconnecting the player can start the command again while the first body runs. In earlier versions the first body released the second call's lock when it finished, which let a third call in. If two bodies must never overlap across a reconnect, keep your own guard for as long as the body runs. If you call `UsageLockValidator` directly, pass `releaseLock` the `CommandContext` that acquired the lock, or one derived from it, and build a new one with `CommandContext.builder()` for each call. Contexts derived from one shared template count as the same call.
+
+### Confirmation {#confirmation}
+
+As of v7.10.0, `@CmdConfirm` makes the sender confirm before a mapping runs. Use it for commands that delete or overwrite something. It works in modules and connected external plugins, but not in a `BrigadierCommand`.
+
+```java
+@CmdConfirm(seconds = 30, message = "my-module:world.delete.confirm")
+@CmdMapping(format = "delete <world>")
+public void delete(@CmdSender CommandSender sender, @CmdParam("world") String name) {
+    World world = Bukkit.getWorld(name);
+    if (world == null) {
+        sender.sendMessage("No such world: " + name);
+        return;
+    }
+    // Delete it.
+}
+```
+
+| Sender | How to confirm |
+|---|---|
+| Player | Choose yes in a dialog |
+| Server console, remote console, panel | Repeat the same command with the same arguments within `seconds` |
+| Command blocks and every other sender | Cannot; the command is refused |
+
+`message` is a `<namespace>:<path>` key from your catalogue and can use `<command>`, the command as typed. If it is empty, the framework asks `Run <command>?`. Registration fails with `ULTI-4022` if the key is malformed or `seconds` is out of range.
+
+::: warning Check your conditions again
+The confirmation only says that the sender wants the command. The world may be gone or the player offline by the time the method runs, so look up the current state inside it.
+:::
+
+::: warning Require 7.10.0
+Earlier versions ignore `@CmdConfirm` and run the command without asking. Modules must declare `api-version: 71000`. An external plugin must not register the command on an older UltiTools.
+:::
+
+All validators run before the question and again before the confirmed call. Waiting for an answer holds no `@UsageLimit` lock and starts no cooldown. The console, the remote console and the panel each keep one waiting command per executor, shared by everyone who uses them. A repeat in the same server tick does not count, so one `execute as` with several targets, or one run of a data pack function, only asks. A program that runs the command as the console again in a later tick does confirm it.
 
 ### Command failure handling {#command-failure-handling}
 
