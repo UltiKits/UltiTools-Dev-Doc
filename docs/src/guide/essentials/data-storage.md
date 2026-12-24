@@ -320,7 +320,9 @@ As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and 
 
 As of v7.7.3, SQLite and MySQL bind a `java.util.UUID` passed to `update(column, value, id)` or `WhereCondition` for a mapped `String` field as `uuid.toString()`. On earlier versions, pass `uuid.toString()` explicitly to avoid MySQL write or lookup errors. Upgrading does not retry failed writes or repair damaged rows.
 
-As of v7.9.0, SQLite and MySQL bind a `Character` as text, both for mapped `char` and `Character` fields and for arguments to `update(column, value, id)` and `WhereCondition`. On earlier versions MySQL rejects these writes in strict mode, so map the field as a `String` there. Without strict mode, MySQL stored empty text with a warning. Correct those rows with SQL, because an empty value in a `VARCHAR` column cannot be read into a character field. MySQL drops trailing spaces from `CHAR` columns, and the framework reads such an empty value back as a space. Conditions on MySQL follow the column's collation, so `'a'` can also match `A`.
+As of v7.9.0, SQLite and MySQL bind a `Character` as text, both for mapped `char` and `Character` fields and for arguments to `update(column, value, id)` and `WhereCondition`. On earlier versions MySQL rejects these writes on UTF-8 tables, including the ones the framework creates, so map the field as a `String` there. A `latin1` table accepted them but stored Java-serialized bytes that cannot be read as a character. Back up such a table and correct those values with SQL.
+
+MySQL drops trailing spaces from `CHAR` columns. As of v7.9.0, the framework reads such an empty value back into a character field as a space. If the column uses a NO PAD collation such as `utf8mb4_0900_ai_ci`, `eq`, `exist`, `del` and `updateIf` do not match that space. Use `VARCHAR(1)` or the framework's default collation if you compare spaces. Conditions on MySQL follow the column's collation, so `'a'` can also match `A`.
 
 ### Query
 

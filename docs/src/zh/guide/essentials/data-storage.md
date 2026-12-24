@@ -320,7 +320,9 @@ dataOperator.insert(entity);
 
 自 v7.7.3 起，对映射为 `String` 的字段使用 `update(column, value, id)` 或 `WhereCondition` 时，SQLite 和 MySQL 会将传入的 `java.util.UUID` 绑定为 `uuid.toString()` 返回的文本。使用旧版本时，请显式传入 `uuid.toString()`，以免 MySQL 写入或查询失败。升级不会重试失败的写入，也不会修复已损坏的行。
 
-自 v7.9.0 起，SQLite 和 MySQL 将 `Character` 绑定为文本，适用于映射的 `char`、`Character` 字段，以及传给 `update(column, value, id)` 和 `WhereCondition` 的参数。在旧版本中，MySQL 严格模式会拒绝这类写入，请将字段映射为 `String`。未启用严格模式时，MySQL 会存入空文本并给出警告。`VARCHAR` 列中的空值无法读入字符字段，请用 SQL 修正这些行。MySQL 会去掉 `CHAR` 列的尾部空格，框架会将由此得到的空文本读回为一个空格。MySQL 上的条件遵循列的排序规则，因此 `'a'` 也可能匹配 `A`。
+自 v7.9.0 起，SQLite 和 MySQL 将 `Character` 绑定为文本，适用于映射的 `char`、`Character` 字段，以及传给 `update(column, value, id)` 和 `WhereCondition` 的参数。在旧版本中，MySQL 会拒绝向 UTF-8 编码的表（包括框架创建的表）写入这类值，请将字段映射为 `String`。`latin1` 表会接受写入，但存入的是 Java 序列化字节，无法读回为字符。请先备份这样的表，再用 SQL 修正这些值。
+
+MySQL 会去掉 `CHAR` 列的尾部空格。自 v7.9.0 起，框架将由此得到的空文本读入字符字段时，会还原为一个空格。如果列使用 `utf8mb4_0900_ai_ci` 这类 NO PAD 排序规则，`eq`、`exist`、`del` 和 `updateIf` 匹配不到这个空格。需要比较空格时，请使用 `VARCHAR(1)` 或框架默认的排序规则。MySQL 上的条件遵循列的排序规则，因此 `'a'` 也可能匹配 `A`。
 
 ### 查询
 
