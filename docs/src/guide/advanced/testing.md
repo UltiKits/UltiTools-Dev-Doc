@@ -319,7 +319,7 @@ class SessionExpiryTest {
 
 If your module or plugin declares its own `Clock` bean, your beans receive that one and `TestTime` does not move it. The same applies to code that calls `System.currentTimeMillis()` or `Instant.now()` without a clock. The framework's `Clock` cannot be replaced with `BeanOverrides`, which replaces only beans that the module declares itself. Declare your own `Clock` bean if a test needs a fixed instant.
 
-A test field receives the `Clock` through a listed module. In a class that lists only external plugins, read the time through your plugin instance.
+A test field receives the `Clock` through a listed module. With several modules, it receives the `Clock` that one of them declares, or the framework's if none does. If two modules declare different ones, the field fails with `ULTI-TEST-INPROC-006`; inject a service of the module you mean instead. In a class that lists only external plugins, read the time through your plugin instance.
 
 ## Module bean replacements
 
@@ -620,9 +620,9 @@ class UpgradeFromV1IT {
 }
 ```
 
-The path is relative to the project directory, and the layout is that of a server: `plugins/UltiTools/` for module data, `plugins/<name>/` for an external plugin's own folder, and `world/` if you need a world. Copy the directories from a stopped server, without credentials or real player data. Each run gets its own copy, so the originals do not change.
+The path is relative to the project directory, and the layout is that of a server: `plugins/UltiTools/` for module data, `plugins/<name>/` for an external plugin's own folder, and `world/` if you need a world. Copy the directories from a stopped server, without credentials or real player data. Do not copy the hidden `.ultikits` directory at its root: it holds UltiCloud credentials and queued module changes, which UltiTools would apply at startup. The kit refuses it with `ULTI-TEST-SERVER-028`. Each run gets its own copy, so the originals do not change.
 
-JARs directly in `plugins/`, `plugins/update/` or `plugins/UltiTools/plugins/` are refused with `ULTI-TEST-SERVER-028`, because they would be loaded next to the JAR under test. Install them with `alsoInstall`. Settings in a seeded `server.properties` apply, except for `server-ip` and `server-port`, which the kit always sets.
+JARs directly in `plugins/`, `plugins/update/` or `plugins/UltiTools/plugins/` are refused with `ULTI-TEST-SERVER-028`, because they would be loaded next to the JAR under test. Install them with `alsoInstall`. If a seeded `bukkit.yml` sets `settings.update-folder` to another name, the kit does not check the JARs in that folder. Settings in a seeded `server.properties` apply, except for `server-ip` and `server-port`, which the kit always sets.
 
 ### Paper JVM and cache
 

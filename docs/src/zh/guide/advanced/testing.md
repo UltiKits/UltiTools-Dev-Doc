@@ -319,7 +319,7 @@ class SessionExpiryTest {
 
 如果模块或插件声明了自己的 `Clock` Bean，注入的就是它，`TestTime` 不会推进它。直接调用 `System.currentTimeMillis()` 或不带时钟的 `Instant.now()` 也不受影响。`BeanOverrides` 只能替换模块自己声明的 Bean，不能替换框架的 `Clock`。测试需要固定时刻时，请声明自己的 `Clock` Bean。
 
-测试字段通过列出的模块取得 `Clock`。只列出外部插件的测试类，请通过插件实例读取时间。
+测试字段通过列出的模块取得 `Clock`。列出多个模块时，字段得到其中某个模块自己声明的 `Clock`；都没有声明时得到框架的。如果两个模块声明了不同的 `Clock`，该字段报 `ULTI-TEST-INPROC-006`，请改为注入目标模块的服务。只列出外部插件的测试类，请通过插件实例读取时间。
 
 ## 模块 Bean 替换
 
@@ -620,9 +620,9 @@ class UpgradeFromV1IT {
 }
 ```
 
-路径相对于项目目录，目录结构与服务器相同：模块数据放在 `plugins/UltiTools/`，外部插件自己的文件夹是 `plugins/<name>/`，需要世界时再加 `world/`。请从已停止的服务器复制这些目录，不要包含凭据或真实玩家数据。每次运行都使用单独的副本，原文件不会改变。
+路径相对于项目目录，目录结构与服务器相同：模块数据放在 `plugins/UltiTools/`，外部插件自己的文件夹是 `plugins/<name>/`，需要世界时再加 `world/`。请从已停止的服务器复制这些目录，不要包含凭据或真实玩家数据。不要复制根目录下的隐藏目录 `.ultikits`：它保存 UltiCloud 凭据和排队的模块变更，UltiTools 会在启动时应用这些变更。测试包会拒绝它并报 `ULTI-TEST-SERVER-028`。每次运行都使用单独的副本，原文件不会改变。
 
-直接放在 `plugins/`、`plugins/update/` 或 `plugins/UltiTools/plugins/` 中的 JAR 会与被测 JAR 一起加载，因此测试包会拒绝并报 `ULTI-TEST-SERVER-028`。请改用 `alsoInstall` 安装。目录中 `server.properties` 的设置会生效，但 `server-ip` 和 `server-port` 始终由测试包设置。
+直接放在 `plugins/`、`plugins/update/` 或 `plugins/UltiTools/plugins/` 中的 JAR 会与被测 JAR 一起加载，因此测试包会拒绝并报 `ULTI-TEST-SERVER-028`。请改用 `alsoInstall` 安装。如果目录中的 `bukkit.yml` 把 `settings.update-folder` 改成了别的名字，测试包不会检查那个目录里的 JAR。目录中 `server.properties` 的设置会生效，但 `server-ip` 和 `server-port` 始终由测试包设置。
 
 ### Paper JVM 与缓存
 
