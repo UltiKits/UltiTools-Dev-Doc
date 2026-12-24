@@ -99,12 +99,52 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `short`, `byte` and their boxed types | Integer argument constrained to the Java type's range. |
 | `Player` | Paper player selector resolved for the source. A missing player is refused. |
 | `OfflinePlayer` | Online or cached name for synchronous mappings. Async mappings can look up profiles. |
-| `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. |
+| `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. See [Worlds by name](#worlds-by-name) for names instead of keys. |
 | `Material` | Lowercase resource key such as `minecraft:diamond`. |
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
+
+### Optional last parameter
+
+As of v7.10.0, in modules and connected external plugins, `[name]` at the end of a format marks an optional parameter. One method handles both inputs and receives `null` when the parameter is omitted:
+
+```java
+@CmdMapping(format = "deposit <amount> [currency]")
+public void deposit(@CmdSender Player player, @CmdParam("amount") double amount,
+                    @CmdParam("currency") String currency) {
+    String name = currency == null ? "coins" : currency;
+    player.sendMessage(amount + " " + name);
+}
+```
+
+Validators, cooldowns, usage limits and permissions apply to both inputs as one mapping. Usage replies show the declared format, `/<label> deposit <amount> [currency]`.
+
+The command is refused at registration in these cases:
+
+- The optional parameter is not last, so a format has at most one, or its type is primitive. Use `Integer` instead of `int`. Both report `ULTI-4012`.
+- It is written as `[name...]`, which also reports `ULTI-4012`. `<name...>` already accepts an empty tail.
+- Another mapping claims the shorter path, such as `deposit <amount>` (`ULTI-4011`).
+- Another mapping has a literal at the same position, such as `deposit <amount> all` (`ULTI-4016`). The input would be ambiguous.
+
+An optional parameter can directly follow the label, as in `/balance [player]`. The help literal (`help` by default) keeps precedence there, so `/balance help` shows the help. A bracketed word without a matching `@CmdParam` remains a literal. UltiTools versions before 7.10.0 refuse this format with `ULTI-4012`.
+
+### Worlds by name
+
+A `World` parameter reads Paper's resource key, such as `minecraft:the_nether`. As of v7.10.0, set `byName = true` to accept the name players know:
+
+```java
+@CmdMapping(format = "visit <world>")
+public void visit(@CmdSender Player player,
+                  @CmdParam(value = "world", byName = true) World world) {
+    player.teleportAsync(world.getSpawnLocation());
+}
+```
+
+The argument accepts the name of a loaded world, ignoring case, or its key. A name wins over a key. Quote a name that contains whitespace. Default Tab completion lists the names of loaded worlds. For any other input the sender sees `World not found: <name>` in their own language and the method does not run.
+
+Only loaded worlds match, so a command that acts on unloaded worlds still needs a `String`. `byName = true` works on a single `World` parameter only; any other type, including `World[]`, is refused at registration with `ULTI-4015`. UltiTools versions before 7.10.0 ignore the option and read a resource key.
 
 ### Offline player names
 

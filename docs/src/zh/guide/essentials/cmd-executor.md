@@ -99,12 +99,52 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `short`、`byte` 及其装箱类型 | 限定在 Java 类型取值范围内的整数。 |
 | `Player` | Paper 玩家选择器，按命令来源解析。找不到玩家时拒绝。 |
 | `OfflinePlayer` | 同步命令只匹配在线或已缓存的玩家名，异步命令可查询档案。 |
-| `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。 |
+| `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。要用名称代替资源键，见[按名称指定世界](#按名称指定世界)。 |
 | `Material` | 小写资源键，例如 `minecraft:diamond`。 |
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
 | 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
+
+### 可选的末尾参数
+
+自 v7.10.0 起，在模块和已连接的外部插件中，格式末尾的 `[name]` 表示可选参数。同一个方法处理两种输入，省略时收到 `null`：
+
+```java
+@CmdMapping(format = "deposit <amount> [currency]")
+public void deposit(@CmdSender Player player, @CmdParam("amount") double amount,
+                    @CmdParam("currency") String currency) {
+    String name = currency == null ? "coins" : currency;
+    player.sendMessage(amount + " " + name);
+}
+```
+
+两种输入属于同一个映射，共用校验器、冷却、使用限制和权限。用法提示显示声明的格式，即 `/<label> deposit <amount> [currency]`。
+
+以下情况会在注册时被拒绝：
+
+- 可选参数不在末尾（因此每个格式最多一个），或类型是基本类型。请用 `Integer` 代替 `int`。两者都报告 `ULTI-4012`。
+- 写成 `[name...]`，同样报告 `ULTI-4012`。`<name...>` 本来就接受空的结尾。
+- 另一个映射占用了较短的路径，例如 `deposit <amount>`（`ULTI-4011`）。
+- 另一个映射在同一位置有字面量，例如 `deposit <amount> all`（`ULTI-4016`），此时输入有歧义。
+
+可选参数可以直接跟在标签后面，例如 `/balance [player]`。此处帮助字面量（默认为 `help`）仍然优先，所以 `/balance help` 显示帮助。方括号中的词没有对应的 `@CmdParam` 时，仍是字面量。7.10.0 之前的 UltiTools 会以 `ULTI-4012` 拒绝这种格式。
+
+### 按名称指定世界
+
+`World` 参数读取 Paper 的资源键，例如 `minecraft:the_nether`。自 v7.10.0 起，设置 `byName = true` 可以接受玩家熟悉的世界名：
+
+```java
+@CmdMapping(format = "visit <world>")
+public void visit(@CmdSender Player player,
+                  @CmdParam(value = "world", byName = true) World world) {
+    player.teleportAsync(world.getSpawnLocation());
+}
+```
+
+该参数接受已加载世界的名称（不区分大小写）或资源键，名称优先于资源键。含空白的名称要加引号。默认 Tab 补全列出已加载世界的名称。输入其他内容时，发送者会收到以其语言显示的「没找到这个世界」和该名称，方法不会执行。
+
+只匹配已加载的世界，所以处理未加载世界的命令仍需使用 `String`。`byName = true` 只能用于单个 `World` 参数；用在其他类型（包括 `World[]`）上会在注册时以 `ULTI-4015` 拒绝。7.10.0 之前的 UltiTools 会忽略该选项，仍读取资源键。
 
 ### 离线玩家名
 
