@@ -89,7 +89,7 @@ Paper normally fires `PluginDisableEvent` on the server thread. If a custom plug
 
 Do not call `disconnect` from your own registration code. As of v7.3.0, while `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
 
-On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
+On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service. As of v7.10.0, disconnecting also removes the recipes registered with the connection's [`RecipeService`](../essentials/items#registering-recipes).
 
 As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Active command bindings, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
 
@@ -182,7 +182,7 @@ As of v7.1.0, each diagnostic has three lines: `What happened:`, `How to fix:` a
 
 An invalid mapping can cause the connection to fail. The registration diagnostic, as of v7.1.0, starts with `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`, where `<owner>` is the plugin name and the code depends on the cause. For a rejected format, `<detail>` has the form described in [Rejected formats](/guide/essentials/cmd-executor#rejected-formats). A label conflict alone does not mean that `connect` failed.
 
-`/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. As of v7.2.0, `/ul reload` reloads [typed configuration](#typed-configuration) and message overrides for connected external plugins, but does not reconnect them or rebind commands. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
+`/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. It also drops recipes added at runtime, except those registered with [`RecipeService`](../essentials/items#registering-recipes). As of v7.2.0, `/ul reload` reloads [typed configuration](#typed-configuration) and message overrides for connected external plugins, but does not reconnect them or rebind commands. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
 
 ## Data storage and transactions
 
