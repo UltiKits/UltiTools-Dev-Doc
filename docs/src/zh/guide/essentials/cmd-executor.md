@@ -297,6 +297,36 @@ Async command unload wait expired for <executor class>: <n> invocation(s); work 
 
 卸载在 tick 线程上等待时，不要让异步方法体阻塞等待全局或实体回调。卸载后仍在运行的工作不得依赖已释放的资源；调度器退役后提交工作可能被拒绝。命令等待与界面存储等待的额度相互独立。详见[运行中卸载等待与 Paper 看门狗警告](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#live-unload-waits-and-paper-watchdog-warnings)。
 
+## 执行配置中的命令
+
+自 v7.10.0 起，`ConfiguredCommands` 执行配置文件里的命令行，并报告哪些行没有执行。模块作者和外部插件开发者都传入自己注入的 `Scheduler`：
+
+```java
+ConfiguredCommands.of(config.getRewardCommands())
+        .with("player", player.getName())
+        .runAsConsole(scheduler)
+        .thenAccept(report -> report.notRun().forEach(entry ->
+                logger.warning("'" + entry.command() + "' did not run: " + entry.message())));
+```
+
+设置 `player` 后，服主可以写 `give {player} diamond 3` 这样的命令行。开头的一个 `/` 可写可不写，空白条目会被跳过。各行在下一 tick 于服务器线程上按顺序执行，因此可以在点击事件或命令方法体内调用。某一行没有执行，不影响后面的行。`runAsPlayer(scheduler, player)` 以该玩家为发送者，使用该玩家的权限。
+
+| `Reason` | 原因 |
+|---|---|
+| `NOT_ACCEPTED` | 命令不存在，或发送者没有权限 |
+| `FAILED` | 命令抛出异常，例如无法解析某个参数。`cause()` 返回该异常 |
+| `UNKNOWN_PLACEHOLDER` | 命令行中的某个 `{name}` 没有设置值 |
+| `UNSAFE_PLACEHOLDER` | 值不符合要求，或占位符是命令名的一部分 |
+| `PLAYER_LEFT` | 应执行该行的玩家已离开服务器 |
+
+`report.accepted()` 中的条目只表示服务器接受了该命令。命令只打印用法、没有找到匹配的玩家，或稍后才完成工作时，同样算作已接受。
+
+服务器未开启正版验证时，玩家名可以是 `@a`；其他值可能含有空格，从而增加参数。因此值必须是数字，或者由字母（包括汉字）、数字、`_`、`.` 和 `-` 组成且不以 `-` 开头的单词。使用其他值的命令行不会执行。这项检查不包括在某些命令中有特殊含义的单词，例如 `all`。如果命令接受唯一 ID，请用它代替玩家名。不要把占位符直接放在 `@` 之后，也不要放在嵌套命令名的位置，例如 `execute run {name}`。
+
+其他形式的占位符（例如 `%name%`）会原样传递。请先解析，再通过 `with(...)` 传入结果。
+
+如果模块在下一 tick 之前被卸载，或插件在此之前断开连接，所有命令行都不会执行，返回的 future 以 `CancellationException` 失败。
+
 ## 命令测试
 
 自 v7.1.0 起，模块作者可以添加实验性测试依赖 [`com.ultikits:ultitools-testkit`](../advanced/testing)，用 `@UltiToolsTest(MyModule.class)` 加载模块，通过 MockBukkit 分派已注册的注解命令并检查回复，无需启动 Paper。
