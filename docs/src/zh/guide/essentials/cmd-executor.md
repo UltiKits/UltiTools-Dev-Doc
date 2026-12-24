@@ -222,7 +222,7 @@ public class MailCommand extends BaseCommandExecutor {
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 16 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 16 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。你重写 `handleHelp` 写的帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
