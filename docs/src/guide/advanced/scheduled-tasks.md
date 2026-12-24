@@ -260,6 +260,38 @@ A positive `datasource.flushRate` sets the JSON flush period in wall-clock secon
 
 As of v7.0.0, async command bodies (`@RunAsync`, `@AsyncCommand`) and the command timeout watcher run on the framework scheduler; during module unload the framework waits for bodies still running; see [Command Executor](../essentials/cmd-executor). The framework’s startup messages also use its `global()` context.
 
+### Teleport results and warm-ups {#teleport-results}
+
+As of v7.10.0, `TeleportService` can tell you how a teleport ended. Charge a price or start a cooldown only for `MOVED`.
+
+| Result | Meaning |
+|--------|---------|
+| `MOVED` | The server moved the player. |
+| `REFUSED` | The move was attempted and did not happen, for example because another plugin cancelled the teleport event, or the destination world was unloaded. |
+| `CANCELLED` | The warm-up ended before the move: the player moved too far or changed worlds, you cancelled it, a newer countdown replaced it, your countdown text failed, or UltiTools was disabled. |
+| `PLAYER_LEFT` | The player left the server first. |
+
+`tryTeleport(player, target)` teleports immediately and returns the result. `startWarmup(player, target, seconds)` runs the same countdown as `delayTeleport` and returns a `TeleportWarmup`. Its `result()` completes exactly once, and `cancel()` ends the countdown, for example when the player takes damage. The longer overload also takes a movement tolerance in blocks and your own countdown title:
+
+```java
+public void warp(Player player, Location target) {
+    TeleportWarmup warmup = teleports.startWarmup(player, target, 3, 0.5,
+            left -> Title.title(Component.text("To the harbour"), Component.text(left + " s")));
+    warmup.result().thenAccept(result -> {
+        if (result == TeleportResult.MOVED) {
+            startCooldown(player);
+        }
+    });
+}
+```
+
+- **Tolerance.** The distance is measured from where the player stood when the warm-up started, height included. Turning the head does not count, and changing worlds always cancels. `0` cancels on any movement.
+- **Titles.** Your function is called once for each full second left and replaces the framework's countdown title. Pass `null` to keep the framework's text. Success and failure titles stay. `cancel()` shows no title.
+- **Threads.** Call `startWarmup` on the server thread. Actions on `result()` normally run there too. If the player leaves or UltiTools is disabled while the destination is loading, they can run on another thread.
+- **Unloading.** The framework does not know who started a warm-up. If your code can be unloaded while the server runs, cancel its pending warm-ups then.
+
+Modules get `TeleportService` by [constructor injection](./ioc-container). A connected external plugin calls `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`. `teleport` and `delayTeleport` behave as before.
+
 ## Automatic Lifecycle
 
 For a module, UltiTools schedules eligible bean methods after `registerSelf()` succeeds. For an external plugin, it schedules them during `connect`. When the module unloads or the plugin disconnects, the owning scheduler cancels pending and repeating tasks; a running method can finish. If an annotated method throws, the framework logs a WARNING naming the method and, as of v7.3.0, its owner. A repeating annotation continues on subsequent triggers. This warning comes from the annotation handler, not from the direct `Scheduler` task-failure contract above.
