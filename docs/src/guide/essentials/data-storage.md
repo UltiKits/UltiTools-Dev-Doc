@@ -771,7 +771,7 @@ A transaction whose own failure path fails never ends in an implicit commit ([#6
 - When the action fails and the rollback succeeds, nothing is stored.
 - When a SQLite or MySQL rollback fails, including the real rollback an outer commit performs for a rollback-only transaction, the framework issues no commit.
 - When the commit throws `UnexpectedRollbackException` because the transaction was marked rollback-only, the transaction was rolled back and none of its writes is stored, on every backend.
-- When a SQLite or MySQL commit itself fails (`DataAccessException`, `TRANSACTION_FAILED`), the outcome is unknown: the database may have applied the commit before its acknowledgement was lost, for example on a dropped MySQL connection, and discarding the connection cannot undo that. Code that must not apply a write twice, such as a payment or a reward, re-reads the data or uses `updateIf` before trying again.
+- When a SQLite or MySQL commit itself fails (`TRANSACTION_FAILED`, thrown as `CommitOutcomeUnknownException` as of v7.10.0), the outcome is unknown: the database may have applied the commit before its acknowledgement was lost, for example on a dropped MySQL connection, and discarding the connection cannot undo that. Code that must not apply a write twice, such as a payment or a reward, re-reads the data or uses `updateIf` before trying again. See [When a Commit Fails](/guide/advanced/transactions#commit-outcome-unknown).
 - On JSON, a commit that fails commits nothing.
 
 The caller gets the original exception, or `UnexpectedRollbackException` for a rollback-only transaction. An `Error` thrown inside `transaction(...)` rolls the transaction back (the JSON engine discards the staged writes) and is rethrown as the same instance.

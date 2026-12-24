@@ -141,7 +141,52 @@ dataOperator.updateAll(accounts); // 全部更新或全部不更新
 | MySQL / SQLite | 在当前线程的事务上绑定一条关闭自动提交的 JDBC 连接。批量语句也使用该事务。 |
 | JSON | 写入暂存到提交时。回滚丢弃暂存写入，不改动已提交的数据。 |
 
-JDBC 提交可能抛出 `DataAccessException`（`ULTI-3006`，`TRANSACTION_FAILED`），消息为 `Failed to commit transaction`。连接会被丢弃，但数据库可能已经提交。执行不能重复的操作时，先重读数据或核对已记录的操作 id，再决定是否重试。回滚本身失败时，服务器会记录失败，不能据此认为写入已经撤销。
+回滚本身失败时，服务器会记录失败，不能据此认为写入已经撤销。
+
+### 提交失败时 {#commit-outcome-unknown}
+
+SQLite 或 MySQL 的提交可能在数据库已经应用之后才失败，例如连接在回执到达前断开。框架会丢弃该连接，也不会再次提交，但它无法知道写入是否已经保存。
+
+自 v7.10.0 起，这样的提交会抛出 `CommitOutcomeUnknownException`。它是 `DataAccessException` 的子类，错误码（`ULTI-3006`，`TRANSACTION_FAILED`）和消息（`Failed to commit transaction`）与以前相同，已有的 `catch` 代码照常工作。`transaction(...)`、`@Transactional` 方法、`insertAll`、`updateAll` 和 `Query#delete()` 都可能抛出它。请在事务外面捕获。
+
+不要把它当成“没有写入”：这时退款，可能让玩家拿到两份钱。请重新读取数据再决定，或者让这项操作可以安全地重复执行。做法是在事务开始前选定一个 ID，并在同一个事务中写入一行使用该 ID 的记录：
+
+```java
+public void deposit(String paymentId, String accountId, long amount) {
+    try {
+        payOnce(paymentId, accountId, amount);
+    } catch (CommitOutcomeUnknownException e) {
+        payOnce(paymentId, accountId, amount); // ID 相同：第一次若已保存，这里什么也不做。
+    }
+}
+
+private void payOnce(String paymentId, String accountId, long amount) {
+    payments.transaction(() -> {
+        if (!payments.insertIfAbsent(new Payment(paymentId)).created()) {
+            return; // 已经付过。
+        }
+        ModifyResult credited = accounts.modify(accountId, account -> {
+            account.setCash(account.getCash() + amount);
+            return true;
+        });
+        if (credited != ModifyResult.WRITTEN) {
+            throw new IllegalStateException("Not credited: " + credited); // 全部回滚。
+        }
+    });
+}
+```
+
+第二次也可能失败，例如数据库仍然离线。请保留这个付款 ID，以后用同一个 ID 再试。在 MySQL 上，这样做也比重新读取更安全：服务器可能还在完成那次丢失回执的提交，紧接着的读取会看不到它的写入，而 `insertIfAbsent` 会等待那次提交结束。
+
+这个异常只在一个方向上成立。它表示“结果未知”，但抛出其他异常并不表示“没有写入”：
+
+- 事务外的单条写入也可能在数据库保存该行之后才断开连接。它抛出普通的 `DataAccessException`（`ULTI-3008`）。只有 `insertIfAbsent` 会报告这种情况，结果为 [`UNKNOWN`](/zh/guide/essentials/data-storage#insert-if-absent)。如果需要 `CommitOutcomeUnknownException`，请把写入放进事务。
+- JSON 从不抛出它。JSON 提交写不了事务日志记录时，抛出普通的 `DataAccessException`，不保存任何写入。
+- 数据库也可能拒绝了提交，什么都没有保存；在 SQLite 上通常是这种情况。这个异常不区分两者。
+
+如果失败的提交属于 `REQUIRES_NEW` 方法，异常只说明内层事务的结果，外层事务仍按自己的规则提交或回滚。`Query#delete()` 分批提交，因此之前的批次已经保存。
+
+使用这个类的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ### JSON 事务行为
 
