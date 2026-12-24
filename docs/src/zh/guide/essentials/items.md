@@ -94,6 +94,83 @@ public class ShopItems {
 | Paper 拒绝的组件值，例如说明行数超过 Paper 的上限 | `render` 抛出 Paper 的 `IllegalArgumentException`；框架不另存一份 Paper 的上限 |
 | 文本键在所有语言文件中都不存在 | 与其他消息一样，显示键本身并记录一条警告 |
 
+## 欠玩家的物品 {#owed-items}
+
+自 v7.10.0 起，如果收物品的玩家可能不在线或背包已满，可以注入 `OwedItems` 来发放。模块和已连接的外部插件都可以使用。模块必须声明 `api-version` 至少为 `71000`，不是 `710`。
+
+```java
+package com.example.mymodule.prize;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.services.OwedItems;
+import com.ultikits.ultitools.ui.ContainerSpec;
+import com.ultikits.ultitools.ui.Disposition;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.inventory.ItemStack;
+
+@Service
+public class PrizeService {
+    private final OwedItems owed;
+
+    public PrizeService(OwedItems owed) {
+        this.owed = owed;
+    }
+
+    public void award(UUID winner, List<ItemStack> prizes) {
+        owed.give(winner, prizes, "tournament prize");
+    }
+
+    public ContainerSpec tradeWindow() {
+        return ContainerSpec.storage(27)
+                .disposition(Disposition.RETURN_TO_CONTRIBUTORS)
+                .undelivered(owed.handler("trade window"))
+                .build();
+    }
+}
+```
+
+`give` 先把物品存进配置的数据存储。在线玩家立即收到，其他玩家在下次进服时收到。物品放进背包的存储槽位，绝不掉落在地上。放不下的部分按准确数量继续保存，等到下次进服、重生或调用 `deliver(player)` 时再发。死亡状态的玩家在重生之前不会收到物品。
+
+两个方法都返回 `CompletionStage<OwedItems.Outcome>`：
+
+| 结果 | 含义 |
+|---|---|
+| `DELIVERED` | 玩家已拿到全部物品 |
+| `WAITING` | 部分或全部物品已保存，以后再发 |
+| `UNCLEAR` | 发放已经开始但没有正常结束，或仍在进行。玩家可能拿到了部分或全部物品 |
+
+`deliver` 的结果涵盖此模块或插件仍欠该玩家的全部物品。只要还有一次发放结果不明，就返回 `UNCLEAR`。
+
+无论得到哪种结果，都不要再发一次。如果 `give` 返回的阶段以异常结束，要看异常的原因才知道物品是否存下来了：
+
+- [`CommitOutcomeUnknownException`](../advanced/transactions#commit-outcome-unknown)：数据库没有确认，物品可能已经存下。不要再用别的办法发一次，已存下的记录以后会自动发放。
+- 其他原因：物品没能存下来。
+
+阶段把原因包在 `CompletionException` 里，请检查 `getCause()`。服务器日志会写明是哪一种情况和记录的 id，列出这些物品，并附上序列化后的内容。阶段在框架线程上完成，不要在那里阻塞；需要操作服务器时使用 [`scheduler.global()`](../advanced/scheduled-tasks#调度器-api)。
+
+### 崩溃与多台服务器 {#owed-items-crashes}
+
+发出第一件物品之前，记录先标为“正在发放”；玩家数据保存之后，才标为“已发放”。如果服务器在这两步之间崩溃，就无法判断玩家是否拿到了物品，因此框架绝不会自动重发这条记录。服务器发现这类记录时会在日志中警告，由管理员决定如何处理：
+
+| 命令 | 作用 |
+|---|---|
+| `/ul owed list` | 列出这些发放，包括玩家、物品、归属者、原因、开始时间和服务器 |
+| `/ul owed redeliver <id>` | 重新记为待发放 |
+| `/ul owed void <id>` | 作废这些物品 |
+
+后两条命令会先显示记录和一条带确认代码的命令。确认之前，请检查玩家是否已有这些物品，以及所列服务器是否仍在发放。这些命令需要管理员（OP）身份。从面板或 RCON 执行时，结果显示在服务器控制台。
+
+共用同一个 MySQL 数据库的服务器也共用这些记录，每条记录只有一台服务器能发放。玩家下次进入的那台服务器会发放物品，不一定是欠物品的那台。各服背包不互通时，不要共用这个数据库。
+
+如果其他插件在玩家进服后替换整个背包，物品可能丢失。跨服同步背包的插件，或在玩家登录前隐藏背包的插件都会这样做，`OwedItems` 无法察觉。
+
+### 记录保存在哪里 {#owed-items-storage}
+
+所有记录都在框架的一张表 `ultitools_owed_items` 中，第一个模块或插件注入 `OwedItems`，或管理员第一次执行 `/ul owed` 时才创建。已完成的记录在 30 天后的服务器启动时删除。
+
+记录按名称归属于创建它的模块或插件。`deliver` 只发放调用者自己的记录。进服和重生会发放所有归属者的记录，因此归属者改名或被移除后，玩家仍能收到物品，前提是至少有一个已加载的模块或插件注入了 `OwedItems`。
+
 ## 存储物品
 
 使用 `OperatorFiles` 写入并重启读回的实测见 [YAML 中的 ItemStack 持久化](./config-file#itemstack-yaml-round-trip)。

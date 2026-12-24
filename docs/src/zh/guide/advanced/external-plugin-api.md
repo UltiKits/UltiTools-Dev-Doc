@@ -145,6 +145,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 | `Scheduler`、`UiService` | 自 v7.2.0 起，每个连接获得自己的[调度器](./scheduled-tasks#调度器-api)和[界面服务](./ui-service)。 |
 | `Cooldowns` | 自 v7.10.0 起，每个连接获得自己的[冷却服务](./player-cache#cooldowns-outside-commands)。 |
 | `RecipeService` | 自 v7.10.0 起，每个连接获得自己的[配方服务](../essentials/items#注册配方)。 |
+| `OwedItems` | 自 v7.10.0 起，每个连接以插件名保存[欠玩家的物品](../essentials/items#owed-items)。 |
 
 自 v7.2.0 起，按类型查找回退到框架插件时，如果连接的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。需要框架插件时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")` 取得。
 
@@ -170,7 +171,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 | `ultitools:d1dupe` | 注解处理器执行一次 | 注解处理器执行一次 |
 | `d1commandprobe:d1dupe` | 未知命令 | Bukkit 处理器执行一次 |
 
-外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
+外部插件的 `@CmdExecutor` 的 `description` 使用原文，即使插件有自己的消息目录也不查键。`@CmdMapping` 的 `description`（自 v7.10.0 起）则是该消息目录中的键，见[自动生成的帮助](/zh/guide/essentials/cmd-executor#generated-help)。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
 外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。自 v7.10.0 起，控制台会在启动完成后列出这类执行器。如果执行器使用自定义 `TypeParser`，自 v7.10.0 起，请在扫描包内把解析器声明为 `@Component`：`connect` 会自动发现它，只有你的插件的命令使用它，插件断开连接时随之释放。参见[自定义类型解析器](/zh/guide/essentials/cmd-executor#自定义类型解析器)。如果你的插件跳过了组件扫描、要与其他插件共用解析器，或使用 v7.9 及更早版本，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器（连接时会编译命令树），并在插件停用时注销它。自定义解析器只能替换 `Duration` 以及 `GameMode` 和 `Material` 以外的枚举类型的内置映射。
 

@@ -145,6 +145,7 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `Scheduler`, `UiService` | As of v7.2.0, each connection receives its own [scheduler](./scheduled-tasks#scheduler-api) and [UI service](./ui-service). |
 | `Cooldowns` | As of v7.10.0, each connection receives its own [cooldowns](./player-cache#cooldowns-outside-commands). |
 | `RecipeService` | As of v7.10.0, each connection receives its own [recipe service](../essentials/items#registering-recipes). |
+| `OwedItems` | As of v7.10.0, each connection [keeps the items it owes to players](../essentials/items#owed-items) under the plugin's name. |
 
 As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. To obtain the framework plugin, use `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 
@@ -170,7 +171,7 @@ The following console results were observed with UltiTools 7.7.0 and Paper 26.3 
 | `ultitools:d1dupe` | Annotation handler once | Annotation handler once |
 | `d1commandprobe:d1dupe` | Unknown command | Bukkit handler once |
 
-An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
+The `description` of an external plugin's `@CmdExecutor` is literal even when the plugin has its own message catalogue. The `description` of `@CmdMapping` (as of v7.10.0) is a message key from that catalogue; see [Generated help](/guide/essentials/cmd-executor#generated-help). Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
 Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. As of v7.10.0, the console names such executors after start-up. If an executor uses a custom `TypeParser`, as of v7.10.0 declare the parser as a `@Component` inside the scanned packages: `connect` finds it, only your plugin's commands use it, and it is released when your plugin disconnects. See [Custom type parsers](/guide/essentials/cmd-executor#custom-type-parsers). If component scanning is skipped for your plugin, you want to share the parser with other plugins, or you use v7.9 or earlier, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree, and unregister it when your plugin is disabled. Custom parsers can replace the built-in mapping only for `Duration` and for enum types other than `GameMode` and `Material`.
 

@@ -162,7 +162,7 @@ public class HelloModule extends UltiToolsPlugin {
 
 ## First Command
 
-As of v7.0.0, UltiTools turns `@CmdExecutor` and `@CmdMapping` into a Brigadier command tree and registers it through Paper. Add `src/main/java/com/example/hellomodule/HelloCommand.java` in the scanned package. `@CmdSender` supplies the player or console sender, and `BaseCommandExecutor` requires a `handleHelp` override. See [Command Executor](/guide/essentials/cmd-executor) for arguments and permissions.
+As of v7.0.0, UltiTools turns `@CmdExecutor` and `@CmdMapping` into a Brigadier command tree and registers it through Paper. Add `src/main/java/com/example/hellomodule/HelloCommand.java` in the scanned package. `@CmdSender` supplies the player or console sender, and `BaseCommandExecutor` requires a `handleHelp` override (optional as of v7.10.0; see [Generated help](/guide/essentials/cmd-executor#generated-help)). See [Command Executor](/guide/essentials/cmd-executor) for arguments and permissions.
 
 ```java
 package com.example.hellomodule;

@@ -457,13 +457,15 @@ SlotContainer bag = ui.container(ContainerSpec.storage(27)
         .baseline(loadBag(player.getUniqueId()))
         .disposition(Disposition.COMMIT)
         .store(snapshot -> saveBag(player.getUniqueId(), snapshot)) // returns CompletionStage<StoreAnswer>
-        .undelivered((playerId, items) -> keepForLater(playerId, items))
+        .undelivered(owed.handler("bag"))
         .build());
 
 ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
         .bindRange(0, 0, 27, bag, 0, BindingMode.EDITABLE)
         .build());
 ```
+
+自 v7.10.0 起，示例中的 `owed` 可以是注入的 [`OwedItems`](../essentials/items#owed-items)，它保存无法归还的物品，以后再发给玩家。也可以自己把处理器写成 `(playerId, items) -> …`。
 
 存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
 

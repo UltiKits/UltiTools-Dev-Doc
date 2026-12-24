@@ -195,6 +195,39 @@ String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<pla
 // <green>Welcome, <bold><player></bold></green>!
 ```
 
+### Text from PlaceholderAPI {#placeholderapi-text}
+
+As of v7.10.0, `PlaceholderApiText.resolve(viewer, text)` replaces PlaceholderAPI placeholders such as `%player_name%`. Modules and external plugins can both call it, and neither needs its own dependency on PlaceholderAPI. An external plugin needs `depend: [UltiTools]` but does not have to be connected. Module authors must declare `api-version: 71000`, not `710` (see [Version selection by API level](/guide/advanced/module-versioning#version-selection-by-api-level)). External plugins need UltiTools 7.10.0 or later installed on the server.
+
+```java
+String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
+messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
+```
+
+- `viewer` can be an offline player or `null`. Without an online player, many expansions return empty text and others leave their placeholder as written. With `null`, both `%player_name%` and `%vault_rank%` become empty text. Do not compare the result with the original text to detect a missing value.
+- If PlaceholderAPI is missing or disabled, the text comes back unchanged. A placeholder that no expansion answers stays as written.
+- Call it on the server thread. Any other thread gets an `IllegalStateException`, even on a server without PlaceholderAPI, because expansions run on the calling thread and may read Bukkit state.
+- If an expansion throws, the whole text comes back unchanged. The framework logs a warning with the stack trace, at most once a minute for the server.
+- PlaceholderAPI loads the expansions in its own folder only after every plugin is enabled. Resolve a text when you show it, not while your module or plugin is starting.
+
+The result is untrusted, because many expansions return text that players choose, such as a nickname. Do not parse it as MiniMessage or join it into a template: a nickname could then add a click event. Pass it as `Arg.string`. To keep `&` color codes, convert it to a component first; use `legacySection()` for an expansion that returns `§` codes:
+
+```java
+Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
+messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
+```
+
+If operators choose the placeholders in a MiniMessage string, let them write `<papi:player_name>` instead of `%player_name%`, and insert each value as plain text:
+
+```java
+TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
+        Tag.selfClosingInserting(Component.text(PlaceholderApiText.resolve(player,
+                "%" + arguments.popOr("placeholder name").value() + "%"))));
+Component line = MiniMessage.miniMessage().deserialize(operatorText, papi);
+```
+
+Never pass text typed by a player as the `text` argument. The player could then read any placeholder on the server.
+
 ## Language selection
 
 Two keys in `plugins/UltiTools/config.yml` control the language. New installations ship both as `auto`:
@@ -313,7 +346,7 @@ A module using the [legacy connector constructor](../advanced/auto-register) doe
 ## Module annotation text {#module-annotation-text}
 
 ::: info Annotation text as of v7.0.0
-Configuration comments, module command descriptions and completion hints use the server fallback language, not the player's locale.
+Configuration comments, the `description` of a module's `@CmdExecutor` and completion hints use the server fallback language, not the player's locale. The `description` of `@CmdMapping` follows the reader's language; see [Generated help](./cmd-executor#generated-help).
 :::
 
 The token in `@ConfigEntry(comment = "{path}")`, `@CmdExecutor(description = …)`, and `@CmdParam(suggest = …)` when no completion method matches can reference a key in the module's `messages/` catalogue. Paths are at most 128 characters long and consist of segments of lowercase letters, digits, underscores or hyphens, separated by dots. A single lowercase word can also match a top-level key; use a full sentence for a literal description or hint.
@@ -334,7 +367,7 @@ private int lockTimeout = 30;
 config.lock.timeout: "How long to wait for the lock"
 ```
 
-After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. Command descriptions are resolved only when the command is registered, so restart to refresh them after a change.
+After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. `@CmdExecutor` descriptions are resolved only when the command is registered, so restart to refresh them after a change.
 
 ## Known limitations
 

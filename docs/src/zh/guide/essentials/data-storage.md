@@ -23,11 +23,11 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 玩家数据将读写 '<store>' 存储；不同后端之间的数据并不互通，如果这不是你要的，请停服修正 config.yml 后重启
 ```
 
-MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>`。SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
+MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>`。SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。修改这两个设置中的任意一个都需要重启服务器，因为 `/ul reload` 不会重建连接池。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
-自 v7.8.0 起，模块和外部插件仅接入框架时，SQLite 不创建连接池或数据库文件。首次获取数据操作器、启动数据库事务或直接请求数据源时才会打开数据库。每个数据库文件共用一个连接池，最少保留 1 个空闲连接，上限仍为 10 个。若目录不可写，首次建池时会抛出保留原始原因的 `DataAccessException`。`sqlite.synchronous` 的值无效时，每个库首次打开会警告一次，并采用 `FULL`。框架会在当前注册周期内复用解析后的数据路径。请在停服后再移动目录或更改符号链接。
+自 v7.8.0 起，模块和外部插件仅接入框架时，SQLite 不创建连接池或数据库文件。首次获取数据操作器、启动数据库事务或直接请求数据源时才会打开数据库。每个数据库文件共用一个连接池，最少保留 1 个空闲连接，上限仍为 10 个。若目录不可写，首次建池时会抛出保留原始原因的 `DataAccessException`。自 v7.10.0 起，声明了 [`@Unique`](#unique-constraints) 的实体，其数据表会在模块加载或插件接入时打开。如果数据库无法打开，模块不会加载，外部插件的 `connect` 会抛出异常。`sqlite.synchronous` 的值无效时，每个库首次打开会警告一次，并采用 `FULL`。框架会在当前注册周期内复用解析后的数据路径。请在停服后再移动目录或更改符号链接。
 
 SQLite 启用预写日志（WAL）时，`sqlite.synchronous` 默认改为 `NORMAL`。进程崩溃不会丢失已提交的写入。断电或操作系统崩溃时，数据库仍保持一致，但可能丢失最后几笔已提交的写入。若需要保留原来的逐次提交同步，请将 `sqlite.synchronous` 设为 `FULL` 并重启。无法启用 WAL 或配置值无法识别时，仍使用 `FULL`。
 
@@ -97,9 +97,9 @@ public class PlayerNote extends BaseDataEntity<String> {
 | 钩子 | 调用方 |
 |------|--------|
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前。自 v7.10.0 起也包括 `insertIfAbsent`，无论随后是否写入了行 |
-| `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted(entity)` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
+| `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted(entity)` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行；自 v7.10.0 起还有 `modify`，对函数修改过的行，在每次尝试写入之前 |
 | `onDelete()` | `delById`、`deleteById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
-| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。`insertIfAbsent` 对已存在的行也会调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
+| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。`insertIfAbsent` 对已存在的行也会调用。自 v7.10.0 起还有 `modify`，在每次运行你的函数之前调用；以及 `forEachBatch`，对读出的每一行调用一次。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
 
 `update(column, value, id)`、`updateCounted(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
 
@@ -227,7 +227,7 @@ long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();   // �
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
 
-按索引中的列顺序填写映射后的列名。示例中的第一个索引适用于按 `owner_id` 查询，第二个适用于同时按 `world` 和 `owner_id` 查询。每个索引都会增加存储开销和写入成本。需要唯一约束时，请继续使用 `@Column(value = "code", type = "VARCHAR(64) UNIQUE")` 这样的列定义。
+按索引中的列顺序填写映射后的列名。示例中的第一个索引适用于按 `owner_id` 查询，第二个适用于同时按 `world` 和 `owner_id` 查询。每个索引都会增加存储开销和写入成本。需要唯一约束时，请看 [`@Unique`](#unique-constraints)。
 
 MySQL 上要按数值查找，请先声明数值列，例如 `@Column(value = "lvl", type = "INT") int level`。默认的 `VARCHAR(255)` 列与数字比较时需要逐行转换，`WhereCondition.eq("lvl", 77)` 无法通过该索引定位记录。框架会在建索引时警告并继续创建，不会更改已有列的类型。SQLite 的数值 `GREATER` 和 `LESS` 对列做了转换，也无法用普通列索引定位范围。查询 DSL 的 `gt`、`lt`、`like`、`in`、`orderBy` 在内存中执行，这些步骤用不到数据库索引。
 
@@ -239,11 +239,73 @@ SQLite 建索引没有固定的耗时上限。MySQL 需要容纳完整的索引�
 
 一般的创建失败会记录包含表名和列名的警告，操作器仍可使用。若 SQLite 无法回滚到保存点，框架会抛出异常，请中止整个事务。`mysql.socketTimeout` 限制每次套接字读取（默认 30 秒），整个调用可能更久。连接超时后框架会跳过本次剩余索引，MySQL 仍可能完成当前索引。正在创建的索引可能还没有出现在 `SHOW INDEX` 的结果中。手动重试前，请先确认原语句已执行结束，再用 `SHOW INDEX FROM travel_homes` 核实结果。下次启动时，操作器会读取现有索引，跳过名称和列顺序都一致的索引。同名索引的列或顺序不同时，框架会记录警告并保留原索引。移除注解也会保留原索引。
 
+### @Unique 注解（实验性） {#unique-constraints}
+
+自 v7.10.0 起，`@Unique` 让所列各列的每种取值组合最多只有一行。它支持 SQLite、MySQL 和 JSON，模块和已连接的外部插件都可以使用：
+
+```java
+@Table("blocked_players")
+@Unique({"player_uuid", "blocked_uuid"})
+public class BlockedPlayer extends BaseDataEntity<String> {
+    @Column("player_uuid")
+    private String player;
+
+    @Column("blocked_uuid")
+    private String blocked;
+}
+```
+
+如果插入或更新会产生第二个这样的行，则不会写入任何内容，并抛出 `UniqueConstraintException`。你不需要先查询该行是否存在：
+
+```java
+try {
+    blocks.insert(block);
+} catch (UniqueConstraintException e) {
+    player.sendMessage("已经屏蔽过了。");
+}
+```
+
+`e.columns()` 返回该约束的列。这个异常继承自 `DataAccessException`。需要多个约束时，重复使用该注解。
+
+SQLite 和 MySQL 使用唯一索引，因此在 MySQL 上，共用数据库的多台服务器之间也遵守这条规则。JSON 在表锁内检查每次写入，并与每一行比较，因此大的 JSON 表写入会更慢。
+
+#### 已有的行 {#unique-existing-rows}
+
+给实体加上 `@Unique` 时，表里可能已经有重复的组合。这时框架不会打开这张表，也绝不修改或删除任何行。声明该实体的模块不会加载；对于外部插件，`UltiToolsAPI.connect(this)` 会抛出异常。其他模块不受影响。
+
+报错会列出重复的值和对应的行 ID（最多 20 行），以及总行数。请在你的更新说明里告诉用户怎么处理：停服，备份数据，删除或修改不想保留的行，再启动服务器。
+
+如果数据库因为其他原因无法创建索引，例如索引过长，这张表同样不会打开。这一点与 `@Index` 不同，后者只记录警告。索引在模块加载或插件连接时创建，因此大表会延长这次启动。
+
+#### 哪些值算相同 {#unique-comparison}
+
+| 值 | SQLite、JSON | MySQL |
+|----|--------------|-------|
+| 其中一列为 `null` | 从不比较，行数不限 | 从不比较，行数不限 |
+| `Bob` 与 `BOB` | 不同，但声明了 `COLLATE NOCASE` 的 SQLite 列除外 | 在默认的 `utf8mb4_unicode_520_ci` 下相同 |
+| `Bob` 与末尾带空格的 `Bob` | 不同 | 在默认排序规则下相同 |
+
+在 MySQL 和 SQLite 上由列的排序规则决定。要让所有存储后端结果一致，请存储 UUID，或在存储前自行统一文本格式。
+
+`@Unique` 中的 `double` 字段请声明 `type = "DOUBLE"`。默认类型的 SQLite 列只保留 15 位有效数字，非常接近的数可能算作相同。
+
+#### 限制 {#unique-limits}
+
+MySQL 索引最多 3,072 字节，可以容纳三个默认类型 `VARCHAR(255)` 的列，四个则放不下。需要更多列时，请声明更短的类型，例如 `@Column(value = "player_uuid", type = "VARCHAR(36)")`。MySQL 不能在 `@Unique` 中使用 `TEXT`、`BLOB` 或 `JSON` 列。
+
+把 `@Unique` 直接写在带 `@Table` 的类上，子类不会继承。移除注解后，索引仍留在数据库中。不再需要这条规则时，请自行删除索引。
+
+只有一列时，也可以继续使用 `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`。它只在建表或 MySQL 添加该列时生效，JSON 会忽略它。`@Unique("code")` 还能保护已有的表和 JSON。如果该列已有唯一索引，`@Unique` 会直接使用它。
+
 ### SQL 架构升级
 
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
 
 自 v7.7.2 起，打开数据操作器时会检查并添加缺失的映射列。数据库账号需要有修改表结构的权限。添加失败时，操作器不会打开，并报告表名和列名。自 v7.9.0 起，添加失败后会重新读取表结构，如果共用数据库的另一台服务器已经添加了该列，操作器会照常打开。现有列不会被重命名、修改或删除。新增列应允许空值，或通过 `@Column(type = ...)` 为旧行指定 SQL `DEFAULT`；Java 字段初始值不是数据库默认值。SQLite 会在同一存储的活动事务中初始化表结构，并随该事务回滚。
+
+自 v7.10.0 起，在 MySQL 上打开数据操作器时还会比较已有列与实体的声明。如果某列比 `@Column` 声明的类型窄，例如列是 `TEXT` 而实体现在声明 `LONGTEXT`，日志中会出现一条警告，并给出准确的 `ALTER TABLE` 语句。框架不会执行这条语句，因为修改大表可能长时间锁表，而且无法撤销。请服主停服、备份该表后自行执行。这条语句会重设该列自己的字符集、排序规则、默认值和空值约束，执行前请用 `SHOW CREATE TABLE` 核对，把需要保留的设置补进语句。语句中不含 `UNIQUE`，因为已有索引会保留。如果你在模块或插件的更新中加宽了列，请在发布说明中写明。比较仅限同类的类型：文本、二进制、整数、定点数和浮点数。只有声明的类型能容纳该列的全部取值并且更宽时才会告警。`INT` 改为 `VARCHAR`、`INT` 改为 `INT UNSIGNED`、`VARBINARY` 改为 `BINARY` 这类改动不会告警。把 `FLOAT` 加宽为 `DOUBLE` 之前，请先阅读 [MySQL 现有余额列](#mysql-balance)。SQLite 不强制声明的长度，因此不会告警。
+
+自 v7.10.0 起，MySQL 因值过长或超出范围而拒绝写入时，`DataAccessException` 的消息会写明表名和列名。用同一个值重试不会成功。
 
 如果需要手工加列，例如服务器账号没有权限，请先停止写入并备份。使用数据库工具或 JDBC 在副本上添加缺失列、按需补填旧行，并验证旧数据和新写入后再对正式数据库执行。没有活动事务时，通过 `JdbcTransactionManager.getConnection()` 获取的连接用完后须关闭；事务中的连接由事务管理器负责。MySQL 的 `ALTER TABLE` 会隐式提交。
 
@@ -357,7 +419,7 @@ dataOperator.insert(entity);
 
 #### 选择 ID 以保证行唯一 {#business-key-id}
 
-ID 是唯一在所有后端上都保证不重复的列。如果代码按其他列查找，查不到时再用自动生成的 ID 插入，两个同时进行的调用可能各插入一行。请改用决定记录唯一性的内容组成 ID：
+自 v7.10.0 起，[`@Unique`](#unique-constraints) 可以在所有后端上保证其他列不重复，已经使用随机 ID 的行也可以保留原 ID。没有 `@Unique` 时，只有 ID 在所有后端上都保证不重复。这时如果代码按其他列查找，查不到时再用自动生成的 ID 插入，两个同时进行的调用可能各插入一行。不使用 `@Unique` 时，请用决定记录唯一性的内容组成 ID：
 
 | 每行对应 | ID |
 |---|---|
@@ -394,7 +456,7 @@ ID 是唯一在所有后端上都保证不重复的列。如果代码按其他�
 
 MySQL 会去掉 `CHAR` 列的尾部空格。自 v7.9.0 起，框架将由此得到的空文本读入字符字段时，会还原为一个空格。如果列使用 `utf8mb4_0900_ai_ci` 这类 NO PAD 排序规则，`eq`、`exist`、`del` 和 `updateIf` 匹配不到这个空格。需要比较空格时，请使用 `VARCHAR(1)` 或框架默认的排序规则。MySQL 上的条件遵循列的排序规则，因此 `'a'` 也可能匹配 `A`。
 
-### 不存在时插入
+### 不存在时插入 {#insert-if-absent}
 
 自 v7.10.0 起，`insertIfAbsent(entity)` 只在 ID 尚未存储时写入，并返回实际结果。它支持 JSON、SQLite 和 MySQL。多个调用方同时插入同一个新 ID 时，只有一个得到 `CREATED`，共用 MySQL 数据库的多台服务器之间也是如此。
 
@@ -415,13 +477,17 @@ switch (result.outcome()) {
 
 得到 `UNKNOWN` 后，请重新读取该行再决定下一步。此时读到的行无法说明是哪个调用方写入的。其他失败都会抛出 `DataAccessException`，并且本次调用没有写入任何内容。
 
-是否存在只由 ID 决定，与其他唯一列冲突时会抛出异常。如果每名玩家只应有一行，请用玩家的 UUID 作为 ID。
+是否存在只由 ID 决定，与 [`@Unique`](#unique-constraints) 列冲突时会抛出 `UniqueConstraintException`。如果每名玩家只应有一行，请用玩家的 UUID 作为 ID。
+
+在 MySQL 上，ID 按 ID 列的排序规则比较。默认不区分大小写和重音，因此 `steve` 与 `Steve` 是同一个 ID。返回的行保留已存储的 ID，可能与你传入的不同。
 
 在事务中，连接断开会抛出异常而不返回 `UNKNOWN`，使事务回滚。`CREATED` 在事务提交后才最终生效。
 
+在 MySQL 上，得到 `EXISTED` 的事务会锁住这一行，直到事务结束。如果两个事务都这样做，随后又都写入这一行，其中一个会因死锁失败并抛出 `DataAccessException`。请让异常离开事务，再把整个事务重新执行。
+
 框架之外的 `DataOperator` 实现如果没有实现此方法，会抛出 `UnsupportedOperationException`。
 
-调用 `insertIfAbsent`、`deleteById` 或 `updateCounted(column, value, id)` 的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
+使用 `@Unique`，或调用 `insertIfAbsent`、`modify`、`deleteById` 或 `updateCounted(column, value, id)` 的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ### 查询
 
@@ -461,6 +527,29 @@ List<UserData> page = dataOperator.page(1, 10); // 第 1 页，每页 10 条
 ::: warning JSON 无条件分页
 JSON 的 `page(int, int)` 返回空列表，而 MySQL 和 SQLite 会用 `LIMIT ? OFFSET ?` 查询。需要跨后端分页时，请提供实际条件，或使用 `getAll()` 再切片；不要用 `WhereCondition.empty()` 代替无条件分页，因为 SQL 后端的 `page` 会拒绝它。
 :::
+
+### 分批遍历整张表 {#table-batches}
+
+`page` 不保证行的顺序，遍历期间表有变化时可能漏掉或重复某些行。`getAll()` 会一次加载整张表。自 v7.10.0 起，计算利息、生成排行榜、清理过期行等任务可以使用 `forEachBatch(size, action)`：
+
+```java
+accounts.forEachBatch(128, batch -> {
+    for (Account account : batch) {
+        if (account.isExpired()) {
+            accounts.delById(account.getId());
+        }
+    }
+    return true; // 返回 false 可提前结束
+});
+```
+
+每批最多 `size` 行，按主键排序。所有操作都在调用线程上执行，请在异步任务中调用。执行你的代码时，SQLite 和 MySQL 不占用数据库连接。如果在事务中调用 `forEachBatch`，事务会一直持续到整张表处理完，因此请改为在回调内开启短事务。
+
+遍历结果不是一致的快照。整个调用期间一直存在的行恰好访问一次。期间插入或删除的行可能访问到，也可能访问不到。读出一批之后，其他写入方仍可能修改其中的行，因此回写时请使用 `updateIf` 或只更新单个列，不要直接保存拿到的实体。
+
+在 SQLite 上，如果表中有缺少 ID 的行，`forEachBatch` 会在第一批之前抛出 `DataAccessException`。打开这样的表时，日志中会有一条警告说明这类行的数量。未覆盖此方法的自定义数据操作器会先用 `getAll()` 加载全部数据。
+
+模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ::: tip 查询 DSL
 使用[流式查询 DSL](./query-dsl)可串接查询条件：
@@ -520,6 +609,73 @@ int changed = friends.updateCounted("favorite", true, friendId);
 ```
 
 自 v7.7.2 起，如果启动时报告某条旧 SQLite 数据行没有可用的存储键，且其派生 ID 已由另一行占用，请先备份数据库。先在备份上验证某个直接条件只匹配目标行，再将该条件传给 `del(WhereCondition...)`，不要按冲突的派生 ID 删除。
+
+### 安全地修改一行 {#modify}
+
+自 v7.10.0 起，`modify(id, change)` 读取一行，交给你的函数修改，并且只在期间没有其他写入方改过这一行时才写入。如果有人改过，它会重新读取，再运行一次你的函数。模块作者和外部插件开发者都在同一个 `DataOperator` 上调用它。
+
+```java
+ModifyResult result = accounts.modify(accountId, account -> {
+    if (account.getBalanceCents() < priceCents) {
+        return false; // 不需要写入
+    }
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
+    return true;
+});
+if (result == ModifyResult.WRITTEN) {
+    // 钱已扣除：在这里发放物品
+}
+```
+
+与 [`updateIf`](#条件更新) 不同，你不需要列出条件。每个用 `@Column` 映射的列都会与读到的值比较，文本按字符精确比较。在 SQLite 和 MySQL 上，比较与写入是同一条语句，因此在共用 MySQL 数据库的多台服务器之间同样有效。
+
+:::warning 函数可能运行多次
+在函数里只读取和修改这一行。发送消息、发放物品、写入其他行，都放到 `modify` 返回之后。
+:::
+
+| 结果 | 含义 |
+|------|------|
+| `WRITTEN` | 修改后的行已写入。 |
+| `UNCHANGED` | 你的函数返回了 `false`，没有写入任何内容。 |
+| `MISSING` | 没有这个 ID 的行，没有写入任何内容。 |
+| `CONTENDED` | 其他写入方一直在修改这一行，没有写入任何内容。提示玩家重试。 |
+
+- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在 SQLite 上，事务中的 `CONTENDED` 也可能表示：事务第一次读取之后，另一个连接写入了别的行，或正在写入。此后该事务中的写入也可能失败。[`writeTransaction(...)`](../advanced/transactions#先读后写) 从一开始就持有写锁，因此不会出现这种情况。
+- **MySQL 的 `FLOAT` 列。** `FLOAT` 的存储值不一定等于从中读到的值。因此，如果实体映射了 `FLOAT` 列，`modify` 会在运行你的函数之前抛出 `DataAccessException`。请改用 `DOUBLE` 或 `DECIMAL`。
+- **其他无法比较的值。** 如果某个存储值不等于从中读到的值，`modify` 会抛出 `DataAccessException` 并指出列名，不会重试，也没有写入任何内容。
+- **钩子。** 每次读取后调用 `onLoad()`，每次写入前调用 `onUpdate()`。
+- 框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
+
+#### 在事务中使用 {#modify-in-transaction}
+
+`CONTENDED` 是返回值，不是异常。如果事务随后正常返回，它之前写入的内容都会提交。需要重来时，抛出异常让事务回滚，再把整个事务重新执行：
+
+```java
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        accounts.transaction(() -> {
+            requireWritten(accounts.modify(buyerId, account -> {
+                account.setBalanceCents(account.getBalanceCents() - priceCents);
+                return true;
+            }));
+            requireWritten(accounts.modify(sellerId, account -> {
+                account.setBalanceCents(account.getBalanceCents() + priceCents);
+                return true;
+            }));
+        });
+        return true;
+    } catch (StartOverException again) {
+        // 没有写入任何内容，可以安全地整个重来
+    }
+}
+return false;
+
+private static void requireWritten(ModifyResult result) {
+    if (result != ModifyResult.WRITTEN) {
+        throw new StartOverException(); // 你自己的非受检异常：第一处修改也会回滚
+    }
+}
+```
 
 ### 条件更新
 
@@ -673,7 +829,7 @@ dataOperator.transaction(() -> {
 - 操作失败且回滚成功时，未保存任何写入。
 - SQLite 或 MySQL 的回滚失败时（包括外层提交为仅回滚的事务执行的真正回滚），框架不发出提交。
 - 提交因事务已被标记为仅回滚而抛出 `UnexpectedRollbackException` 时，事务已回滚，其写入均未保存，所有后端都是如此。
-- SQLite 或 MySQL 的提交本身失败（`DataAccessException`，`TRANSACTION_FAILED`）时，结果未知：数据库可能在确认丢失之前已经应用了该提交（例如 MySQL 连接断开），丢弃连接无法撤销它。不能重复写入的代码（例如支付、奖励）在重试前应先重新读取数据，或使用 `updateIf`。
+- SQLite 或 MySQL 的提交本身失败（`TRANSACTION_FAILED`，自 v7.10.0 起抛出 `CommitOutcomeUnknownException`）时，结果未知：数据库可能在确认丢失之前已经应用了该提交（例如 MySQL 连接断开），丢弃连接无法撤销它。不能重复写入的代码（例如支付、奖励）在重试前应先重新读取数据，或使用 `updateIf`。参见[提交失败时](/zh/guide/advanced/transactions#commit-outcome-unknown)。
 - 在 JSON 上，失败的提交不会提交任何内容。
 
 调用方收到原来的异常；事务被标记为仅回滚时收到 `UnexpectedRollbackException`。`transaction(...)` 中抛出的 `Error` 会使事务回滚（JSON 引擎丢弃暂存的写入），并原样抛出同一个实例。
@@ -776,7 +932,7 @@ UltiTools 只在首次获取数据操作器时读取一次数据表。服主停�
 - 备份时把 `.ultitools-journal` 目录与各表目录一起备份，或者在服务器停止时备份。`cp dir/*` 这类复制会跳过以点开头的目录。
 - 永远不要删除 `.ultitools-journal`，崩溃之后也不要：里面保存着尚未写入表文件的提交。
 - 崩溃之后，手工编辑任何 JSON 数据文件之前先启动一次服务器：启动会重放事务日志，并会覆盖你的编辑。
-- 断电后发现最新的事务日志记录损坏，通常说明磁盘或其控制器没有遵守落盘请求。该插件的 JSON 数据会保持关闭，直到你把指明的文件移出事务日志目录并重启服务器。在加载时就获取数据操作器的模块会在那次启动时被拒绝加载；只有在加载完成之后才首次请求数据的插件，会在下一次请求时恢复，无需重启。
+- 断电后发现最新的事务日志记录损坏，通常说明磁盘或其控制器没有遵守落盘请求。该插件的 JSON 数据会保持关闭，直到你把指明的文件移出事务日志目录并重启服务器。在加载时就获取数据操作器的模块会在那次启动时被拒绝加载；只有在加载完成之后才首次请求数据的插件，会在下一次请求时恢复，无需重启。自 v7.10.0 起，含有 `@Unique` 实体的模块或插件会在加载或接入时打开数据，因此会在那次启动时被拒绝。
 - 某个实体文件持续无法移动（例如被其他程序一直锁着）会使该插件的每次落盘都无法清空事务日志：记录不断累积，启动恢复变慢，每次失败的落盘都会出现在服务器日志里。
 - 在 Windows 上，被其他程序（杀毒软件、索引器、备份工具）短暂占用的事务日志文件移动，最多重试 150 毫秒，之后提交失败。
 - id 中含 `<`、`>`、`:`、`"`、`|`、`?` 或 `*` 的 JSON 数据目录无法从 Linux 复制到 Windows：Windows 无法创建这些文件。id 只有大小写不同的数据也无法迁移到 Windows 或默认设置的 macOS 卷：文件会互相冲突。若含这类 id 的事务日志记录到了 Windows 服务器上，启动时该插件的 JSON 数据会保持关闭，错误信息指明该记录：请在写下它的 Linux 服务器上应用它，或把它移出事务日志目录并放弃其中的改动。

@@ -391,6 +391,39 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 自 v7.0.0 起，异步命令方法体（`@RunAsync`、`@AsyncCommand`）与命令超时监视器运行在框架调度器上；卸载时框架会等待仍在运行的方法体，详见[命令执行器](../essentials/cmd-executor)。框架的启动消息也由框架调度器通过 `global()` 提交。
 
+### 传送结果与传送预热 {#传送结果与传送预热}
+
+自 v7.10.0 起，`TeleportService` 可以告诉你传送是怎样结束的。只有结果为 `MOVED` 时才应扣费或开始冷却。
+
+| 结果 | 含义 |
+|------|------|
+| `MOVED` | 服务器已移动玩家。 |
+| `REFUSED` | 玩家没有被移动，例如其他插件取消了传送事件，或目标世界没有加载。 |
+| `CANCELLED` | 预热在传送之前结束：玩家移动过远或切换了世界、你取消了预热、新的倒计时替换了它、你的倒计时文案出错，或 UltiTools 被停用。 |
+| `PLAYER_LEFT` | 玩家在传送之前离开了服务器。 |
+
+`teleportNow(player, target)` 立即传送并返回结果。`startWarmup(player, target, seconds)` 使用与 `delayTeleport` 相同的倒计时，返回一个 `TeleportWarmup`。它的 `result()` 只完成一次；`cancel()` 结束倒计时，例如在玩家受到伤害时调用。参数更多的重载还接受以方块为单位的移动容差和你自己的倒计时标题：
+
+```java
+public void warp(Player player, Location target) {
+    TeleportWarmup warmup = teleports.startWarmup(player, target, 3, 0.5,
+            left -> Title.title(Component.text("前往港口"), Component.text(left + " s")));
+    warmup.result().thenAccept(result -> {
+        if (result == TeleportResult.MOVED) {
+            startCooldown(player);
+        }
+    });
+}
+```
+
+- **容差。** 距离从预热开始时玩家所在的位置算起，包含高度。转动视角不算移动，切换世界总会取消。`0` 表示任何移动都会取消。
+- **标题。** 每剩一整秒调用一次你的函数，它返回的标题替换框架的倒计时标题。传入 `null` 则使用框架的文案。成功和失败标题仍会显示。`cancel()` 不显示标题。
+- **线程。** 请在服务器主线程调用 `startWarmup`。`result()` 上的后续操作通常也在主线程运行。如果在加载目标位置时玩家离开或 UltiTools 被停用，它们可能在其他线程运行。
+- **世界卸载。** 如果服务器已在加载目标位置时目标世界被卸载，服务器可能丢弃这次传送，`result()` 就可能一直不完成。
+- **卸载。** 框架不知道预热由谁启动。如果你的代码可能在服务器运行期间被卸载，请在卸载时取消尚未结束的预热。
+
+模块通过[构造函数注入](./ioc-container)获得 `TeleportService`。已连接的外部插件调用 `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`。使用这些方法的模块至少要声明 `api-version: 71000`；外部插件则要求服务器安装 UltiTools 7.10.0 或更高版本。`teleport` 和 `delayTeleport` 的行为不变。
+
 ## 自动生命周期管理
 
 对于模块，`registerSelf()` 成功后，UltiTools 调度符合条件的 Bean 方法。对于外部插件，UltiTools 在 `connect` 期间调度这些方法。模块卸载或外部插件断开时，所属调度器取消排队与重复任务，已经运行的方法可以完成。若被注解的方法抛出异常，框架会记录指明方法的 WARNING，自 v7.3.0 起也会标明所有者。重复任务仍会在之后触发。该警告来自注解处理逻辑，不适用上文直接使用 `Scheduler` 时的任务失败约定。

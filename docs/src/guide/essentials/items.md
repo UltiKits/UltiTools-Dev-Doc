@@ -94,6 +94,83 @@ The renderer is thread-safe and needs a running Paper server.
 | Component values that Paper rejects, such as more lore lines than Paper allows | Paper's `IllegalArgumentException` from `render`; the framework keeps no copy of Paper's limits |
 | A text key missing from every language file | The key itself is shown and a warning is logged, as for any message |
 
+## Items owed to players {#owed-items}
+
+As of v7.10.0, inject `OwedItems` to give items to a player who may be offline or have a full inventory. Modules and connected external plugins can both use it. Module authors must declare `api-version` of at least `71000`, not `710`.
+
+```java
+package com.example.mymodule.prize;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.services.OwedItems;
+import com.ultikits.ultitools.ui.ContainerSpec;
+import com.ultikits.ultitools.ui.Disposition;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.inventory.ItemStack;
+
+@Service
+public class PrizeService {
+    private final OwedItems owed;
+
+    public PrizeService(OwedItems owed) {
+        this.owed = owed;
+    }
+
+    public void award(UUID winner, List<ItemStack> prizes) {
+        owed.give(winner, prizes, "tournament prize");
+    }
+
+    public ContainerSpec tradeWindow() {
+        return ContainerSpec.storage(27)
+                .disposition(Disposition.RETURN_TO_CONTRIBUTORS)
+                .undelivered(owed.handler("trade window"))
+                .build();
+    }
+}
+```
+
+`give` stores the items in the configured data store first. An online player receives them at once, any other player on their next join. The items go into the storage slots of the inventory and are never dropped. What does not fit stays stored with its exact amount until the next join, respawn or call of `deliver(player)`. A dead player receives nothing until they respawn.
+
+Both methods return a `CompletionStage<OwedItems.Outcome>`:
+
+| Outcome | Meaning |
+|---|---|
+| `DELIVERED` | The player has all of the items |
+| `WAITING` | Some or all of them are stored and will be delivered later |
+| `UNCLEAR` | A delivery started and did not finish cleanly, or is still running. The player may have some or all of the items |
+
+`deliver` reports on everything this module or plugin still owes the player. As long as one delivery has an unknown result, it returns `UNCLEAR`.
+
+Do not give the items again after any of these outcomes. If the stage returned by `give` fails, the cause of the exception tells you whether the items were stored:
+
+- [`CommitOutcomeUnknownException`](../advanced/transactions#commit-outcome-unknown): they may have been stored, because the database did not confirm it. Do not give them again in any other way: a stored record is delivered later.
+- Any other cause: they could not be stored.
+
+The stage wraps the cause in a `CompletionException`, so check `getCause()`. The server log says which of the two it was, with the id of the record. It lists the items and contains them in serialized form. The stage completes on a framework thread. Do not block there, and use [`scheduler.global()`](../advanced/scheduled-tasks#scheduler-api) for work on the server.
+
+### Crashes and several servers {#owed-items-crashes}
+
+A record is marked as being delivered before the first item is handed over. It is marked as delivered after the player's data was saved. If the server crashes in between, nobody can tell whether the player has the items, so the framework never delivers that record again by itself. The server logs a warning when it finds such records, and an administrator decides:
+
+| Command | What it does |
+|---|---|
+| `/ul owed list` | Lists these deliveries with the player, items, owner, reason, start time and server |
+| `/ul owed redeliver <id>` | Owes the items again |
+| `/ul owed void <id>` | Writes the items off |
+
+The last two commands first show the record and a command with a confirmation code. Before you confirm, check whether the player has the items, and that the named server is not still delivering them. The commands require operator status. When they run from the panel or RCON, the server console shows the result.
+
+Servers that share one MySQL database also share these records. Only one of them can deliver a record. The next server that the player joins hands over the items, which is not necessarily the server that owes them. Do not share the database between servers whose inventories are separate.
+
+Items can be lost if another plugin replaces the inventory after the player joined. Plugins that synchronise inventories between servers, or hide the inventory until the player has logged in, do this. `OwedItems` cannot detect it.
+
+### Where the records are {#owed-items-storage}
+
+All records are in one framework table, `ultitools_owed_items`. It is created when the first module or plugin injects `OwedItems`, or when an administrator first runs `/ul owed`. Finished records are deleted after 30 days, when a server starts.
+
+A record belongs to the module or plugin that created it, by name. `deliver` hands over only the caller's own records. A join or respawn hands over the records of every owner, so players still receive their items after the owner was renamed or removed. At least one loaded module or plugin must inject `OwedItems` for that.
+
 ## Storing items
 
 See [ItemStack persistence in YAML](./config-file#itemstack-yaml-round-trip) for a measured restart test using `OperatorFiles`.

@@ -4,7 +4,7 @@
 
 ## 基本用法
 
-继承 `BaseCommandExecutor`，用 `@CmdExecutor` 声明命令，并实现 `handleHelp(CommandSender)`。`@CmdMapping` 方法接收已转换为声明类型的参数，不需要实现 Bukkit 的 `onCommand`。
+继承 `BaseCommandExecutor`，用 `@CmdExecutor` 声明命令，并实现 `handleHelp(CommandSender)`。自 v7.10.0 起可以不写 `handleHelp`，由框架[生成帮助](#generated-help)。`@CmdMapping` 方法接收已转换为声明类型的参数，不需要实现 Bukkit 的 `onCommand`。
 
 自 v7.5.0 起，扫描到标有 `@CmdExecutor` 的类时，如果它既不继承 `BaseCommandExecutor` 也不实现 `BrigadierCommand`，框架会记录一条 `WARNING`，标明类名和所属模块或已连接的外部插件。该类仍注册为 Bean，不会注册为命令。要使用注解声明命令，请继承 `BaseCommandExecutor`。
 
@@ -27,7 +27,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 | 注解 | 属性与默认值 |
 |---|---|
 | `@CmdExecutor`（类） | 必填 `alias`，至少含一个标签。首个是主标签，其余是别名。`permission` 和 `description` 默认为 `""`，`requireOp` 和 `manualRegister` 默认为 `false`。 |
-| `@CmdMapping`（方法） | 必填 `format`；`""` 映射只有根标签的调用。`permission` 默认为 `""`，`requireOp` 默认为 `false`。 |
+| `@CmdMapping`（方法） | 必填 `format`；`""` 映射只有根标签的调用。`permission` 默认为 `""`，`requireOp` 默认为 `false`。`description`（v7.10.0+）默认为 `""`，见[自动生成的帮助](#generated-help)。 |
 | `@CmdParam`（参数） | 必填 `value`，对应 `format` 中的参数名。`suggest` 默认为 `""`。 |
 | `@CmdSender`（参数） | 无属性。类型匹配时注入发送者，否则注入 `null`。未标注的 `CommandSender` 子类型参数也可接收发送者；参数类型本身不限制谁能调用。 |
 | `@CmdTarget`（类或方法） | 必填 `value`：`PLAYER`、`CONSOLE`（所有非玩家发送者）或 `BOTH`。类未标注时默认 `BOTH`；方法未另设限制时使用类级目标。 |
@@ -48,7 +48,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 - [外部 Paper 插件](/zh/guide/advanced/external-plugin-api)应声明依赖，让 UltiTools 先启用，再在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。连接时的注册会将合格的 Bean 交给同一个 Paper 事件处理，正常启动时可赶上首次事件。这些注解命令无需在外部插件的 `plugin.yml` 中声明 `commands:`。同时声明同名 Bukkit 命令时的实测调用结果见[命令注册](/zh/guide/advanced/external-plugin-api#命令注册)。手动注册方法仅适用于模块。
 - 两种所有者都可以提供实现 `com.ultikits.ultitools.command.BrigadierCommand` 的容器 Bean。`node()` 返回 `LiteralCommandNode<CommandSourceStack>`，每次注册调用一次；`aliases()` 和可返回 `null` 的 `description()` 可选。Bean 按实例去重。手写树需要自行检查权限和提供补全，不使用注解校验器、冷却或 `@CmdParam` 补全。指向所提供命令树以外的重定向目标不受卸载控制，也不会随实例替换而重新绑定；请通过下次命令事件或重启刷新。
 
-模块命令的 `description` 可以写成消息路径，注册时从该模块的消息目录解析。解析不到时使用原文。外部执行器的描述直接使用原文。[外部插件消息 API](/zh/guide/advanced/external-plugin-api)不会让外部命令的描述或自动补全提示从外部插件的消息目录解析。
+模块的 `@CmdExecutor` 的 `description` 可以写成消息路径，注册时从该模块的消息目录解析。解析不到时使用原文。外部执行器的 `@CmdExecutor` 描述始终使用原文。[外部插件消息 API](/zh/guide/advanced/external-plugin-api)不会让这个描述或自动补全提示从外部插件的消息目录解析。`@CmdMapping` 的 `description`（自 v7.10.0 起）则不同：对模块和外部插件，它都是消息键，见[自动生成的帮助](#generated-help)。
 
 ### 启动后注册的命令
 
@@ -425,9 +425,41 @@ int homes = PermissionLimits.highest(player, "home.max").orElse(3);
 
 框架回复中的 `<label>` 是主标签。帮助字面量默认为 `help`（`getHelpCommand()`）。默认帮助路径（包括没有对应映射时只输入根命令）受根节点条件约束，在调用 `handleHelp` 前运行链中适用的发送者类型与权限校验器，不运行冷却或执行锁校验器。
 
+### 自动生成的帮助 {#generated-help}
+
+自 v7.10.0 起，模块或已连接的外部插件里的执行器如果没有重写 `handleHelp`，框架会根据它的映射生成帮助：
+
+```java
+@CmdExecutor(alias = {"mail"})
+public class MailCommand extends BaseCommandExecutor {
+    @CmdMapping(format = "send <player>", description = "my-module:help.send")
+    public void send(@CmdSender CommandSender sender, @CmdParam("player") Player player) { /* ... */ }
+
+    @CmdMapping(format = "clear", permission = "mail.clear", description = "my-module:help.clear")
+    public void clear(@CmdSender CommandSender sender) { /* ... */ }
+}
+```
+
+没有 `mail.clear` 权限的发送者执行 `/mail help` 会看到：
+
+```text
+/mail 的命令：
+/mail send <player> - 发送一封邮件
+```
+
+- `description` 填你的消息目录里的 `<命名空间>:<路径>` 键，每位玩家看到自己语言的说明。不接受普通文字：键的格式不对时，注册时会记录一条警告，帮助里仍列出该命令，但不带说明。
+- 发送者缺少映射的 `permission`、不是要求的管理员，或被 `@CmdTarget` 排除时，不列出该映射。不检查自定义校验器、冷却和执行锁。
+- 各行按格式排序，不分页。需要分组或分页时请重写 `handleHelp`。已有的重写照旧生效，框架不会往里面加说明。
+
+::: warning 需要 7.10.0
+在更早的版本上，对没有 `handleHelp` 的执行器请求帮助会抛出 `AbstractMethodError`。模块必须声明 `api-version: 71000`。外部插件必须要求 UltiTools 7.10.0，或保留自己的重写。
+:::
+
+这些文字使用框架的 `command.help.title`、`command.help.entry`、`command.help.entry_described` 和 `command.help.empty` 键，覆盖方法与下文的键相同。
+
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的大部分 `ultitools:` 命令键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的大部分 `ultitools:` 命令键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。你重写 `handleHelp` 写的帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|

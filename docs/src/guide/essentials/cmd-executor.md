@@ -4,7 +4,7 @@ This page describes command behavior as of v7.0.0. For the old Bukkit wrappers, 
 
 ## Basic usage
 
-Extend `BaseCommandExecutor`, declare the command with `@CmdExecutor`, and implement `handleHelp(CommandSender)`. A `@CmdMapping` method receives arguments already converted to the declared types; it does not implement Bukkit's `onCommand`.
+Extend `BaseCommandExecutor`, declare the command with `@CmdExecutor`, and implement `handleHelp(CommandSender)`. As of v7.10.0 you can leave `handleHelp` out and let the framework [generate the help](#generated-help). A `@CmdMapping` method receives arguments already converted to the declared types; it does not implement Bukkit's `onCommand`.
 
 As of v7.5.0, scanning a class annotated with `@CmdExecutor` that neither extends `BaseCommandExecutor` nor implements `BrigadierCommand` logs a `WARNING` naming the class and the owning module or connected external plugin. The class still registers as a bean, not as a command. Extend `BaseCommandExecutor` to use annotation-driven commands.
 
@@ -27,7 +27,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 | Annotation | Attributes and defaults |
 |---|---|
 | `@CmdExecutor` (class) | `alias` is required and must contain at least one label. The first is the primary label; the rest are aliases. `permission` and `description` default to `""`; `requireOp` and `manualRegister` default to `false`. |
-| `@CmdMapping` (method) | `format` is required; `""` maps the bare root. `permission` defaults to `""` and `requireOp` to `false`. |
+| `@CmdMapping` (method) | `format` is required; `""` maps the bare root. `permission` defaults to `""` and `requireOp` to `false`. `description` (v7.10.0+) defaults to `""`; see [Generated help](#generated-help). |
 | `@CmdParam` (parameter) | `value` is the required argument name in `format`. `suggest` defaults to `""`. |
 | `@CmdSender` (parameter) | No attributes. Injects the sender if its type matches, otherwise `null`. An unannotated `CommandSender` subtype can also receive the sender; parameter type alone does not limit who can invoke the method. |
 | `@CmdTarget` (class or method) | Required `value`: `PLAYER`, `CONSOLE` (any non-player sender), or `BOTH`. If absent at class level, the effective default is `BOTH`; a method without its own restriction uses the class target. |
@@ -48,7 +48,7 @@ The framework compiles literal and typed argument nodes from the annotations and
 - For an [external Paper plugin](/guide/advanced/external-plugin-api), call `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`, with the dependency declared so UltiTools is already enabled. The connection registers eligible beans for the same Paper event, including the initial event in normal startup. These annotation commands do not need a `commands:` entry in the external plugin's `plugin.yml`. See [command registration](/guide/advanced/external-plugin-api#command-registration) for the measured routing when the plugin also declares a same-named Bukkit command. The manual registration method is for modules only.
 - Either owner can supply a container bean implementing `com.ultikits.ultitools.command.BrigadierCommand`. Implement `node()` to return a `LiteralCommandNode<CommandSourceStack>`; it is called once per registration. `aliases()` and nullable `description()` are optional. Beans are deduplicated by identity. Supply your own access checks and completion: handwritten trees do not receive annotation validators, cooldowns or `@CmdParam` completion. Redirect targets outside the supplied tree are not controlled by unload and do not rebind with a replacement; use the next commands event or restart to refresh them.
 
-For a module, a description path can resolve through its message catalogue at registration; otherwise the description is used as written. An external executor's description is used as written. The [external plugin message API](/guide/advanced/external-plugin-api) does not make external descriptions or automatic completion hints resolve through an external catalogue.
+For a module, the `description` of `@CmdExecutor` can be a path that resolves through its message catalogue at registration; otherwise it is used as written. The `@CmdExecutor` description of an external executor is always used as written. The [external plugin message API](/guide/advanced/external-plugin-api) does not make that description or automatic completion hints resolve through an external catalogue. The `description` of `@CmdMapping` (as of v7.10.0) is different: it is a message key for modules and external plugins alike. See [Generated help](#generated-help).
 
 ### Registration after start-up
 
@@ -425,9 +425,41 @@ The framework adds a greedy fallback at non-greedy nodes, named `args` (`args_` 
 
 The `<label>` in framework replies is the primary root. The help literal defaults to `help` (`getHelpCommand()`); the default help path, including the bare root when no mapping handles it, is subject to root requirements and runs the applicable sender-type and permission validators present in the chain before calling `handleHelp`. It does not run the cooldown or execution-lock validators.
 
+### Generated help {#generated-help}
+
+As of v7.10.0, an executor in a module or a connected external plugin that does not override `handleHelp` gets help made from its mappings:
+
+```java
+@CmdExecutor(alias = {"mail"})
+public class MailCommand extends BaseCommandExecutor {
+    @CmdMapping(format = "send <player>", description = "my-module:help.send")
+    public void send(@CmdSender CommandSender sender, @CmdParam("player") Player player) { /* ... */ }
+
+    @CmdMapping(format = "clear", permission = "mail.clear", description = "my-module:help.clear")
+    public void clear(@CmdSender CommandSender sender) { /* ... */ }
+}
+```
+
+A sender without `mail.clear` who runs `/mail help` sees:
+
+```text
+Commands of /mail:
+/mail send <player> - Sends a mail
+```
+
+- `description` is a `<namespace>:<path>` key from your catalogue, so each player reads it in their own language. Plain text is not accepted: a malformed key logs a warning at registration, and the command is listed without a description.
+- A mapping is left out when the sender lacks its `permission` or operator status, or is excluded by `@CmdTarget`. Custom validators, cooldowns and execution locks are not consulted.
+- Lines are ordered by format and are not split into pages. Override `handleHelp` for grouping or paging. An existing override works as before, and the framework does not add descriptions to it.
+
+::: warning Require 7.10.0
+On earlier versions, asking for help from an executor without `handleHelp` throws `AbstractMethodError`. Modules must declare `api-version: 71000`. An external plugin must require UltiTools 7.10.0 or keep its override.
+:::
+
+The texts are the framework keys `command.help.title`, `command.help.entry`, `command.help.entry_described` and `command.help.empty`. You can override them like the keys below.
+
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of most `ultitools:` command keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of most `ultitools:` command keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Help you write by overriding `handleHelp` and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|

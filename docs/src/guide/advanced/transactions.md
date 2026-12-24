@@ -37,7 +37,7 @@ dataOperator.transaction(() -> {
 });
 ```
 
-An exception that escapes the callback rolls back a transaction it started or marks a transaction it joined rollback-only. Catching an ordinary operation failure inside the callback is not equivalent. The example assumes two distinct, existing accounts; atomic writes alone do not prevent lost balance updates on every backend.
+An exception that escapes the callback rolls back a transaction it started or marks a transaction it joined rollback-only. Catching an ordinary operation failure inside the callback is not equivalent. The example assumes a positive amount and two distinct, existing accounts; atomic writes alone do not prevent lost balance updates on every backend.
 
 ### Transaction with Return Value
 
@@ -61,6 +61,42 @@ try {
 ```
 
 The `Callable<R>` overload declares `throws Exception`. If the call joined an existing transaction, receiving the result does not mean the outer transaction has committed.
+
+### Reading Before Writing <Badge type="tip" text="v7.10.0" />
+
+As of v7.10.0, use `writeTransaction(...)` when a write depends on something read in the same transaction. It has the same two overloads as `transaction(...)` and the same commit and rollback rules. Standalone Paper plugins call it on the operator from `UltiToolsAPI.getDataOperator(...)`.
+
+```java
+DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
+
+boolean paid = dataOperator.writeTransaction(() -> {
+    AccountEntity account = dataOperator.getById(accountId);
+    if (account == null || account.getBalanceCents() < priceCents) {
+        return false;
+    }
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
+    dataOperator.update(account);
+    return true;
+});
+```
+
+On SQLite, an ordinary `transaction(...)` that has read something fails at its first write, without waiting, if another connection wrote in between or holds the write lock. If that write is a `modify`, it returns `CONTENDED` instead of throwing. `writeTransaction(...)` takes the write lock before the callback starts.
+
+| Backend | Lock | Can another writer change what the callback has read? |
+|---------|------|------|
+| SQLite | The write lock of the whole database file, before the callback starts | No |
+| JSON | Each table at its first read or write, as in `transaction(...)` | No |
+| MySQL | None at the start. The call is an ordinary `transaction(...)` | Yes, another thread or server can |
+
+If the module can run on MySQL, also make the write conditional with `updateIf` or [`modify`](../essentials/data-storage#modify-in-transaction) and check its result. Otherwise the write can replace a change made after the read. If the result is `false` or `CONTENDED`, leave the callback and run all of it again in a new `writeTransaction(...)`, because reading the row again in the same transaction can return the old value. Leave by throwing an exception if the callback has already written something, so that it is rolled back.
+
+On SQLite, writes outside a transaction and other `writeTransaction(...)` calls on the same database file wait until the callback ends. After three seconds they fail. An ordinary `transaction(...)` or `@Transactional` method that has already read something does not wait. Its first write fails immediately, so use `writeTransaction(...)` there too.
+
+Keep the callback short and do not wait in it for another thread, a player or the network. `writeTransaction(...)` can wait for the lock itself, so call it from a worker thread. If the lock is still held after three seconds, it throws `DataAccessException` (`ULTI-3006`, `TRANSACTION_FAILED`) and the callback has not run.
+
+Inside another `writeTransaction(...)` the call joins it. Inside a transaction started by `transaction(...)` or `@Transactional` it throws `IllegalStateException` on every backend, because the lock can no longer be taken at the start. Start the outermost transaction with `writeTransaction(...)`. `@Transactional` has no equivalent setting.
+
+Modules that call `writeTransaction` must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ## Batch Operations
 
@@ -105,7 +141,52 @@ dataOperator.updateAll(accounts); // All updated or none
 | MySQL / SQLite | A JDBC connection with auto-commit disabled, bound to the transaction on the current thread. Batch statements use the same transaction. |
 | JSON | Writes are staged until commit. Rollback discards staged writes without changing committed data. |
 
-A JDBC commit can throw `DataAccessException` (`ULTI-3006`, `TRANSACTION_FAILED`) with the message `Failed to commit transaction`. The connection is discarded, but the database might already have committed. Re-read the data or check a recorded operation id before retrying work that must not run twice. If rollback itself fails, the server logs the failure; the log is not proof that the writes were undone.
+If rollback itself fails, the server logs the failure; the log is not proof that the writes were undone.
+
+### When a Commit Fails {#commit-outcome-unknown}
+
+A SQLite or MySQL commit can fail after the database has already applied it, for example when the connection breaks before the answer arrives. The framework discards the connection and does not commit again, but it cannot know whether the writes are stored.
+
+As of v7.10.0, such a commit throws `CommitOutcomeUnknownException`. It is a `DataAccessException` with the same error code (`ULTI-3006`, `TRANSACTION_FAILED`) and message (`Failed to commit transaction`) as before, so existing `catch` blocks keep working. It comes from `transaction(...)`, `writeTransaction(...)`, `@Transactional` methods, `insertAll`, `updateAll` and `Query#delete()`. Catch it outside the transaction.
+
+Do not treat it as "not written": refunding a payment at this point can pay the player twice. Read the data again and decide, or make the work safe to repeat. To make it safe, choose an ID before the transaction and store a row with that ID in the same transaction:
+
+```java
+public void deposit(String paymentId, String accountId, long amount) {
+    try {
+        payOnce(paymentId, accountId, amount);
+    } catch (CommitOutcomeUnknownException e) {
+        payOnce(paymentId, accountId, amount); // Same ID: does nothing if the first attempt was stored.
+    }
+}
+
+private void payOnce(String paymentId, String accountId, long amount) {
+    payments.transaction(() -> {
+        if (!payments.insertIfAbsent(new Payment(paymentId)).created()) {
+            return; // Already paid.
+        }
+        ModifyResult credited = accounts.modify(accountId, account -> {
+            account.setCash(account.getCash() + amount);
+            return true;
+        });
+        if (credited != ModifyResult.WRITTEN) {
+            throw new IllegalStateException("Not credited: " + credited); // Rolls everything back.
+        }
+    });
+}
+```
+
+The second attempt can fail too, for example while the database is still offline. Keep the payment ID and try again later with the same one. On MySQL this is also safer than reading again: a server that is still finishing the lost commit can hide its writes from a read made right afterwards, while `insertIfAbsent` waits for that commit.
+
+The exception works in one direction only. It means "unknown", but any other exception does not mean "not written":
+
+- A single write outside a transaction can also lose its connection after the database stored the row. It throws an ordinary `DataAccessException` (`ULTI-3008`). Only `insertIfAbsent` reports this case, as [`UNKNOWN`](/guide/essentials/data-storage#insert-if-absent). Put the write in a transaction if you need `CommitOutcomeUnknownException`.
+- JSON never throws it. A JSON commit that cannot write its journal record throws an ordinary `DataAccessException` and stores nothing.
+- The database can also have refused the commit and stored nothing, which is the usual case on SQLite. The exception does not tell the two apart.
+
+If the failed commit belonged to a `REQUIRES_NEW` method, the exception is about that inner transaction only. The outer transaction still commits or rolls back by its own rules. `Query#delete()` commits in batches, so earlier batches are stored.
+
+Module authors who use the class must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ### JSON Transaction Behavior
 
@@ -195,7 +276,7 @@ Simply add `@Transactional` to a service method:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AccountService.java
 
-A new transaction attempts commit on normal return. Exceptions follow the [rollback rules](#custom-rollback-rules). The sample assumes two distinct, existing accounts. At default JSON isolation, concurrent read-modify-write needs conditional updates or read locks.
+A new transaction attempts commit on normal return. Exceptions follow the [rollback rules](#custom-rollback-rules). The sample refuses a transfer to the same account and assumes that both accounts exist and the payer has enough money. At default JSON isolation, concurrent read-modify-write needs conditional updates or read locks.
 
 ### Annotation Attributes
 

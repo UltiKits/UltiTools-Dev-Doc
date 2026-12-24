@@ -195,6 +195,39 @@ String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<pla
 // <green>Welcome, <bold><player></bold></green>!
 ```
 
+### 来自 PlaceholderAPI 的文本 {#placeholderapi-text}
+
+自 v7.10.0 起，`PlaceholderApiText.resolve(viewer, text)` 会替换 `%player_name%` 这类 PlaceholderAPI 占位符。模块和外部插件都可以调用，都不需要自己声明对 PlaceholderAPI 的依赖。外部插件需要声明 `depend: [UltiTools]`，但不必先连接框架。模块作者必须声明 `api-version: 71000`，不是 `710`（见[按 API 级别选择版本](/zh/guide/advanced/module-versioning#按-api-级别选择版本)）。外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
+
+```java
+String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
+messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
+```
+
+- `viewer` 可以是离线玩家，也可以是 `null`。没有在线玩家时，许多扩展返回空文本，另一些让占位符保持原样。传入 `null` 时，`%player_name%` 和 `%vault_rank%` 都会变成空文本。不要用「结果等于原文」判断是否缺少值。
+- 未安装或未启用 PlaceholderAPI 时，原样返回文本。没有扩展处理的占位符保持原样。
+- 在服务器线程调用。扩展在调用它的线程上运行，并且可能读取 Bukkit 状态，因此在其他线程调用会抛出 `IllegalStateException`，服务器没有安装 PlaceholderAPI 时也一样。
+- 扩展抛出异常时，整段文本原样返回。框架会记录一条带堆栈的警告，整个服务器每分钟最多一条。
+- PlaceholderAPI 在所有插件启用之后才加载它自己目录中的扩展。请在显示文本时解析，不要在模块或插件启动期间解析。
+
+返回值不可信，因为许多扩展返回的是玩家自己填写的内容，例如昵称。不要把它当作 MiniMessage 解析，也不要拼接进模板，否则昵称可以加入点击事件。请用 `Arg.string` 传入。需要保留 `&` 颜色代码时，先转换为组件；扩展返回 `§` 代码时改用 `legacySection()`：
+
+```java
+Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
+messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
+```
+
+如果由服主在 MiniMessage 文本中选择占位符，让服主写 `<papi:player_name>`，而不是 `%player_name%`，并把每个值作为纯文本插入：
+
+```java
+TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
+        Tag.selfClosingInserting(Component.text(PlaceholderApiText.resolve(player,
+                "%" + arguments.popOr("placeholder name").value() + "%"))));
+Component line = MiniMessage.miniMessage().deserialize(operatorText, papi);
+```
+
+不要把玩家输入的文本作为 `text` 参数传入，否则玩家可以读取服务器上的任意占位符。
+
 ## 语言选择 {#language-selection}
 
 `plugins/UltiTools/config.yml` 中有两个键控制语言。新装时两者都是 `auto`：
@@ -313,7 +346,7 @@ fallback-language: "auto"
 ## 配置注释、命令描述与补全提示 {#module-annotation-text}
 
 ::: info 注解文本（自 v7.0.0 起）
-配置注释、模块命令描述和补全提示按服务器后备语言解析，不随玩家语言变化。
+配置注释、模块的 `@CmdExecutor` 的 `description` 和补全提示按服务器后备语言解析，不随玩家语言变化。`@CmdMapping` 的 `description` 按读者的语言显示，见[自动生成的帮助](./cmd-executor#generated-help)。
 :::
 
 `@ConfigEntry(comment = "{path}")` 中的令牌、`@CmdExecutor(description = …)`、没有匹配补全方法时的 `@CmdParam(suggest = …)`，都可以引用模块 `messages/` 内的键。路径最多 128 个字符，只允许小写字母、数字、下划线或连字符组成的片段，用点号分隔。单个小写词也可能匹配顶层键；如果想保留描述或提示原文，请写成完整句子。
@@ -334,7 +367,7 @@ private int lockTimeout = 30;
 config.lock.timeout: "等待获取锁的最长时间"
 ```
 
-成功执行完整 `/ul reload` 后，补全提示使用新的后备语言，框架能识别为自己写入的配置注释也会刷新。命令描述只在注册时解析，改动后需重启才能更新。
+成功执行完整 `/ul reload` 后，补全提示使用新的后备语言，框架能识别为自己写入的配置注释也会刷新。`@CmdExecutor` 的描述只在注册时解析，改动后需重启才能更新。
 
 ## 已知限制
 

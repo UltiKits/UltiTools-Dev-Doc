@@ -86,33 +86,17 @@ Failed to remove the entry of @PlayerCache field '<field>' on <bean class> for p
 1. 只在玩家处于本服务器期间保留缓存。你可以在加入处理器中或首次读取时载入，退出时由 `@PlayerCache` 移除；其他服务器写入不会使本地缓存失效。
 2. 永远不要把缓存中的副本写回：数值变化时不写，退出时不写（`saveBeforeRemove`），关服时也不写。
 3. 不依赖旧值的修改可按 ID 只写一列；依赖旧值的修改先读取当前存储的行，再计算新值。
-4. 修改依赖旧值时，把读到的值作为 `updateIf` 的预期条件。返回 `false` 表示没有行同时匹配 ID 和全部条件。重新读取并判断是否重试，同时限制尝试次数。
-5. 增量也按这种比较并设置的循环来写，不要写成缓存值加增量。
+4. 修改依赖旧值时（例如增量），使用 `modify`（自 v7.10.0 起）。不要写入缓存值加增量。
 
-`DataOperator#updateIf` 在同一次操作中检查存储值并写入。它会写入每个映射字段；若要避免覆盖并发修改，条件应检查每个写入字段的旧值。见[条件更新](/zh/guide/essentials/data-storage#条件更新)。本例假定 `PlayerStats` 使用玩家 UUID 字符串作为 ID，除 ID 外只映射 `coins` 和 `kills`：
+`DataOperator#modify` 读取已存储的行，对它运行你的函数，并且只在期间没有其他服务器改过这一行时才写入。否则它会重新读取并再次运行函数，次数有上限。函数可能运行多次，所以在里面只修改这一行。见[安全地修改一行](/zh/guide/essentials/data-storage#modify)。在 v7.10.0 之前，需要用 [`updateIf`](/zh/guide/essentials/data-storage#条件更新) 自己写这个循环。本例假定 `PlayerStats` 使用玩家 UUID 字符串作为 ID：
 
 ```java
-private static final int MAX_ATTEMPTS = 3;
-
 public boolean addCoins(UUID playerId, int amount) {
     DataOperator<PlayerStats> stats = plugin.getDataOperator(PlayerStats.class);
-    for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        PlayerStats row = stats.getById(playerId.toString()); // 已存储的行，不是缓存
-        if (row == null) {
-            return false;
-        }
-        int coins = row.getCoins();
-        int kills = row.getKills();
-        row.setCoins(coins + amount); // 只应用这一项修改
-        boolean written = stats.updateIf(row,
-            WhereCondition.builder().column("coins").value(coins).build(),
-            WhereCondition.builder().column("kills").value(kills).build());
-        if (written) {
-            return true;
-        }
-        // 该行已不存在或不再满足预期条件；重新读取。
-    }
-    return false; // 争用过多：提示玩家重试，而不是写入
+    return stats.modify(playerId.toString(), row -> { // 已存储的行，不是缓存
+        row.setCoins(row.getCoins() + amount); // 只应用这一项修改
+        return true;
+    }) == ModifyResult.WRITTEN; // 否则该行不存在或争用过多：提示玩家
 }
 ```
 
