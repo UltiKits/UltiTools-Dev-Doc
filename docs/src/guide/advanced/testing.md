@@ -9,6 +9,7 @@ As of v7.1.0, `com.ultikits:ultitools-testkit` offers two optional ways to test 
 | Compare rendered chat and advance ticks | Yes | Yes, with the connected plugin’s own catalogue |
 | Replace a bean before injection | Yes, for one listed module | No, `BeanOverrides.replace` targets an `UltiToolsPlugin` class |
 | Override startup configuration | Yes, for one listed module | No, `ConfigOverride.module` selects an `UltiToolsPlugin`, not a plugin data folder |
+| Assert log lines (v7.10.0+) | Yes | Yes, including `JavaPlugin.getLogger()` |
 | Exercise SQLite storage | `module.getDataOperator(…)` | `UltiToolsAPI.getDataOperator(plugin, …)` after connection |
 | Check a packaged JAR and install dependencies on Paper | `MODULE` (default) | `EXTERNAL_PLUGIN` |
 
@@ -273,6 +274,21 @@ The module test injects `Messages`, clears the player's earlier messages and run
 
 The external plugin's `/welcomeguide greet` subcommand sends `welcome.greeting` from its `messages/en.yml` catalogue.
 
+As of v7.10.0, a test or lifecycle method can also request `CapturedLog` as a parameter, like `ServerMock`, to check what was logged. Here `messages` is the `Messages` of the module or external plugin under test, and the action logs `kit.unknown` as a warning:
+
+```java
+@Test
+void warnsAboutAnUnknownKit(CapturedLog log) {
+    log.clear();
+    kits.give(player, "missing");
+    log.assertWarning(messages.key("kit.unknown"), Arg.string("kit", "missing"));
+}
+```
+
+`assertWarning` and `assertError` look for a WARNING or SEVERE line that is the message rendered without styles in the server's language. The `[name] ` prefix of a module logger is ignored; any other extra text is a mismatch. A key without a translation fails with `ULTI-TEST-INPROC-014`. `assertNoWarnings()` covers every visible line, the framework's own included. For literal text or an attached exception, read `log.entries()`.
+
+A test method sees the lines logged while the class's modules and plugins started and the lines logged since its own setup began. Call `clear()` to leave out the lines logged so far. Only `java.util.logging` is captured, which includes `getLogger()` of a module or a `JavaPlugin`; SLF4J output and text sent to the console sender are not.
+
 In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. Its `markReady` method has `@Scheduled(delay = 2)` and increments the count returned by `runs()`. This is the only test method in its class.
 
 ```java
@@ -291,6 +307,14 @@ For either project kind, `TestTime.advanceTicks` advances the mock scheduler on 
 As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
 
 If any such failure was observed, the `AssertionError` uses the first task exception as its cause and attaches the `TimeoutException` as a suppressed exception. Otherwise, the `TimeoutException` is the cause.
+
+As of v7.10.0, use `advanceUntil` for work that goes to the background and returns to the server thread, where one advance would run too early. It alternates between advancing one tick and waiting briefly, stops when the stage completes, and returns its result:
+
+```java
+Profile profile = new TestTime(server).advanceUntil(profiles.load(id), Duration.ofSeconds(5));
+```
+
+A stage that is already complete needs no tick. A failed, cancelled or late stage fails the test. The number of ticks depends on how long the background work takes, and they pass faster than on a server, so other scheduled work may run too. To assert an exact tick, keep using `advanceTicks`.
 
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
 
