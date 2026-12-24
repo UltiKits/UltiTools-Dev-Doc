@@ -63,12 +63,23 @@ How to fix: Register the command during module startup or, for an external plugi
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-If another UltiTools owner already claims the same root or alias, the framework logs a `SEVERE` message and rejects only that binding, not the owner's other commands. If the Paper registrar does not register a requested label, the framework logs a `WARNING`:
+As of v7.10.0, label conflicts between UltiTools commands are handled as follows:
+
+- **The root label is taken.** The framework logs a `SEVERE` message and rejects only that command, not the owner's other commands. This also applies to two command classes of one module or plugin that share a root; before v7.10.0 the later class replaced the earlier one without a message. The first command registered keeps the root: classes a module registers in `registerSelf()` come first, then scanned annotation executors in bean-name order, then `BrigadierCommand` beans in bean-name order. To put many subcommands under one root, declare their `@CmdMapping` methods in one executor class.
+- **Only an alias is taken.** The framework drops that alias, logs a `WARNING` and registers the rest of the command. Before v7.10.0, an alias used by another owner rejected the whole command. Whichever command registers first keeps the alias, so it can depend on load order. If the owner of the alias is unloaded while the server runs, a restart gives the alias to the other command; `/minecraft:reload` does not. Within one module or plugin, a root label wins over an alias.
+
+If the Paper registrar does not register a requested label, the framework also logs a `WARNING`:
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
+[ULTI-4017] What happened: Alias /<alias> of /<label> from <owner> (<executor class>) is already used by <holding owner> (<holding class>); the alias was dropped and /<label> still works.
 [ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).
 ```
+
+As of v7.10.0, two `INFO` messages explain why a command is missing or behaves differently:
+
+- After start-up, one line names the scanned executors with `manualRegister = true` that nobody registered.
+- When a root or alias has the same name as a vanilla command, one line names the command that replaces it. The vanilla command stays available with the `minecraft:` prefix, such as `/minecraft:clear`.
 
 `/minecraft:reload` reloads data packs and fires another commands event. `/ul reload` does not recreate executors, rebind trees, or apply changes to conditional command registration; those changes require a restart. The framework does not trigger a data-pack reload automatically. Installing or updating a module JAR still requires a restart: Paper retains argument-type instances, including those holding a custom parser. Bukkit's plugin `/reload` and hot reload are not supported.
 
