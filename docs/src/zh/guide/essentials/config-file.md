@@ -410,7 +410,25 @@ OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-这个调用只重载文件。配置绑定、模块消息覆盖、注释刷新和 `onReload()` 只在 `/ul reload` 时执行。
+这个调用只重载文件，不会应用配置绑定、重读模块消息覆盖、刷新注释或调用 `onReload()`。`/ul reload` 会为模块执行上述全部步骤，模块自己的 `reloadSelf()` 和 `reloadWithReport()` 也一样。因此，模块可以在自己的命令里提供相同的重载：
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    try {
+        ReloadReport report = plugin.reloadWithReport(); // plugin 是注入的 UltiToolsPlugin
+        sender.sendMessage(report.isPartial()
+            ? "部分重载: " + String.join("; ", report.getPartialReasons())
+            : "重载完成");
+    } catch (RuntimeException e) {
+        sender.sendMessage("重载失败: " + e.getMessage());
+    }
+}
+```
+
+`reloadWithReport()` 返回未能重载的部分；`reloadSelf()` 执行相同的步骤，但没有返回值。两者失败时都会记录日志，再重新抛出异常。请在服务器线程上调用，不要给这个命令加 `@RunAsync`。在其他线程上调用时不会重载任何内容：框架记录一条拒绝日志，报告标记为部分重载。
+
+外部插件没有 `onReload()` 钩子，应调用 [`UltiToolsAPI.reload(this)`](/zh/guide/advanced/external-plugin-api#typed-configuration)，它同样返回 `ReloadReport`。
 
 重载时，框架将内存中的字段和磁盘文件分别与上次有效的配置比较。只有内存改过的值会保留并标记为未保存。只有磁盘改过时，框架采用磁盘值。两边都改过同一项时，以磁盘为准，并记录一条带位置、已脱敏的警告。映射按完整键递归，列表和标量原子处理。服主从文件中删掉的整个字段使用声明默认值，并警告一次列出该键；但模块自上次加载或保存后改过该字段时保留模块的值。两种情况都不写文件。单个配置实体的失败重载是全有或全无的：重载失败时（例如校验拒绝某个值），内存与调用前完全一致并重新抛出异常。被拒绝的值因此不会留在字段里，被下一次重载当作覆盖在已修正文件之上的未保存修改保留下来；修正文件后再次重载即可。文件无法读取或解析时同样如此：重载抛出列出该文件的 `ConfigurationException`。模块自己调用 `reload()` 且只捕获 `IOException` 的，应同时捕获 `ConfigurationException` 并在自己的回复里报告。磁盘该映射未变时保留内存独有顺序，重载不写入它；这不是并发映射插入顺序策略。
 

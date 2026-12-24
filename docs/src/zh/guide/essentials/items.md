@@ -56,12 +56,20 @@ ItemSpec spec = ItemSpec.builder(Material.DIAMOND)
 public class ShopItems {
     @Autowired
     private ItemRenderer itemRenderer;
+    @Autowired
+    private UiService ui;
 
     public void give(Player player, ItemSpec spec) {
-        player.getInventory().addItem(itemRenderer.render(spec, player));
+        ui.deliver(player, List.of(itemRenderer.render(spec, player))).thenAccept(delivery -> {
+            if (!delivery.undelivered().isEmpty()) {
+                keepForLater(player.getUniqueId(), delivery.undelivered()); // 你自己的存储
+            }
+        });
     }
 }
 ```
+
+物品栏已满时，`deliver` 把放不下的物品掉落在玩家脚下。`undelivered()` 列出既没有放入也没有掉落的物品，例如玩家已经离开时。如果改用 Paper 的 `Inventory#addItem`，请处理它返回的 Map：其中是放不下的物品，忽略返回值会丢失这些物品。
 
 模块和已连接外部插件都可以注入同一个框架单例 `ItemRenderer`。它有两个方法：
 
