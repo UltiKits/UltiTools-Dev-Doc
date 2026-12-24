@@ -359,6 +359,8 @@ When changes are pending, each OP gets one reminder on joining per server run. A
 
 As of v7.7.2, two modules with different known identifiers keep separate pending changes even if their names match. If `/upm revoke` matches several pending changes, it revokes none and lists the matches. Retry with a unique name, identifier or staged JAR filename. Likewise, if `/upm uninstall` matches multiple modules that are waiting to install, it leaves all installs and downloads intact. Retry with a unique name or identifier. Tab suggestions for `/upm revoke` may be empty on first use or briefly show older names while a worker refreshes them.
 
+As of v7.9.0, `/upm uninstall` also refuses when a name selects a loaded module and matches another module that is waiting to install or still downloading. It changes nothing, lists both modules and gives a command for each, such as `/upm uninstall blue` for the loaded module and `/upm revoke twin` for the pending install. If no other name selects only the loaded module, revoke the listed installs first, then repeat the uninstall. The loaded module’s own pending update does not count as a second match.
+
 As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
 
 As of v7.7.2, RCON receives an immediate acknowledgement for `/upm list`, `install`, `versions`, `uninstall`, `update` and `pending`. Read the full result in the server console. If a player disconnects before an asynchronous result arrives, it goes to the server console instead.
