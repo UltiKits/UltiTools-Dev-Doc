@@ -95,7 +95,7 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 `change` 在异步线程上运行，并使用 [`modify`](/zh/guide/essentials/data-storage#modify)，所以它从已存储的行开始修改，不会把旧副本写回。玩家没有行时，你的函数会收到一个新实体。它也可用于离线玩家。
 
 - 在函数里只读取和修改这一行。函数可能运行多次，而且不在服务器线程上。发送消息或给予物品，要等 future 以 `WRITTEN` 完成之后，在该玩家的调度器上执行：`thenAcceptAsync(..., scheduler.entity(player))`。
-- 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。如果这次修改从玩家那里扣除了什么，请处理这种情况，例如再调用一次 `change` 退还。卸载也可能取消调度器已经接受的任务，这时该 stage 永远不会完成。如果这次修改扣除了什么，请改用 [`runOrElse`](./scheduled-tasks#run-or-else) 提交，两种情况它都会通知。
+- 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。调度器也可能接受了任务却始终没有开始：玩家先退出或停在死亡界面，模块被卸载，或外部插件断开连接。这时该 stage 永远不会完成。如果这次修改从玩家那里扣除了什么，请改用 [`runOrElse`](./scheduled-tasks#run-or-else) 提交，这些情况它都会通知，然后在其中再调用一次 `change` 退还。原因为 `OWNER_UNLOADED` 时 `change` 会被拒绝，请用 `DataOperator#modify` 退还，见[卸载与停服](#player-data-unload)。
 - 同一名玩家的调用按你调用的顺序执行。不要在函数里等待同一名玩家的另一次调用。
 - 修改失败或以 `CONTENDED` 结束时，会记录一条警告，不会自动重试，future 也会给出这个结果。`CONTENDED` 表示其他写入者一直在修改这一行，可能是另一台服务器，也可能是通过 `DataOperator` 的写入。
 - `change` 不会加入你已经打开的事务。

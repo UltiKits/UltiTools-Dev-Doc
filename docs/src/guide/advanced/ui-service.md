@@ -207,7 +207,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 | --- | --- | --- |
 | `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
-| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change |
+| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
 | `REPLACED` | The framework showed the player's next screen | The same |
 | `CLOSED_BY_CODE` | Code called `session.close()` | The same |
 | `OWNER_UNLOADED` | The module was unloaded or, as of v7.2.0, the external plugin disconnected | The same |
@@ -233,7 +233,7 @@ As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialo
 | `CloseCause` | What happened |
 | --- | --- |
 | `DEATH` | The player died |
-| `WORLD_CHANGE` | The player changed worlds. Only dialogs end this way |
+| `WORLD_CHANGE` | The player changed worlds. This ends a dialog, and a grid whose [question](#ask-from-grid) is on screen |
 | `OTHER_SCREEN` | The game or another plugin opened another inventory |
 | `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
 | `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title or to come back after a [question](#ask-from-grid): the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |

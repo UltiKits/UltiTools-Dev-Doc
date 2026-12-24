@@ -347,7 +347,7 @@ scheduler.entity(player).runOrElse(
 
 与 `run` 不同，所有者卸载后调用 `runOrElse` 不会抛出 `RejectedExecutionException`。任务开始后抛出异常也算已经执行，因此不会调用 `otherwise`。在[串行队列](#有序后台任务)上，卸载等待队列期间，已被接受的任务仍会执行；只有等待先结束时才会调用 `otherwise`。
 
-`otherwise` 在发现任务不会执行的那个线程上运行，可能早于 `runOrElse` 返回。不要在其中阻塞，也不要假定它在实体所属的线程上。原因为 `OWNER_UNLOADED` 时，调度器会拒绝新任务，请直接完成补救。此时 [`PlayerData#change`](./player-cache#player-data-unload) 也会被拒绝。要退还从已存储的行里扣除的内容，请用卸载前取得的 `DataOperator` 调用 `modify`。服务器崩溃时，两个回调都不会执行。后续版本可能增加新的原因，`switch` 请保留默认分支。
+`otherwise` 在发现任务不会执行的那个线程上运行，可能早于 `runOrElse` 返回。不要在其中阻塞，也不要假定它在实体所属的线程上。原因为 `OWNER_UNLOADED` 时，调度器会拒绝新任务，请直接完成补救。此时 [`PlayerData#change`](./player-cache#player-data-unload) 也会被拒绝。要退还从已存储的行里扣除的内容，请用卸载前取得的 `DataOperator` 调用 `modify`。它会等待存储，但仍请直接在 `otherwise` 中调用，不要转到其他线程。服务器崩溃时，两个回调都不会执行。后续版本可能增加新的原因，`switch` 请保留默认分支。
 
 这三节的方法同时适用于模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件。模块作者须声明至少为 `71000` 的 `api-version`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
@@ -423,7 +423,7 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 ### 卸载与关服
 
-卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。自 v7.10.0 起，框架会先在限定时间内完成[串行队列](#有序后台任务)已接受的任务。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](#run-or-else) 除外，它会调用 `otherwise`。请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
+卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。自 v7.10.0 起，框架会先在限定时间内完成[串行队列](#有序后台任务)已接受的任务。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](#run-or-else) 除外，它会调用 `otherwise`。请直接在 `onUnregister()` 和 `@PreDestroy` 中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
 
 自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。自 v7.10.0 起，断开时也会像模块卸载一样，先完成[串行队列](#有序后台任务)已接受的任务。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](#run-or-else) 除外。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
 
