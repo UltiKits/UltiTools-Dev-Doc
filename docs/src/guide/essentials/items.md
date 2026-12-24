@@ -137,4 +137,6 @@ Call both methods on the server thread; other threads get an `IllegalStateExcept
 
 If a data pack brings a recipe with the same key during a reload, the data pack's recipe stays and UltiTools logs a warning with the key and the owner. The registered recipe returns with the first reload that finds the key free.
 
+When the server starts, or when a newer copy of the module loads, such a data pack already holds the key. `register` then throws `IllegalStateException`; if you do not catch it, the module fails to load or the external plugin's connection fails. Catch it if you can work without the recipe.
+
 A set of recipes that never changes can also ship as a data pack.
