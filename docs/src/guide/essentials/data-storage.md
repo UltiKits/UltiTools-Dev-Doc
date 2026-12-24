@@ -219,6 +219,10 @@ In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only whe
 
 As of v7.7.2, opening an operator checks for missing mapped columns and adds them. The database account must be allowed to add columns; if an addition fails, opening the operator fails and reports the table and column. As of v7.9.0, the operator reads the table again after a failure and still opens if another server sharing the database has added the column. Existing columns are never renamed, changed or dropped. Make a new column nullable or specify a SQL `DEFAULT` for existing rows in `@Column(type = ...)`; a Java initializer is not a SQL default. On SQLite, schema initialization joins an active transaction for the same store and rolls back with it.
 
+As of v7.10.0, opening an operator on MySQL also compares existing columns with the entity. If a column is narrower than its `@Column` type, for example `TEXT` where the entity now declares `LONGTEXT`, the log shows one warning with the exact `ALTER TABLE` statement. The framework never runs it, because changing a large table can lock it for a long time and cannot be undone. The server owner stops the server, backs up the table and runs the statement. If you widen a column in an update of your module or plugin, say so in your release notes. The comparison covers text, binary, integer, decimal and floating-point types of the same kind. It reports a column only when the declared type holds everything the column can hold and more. Changes such as `INT` to `VARCHAR` or `INT UNSIGNED` to `INT` are not reported. Before widening `FLOAT` to `DOUBLE`, read [Existing MySQL balance columns](#mysql-balance). SQLite does not enforce declared lengths and never warns.
+
+When MySQL refuses a value because it is too long or out of range, the message of the `DataAccessException` names the table and the column as of v7.10.0. Retrying the same value cannot succeed.
+
 If you add columns yourself, for example when the server account lacks permission, stop writes and back up the database first. On a copy, add the missing column with a database tool or JDBC, backfill values as needed and verify existing rows and new writes before repeating the change on production. With no active transaction, close a connection acquired through `JdbcTransactionManager.getConnection()` after use. In an active transaction, the manager owns its connection. MySQL implicitly commits `ALTER TABLE`.
 
 As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables retain their collation. Check index limits (the default `VARCHAR(255)` primary key can take 1,020 bytes) and the 65,535-byte row limit when choosing column widths. Use a type such as `MEDIUMTEXT` for 20,000 four-byte characters. Before converting an existing table, back it up, check for unique key collisions under the new collation, and schedule downtime for a possible rebuild. For a planned conversion, substitute the table name in `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;`.
@@ -362,6 +366,29 @@ List<UserData> page = dataOperator.page(1, 10); // page 1, 10 per page
 ::: warning Unfiltered JSON pagination
 JSON returns an empty list from `page(int, int)`, whereas MySQL and SQLite query with `LIMIT ? OFFSET ?`. For portable pagination, supply a real condition or slice `getAll()`; do not pass `WhereCondition.empty()` to substitute for an unfiltered page, because SQL `page` rejects it.
 :::
+
+### Going Through a Whole Table {#table-batches}
+
+`page` returns rows in no fixed order, so rows can be missed or repeated while the table changes. `getAll()` loads the whole table at once. As of v7.10.0, use `forEachBatch(size, action)` for jobs such as interest, leaderboards or deleting expired rows:
+
+```java
+accounts.forEachBatch(128, batch -> {
+    for (Account account : batch) {
+        if (account.isExpired()) {
+            accounts.delById(account.getId());
+        }
+    }
+    return true; // return false to stop early
+});
+```
+
+Batches hold at most `size` rows and follow the order of the primary key. Everything runs on the calling thread, so call it from an asynchronous task. SQLite and MySQL hold no connection while your code runs. If you call `forEachBatch` inside a transaction, the transaction stays open until the whole table is done, so open a short transaction inside the action instead.
+
+This is not a consistent snapshot. A row that exists for the whole call is visited exactly once. A row inserted or deleted meanwhile may or may not be visited. Another writer can change a row after its batch was read, so write back with `updateIf` or update single columns instead of saving the entity you were given.
+
+On SQLite, `forEachBatch` throws `DataAccessException` before the first batch if the table holds a row without an id. Opening such a table logs a warning that counts those rows. A custom operator that does not override the method loads everything with `getAll()` first.
+
+Both modules and external plugins connected through `UltiToolsAPI.connect(this)` can call it on their own data operators. Module authors must declare `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later installed on the server.
 
 ::: tip Query DSL
 Use the [fluent Query DSL](./query-dsl) to chain conditions:
