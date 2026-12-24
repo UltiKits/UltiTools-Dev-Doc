@@ -212,6 +212,66 @@ As documented in v7.3.0, those body-failure rules also apply to an `Error` throw
 - `completion()` completes normally after a successful one-shot, and exceptionally with the thrown exception (`FAILED`), a `CancellationException` (`CANCELLED`, including module unload) or a `TaskRetiredException` (`RETIRED`).
 - Cancelling the future returned by `supply` before it completes always succeeds. A task that has not started never runs; one that has started finishes and its result is discarded.
 
+### Waiting out the death screen {#when-unavailable}
+
+As of v7.10.0, `runLater(Duration, WhenUnavailable, Runnable)` decides what a one-shot entity task does if it falls due while the player is on the death screen:
+
+```java
+scheduler.entity(player).runLater(Ticks.of(10), WhenUnavailable.DEFER, () -> show(player));
+```
+
+| Policy | Behaviour |
+|--------|-----------|
+| `WhenUnavailable.RETIRE` | The same as `runLater` without a policy: the task ends `RETIRED` if Paper cannot deliver it |
+| `WhenUnavailable.DEFER` | The task stays `SCHEDULED` while the entity is dead or temporarily removed, then runs once, after the respawn. It does not run during the death animation either |
+
+A player who quits still ends the task `RETIRED`. Cancelling it or unloading its owner ends the wait. On `global()`, `region(...)` and `async()` the policy has no effect.
+
+### One waiting task per player {#pending-tasks}
+
+As of v7.10.0, `PendingTasks` replaces a hand-written map from player to pending task. Create one instance for each purpose:
+
+```java
+@Service
+public class JoinGreeting {
+    private final PendingTasks greetings;
+
+    public JoinGreeting(Scheduler scheduler) {
+        greetings = new PendingTasks(scheduler);
+    }
+
+    public void greetSoon(Player player) {
+        greetings.runLaterIfAbsent(player, Ticks.of(10), WhenUnavailable.DEFER,
+                () -> player.sendMessage("Welcome!"));
+    }
+}
+```
+
+While a task for that player is waiting, another `runLaterIfAbsent` submits nothing and returns the handle of the waiting task. `isPending(player)` tells whether one is waiting. A task stops counting as waiting when it starts, so its body can submit the next one. The entry also goes away when the task is cancelled, the player quits, the module unloads or the plugin disconnects.
+
+### Run it or undo it {#run-or-else}
+
+As of v7.10.0, `runOrElse(task, otherwise)` calls exactly one of the two callbacks, once. Use it when work that will not run needs a reaction, such as a refund:
+
+```java
+scheduler.entity(player).runOrElse(
+        () -> player.getInventory().addItem(item),
+        reason -> refund(player.getUniqueId()));
+```
+
+| Reason | When |
+|--------|------|
+| `CANCELLED` | `cancel()` was called before the task started |
+| `OWNER_UNLOADED` | The module was unloaded or the external plugin disconnected, before the call or while the task was waiting |
+| `ENTITY_UNAVAILABLE` | The entity was removed, or was temporarily unavailable, as on the death screen |
+| `SUBMISSION_FAILED` | The server refused the task. The framework also logs a WARNING with the exception |
+
+Unlike `run`, `runOrElse` does not throw `RejectedExecutionException` after an unload. A task that starts and then throws has run, so `otherwise` is not called.
+
+`otherwise` runs on the thread that found out, possibly before `runOrElse` returns. Do not block in it, and do not assume it is the entity's thread. For `OWNER_UNLOADED`, do the work directly, because the scheduler refuses new tasks. If the server crashes, neither callback runs. Later versions may add reasons, so give a `switch` a default branch.
+
+The methods in these three sections work for modules and for external plugins connected through `UltiToolsAPI.connect(this)`. Module authors must declare an `api-version` of at least `71000`; external plugins need UltiTools 7.10.0 or later on the server.
+
 ### Behaviour to plan for
 
 ::: warning Fixed-rate repeating tasks
@@ -226,7 +286,7 @@ A task bound to an entity is retired (`RETIRED`) when a non-player entity dies, 
 
 On Paper 26.3 a repeating task can still run during a player's death animation because Paper has not yet retired the entity. If the task must skip dead players, check `player.isDead()` in the task body.
 
-A one-shot delivery that Paper skips because the entity is unavailable ends `RETIRED`. For a permanently removed entity, `run`, `runLater` and `runRepeating` return an already `RETIRED` handle, `supply` returns a future failed with `TaskRetiredException`, and `execute` throws `RejectedExecutionException`.
+A one-shot delivery that Paper skips because the entity is unavailable ends `RETIRED`, unless the task was submitted with [`WhenUnavailable.DEFER`](#when-unavailable). For a permanently removed entity, `run`, `runLater` and `runRepeating` return an already `RETIRED` handle, `supply` returns a future failed with `TaskRetiredException`, and `execute` throws `RejectedExecutionException`.
 
 An async delay is not a deadline: the actual start depends on the server’s async pool. Do not call thread-unsafe Bukkit API from it.
 

@@ -212,6 +212,66 @@ v7.3.0 明确了任务体抛出 `Error` 时也按上述规则处理，不会向�
 - `completion()` 在一次性任务成功后正常完成；否则异常完成：`FAILED` 为抛出的异常，`CANCELLED`（包括模块卸载）为 `CancellationException`，`RETIRED` 为 `TaskRetiredException`。
 - 在 `supply` 返回的 future 完成之前取消它总是成功：尚未开始的任务不再运行；已开始的任务会执行完，结果被丢弃。
 
+### 等过死亡界面 {#when-unavailable}
+
+自 v7.10.0 起，`runLater(Duration, WhenUnavailable, Runnable)` 可以指定一次性实体任务到期时玩家正停在死亡界面该怎么办：
+
+```java
+scheduler.entity(player).runLater(Ticks.of(10), WhenUnavailable.DEFER, () -> show(player));
+```
+
+| 策略 | 行为 |
+|------|------|
+| `WhenUnavailable.RETIRE` | 与不带策略的 `runLater` 相同：Paper 无法执行时，任务以 `RETIRED` 结束 |
+| `WhenUnavailable.DEFER` | 实体死亡或暂时被移除期间，任务保持 `SCHEDULED`，重生后执行一次。死亡动画期间也不会执行 |
+
+玩家退出服务器时，任务仍以 `RETIRED` 结束。取消任务或卸载所有者会结束等待。在 `global()`、`region(...)` 和 `async()` 上，该策略不起作用。
+
+### 每个玩家只等一个任务 {#pending-tasks}
+
+自 v7.10.0 起，`PendingTasks` 可以取代自己维护的「玩家 → 待执行任务」映射。每种用途创建一个实例：
+
+```java
+@Service
+public class JoinGreeting {
+    private final PendingTasks greetings;
+
+    public JoinGreeting(Scheduler scheduler) {
+        greetings = new PendingTasks(scheduler);
+    }
+
+    public void greetSoon(Player player) {
+        greetings.runLaterIfAbsent(player, Ticks.of(10), WhenUnavailable.DEFER,
+                () -> player.sendMessage("Welcome!"));
+    }
+}
+```
+
+该玩家已有任务在等待时，再次调用 `runLaterIfAbsent` 不会提交新任务，而是返回正在等待的任务的句柄。`isPending(player)` 返回是否有任务在等待。任务一开始执行就不再算等待，因此任务体内可以提交下一个任务。任务被取消、玩家退出、模块卸载或插件断开连接时，对应的记录也会清除。
+
+### 执行，否则撤销 {#run-or-else}
+
+自 v7.10.0 起，`runOrElse(task, otherwise)` 恰好调用两个回调中的一个，且只调用一次。如果任务不会执行时需要补救（例如退款），请使用它：
+
+```java
+scheduler.entity(player).runOrElse(
+        () -> player.getInventory().addItem(item),
+        reason -> refund(player.getUniqueId()));
+```
+
+| 原因 | 何时出现 |
+|------|----------|
+| `CANCELLED` | 任务开始前调用了 `cancel()` |
+| `OWNER_UNLOADED` | 调用之前或任务等待期间，模块已卸载或外部插件已断开连接 |
+| `ENTITY_UNAVAILABLE` | 实体已被移除，或暂时不可用，例如玩家停在死亡界面 |
+| `SUBMISSION_FAILED` | 服务器拒绝了任务。框架还会记录一条带异常的 WARNING |
+
+与 `run` 不同，所有者卸载后调用 `runOrElse` 不会抛出 `RejectedExecutionException`。任务开始后抛出异常也算已经执行，因此不会调用 `otherwise`。
+
+`otherwise` 在发现任务不会执行的那个线程上运行，可能早于 `runOrElse` 返回。不要在其中阻塞，也不要假定它在实体所属的线程上。原因为 `OWNER_UNLOADED` 时，调度器会拒绝新任务，请直接完成补救。服务器崩溃时，两个回调都不会执行。后续版本可能增加新的原因，`switch` 请保留默认分支。
+
+这三节的方法同时适用于模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件。模块作者须声明至少为 `71000` 的 `api-version`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
+
 ### 需要提前考虑的行为
 
 ::: warning 重复任务的固定频率
@@ -226,7 +286,7 @@ v7.3.0 明确了 `TaskContext.runRepeating` 的所有重载都使用固定频率
 
 在 Paper 26.3 上，玩家死亡动画期间，Paper 尚未将实体标记为退役，所以重复任务仍可能执行。如果任务需要跳过死亡玩家，请在任务体内检查 `player.isDead()`。
 
-Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结束。对已被永久移除的实体，`run`、`runLater`、`runRepeating` 返回已处于 `RETIRED` 的句柄，`supply` 返回以 `TaskRetiredException` 失败的 future，`execute` 抛出 `RejectedExecutionException`。
+Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结束，除非提交时使用了 [`WhenUnavailable.DEFER`](#when-unavailable)。对已被永久移除的实体，`run`、`runLater`、`runRepeating` 返回已处于 `RETIRED` 的句柄，`supply` 返回以 `TaskRetiredException` 失败的 future，`execute` 抛出 `RejectedExecutionException`。
 
 异步延迟不是开始期限，实际何时开始由服务器的异步线程池决定。不要在其中调用非线程安全的 Bukkit API。
 
