@@ -209,6 +209,35 @@ As of v7.7.0, the dialog backend also checks the viewer immediately before prepa
 
 When another inventory opens and interrupts a dialog, the new inventory stays open.
 
+### Interruption causes {#close-cause}
+
+As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialogs and chest screens:
+
+- `session.wasShown()` is `true` once the server has opened the screen for the player. It stays `false` if the open was refused or the session ended first. It does not prove that the client drew the screen.
+- `session.closeCause()` returns an `Optional<CloseCause>`. It is empty while the session is open, after an answer, and for every reason other than `INTERRUPTED`.
+
+| `CloseCause` | What happened |
+| --- | --- |
+| `DEATH` | The player died |
+| `WORLD_CHANGE` | The player changed worlds. Only dialogs end this way |
+| `OTHER_SCREEN` | The game or another plugin opened another inventory |
+| `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
+| `OPEN_REFUSED` | The screen could not open, or a chest could not reopen to show a new title: another plugin cancelled the open event, opening failed, or the player was dead |
+| `OTHER` | Anything else, including causes the server does not name |
+
+```java
+GridSession session = ui.show(player, menu);
+session.result().thenAccept(result -> {
+    if (!session.wasShown()) {
+        cancelTrade();
+    } else if (session.closeCause().filter(CloseCause.DEATH::equals).isPresent()) {
+        returnItemsAfterDeath();
+    }
+});
+```
+
+On Paper 26.3 build 258, a chest screen closes after every `PlayerDeathEvent` listener has run. If one of those listeners closes the inventory itself, the cause is `PLUGIN`. `CloseReason` has no new constants, so an existing `case INTERRUPTED` still covers all of these. More `CloseCause` constants may be added in a 7.x minor release; keep a default branch.
+
 ### Interrupted dialogs {#interrupted-dialogs}
 
 A shown dialog ends with `Closed(INTERRUPTED)` when its player dies, changes worlds, or another inventory opens for the player. A cancelled death event or inventory-open event does not interrupt it. The result is delivered like every other result, in a task of the viewer's entity context.
@@ -313,6 +342,23 @@ The chest backend never dispatches a double-click event on an icon. By default, 
 As of v7.4.0, set an icon to `GridItem.of(icon, action).repeatable()` for inputs such as keypad digits or quantity buttons. This bypasses the 250 ms check for that icon only. Pass the resulting item to `Grid.Builder.set(GridSlot, GridItem)`. In a declarative GUI, use `repeatable()` on the `ItemDisplay` or `TextButton` builder. One vanilla double click can now invoke the action twice if the client sends two ordinary left clicks. The `DOUBLE_CLICK` event itself is still cancelled and does not invoke the action.
 
 As of v7.5.0, both widget builders support `repeatable(boolean)`. Pass `false` to restore the default throttle on a reused builder. `GridItem.toString()` includes the repeatability flag.
+
+As of v7.10.0, `click.arrivedAtNanos()` gives the time the server handled the click, on the `System.nanoTime()` clock. The action runs in a later task, so use this value to measure the time between two clicks. Clicks that waited while the server lagged are handled together, so their times can be closer than the player's clicks were.
+
+The 250 ms check starts again on every screen. As of v7.10.0, share a `ClickThrottle` between screens to stop the second of two quick clicks from acting on the next screen:
+
+```java
+private final ClickThrottle clicks = ClickThrottle.of(Duration.ofMillis(300));
+
+private void buy(GridClick click) {
+    if (!clicks.tryAcquire(click)) {
+        return;
+    }
+    // Charge the player and hand out the item.
+}
+```
+
+`tryAcquire` accepts one click per player in each window, counted from the last accepted click. Call it once at the start of every action that shares the limit, including the action that opens the next screen. The throttle only sees clicks that pass the 250 ms check. Keep it in a field of your module or plugin, not in a static field.
 
 As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops. Closing a grid follows the [normal cursor cleanup](#cursor-on-close) instead.
 
