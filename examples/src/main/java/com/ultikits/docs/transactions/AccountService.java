@@ -14,6 +14,9 @@ public class AccountService {
 
     @Transactional
     public void transfer(String fromPlayerId, String toPlayerId, double amount) {
+        if (fromPlayerId.equals(toPlayerId) || !Double.isFinite(amount) || amount <= 0) {
+            throw new IllegalArgumentException("Invalid transfer");
+        }
         DataOperator<AccountEntity> dataOperator =
             plugin.getDataOperator(AccountEntity.class);
 
