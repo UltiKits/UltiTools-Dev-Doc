@@ -149,3 +149,35 @@ Module authors who call these methods must declare `api-version` of at least [`7
 
 - `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. When the difference matters, use [`deserializeItemOrThrow`](#or-throw) as of v7.10.0. On earlier versions, check the log or use the array from `deserializeItems`.
 - `ItemStackUtils` is for trusted data your own server saved earlier. Do not pass player uploads, chat input or Java object streams from outside to it. Its readers are not a security boundary: corrupt or hostile input can exhaust memory, and the legacy-format reader has no class allowlist.
+
+## Registering recipes
+
+As of v7.10.0, a module or connected external plugin can inject `RecipeService` from `com.ultikits.ultitools.services` and register recipes that belong to it:
+
+```java
+@Service
+public class ShopRecipes {
+    private static final NamespacedKey COMPASS = new NamespacedKey("shop", "cheap_compass");
+
+    public ShopRecipes(RecipeService recipes) {
+        recipes.register(new ShapelessRecipe(COMPASS, ItemStack.of(Material.COMPASS))
+                .addIngredient(Material.IRON_INGOT)
+                .addIngredient(Material.REDSTONE));
+    }
+}
+```
+
+UltiTools removes these recipes when the module is unloaded or replaced, or when the external plugin disconnects. `/minecraft:reload` drops every recipe added at runtime; UltiTools adds the registered ones again after the reload. Recipes added with `Bukkit.addRecipe` get neither treatment. If you move them to `RecipeService`, also remove your own `ServerResourcesReloadedEvent` listener for them, because adding a key twice fails.
+
+| Method | Behavior |
+|---|---|
+| `register(Recipe)` | Adds any recipe type with a key. Throws `IllegalStateException` if the key is already in use or the owner was unloaded, and `IllegalArgumentException` if the recipe has no key |
+| `unregister(NamespacedKey)` | Removes a recipe this owner registered and returns `true`; returns `false` for any other key and leaves that recipe alone |
+
+Call both methods on the server thread; other threads get an `IllegalStateException`. To replace a recipe, for example after a configuration reload, unregister its key first. The recipe object is used again after each data reload, so do not change it after registering it.
+
+If a data pack brings a recipe with the same key during a reload, the data pack's recipe stays and UltiTools logs a warning with the key and the owner. The registered recipe returns with the first reload that finds the key free.
+
+When the server starts, or when a newer copy of the module loads, such a data pack already holds the key. `register` then throws `IllegalStateException`; if you do not catch it, the module fails to load or the external plugin's connection fails. Catch it if you can work without the recipe.
+
+A set of recipes that never changes can also ship as a data pack.

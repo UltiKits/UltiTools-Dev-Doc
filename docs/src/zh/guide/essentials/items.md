@@ -149,3 +149,35 @@ getLogger().error(e, "Could not restore the kit of " + player.getName());
 
 - 正常读出的空物品和读取失败，`deserializeItem` 都返回 `null`。需要区分时，自 v7.10.0 起使用 [`deserializeItemOrThrow`](#or-throw)；更早的版本请查看日志，或使用 `deserializeItems` 返回的数组。
 - `ItemStackUtils` 只用于服务器自己先前保存的可信数据。不要把玩家上传、聊天输入或外部 Java 对象流交给它。它的读取器不是安全边界：损坏或恶意的输入可能耗尽内存，旧格式读取器没有类允许列表。
+
+## 注册配方
+
+自 v7.10.0 起，模块和已连接外部插件可以注入 `com.ultikits.ultitools.services` 中的 `RecipeService`，注册归自己所有的配方：
+
+```java
+@Service
+public class ShopRecipes {
+    private static final NamespacedKey COMPASS = new NamespacedKey("shop", "cheap_compass");
+
+    public ShopRecipes(RecipeService recipes) {
+        recipes.register(new ShapelessRecipe(COMPASS, ItemStack.of(Material.COMPASS))
+                .addIngredient(Material.IRON_INGOT)
+                .addIngredient(Material.REDSTONE));
+    }
+}
+```
+
+模块卸载或被新版本替换时，以及外部插件断开连接时，UltiTools 会移除这些配方。`/minecraft:reload` 会丢掉所有在运行期间添加的配方；重载之后，UltiTools 会把已注册的配方重新加回去。用 `Bukkit.addRecipe` 添加的配方没有这两项处理。把它们改为通过 `RecipeService` 注册时，请同时删除自己为它们编写的 `ServerResourcesReloadedEvent` 监听器，因为同一个键添加两次会失败。
+
+| 方法 | 行为 |
+|---|---|
+| `register(Recipe)` | 添加任意带有键的配方类型。键已被占用或所有者已卸载时抛出 `IllegalStateException`，配方没有键时抛出 `IllegalArgumentException` |
+| `unregister(NamespacedKey)` | 移除该所有者注册的配方并返回 `true`；其他键返回 `false`，对应的配方保持不变 |
+
+两个方法都要在服务器线程上调用，在其他线程上调用会抛出 `IllegalStateException`。需要替换配方时，例如配置重载之后，先注销它的键。每次数据重载后都会再次使用同一个配方对象，因此注册之后不要再修改它。
+
+重载时如果数据包带来了同一个键的配方，则保留数据包的配方，UltiTools 会记录一条写明键和所有者的警告。之后首次重载发现该键空闲时，已注册的配方会恢复。
+
+服务器启动时，或模块的新版本加载时，这样的数据包已经占用了该键。此时 `register` 会抛出 `IllegalStateException`；如果不捕获，模块会加载失败，外部插件会连接失败。没有这个配方也能工作时，请捕获该异常。
+
+固定不变的一组配方也可以作为数据包发布。
