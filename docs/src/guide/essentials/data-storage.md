@@ -23,7 +23,7 @@ Data store downgraded: datasource.type in config.yml is '<configured>', but '<ac
 Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
 ```
 
-A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
+A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. As of v7.10.0, [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) takes the write lock before the first read. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
@@ -531,10 +531,10 @@ As of v7.10.0, `modify(id, change)` reads a row, lets your function edit it, and
 
 ```java
 ModifyResult result = accounts.modify(accountId, account -> {
-    if (account.getBalance() < price) {
+    if (account.getBalanceCents() < priceCents) {
         return false; // nothing to write
     }
-    account.setBalance(account.getBalance() - price);
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
     return true;
 });
 if (result == ModifyResult.WRITTEN) {
@@ -555,7 +555,7 @@ Only read and edit the row inside the function. Send messages, give items and wr
 | `MISSING` | No row has this ID. Nothing was written. |
 | `CONTENDED` | Other writers kept changing the row. Nothing was written. Tell the player to try again. |
 
-- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On SQLite, `CONTENDED` in a transaction can also mean that another connection has written a different row since the transaction's first read, or is writing one now. Later writes in that transaction can then fail too.
+- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On SQLite, `CONTENDED` in a transaction can also mean that another connection has written a different row since the transaction's first read, or is writing one now. Later writes in that transaction can then fail too. [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) prevents this, because it holds the write lock from the start.
 - **MySQL `FLOAT` columns.** A `FLOAT` value does not reliably equal the value read from it, so `modify` throws `DataAccessException` before it runs your function if the entity maps a `FLOAT` column. Use `DOUBLE` or `DECIMAL`.
 - **Other values that cannot be compared.** If a stored value does not equal what was read from it, `modify` throws `DataAccessException` and names the column instead of retrying. Nothing was written.
 - **Hooks.** `onLoad()` runs after each read and `onUpdate()` before each write.
@@ -570,11 +570,11 @@ for (int attempt = 0; attempt < 3; attempt++) {
     try {
         accounts.transaction(() -> {
             requireWritten(accounts.modify(buyerId, account -> {
-                account.setBalance(account.getBalance() - price);
+                account.setBalanceCents(account.getBalanceCents() - priceCents);
                 return true;
             }));
             requireWritten(accounts.modify(sellerId, account -> {
-                account.setBalance(account.getBalance() + price);
+                account.setBalanceCents(account.getBalanceCents() + priceCents);
                 return true;
             }));
         });

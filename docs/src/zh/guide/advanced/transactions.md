@@ -37,7 +37,7 @@ dataOperator.transaction(() -> {
 });
 ```
 
-回调向外抛出异常时，会回滚它开启的事务，或将它加入的事务标记为仅回滚。在回调内捕获普通操作异常并不等同于让异常向外传播。示例假设两个账户都存在且不是同一个账户；写入的原子性本身不能在所有后端防止并发余额更新被覆盖。
+回调向外抛出异常时，会回滚它开启的事务，或将它加入的事务标记为仅回滚。在回调内捕获普通操作异常并不等同于让异常向外传播。示例假设金额为正数，两个账户都存在且不是同一个账户；写入的原子性本身不能在所有后端防止并发余额更新被覆盖。
 
 ### 带返回值事务
 
@@ -61,6 +61,42 @@ try {
 ```
 
 `Callable<R>` 重载声明 `throws Exception`。如果调用加入了已有事务，拿到结果不等于外层事务已经提交。
+
+### 先读后写 <Badge type="tip" text="v7.10.0" />
+
+自 v7.10.0 起，如果写入的内容取决于同一事务中读到的数据，请使用 `writeTransaction(...)`。它与 `transaction(...)` 一样有两个重载，提交和回滚规则也相同。独立 Paper 插件在 `UltiToolsAPI.getDataOperator(...)` 返回的操作器上调用它。
+
+```java
+DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
+
+boolean paid = dataOperator.writeTransaction(() -> {
+    AccountEntity account = dataOperator.getById(accountId);
+    if (account == null || account.getBalanceCents() < priceCents) {
+        return false;
+    }
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
+    dataOperator.update(account);
+    return true;
+});
+```
+
+在 SQLite 上，普通 `transaction(...)` 读取数据后，如果另一个连接在此期间写入或正持有写锁，它的第一次写入会立即失败，不会等待。如果这次写入是 `modify`，它会返回 `CONTENDED` 而不抛出异常。`writeTransaction(...)` 在回调开始前就取得写锁。
+
+| 后端 | 加锁 | 其他写入者能否改动回调已读取的数据 |
+|------|------|------|
+| SQLite | 回调开始前取得整个数据库文件的写锁 | 不能 |
+| JSON | 第一次读取或写入某张表时锁住该表，与 `transaction(...)` 相同 | 不能 |
+| MySQL | 开始时不加锁，等同于普通 `transaction(...)` | 能，其他线程或服务器都可以 |
+
+如果模块可能在 MySQL 上运行，还需要用 `updateIf` 或 [`modify`](../essentials/data-storage#modify-in-transaction) 进行条件写入并检查返回结果。否则，写入可能覆盖读取之后发生的改动。如果结果是 `false` 或 `CONTENDED`，请结束回调，在新的 `writeTransaction(...)` 中完整重做，因为在同一事务中重新读取仍可能得到旧值。如果回调已经写入过数据，请抛出异常来结束回调，使这些写入回滚。
+
+在 SQLite 上，对同一数据库文件的事务外写入和其他 `writeTransaction(...)` 调用都要等到回调结束，超过三秒则失败。已经读取过数据的普通 `transaction(...)` 或 `@Transactional` 方法不会等待，它的第一次写入会立即失败，因此也请改用 `writeTransaction(...)`。
+
+回调应当简短，不要在其中等待其他线程、玩家或网络。`writeTransaction(...)` 自身也可能等待写锁，因此请在工作线程中调用。如果三秒后锁仍被占用，它会抛出 `DataAccessException`（`ULTI-3006`，`TRANSACTION_FAILED`），回调不会执行。
+
+在另一个 `writeTransaction(...)` 中调用时，会加入该事务。在由 `transaction(...)` 或 `@Transactional` 开启的事务中调用时，因为已无法在事务开始时取得写锁，所有后端都会抛出 `IllegalStateException`。请用 `writeTransaction(...)` 开启最外层事务。`@Transactional` 没有对应的设置。
+
+调用 `writeTransaction` 的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ## 批量操作
 
@@ -195,7 +231,7 @@ public class EconomyService {
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AccountService.java
 
-新开启的事务在方法正常返回时尝试提交，异常按[回滚规则](#自定义回滚规则)处理。示例假设两个账户都存在且不是同一个账户。JSON 默认隔离级别下，并发读后写需要条件更新或读表加锁。
+新开启的事务在方法正常返回时尝试提交，异常按[回滚规则](#自定义回滚规则)处理。示例会拒绝向同一账户转账，并假设两个账户都存在且付款方余额充足。JSON 默认隔离级别下，并发读后写需要条件更新或读表加锁。
 
 ### 注解属性
 

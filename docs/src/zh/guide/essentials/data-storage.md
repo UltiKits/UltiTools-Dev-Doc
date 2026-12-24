@@ -23,7 +23,7 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 玩家数据将读写 '<store>' 存储；不同后端之间的数据并不互通，如果这不是你要的，请停服修正 config.yml 后重启
 ```
 
-MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>`。SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
+MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>`。SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。修改这两个设置中的任意一个都需要重启服务器，因为 `/ul reload` 不会重建连接池。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
@@ -531,10 +531,10 @@ int changed = friends.updateCounted("favorite", true, friendId);
 
 ```java
 ModifyResult result = accounts.modify(accountId, account -> {
-    if (account.getBalance() < price) {
+    if (account.getBalanceCents() < priceCents) {
         return false; // 不需要写入
     }
-    account.setBalance(account.getBalance() - price);
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
     return true;
 });
 if (result == ModifyResult.WRITTEN) {
@@ -555,7 +555,7 @@ if (result == ModifyResult.WRITTEN) {
 | `MISSING` | 没有这个 ID 的行，没有写入任何内容。 |
 | `CONTENDED` | 其他写入方一直在修改这一行，没有写入任何内容。提示玩家重试。 |
 
-- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在 SQLite 上，事务中的 `CONTENDED` 也可能表示：事务第一次读取之后，另一个连接写入了别的行，或正在写入。此后该事务中的写入也可能失败。
+- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在 SQLite 上，事务中的 `CONTENDED` 也可能表示：事务第一次读取之后，另一个连接写入了别的行，或正在写入。此后该事务中的写入也可能失败。[`writeTransaction(...)`](../advanced/transactions#先读后写) 从一开始就持有写锁，因此不会出现这种情况。
 - **MySQL 的 `FLOAT` 列。** `FLOAT` 的存储值不一定等于从中读到的值。因此，如果实体映射了 `FLOAT` 列，`modify` 会在运行你的函数之前抛出 `DataAccessException`。请改用 `DOUBLE` 或 `DECIMAL`。
 - **其他无法比较的值。** 如果某个存储值不等于从中读到的值，`modify` 会抛出 `DataAccessException` 并指出列名，不会重试，也没有写入任何内容。
 - **钩子。** 每次读取后调用 `onLoad()`，每次写入前调用 `onUpdate()`。
@@ -570,11 +570,11 @@ for (int attempt = 0; attempt < 3; attempt++) {
     try {
         accounts.transaction(() -> {
             requireWritten(accounts.modify(buyerId, account -> {
-                account.setBalance(account.getBalance() - price);
+                account.setBalanceCents(account.getBalanceCents() - priceCents);
                 return true;
             }));
             requireWritten(accounts.modify(sellerId, account -> {
-                account.setBalance(account.getBalance() + price);
+                account.setBalanceCents(account.getBalanceCents() + priceCents);
                 return true;
             }));
         });
