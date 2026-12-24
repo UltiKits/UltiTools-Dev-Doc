@@ -271,7 +271,7 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 | `CANCELLED` | 预热在传送之前结束：玩家移动过远或切换了世界、你取消了预热、新的倒计时替换了它、你的倒计时文案出错，或 UltiTools 被停用。 |
 | `PLAYER_LEFT` | 玩家在传送之前离开了服务器。 |
 
-`tryTeleport(player, target)` 立即传送并返回结果。`startWarmup(player, target, seconds)` 使用与 `delayTeleport` 相同的倒计时，返回一个 `TeleportWarmup`。它的 `result()` 只完成一次；`cancel()` 结束倒计时，例如在玩家受到伤害时调用。参数更多的重载还接受以方块为单位的移动容差和你自己的倒计时标题：
+`teleportNow(player, target)` 立即传送并返回结果。`startWarmup(player, target, seconds)` 使用与 `delayTeleport` 相同的倒计时，返回一个 `TeleportWarmup`。它的 `result()` 只完成一次；`cancel()` 结束倒计时，例如在玩家受到伤害时调用。参数更多的重载还接受以方块为单位的移动容差和你自己的倒计时标题：
 
 ```java
 public void warp(Player player, Location target) {

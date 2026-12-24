@@ -271,7 +271,7 @@ As of v7.10.0, `TeleportService` can tell you how a teleport ended. Charge a pri
 | `CANCELLED` | The warm-up ended before the move: the player moved too far or changed worlds, you cancelled it, a newer countdown replaced it, your countdown text failed, or UltiTools was disabled. |
 | `PLAYER_LEFT` | The player left the server first. |
 
-`tryTeleport(player, target)` teleports immediately and returns the result. `startWarmup(player, target, seconds)` runs the same countdown as `delayTeleport` and returns a `TeleportWarmup`. Its `result()` completes exactly once, and `cancel()` ends the countdown, for example when the player takes damage. The longer overload also takes a movement tolerance in blocks and your own countdown title:
+`teleportNow(player, target)` teleports immediately and returns the result. `startWarmup(player, target, seconds)` runs the same countdown as `delayTeleport` and returns a `TeleportWarmup`. Its `result()` completes exactly once, and `cancel()` ends the countdown, for example when the player takes damage. The longer overload also takes a movement tolerance in blocks and your own countdown title:
 
 ```java
 public void warp(Player player, Location target) {
