@@ -489,7 +489,7 @@ class WelcomeConfigTest {
 | `failWith(exception)` | 否 | 下一次同类写入 |
 | `applyThenFailWith(exception)` | 是，但调用仍然失败 | 下一次在事务之外的同类写入，或下一次提交 |
 
-`commit()` 选择的是下一个写过该表的事务的提交，包括 `@Transactional` 方法、`DataOperator.transaction`、`insertAll`、`updateAll` 和 `Query.delete`。请在事务开始前指定失败。事务之外的单次写入没有单独的提交。
+`commit()` 选择的是下一个写过该表的事务的提交，包括 `@Transactional` 方法、`DataOperator.transaction` 或 `writeTransaction`、`insertAll`、`updateAll` 和 `Query.delete`。请在事务开始前指定失败。事务之外的单次写入没有单独的提交。
 
 `StorageFaults.connectionLost()` 模拟数据库连接断开。已打开的事务会丢失它写入的全部内容，事务之外的 `insertIfAbsent` 返回 `UNKNOWN`。要模拟磁盘已满等其他原因，请传入自己的 `SQLException`。
 

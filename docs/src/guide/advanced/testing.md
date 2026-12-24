@@ -489,7 +489,7 @@ As of v7.10.0, a test method can request `StorageFaults` as a parameter and make
 | `failWith(exception)` | No | The next such write |
 | `applyThenFailWith(exception)` | Yes, but the call still fails | The next such write outside a transaction, or the next commit |
 
-`commit()` selects the commit of the next transaction that writes to that table: a `@Transactional` method, `DataOperator.transaction`, `insertAll`, `updateAll` or `Query.delete`. Plan the failure before the transaction starts. A single write outside a transaction has no separate commit.
+`commit()` selects the commit of the next transaction that writes to that table: a `@Transactional` method, `DataOperator.transaction` or `writeTransaction`, `insertAll`, `updateAll` or `Query.delete`. Plan the failure before the transaction starts. A single write outside a transaction has no separate commit.
 
 `StorageFaults.connectionLost()` simulates a lost database connection. An open transaction loses everything it wrote, and `insertIfAbsent` outside a transaction returns `UNKNOWN`. Pass your own `SQLException` for another cause, such as a full disk.
 

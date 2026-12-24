@@ -147,7 +147,7 @@ If rollback itself fails, the server logs the failure; the log is not proof that
 
 A SQLite or MySQL commit can fail after the database has already applied it, for example when the connection breaks before the answer arrives. The framework discards the connection and does not commit again, but it cannot know whether the writes are stored.
 
-As of v7.10.0, such a commit throws `CommitOutcomeUnknownException`. It is a `DataAccessException` with the same error code (`ULTI-3006`, `TRANSACTION_FAILED`) and message (`Failed to commit transaction`) as before, so existing `catch` blocks keep working. It comes from `transaction(...)`, `@Transactional` methods, `insertAll`, `updateAll` and `Query#delete()`. Catch it outside the transaction.
+As of v7.10.0, such a commit throws `CommitOutcomeUnknownException`. It is a `DataAccessException` with the same error code (`ULTI-3006`, `TRANSACTION_FAILED`) and message (`Failed to commit transaction`) as before, so existing `catch` blocks keep working. It comes from `transaction(...)`, `writeTransaction(...)`, `@Transactional` methods, `insertAll`, `updateAll` and `Query#delete()`. Catch it outside the transaction.
 
 Do not treat it as "not written": refunding a payment at this point can pay the player twice. Read the data again and decide, or make the work safe to repeat. To make it safe, choose an ID before the transaction and store a row with that ID in the same transaction:
 

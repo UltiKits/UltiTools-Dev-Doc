@@ -147,7 +147,7 @@ dataOperator.updateAll(accounts); // 全部更新或全部不更新
 
 SQLite 或 MySQL 的提交可能在数据库已经应用之后才失败，例如连接在回执到达前断开。框架会丢弃该连接，也不会再次提交，但它无法知道写入是否已经保存。
 
-自 v7.10.0 起，这样的提交会抛出 `CommitOutcomeUnknownException`。它是 `DataAccessException` 的子类，错误码（`ULTI-3006`，`TRANSACTION_FAILED`）和消息（`Failed to commit transaction`）与以前相同，已有的 `catch` 代码照常工作。`transaction(...)`、`@Transactional` 方法、`insertAll`、`updateAll` 和 `Query#delete()` 都可能抛出它。请在事务外面捕获。
+自 v7.10.0 起，这样的提交会抛出 `CommitOutcomeUnknownException`。它是 `DataAccessException` 的子类，错误码（`ULTI-3006`，`TRANSACTION_FAILED`）和消息（`Failed to commit transaction`）与以前相同，已有的 `catch` 代码照常工作。`transaction(...)`、`writeTransaction(...)`、`@Transactional` 方法、`insertAll`、`updateAll` 和 `Query#delete()` 都可能抛出它。请在事务外面捕获。
 
 不要把它当成“没有写入”：这时退款，可能让玩家拿到两份钱。请重新读取数据再决定，或者让这项操作可以安全地重复执行。做法是在事务开始前选定一个 ID，并在同一个事务中写入一行使用该 ID 的记录：
 
