@@ -145,6 +145,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 | `Scheduler`、`UiService` | 自 v7.2.0 起，每个连接获得自己的[调度器](./scheduled-tasks#调度器-api)和[界面服务](./ui-service)。 |
 | `Cooldowns` | 自 v7.10.0 起，每个连接获得自己的[冷却服务](./player-cache#cooldowns-outside-commands)。 |
 | `RecipeService` | 自 v7.10.0 起，每个连接获得自己的[配方服务](../essentials/items#注册配方)。 |
+| `OwedItems` | 自 v7.10.0 起，每个连接以插件名保存[欠玩家的物品](../essentials/items#owed-items)。 |
 
 自 v7.2.0 起，按类型查找回退到框架插件时，如果连接的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。需要框架插件时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")` 取得。
 
