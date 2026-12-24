@@ -95,6 +95,24 @@ Module 'MyModule', file 'config/config.yml', key 'obsolete': no @ConfigEntry dec
 Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry declaration (not listed); left unchanged
 ```
 
+As of v7.10.0, put `@RemovedKey` on the configuration class to tell operators where a removed setting went. `now` is optional:
+
+```java
+@ConfigEntity("config/config.yml")
+@RemovedKey(path = "messages.prefix", now = "messages/<locale>.yml")
+@RemovedKey(path = "legacy-mode")
+public class ChatConfig extends AbstractConfigEntity {
+```
+
+If the file still holds the key, the same warning explains it:
+
+```text
+Module 'MyModule', file 'config/config.yml', key 'messages.prefix': no @ConfigEntry declaration for this key/subtree; removed, now: messages/<locale>.yml; left unchanged
+Module 'MyModule', file 'config/config.yml', key 'legacy-mode': no @ConfigEntry declaration for this key/subtree; removed, no replacement; left unchanged
+```
+
+The annotation only adds text. It does not move the old value or change the file. A path also covers the undeclared keys below it. Removed keys are listed before other undeclared keys. Modules and connected external plugins can both use it.
+
 ::: info Configuration comment tokens as of v7.0.0
 A comment such as `{config.lock.timeout}` is resolved through the module's `messages/` catalogue using the server fallback language.
 :::
@@ -124,6 +142,26 @@ Changing an override or the fallback language can leave behind an old comment th
 Primitives and boxed numeric fields use the same conversion rules. Panel JSON integers within the long range use `Long`; integers beyond the long range are kept exactly as `BigInteger`. Fractional panel numbers use `Double`. Integral narrowing must be exact and within range; numeric text such as `'30'` can bind to an integer. A decimal binds to `float`/`Float` only when the parsed float's shortest printable decimal has the same numeric value: `0.03` and `1.50` pass, `0.100000001` does not. Invalid fields keep their declared defaults with a located warning. Use `double` when more decimal precision is required; float acceptance is not exact binary representation.
 
 An `int`, `long`, `Integer` or `Long` field can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
+
+#### Enums and registry values
+
+As of v7.10.0, an enum name in the file matches ignoring case and surrounding spaces, so `both` binds to `BOTH`. An exact name takes precedence. If the text matches no constant, the field keeps its declared default and the warning lists up to 20 accepted values.
+
+As of v7.10.0, you can declare a field as `Sound` or another Bukkit registry type instead of storing text and resolving it yourself:
+
+```java
+@ConfigEntry(path = "sound.open")
+private Sound open = Sound.BLOCK_CHEST_OPEN;
+```
+
+```yaml
+sound:
+  open: minecraft:block.chest.open
+```
+
+The value is stored as a namespaced key. When reading, the framework ignores case and surrounding spaces, and the `minecraft:` prefix is optional. It also accepts a constant name that matches the current key with underscores for dots, such as `BLOCK_CHEST_OPEN`. Renamed constants are not recognized: `SLOW` is now `minecraft:slowness`. If existing files may hold such names, register [your own converter](/guide/advanced/config-converters) or ask operators to edit them. The framework does not rewrite the operator's spelling until your code changes that setting. An unknown name keeps the declared default and logs a warning that names the key.
+
+The supported types are `Sound`, `PotionEffectType`, `Enchantment`, `Attribute`, `Biome`, `DamageType`, `Structure`, `StructureType`, `GameEvent`, `Fluid`, `Art`, `MusicInstrument`, `JukeboxSong`, `PatternType`, `TrimMaterial`, `TrimPattern`, `Villager.Profession`, `Villager.Type`, `Cat.Type`, and the `Variant` types of `Chicken`, `Cow`, `Frog`, `Pig` and `Wolf`. Bukkit types that are enums, such as `Material` and `Particle`, are stored by constant name. A sound that exists only in a resource pack is not in the server registry, so store its key as a `String`. The panel's settings editor does not list settings of these registry types.
 
 #### Collections and null
 
