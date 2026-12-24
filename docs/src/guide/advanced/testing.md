@@ -7,6 +7,7 @@ As of v7.1.0, `com.ultikits:ultitools-testkit` offers two optional ways to test 
 | In-process startup and annotated commands | List module entry classes in `value` | List plugin entry classes in `externalPlugins`; the plugin connects itself |
 | Inject a bean into a test field | Yes, from a listed module | No, the extension searches module containers only |
 | Compare rendered chat and advance ticks | Yes | Yes, with the connected plugin’s own catalogue |
+| Check that message files agree (v7.10.0+) | Yes | Yes |
 | Replace a bean before injection | Yes, for one listed module | No, `BeanOverrides.replace` targets an `UltiToolsPlugin` class |
 | Override startup configuration | Yes, for one listed module | No, `ConfigOverride.module` selects an `UltiToolsPlugin`, not a plugin data folder |
 | Exercise SQLite storage | `module.getDataOperator(…)` | `UltiToolsAPI.getDataOperator(plugin, …)` after connection |
@@ -293,6 +294,28 @@ As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any as
 If any such failure was observed, the `AssertionError` uses the first task exception as its cause and attaches the `TimeoutException` as a suppressed exception. Otherwise, the `TimeoutException` is the cause.
 
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
+
+## Message files
+
+As of v7.10.0, `CatalogueAssertions` checks that the bundled `messages/<locale>.yml` files of a module or an external plugin agree with each other. It starts no server, so call it from a plain JUnit test without `@UltiToolsTest`:
+
+```java
+// ...
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
+// ...
+```
+
+Pass the module's main class or the plugin's `JavaPlugin` class. `of` fails if the project has no messages, or if UltiTools would log a warning when loading a file, for example for malformed YAML or for a `zh_TW.yml` without `zh.yml`. Each check reports every problem it found.
+
+| Check | Fails when |
+| --- | --- |
+| `requireLocales` | One of the named files is missing. The other checks compare only the files that exist, so a single file always passes the key and argument checks |
+| `sameKeysInEveryLocale` | A key is missing from a language. A regional file may omit keys that its base language defines |
+| `sameArgumentsInEveryLocale` | A message uses different argument names in two files, including names in hover text and in the branches of a `choice` format. Formats may differ |
+| `everyValueParses` | A value contains a legacy code such as `§a`, or an argument format that is valid neither for a number nor for a date and time |
+
+A tag that MiniMessage does not know counts as an argument, so escape literal text as `\<name>`. An argument named after a built-in tag that works on its own, such as `<gold>` or `<newline>`, looks like that tag and is not compared. MiniMessage accepts unclosed tags, so they are not reported. The check does not read source code: a key that your code uses but no file defines is not reported.
 
 ## Module bean replacements
 

@@ -7,6 +7,7 @@
 | 进程内启动与注解命令 | 在 `value` 中列出模块入口类 | 在 `externalPlugins` 中列出插件入口类，由插件自行连接 |
 | 向测试字段注入 Bean | 可以，来自列出的模块 | 不可以，扩展只查询模块容器 |
 | 比较聊天消息、推进 tick | 可以 | 可以，使用已连接插件自己的消息目录 |
+| 核对语言文件是否一致（v7.10.0+） | 可以 | 可以 |
 | 注入前替换 Bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
 | 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
 | 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
@@ -293,6 +294,28 @@ class WelcomeCommandTest {
 如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制的异常附在其中。否则，直接原因是 `TimeoutException`。
 
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
+
+## 语言文件核对
+
+自 v7.10.0 起，`CatalogueAssertions` 可以核对模块或外部插件随包的各个 `messages/<locale>.yml` 是否一致。它不启动服务器，在普通的 JUnit 测试里调用即可，不需要 `@UltiToolsTest`：
+
+```java
+// ...
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
+// ...
+```
+
+参数传模块主类，或外部插件的 `JavaPlugin` 主类。工程没有任何消息，或者 UltiTools 加载某个文件时会记录警告（例如 YAML 格式错误，或只有 `zh_TW.yml` 而没有 `zh.yml`），`of` 就会失败。每项检查一次列出发现的全部问题。
+
+| 检查 | 失败条件 |
+| --- | --- |
+| `requireLocales` | 缺少指定的某个语言文件。其他检查只比较已有的文件，只有一个文件时，键和参数的检查总会通过 |
+| `sameKeysInEveryLocale` | 某种语言缺少某个键。地区文件可以省略其基础语言已定义的键 |
+| `sameArgumentsInEveryLocale` | 同一条消息在两个文件中使用的参数名不同，包括悬停文本和 `choice` 格式各分支中的参数。格式可以不同 |
+| `everyValueParses` | 文本含有 `§a` 这类旧式代码，或参数格式既不适用于数字，也不适用于日期时间 |
+
+MiniMessage 不认识的标签按参数处理，因此字面文本要转义为 `\<name>`。参数与可单独使用的内置标签同名时（例如 `<gold>`、`<newline>`），无法与该标签区分，不参与比较。MiniMessage 接受未闭合的标签，因此不报告这种情况。核对不读取源代码，代码用到但所有文件都未定义的键不会报告。
 
 ## 模块 Bean 替换
 
