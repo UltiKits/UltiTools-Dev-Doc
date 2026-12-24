@@ -574,6 +574,26 @@ dataOperator.transaction(() -> {
 - JSON 保留原始 `<id>.json` 名称，没有版本化的可移植编码或自动迁移。Windows 禁用的字符在 Linux 上可能有效。迁移前请检查已有 ID，而不是删除记录来绕过限制。
 - 只有大小写不同的 id 在不区分大小写的文件系统上会冲突。设备名检查不在所有平台上一律禁止 `COM0` 或 `LPT0`，也不保证所有 Windows 工具或提供者均支持它们。优先使用 UUID id；不要以为字符检查能让任意名称跨平台可用。
 
+### 无法读取的行（实验性） {#unreadable-rows}
+
+如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。因查不到记录而新建之前，请先检查它：
+
+```java
+Account account = accounts.getById(id);
+if (account == null) {
+    if (accounts.unreadableIds().contains(id)) {
+        throw new IllegalStateException("Account " + id + " exists but could not be read");
+    }
+    accounts.insert(new Account(id, startingBalance));
+}
+```
+
+按 ID 查找时可以使用上面的检查。如果按其他列查找，例如单独保存在一个字段中的玩家 UUID，仅凭 ID 无法判断文件属于哪个玩家。此时只要 `unreadableIds()` 不为空，就不要新建记录。
+
+UltiTools 只在首次获取数据操作器时读取一次数据表。服主停服、修复或移走文件并重启之前，该 ID 会一直保留在集合中。在此期间，以该 ID 插入会抛出 `DataAccessException`，删除该 ID 也不会移除文件。SQLite、MySQL 以及未覆盖此方法的自定义数据操作器始终返回空集合，这不表示所有行都能读取。
+
+模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。模块必须声明 `api-version` 至少为 `790`。连接的外部插件需要服务器安装 UltiTools 7.9.0 或更高版本。
+
 ## JSON 存储的运维
 
 每个插件的 JSON 表旁边都有一个隐藏的 `.ultitools-journal` 目录。已提交的事务在 `commit` 返回前写入事务日志并强制落盘；恢复时重放到表文件。模块的事务日志位于 `plugins/UltiTools/data/<模块名>/.ultitools-journal`；外部插件的事务日志位于其数据目录下的 `data/.ultitools-journal`。详见[JSON 事务行为](../advanced/transactions#json-事务行为)。

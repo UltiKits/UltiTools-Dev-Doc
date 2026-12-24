@@ -574,6 +574,26 @@ As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep 
 - JSON keeps raw `<id>.json` names, with no versioned portable encoding or automatic migration. Windows-forbidden characters can be valid on Linux. Check existing IDs before moving data; do not delete entries to get around the restriction.
 - Case-only ids collide on case-insensitive filesystems. The device-name check does not universally forbid `COM0` or `LPT0`, and support by every Windows tool/provider is not promised. Prefer UUID ids; do not assume character checks alone make arbitrary names portable.
 
+### Unreadable Rows (experimental) {#unreadable-rows}
+
+If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set. Check it before creating a row because none was found:
+
+```java
+Account account = accounts.getById(id);
+if (account == null) {
+    if (accounts.unreadableIds().contains(id)) {
+        throw new IllegalStateException("Account " + id + " exists but could not be read");
+    }
+    accounts.insert(new Account(id, startingBalance));
+}
+```
+
+This check works when you look rows up by id. If you look them up by another column, such as a player UUID stored in its own field, the ids do not tell you which player a file belongs to. In that case, do not create a row while `unreadableIds()` is not empty.
+
+UltiTools reads a table once, when its operator is first obtained. An id stays in the set until the server owner stops the server, repairs or moves the file, and restarts. Until then, inserting under that id throws `DataAccessException`, and deleting it leaves the file in place. SQLite, MySQL and custom operators that do not override the method always return an empty set, which does not mean that every row was readable.
+
+Both modules and external plugins connected through `UltiToolsAPI.connect(this)` can call it on their own data operators. Module authors must declare `api-version` of at least `790`. Connected external plugins need UltiTools 7.9.0 or later installed on the server.
+
 ## Operating JSON Storage
 
 Each plugin’s JSON tables have a hidden `.ultitools-journal` folder beside them. Committed transactions are written there and forced to disk before `commit` returns; recovery replays them into the table files. For a module it is `plugins/UltiTools/data/<module name>/.ultitools-journal`; for an external plugin it is `data/.ultitools-journal` inside the plugin’s data folder. See [JSON Transaction Behavior](../advanced/transactions#json-transaction-behavior).
