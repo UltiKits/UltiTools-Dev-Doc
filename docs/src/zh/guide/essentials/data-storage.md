@@ -394,7 +394,7 @@ ID 是唯一在所有后端上都保证不重复的列。如果代码按其他�
 
 MySQL 会去掉 `CHAR` 列的尾部空格。自 v7.9.0 起，框架将由此得到的空文本读入字符字段时，会还原为一个空格。如果列使用 `utf8mb4_0900_ai_ci` 这类 NO PAD 排序规则，`eq`、`exist`、`del` 和 `updateIf` 匹配不到这个空格。需要比较空格时，请使用 `VARCHAR(1)` 或框架默认的排序规则。MySQL 上的条件遵循列的排序规则，因此 `'a'` 也可能匹配 `A`。
 
-### 不存在时插入
+### 不存在时插入 {#insert-if-absent}
 
 自 v7.10.0 起，`insertIfAbsent(entity)` 只在 ID 尚未存储时写入，并返回实际结果。它支持 JSON、SQLite 和 MySQL。多个调用方同时插入同一个新 ID 时，只有一个得到 `CREATED`，共用 MySQL 数据库的多台服务器之间也是如此。
 
@@ -744,7 +744,7 @@ dataOperator.transaction(() -> {
 - 操作失败且回滚成功时，未保存任何写入。
 - SQLite 或 MySQL 的回滚失败时（包括外层提交为仅回滚的事务执行的真正回滚），框架不发出提交。
 - 提交因事务已被标记为仅回滚而抛出 `UnexpectedRollbackException` 时，事务已回滚，其写入均未保存，所有后端都是如此。
-- SQLite 或 MySQL 的提交本身失败（`DataAccessException`，`TRANSACTION_FAILED`）时，结果未知：数据库可能在确认丢失之前已经应用了该提交（例如 MySQL 连接断开），丢弃连接无法撤销它。不能重复写入的代码（例如支付、奖励）在重试前应先重新读取数据，或使用 `updateIf`。
+- SQLite 或 MySQL 的提交本身失败（`TRANSACTION_FAILED`，自 v7.10.0 起抛出 `CommitOutcomeUnknownException`）时，结果未知：数据库可能在确认丢失之前已经应用了该提交（例如 MySQL 连接断开），丢弃连接无法撤销它。不能重复写入的代码（例如支付、奖励）在重试前应先重新读取数据，或使用 `updateIf`。参见[提交失败时](/zh/guide/advanced/transactions#commit-outcome-unknown)。
 - 在 JSON 上，失败的提交不会提交任何内容。
 
 调用方收到原来的异常；事务被标记为仅回滚时收到 `UnexpectedRollbackException`。`transaction(...)` 中抛出的 `Error` 会使事务回滚（JSON 引擎丢弃暂存的写入），并原样抛出同一个实例。
