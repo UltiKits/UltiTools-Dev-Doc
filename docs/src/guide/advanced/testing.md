@@ -608,7 +608,7 @@ Separate `click` and `disconnect` calls are handled in different ticks. The serv
 
 A player who is not an operator is kicked for spam after about ten commands in quick succession; run `server.console("op Alex")` first. The server may refuse commands that need a signed chat message, such as `/msg`, and then reports an error, which `assertNoErrors` finds.
 
-The test server starts with its whitelist off, so players can join. Run `server.console("whitelist on")` to test a refusal.
+The test server starts with its whitelist off, so players can join. Run `server.console("whitelist on")` to test a refusal. If a `server.properties` in your `seed` directory sets `white-list`, that value applies instead; with `true`, `join` is refused unless the seed also whitelists the player.
 
 Test players are experimental and join through Paper's in-memory connection. They do not cover the real network, encryption, compression, account verification or anything the client draws. They do not move, acknowledge teleports or answer resource pack requests, and messages sent to them are not captured. Use a real client for those.
 
