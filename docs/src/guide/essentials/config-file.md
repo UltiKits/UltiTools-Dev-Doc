@@ -411,13 +411,54 @@ A panel edit writes only the keys it names, through the write gate: it replaces 
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-This call reloads the files only. Configuration bindings, module message overrides, the comment refresh and `onReload()` run only through `/ul reload`.
+This call reloads the files only. Configuration bindings, module message overrides, the comment refresh and `onReload()` run only through `/ul reload`. As of v7.10.0, it also runs the [`@OnConfigChange` methods](#bean-reload-hooks) of the reloaded files.
 
 Reload performs a three-way comparison of the last effective baseline, live fields and incoming file. Memory-only edits survive and stay dirty; disk-only edits are adopted; conflicts take disk with a located, redacted warning. Maps merge recursively by whole keys and lists/scalars are atomic. A whole field the operator deleted from the file binds its declared default, with one warning naming the key, unless the module changed it since the last load or save; the file is not written either way. A failed reload of one configuration entity is all-or-nothing: if it fails, for example because validation rejects a value, memory is exactly as it was before the call and the exception is rethrown. A rejected value therefore cannot stay in a field and be kept by the next reload as an unsaved edit over the corrected file; fix the file and reload again. The same applies to a file that cannot be read or parsed: the reload throws `ConfigurationException` naming the file, and a module that calls `reload()` itself and catches only `IOException` should also catch `ConfigurationException` to report it. Memory-only map order is preserved when that disk map is unchanged; reload does not write it. This is not a concurrent map-insertion ordering policy.
 
 A module reload is not a transaction across files. The first failing file stops the remaining steps for that module. Earlier files keep their reloaded values; the failing file keeps its running values. The module override reload, final token-comment refresh and `onReload()` hook are not reached. A full reload still processes other modules.
 
-As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. As of v7.10.0, [bean hooks](#bean-reload-hooks) run just before it. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+
+### Reload hooks on beans {#bean-reload-hooks}
+
+As of v7.10.0, a singleton bean can react to a reload itself. This works in a module and in a connected external plugin, and the main class does not have to forward the call.
+
+```java
+@Service
+public class SideBarService {
+    @Autowired
+    private SideBarConfig config;
+
+    @OnConfigChange(SideBarConfig.class)
+    void rebuild() {
+        // Runs after the file was read again.
+    }
+
+    @OnReload
+    void restart(ReloadReport report) {
+        // Runs on every reload of the whole module or plugin.
+    }
+}
+```
+
+| | `@OnConfigChange` | `@OnReload` |
+|---|---|---|
+| `/ul reload`, `/ul reload <name>`, `UltiToolsAPI.reload(this)` | Runs once per method, first | Runs second |
+| Panel edit of the configuration file (modules only) | Runs | Does not run |
+| Your code calls `reload()` on the configuration | Runs | Does not run |
+| First load at startup, `save()` | Does not run | Does not run |
+| Parameters | None | None, or one `ReloadReport` |
+
+- During a reload of the whole module or plugin, both run after all its configurations, configuration bindings and messages are reloaded. A module's main-class `onReload()` runs last.
+- Beans run in the order in which they were created, so an injected bean runs before the bean that uses it.
+- `@OnConfigChange` runs each time the file is read again, even if no value differs. Do not reload the watched configuration inside it.
+- If a method throws, the console shows a warning with the stack trace and the other methods still run. The reload is reported as partial and names the method. A panel edit is answered as saved but not fully applied.
+- If one configuration fails to reload, the `@OnConfigChange` methods for the files that were already reloaded still run. `@OnReload` does not.
+- Methods must be non-static and return `void`; any visibility works. Any other declaration refuses the module or plugin at startup. Prototype beans and the main class are not called.
+
+A listener added with `addChangeListener(...)` stays until you remove it. Add it once, for example in a `@PostConstruct` method. If you add it in a method that runs on every reload, one more listener is added each time. The annotations need no registration.
+
+### Replaced copies and failure messages
 
 No configuration of an older module copy is saved when a newer copy replaces it. The newer copy reads the files as they are; once it is active, one warning names the old copy's dropped file and keys. Unload releases its registry owners and writes nothing.
 

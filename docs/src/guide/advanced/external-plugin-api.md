@@ -228,7 +228,7 @@ UltiTools does not copy bundled YAML for an external plugin. If a file is missin
 
 Call `UltiToolsAPI.disconnect(this)` on the server thread. It releases the registered configuration entities and warns about any unsaved changes without saving them. The panel configuration editor does not list or edit external plugin files.
 
-Register a `ConfigChangeListener` with the injected entity's `addChangeListener(...)` to react to reloads. A successful entity reload calls `onConfigReload`; a rejected reload leaves that entity's running values unchanged and does not notify its listeners.
+Register a `ConfigChangeListener` with the injected entity's `addChangeListener(...)` to react to reloads. A successful entity reload calls `onConfigReload`; a rejected reload leaves that entity's running values unchanged and does not notify its listeners. As of v7.10.0, a bean method marked `@OnConfigChange` or `@OnReload` does this without a listener. See [Reload hooks on beans](/guide/essentials/config-file#bean-reload-hooks).
 
 `/ul reload` reloads connected external plugins after the modules, with separate results for each group. `/ul reload <name>` targets one connected plugin by name, ignoring case. Completion includes connected plugins; if a module has the same name, the command selects the module. Use the full reload or `UltiToolsAPI.reload(this)` to reach that external plugin instead.
 
@@ -270,7 +270,7 @@ After connecting, an external plugin can register [panel responders and observe 
 
 | Feature | External plugin |
 |---|---|
-| Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods. |
+| Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods. As of v7.10.0, beans can use `@OnReload`. |
 | Module bootstrap | `connect` is an enable-time API, not an entry point to UltiTools' early bootstrap for module enchantments, tags and data packs. An external plugin does not get `ModuleBootstrapContext`, regardless of which descriptor it uses. |
 | Module admission and updates | Module-level `api-version` and `/upm` do not apply. Install your JAR as a server plugin. |
 
