@@ -346,9 +346,9 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 ### 卸载与关服
 
-卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
+卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](#run-or-else) 除外，它会调用 `otherwise`。请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
 
-自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
+自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](#run-or-else) 除外。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
 
 ### 框架调度的工作 {#框架调度的工作}
 
