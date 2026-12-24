@@ -255,7 +255,7 @@ As of v7.10.0, `runOrElse(task, otherwise)` calls exactly one of the two callbac
 
 ```java
 scheduler.entity(player).runOrElse(
-        () -> player.getInventory().addItem(item),
+        () -> deliver(player, item),
         reason -> refund(player.getUniqueId()));
 ```
 

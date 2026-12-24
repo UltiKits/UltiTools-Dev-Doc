@@ -255,7 +255,7 @@ public class JoinGreeting {
 
 ```java
 scheduler.entity(player).runOrElse(
-        () -> player.getInventory().addItem(item),
+        () -> deliver(player, item),
         reason -> refund(player.getUniqueId()));
 ```
 
