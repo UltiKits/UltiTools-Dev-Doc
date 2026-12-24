@@ -292,9 +292,9 @@ An async delay is not a deadline: the actual start depends on the server’s asy
 
 ### Unload and shutdown
 
-Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. Submission to a retired owner throws `RejectedExecutionException`, so perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
+Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. Submission to a retired owner throws `RejectedExecutionException`, except [`runOrElse`](#run-or-else), which calls `otherwise`. Perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
 
-As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`. Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
+As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`, except [`runOrElse`](#run-or-else). Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
 
 ### Framework-scheduled work {#framework-scheduled-work}
 

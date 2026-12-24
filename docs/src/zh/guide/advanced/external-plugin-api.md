@@ -89,7 +89,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 不要在插件自己的注册代码中调用 `disconnect`。自 v7.3.0 起，`connect` 仍在注册插件时，`disconnect` 不执行任何操作，也不会取消注册。请在 `connect` 成功返回后再调用 `disconnect`。
 
-显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再退役其 `Scheduler` 调度器、撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
+显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再退役其 `Scheduler` 调度器、撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](./scheduled-tasks#run-or-else) 除外，它会把原因传给回调；重连会获得新的调度器和界面服务。
 
 自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。当前生效的命令绑定、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接注册前完成。断开不删除数据目录。
 
