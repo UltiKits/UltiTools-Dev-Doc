@@ -326,6 +326,62 @@ public final class ArenaMenuExample {
 
 点击按后端在点击上报时持有的快照处理。玩家在旧画面上做的点击如果在重绘之后才到达服务器，执行的是重绘后该槽位的动作，因此每个动作都要对槽位当前显示的内容保持安全。绑定到容器的槽位会在容器变化时自动重绘。
 
+### 分页列表 {#paged-lists}
+
+自 v7.10.0 起，`PagedGrid` 把一个列表分到同一个箱子界面的多页上，模块和已连接的外部插件都可以使用。需要提供一个框架网格和要显示的列表。框架网格是一个 `Grid`，包含标题、行数以及每一页都相同的内容：
+
+```java
+package com.example.mymodule.ui;
+
+import com.ultikits.ultitools.item.ItemSpec;
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.Grid;
+import com.ultikits.ultitools.ui.GridItem;
+import com.ultikits.ultitools.ui.GridSlot;
+import com.ultikits.ultitools.ui.PagedGrid;
+import com.ultikits.ultitools.ui.UiService;
+import java.util.List;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+public final class WarpListExample {
+    public static void show(UiService ui, Player player, List<String> warps) {
+        ui.show(player, menu(warps).page(1));
+    }
+
+    static PagedGrid<String> menu(List<String> warps) {
+        Grid frame = Grid.builder(Text.plain("Warps"), 6)
+                .set(0, 4, icon(Material.COMPASS, "Pick a warp"), null)
+                .build();
+        return PagedGrid.builder(frame, warps)
+                .area(1, 1, 4, 7)
+                .item(warp -> GridItem.of(icon(Material.ENDER_PEARL, warp),
+                        click -> click.viewer().performCommand("warp " + warp)))
+                .previous(GridSlot.of(5, 0), icon(Material.ARROW, "Previous page"))
+                .next(GridSlot.of(5, 8), icon(Material.ARROW, "Next page"))
+                .indicator(GridSlot.of(5, 4),
+                        (page, pages) -> icon(Material.PAPER, page + " / " + pages))
+                .build();
+    }
+
+    private static ItemSpec icon(Material material, String name) {
+        return ItemSpec.builder(material).name(Text.plain(name)).build();
+    }
+}
+```
+
+`area(row, column, rows, columns)` 是条目逐行填充的矩形区域。`area` 与 `item` 必填，按钮和页码指示可选。`page(n)` 返回普通的 `Grid`，显示、更新和关闭的方式与本页其他部分相同。
+
+页码从 1 开始，超出范围的页码会调整为第一页或最后一页。空列表有一页。某一页用不到的槽位保留框架网格在该处的内容，包括最后一个条目之后的区域槽位、第一页的上一页按钮和最后一页的下一页按钮。区域、按钮和页码指示不能共用槽位，也不能覆盖框架网格中绑定到容器的槽位，否则 `build()` 抛出 `IllegalArgumentException`。
+
+列表会被复制。数据变化后，请构建新的 `PagedGrid`，并用 `pageOf` 让观看者留在同一页：
+
+```java
+session.update(menu(newWarps).page(PagedGrid.pageOf(session.current())));
+```
+
+按钮从会话当前显示的页开始翻页，因此刷新前一刻的点击也会在新列表中翻页。按钮不受 250 毫秒检查限制，连续点击时每次点击翻一页。`item` 与 `indicator` 函数在每次绘制页面时运行，耗时的数据请在构建列表之前准备好。与其他重绘一样，对旧页面的点击可能执行该槽位现有条目的动作，因此条目要做无法撤销的操作时，请先显示 `Confirm`。
+
 ### 打开前与关闭时的光标 {#cursor-on-close}
 
 自 v7.0.0 起，框架在显示箱子界面或对话框之前，会检查玩家当前打开的菜单。如果它是玩家自己的物品栏界面（生存或创造），且光标上或 2×2 合成格里有物品，框架先按原版方式关闭这个菜单：物品回到物品栏，放不下的掉在玩家脚下。这些物品不会被带进新界面。物品栏为空时不会有额外的关闭；玩家已经打开的其他容器按 Paper 的正常打开规则处理。

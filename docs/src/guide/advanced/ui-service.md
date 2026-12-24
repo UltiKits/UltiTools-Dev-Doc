@@ -326,6 +326,62 @@ As of v7.8.0, the chest backend reuses a slot’s rendered icon while its `ItemS
 
 A click is applied to the snapshot the backend had when the click was reported. A click made on an older picture that arrives after a redraw runs the action of the redrawn slot, so keep each action safe for whatever the slot shows now. Slots bound to a container are redrawn automatically when the container changes.
 
+### Paged lists {#paged-lists}
+
+As of v7.10.0, `PagedGrid` spreads a list over several pages of one chest screen. Modules and connected external plugins can both use it. Give it a frame, which is a `Grid` with the title, the row count and everything that is the same on every page, and the list to show:
+
+```java
+package com.example.mymodule.ui;
+
+import com.ultikits.ultitools.item.ItemSpec;
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.Grid;
+import com.ultikits.ultitools.ui.GridItem;
+import com.ultikits.ultitools.ui.GridSlot;
+import com.ultikits.ultitools.ui.PagedGrid;
+import com.ultikits.ultitools.ui.UiService;
+import java.util.List;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+public final class WarpListExample {
+    public static void show(UiService ui, Player player, List<String> warps) {
+        ui.show(player, menu(warps).page(1));
+    }
+
+    static PagedGrid<String> menu(List<String> warps) {
+        Grid frame = Grid.builder(Text.plain("Warps"), 6)
+                .set(0, 4, icon(Material.COMPASS, "Pick a warp"), null)
+                .build();
+        return PagedGrid.builder(frame, warps)
+                .area(1, 1, 4, 7)
+                .item(warp -> GridItem.of(icon(Material.ENDER_PEARL, warp),
+                        click -> click.viewer().performCommand("warp " + warp)))
+                .previous(GridSlot.of(5, 0), icon(Material.ARROW, "Previous page"))
+                .next(GridSlot.of(5, 8), icon(Material.ARROW, "Next page"))
+                .indicator(GridSlot.of(5, 4),
+                        (page, pages) -> icon(Material.PAPER, page + " / " + pages))
+                .build();
+    }
+
+    private static ItemSpec icon(Material material, String name) {
+        return ItemSpec.builder(material).name(Text.plain(name)).build();
+    }
+}
+```
+
+`area(row, column, rows, columns)` is the rectangle that entries fill, row by row. `area` and `item` are required; the buttons and the indicator are optional. `page(n)` returns an ordinary `Grid`, so showing, updating and closing it work as described on this page.
+
+Pages are numbered from 1, and a number outside the list is moved to the first or last page. An empty list has one page. A slot that a page does not need keeps what the frame has there: area slots after the last entry, the previous button on the first page and the next button on the last page. The area, the buttons and the indicator must not share slots or cover a slot that the frame binds to a container; `build()` then throws `IllegalArgumentException`.
+
+The list is copied. When the data changes, build a new `PagedGrid` and use `pageOf` to keep the viewer on the same page:
+
+```java
+session.update(menu(newWarps).page(PagedGrid.pageOf(session.current())));
+```
+
+The buttons turn from the page the session currently shows, so a click made just before a refresh pages through the new list. They skip the 250 ms check, so quick clicks turn one page each. The `item` and `indicator` functions run each time a page is drawn; prepare slow data before you build the list. As with any redraw, a click on the old page can run the action of the entry that is now in that slot, so show a `Confirm` before an entry does something that cannot be undone.
+
 ### Cursor before opening and on close {#cursor-on-close}
 
 As of v7.0.0, before it shows a chest screen or a dialog, the framework checks the menu the player has open. If it is the player's own backpack (survival or creative) and the cursor or the 2x2 crafting grid holds items, the framework closes that menu the way vanilla does: the items go back into the backpack, and what does not fit drops at the player's feet. Those items are not carried into the new screen. An empty backpack gets no extra close, and a container the player already has open is left to Paper's normal opening rules.
