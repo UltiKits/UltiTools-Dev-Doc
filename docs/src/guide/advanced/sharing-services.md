@@ -12,7 +12,7 @@ Publish the service under an interface, and keep its implementation in the modul
 |---|---|---|
 | Module | Module | The provider module. All modules share one class loader. |
 | External plugin | Module | The external plugin. The module lists the plugin under `depend:` or `softdepend:` in its `plugin.yml`. |
-| Module | External plugin | The external plugin, or a separate plugin that both declare. An external plugin cannot load classes from a module JAR. |
+| Module | External plugin | The external plugin, or a separate plugin that both declare. The module lists the plugin that contains the interface under `depend:` or `softdepend:` in its `plugin.yml`. An external plugin cannot load classes from a module JAR. |
 | External plugin | External plugin | The provider plugin. The consumer declares it as a dependency. |
 
 Add the JAR that contains the interface to the consumer's build with `provided` scope. Do not bundle a copy in the consumer. A second copy can be a different class to the server, and the lookup then returns `null`.
@@ -22,6 +22,8 @@ Add the JAR that contains the interface to the consumer's build with `provided` 
 Register the service when its bean is ready, and unregister the same object when the bean is destroyed:
 
 ```java
+package com.example.quotes;
+
 public interface Quotes {
     String quoteOfTheDay();
 }
@@ -55,16 +57,33 @@ Bukkit fires a server event for each registration, so call `register` and `unreg
 
 ## Using a service
 
-Look the service up each time you need it, and handle its absence:
+Look the service up each time you need it, and handle its absence. Put the code that refers to the interface in a class of its own:
 
 ```java
-Quotes quotes = Bukkit.getServicesManager().load(Quotes.class);
-if (quotes == null) {
-    player.sendMessage("No quote is available.");
-    return;
+/** The only class in the consumer that refers to Quotes. */
+final class QuoteClient {
+    private QuoteClient() {
+    }
+
+    static String quoteOrNull() {
+        Quotes quotes = Bukkit.getServicesManager().load(Quotes.class);
+        return quotes == null ? null : quotes.quoteOfTheDay();
+    }
 }
-player.sendMessage(quotes.quoteOfTheDay());
 ```
+
+Before calling that class, check by name that the service is offered:
+
+```java
+boolean offered = Bukkit.getServicesManager().getKnownServices().stream()
+        .anyMatch(type -> type.getName().equals("com.example.quotes.Quotes"));
+String quote = offered ? QuoteClient.quoteOrNull() : null;
+player.sendMessage(quote == null ? "No quote is available." : quote);
+```
+
+This example works when nobody has registered the service and when an optional provider is not installed. The two cases differ: `load` returns `null` only if the interface class can be loaded. If the interface is in the JAR of a provider that is not installed, `load(Quotes.class)` throws `NoClassDefFoundError` before a `null` check can run. The check by name does not load the interface.
+
+If the provider is a required dependency, the interface is always present and you can call `QuoteClient` without the check by name.
 
 Do not keep the returned object in a field. After its module is unloaded, the object still exists although the module no longer runs. A stored reference also prevents a replacement from being used. If several providers register the same interface, `load` returns the one with the highest `ServicePriority`.
 

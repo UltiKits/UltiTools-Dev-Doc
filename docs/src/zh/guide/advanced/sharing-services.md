@@ -12,7 +12,7 @@
 |---|---|---|
 | 模块 | 模块 | 提供方模块。所有模块共用一个类加载器。 |
 | 外部插件 | 模块 | 外部插件。模块在自己的 `plugin.yml` 中用 `depend:` 或 `softdepend:` 列出该插件。 |
-| 模块 | 外部插件 | 外部插件，或双方都声明依赖的另一个插件。外部插件不能加载模块 JAR 中的类。 |
+| 模块 | 外部插件 | 外部插件，或双方都声明依赖的另一个插件。模块在自己的 `plugin.yml` 中用 `depend:` 或 `softdepend:` 列出包含接口的插件。外部插件不能加载模块 JAR 中的类。 |
 | 外部插件 | 外部插件 | 提供方插件。使用方把它声明为依赖。 |
 
 在使用方的构建中以 `provided` 作用域引入包含接口的 JAR，不要把接口打包进使用方。对服务器来说，另一份副本可能是不同的类，此时查找返回 `null`。
@@ -22,6 +22,8 @@
 在 Bean 就绪时注册服务，在 Bean 销毁时注销同一个对象：
 
 ```java
+package com.example.quotes;
+
 public interface Quotes {
     String quoteOfTheDay();
 }
@@ -55,16 +57,33 @@ Bukkit 只在所有者被禁用时移除注册。模块服务的所有者是 Ult
 
 ## 使用服务
 
-每次需要时再查找服务，并处理服务不存在的情况：
+每次需要时再查找服务，并处理服务不存在的情况。把引用接口的代码放在单独的类中：
 
 ```java
-Quotes quotes = Bukkit.getServicesManager().load(Quotes.class);
-if (quotes == null) {
-    player.sendMessage("No quote is available.");
-    return;
+/** The only class in the consumer that refers to Quotes. */
+final class QuoteClient {
+    private QuoteClient() {
+    }
+
+    static String quoteOrNull() {
+        Quotes quotes = Bukkit.getServicesManager().load(Quotes.class);
+        return quotes == null ? null : quotes.quoteOfTheDay();
+    }
 }
-player.sendMessage(quotes.quoteOfTheDay());
 ```
+
+调用这个类之前，先按名称检查服务是否已提供：
+
+```java
+boolean offered = Bukkit.getServicesManager().getKnownServices().stream()
+        .anyMatch(type -> type.getName().equals("com.example.quotes.Quotes"));
+String quote = offered ? QuoteClient.quoteOrNull() : null;
+player.sendMessage(quote == null ? "No quote is available." : quote);
+```
+
+没有人注册服务，以及可选的提供方没有安装，这两种情况下该示例都能正常运行。两者的区别是：只有接口类能够加载时，`load` 才会返回 `null`。如果接口位于提供方的 JAR 中，而提供方没有安装，`load(Quotes.class)` 会在判断 `null` 之前抛出 `NoClassDefFoundError`。按名称检查不会加载接口。
+
+如果提供方是必需依赖，接口始终存在，可以不按名称检查，直接调用 `QuoteClient`。
 
 不要把返回的对象保存在字段中。提供方模块卸载后，该对象仍然存在，但模块已不再运行；保存的引用还会让你用不到替换后的服务。多个提供方注册同一个接口时，`load` 返回 `ServicePriority` 最高的一个。
 
