@@ -94,6 +94,24 @@ Module 'MyModule', file 'config/config.yml', key 'obsolete': no @ConfigEntry dec
 Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry declaration (not listed); left unchanged
 ```
 
+自 v7.10.0 起，可以在配置类上用 `@RemovedKey` 告诉服主已删除的设置去了哪里，`now` 可以省略：
+
+```java
+@ConfigEntity("config/config.yml")
+@RemovedKey(path = "messages.prefix", now = "messages/<locale>.yml")
+@RemovedKey(path = "legacy-mode")
+public class ChatConfig extends AbstractConfigEntity {
+```
+
+文件中仍有该键时，同一条警告会附上说明：
+
+```text
+Module 'MyModule', file 'config/config.yml', key 'messages.prefix': no @ConfigEntry declaration for this key/subtree; removed, now: messages/<locale>.yml; left unchanged
+Module 'MyModule', file 'config/config.yml', key 'legacy-mode': no @ConfigEntry declaration for this key/subtree; removed, no replacement; left unchanged
+```
+
+该注解只补充说明文字，不迁移旧值，也不改动文件。一条路径同时覆盖它下面未声明的键。已删除的键排在其他未声明的键之前。模块和已连接的外部插件都可以使用。
+
 ::: info 配置注释令牌（自 v7.0.0 起）
 形如 `{config.lock.timeout}` 的注释由模块的 `messages/` 消息目录按服务器后备语言解析。
 :::
@@ -123,6 +141,26 @@ config.lock.timeout: "Maximum time to wait for the lock"
 基本类型和包装类型使用相同数值转换规则。面板 JSON 中 long 范围内的整数使用 `Long`，超出 long 范围的整数以 `BigInteger` 精确保留；小数使用 `Double`。整数收窄必须值精确且在范围内，`'30'` 等数值文字可以绑定整数。小数绑定 `float`/`Float` 时，读出的 float 最短可打印十进制必须与原十进制数值相同：`0.03`、`1.50` 可用，`0.100000001` 不可用。字段值无效时，框架使用声明的默认值，并在警告中指出位置。如需更高的十进制精度，请使用 `double`。通过校验不代表 `float` 能用二进制精确表示该值。
 
 `int`、`long`、`Integer`、`Long` 还可以驱动任务间隔和命令冷却，见[配置绑定时间](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)与[配置绑定冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。配置必须恰好注册一次，目录实体不能绑定。避免同时使用 [`@Range`](/zh/guide/advanced/config-validation)，绑定已有范围检查。
+
+#### 枚举与注册表值
+
+自 v7.10.0 起，匹配文件中的枚举名时忽略大小写和首尾空格，例如 `both` 绑定到 `BOTH`。完全相同的名称优先。没有匹配的常量时，字段使用声明的默认值，警告最多列出 20 个可用值。
+
+自 v7.10.0 起，字段可以直接声明为 `Sound` 等 Bukkit 注册表类型，不必保存文字再自行解析：
+
+```java
+@ConfigEntry(path = "sound.open")
+private Sound open = Sound.BLOCK_CHEST_OPEN;
+```
+
+```yaml
+sound:
+  open: minecraft:block.chest.open
+```
+
+值以命名空间键保存。读取时，框架忽略大小写和首尾空格，`minecraft:` 前缀可以省略。框架也接受 `BLOCK_CHEST_OPEN` 这样的旧常量名，因此以前按文字保存的文件仍可加载。在代码或面板修改该设置之前，框架不会改写服主的写法。名称未知时使用声明的默认值，并在警告中指出键名。
+
+支持的类型有 `Sound`、`PotionEffectType`、`Enchantment`、`Attribute`、`Biome`、`DamageType`、`Structure`、`StructureType`、`GameEvent`、`Fluid`、`Art`、`MusicInstrument`、`JukeboxSong`、`PatternType`、`TrimMaterial`、`TrimPattern`、`Villager.Profession`、`Villager.Type`、`Cat.Type`，以及 `Chicken`、`Cow`、`Frog`、`Pig`、`Wolf` 的 `Variant` 类型。`Material`、`Particle` 等 Bukkit 枚举按常量名保存。只存在于资源包中的声音不在服务器注册表里，请用 `String` 保存它的键。
 
 #### 集合与 null
 
