@@ -235,6 +235,8 @@ Register a `ConfigChangeListener` with the injected entity's `addChangeListener(
 
 `UltiToolsAPI.reload(JavaPlugin)` uses the same reload steps as the named command. Call it after `connect` returns, on the server thread. Calling it from another thread for a connected plugin returns a partial `ReloadReport` explaining the refusal without changing anything. Calling it before connection completes or after disconnection throws `IllegalStateException`. The reload reads typed configuration, applies configuration bindings, refreshes messages and framework-owned comments, then checks for [conditional registration drift](/guide/advanced/conditional-registration). If a file fails to reload, the API throws `ConfigurationException` and the remaining steps for that plugin, including message refresh, do not run. A full reload continues with other plugins.
 
+As of v7.10.0, the plugin's own reload command can call `UltiToolsAPI.reloadAndReply(this, sender)`. It runs `UltiToolsAPI.reload(this)` and answers the sender with the messages of `/ul reload <name>`. A failed reload is logged and answered, not thrown; a plugin that is not connected still gets an `IllegalStateException`.
+
 Use one writer per file: either Bukkit or a configuration entity. When the entity saves, it rereads the file, skips conflicting keys changed by Bukkit and logs a warning, but still writes other eligible changes. Bukkit's `saveConfig()` rewrites the whole file from its in-memory copy. If that copy is stale, it can overwrite values and framework comments written by the entity.
 
 ### Config-bound timing {#config-bound-timing}

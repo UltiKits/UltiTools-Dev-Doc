@@ -235,6 +235,8 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 `UltiToolsAPI.reload(JavaPlugin)` 与按名称重载使用相同的步骤。在 `connect` 返回后于服务器线程调用。对已连接插件从其他线程调用时，返回说明拒绝原因的部分重载报告 `ReloadReport`，不改变运行状态；连接完成前或断开后调用则抛出 `IllegalStateException`。重载先读取类型化配置，再应用配置绑定，刷新消息和框架写入的注释，最后检查[条件注册结果是否变化](/zh/guide/advanced/conditional-registration)。如果某个文件重载失败，API 抛出 `ConfigurationException`，该插件剩余的步骤（包括消息刷新）不再执行。完整重载仍会处理其他插件。
 
+自 v7.10.0 起，插件自己的重载命令可以调用 `UltiToolsAPI.reloadAndReply(this, sender)`。它执行 `UltiToolsAPI.reload(this)`，并用 `/ul reload <name>` 的消息回复发送者。重载失败时记录日志并回复，不抛出异常；插件未连接时仍抛出 `IllegalStateException`。
+
 每个文件只由 Bukkit 或配置实体中的一方写入。实体保存时会重读文件；如果 Bukkit 的改动与本次保存冲突，框架会跳过有冲突的键并记录警告，仍会写入其他可以保存的改动。Bukkit 的 `saveConfig()` 会用内存中的副本重写整个文件；如果该副本已过时，就可能覆盖实体写入的值和框架注释。
 
 ### 配置绑定的时间与冷却 {#config-bound-timing}

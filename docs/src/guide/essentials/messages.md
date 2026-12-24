@@ -132,6 +132,25 @@ shop:
 
 Text that a player or operator typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. Tags are interpreted only in catalogue values; `Text.plain` and `Arg.string` show their characters as they are.
 
+### Lists in pages {#chat-pages}
+
+As of v7.10.0, `ChatPage` selects one page of a list for chat. Modules and external plugins can both use it. The lines are your own messages:
+
+```java
+ChatPage<Mail> page = ChatPage.of(mails, 8, number);
+int position = page.first();
+for (Mail mail : page.entries()) {
+    messages.sendPath(sender, "mail.line",
+        Arg.number("position", position++), Arg.string("subject", mail.subject()));
+}
+messages.sendPath(sender, "mail.footer",
+    Arg.component("pages", page.turner(target -> "/mail list " + target)));
+```
+
+`turner` draws `« 2/5 »`. Clicking an arrow runs the command for the page before or after, and an arrow is left out where there is no such page. Pages are numbered from 1; a number outside the list selects the nearest page. `first()` is the position of the page's first entry in the whole list.
+
+To let a later command act on "number 2 of the list I was just shown", keep the list you showed in a `Map<UUID, List<Mail>>` field with [`@PlayerCache`](/guide/advanced/player-cache). Check that the entry still exists before acting on it. For a list in a chest screen, use [`PagedGrid`](/guide/advanced/ui-service).
+
 ### Legacy color codes and placeholders {#legacy-text}
 
 As of v7.0.0, the framework reads its own texts, and those of your message files, only as MiniMessage. Existing configuration files can still hold texts such as `&aWelcome, {PLAYER}!`. Convert them in your code, in this order: first read the color codes of the template, then insert the values as plain text.

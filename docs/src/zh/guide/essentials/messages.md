@@ -132,6 +132,25 @@ shop:
 
 玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有消息目录中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
 
+### 分页列表 {#chat-pages}
+
+自 v7.10.0 起，`ChatPage` 为聊天栏选取列表的一页，模块和外部插件都可以使用。每一行由你自己的消息输出：
+
+```java
+ChatPage<Mail> page = ChatPage.of(mails, 8, number);
+int position = page.first();
+for (Mail mail : page.entries()) {
+    messages.sendPath(sender, "mail.line",
+        Arg.number("position", position++), Arg.string("subject", mail.subject()));
+}
+messages.sendPath(sender, "mail.footer",
+    Arg.component("pages", page.turner(target -> "/mail list " + target)));
+```
+
+`turner` 输出 `« 2/5 »`。点击箭头会执行上一页或下一页对应的命令，没有对应页时不显示该箭头。页码从 1 开始，超出范围时选取最近的一页。`first()` 是本页第一项在整个列表中的位置。
+
+如果后续命令要处理「刚才列表中的第 2 项」，请把展示过的列表保存在带 [`@PlayerCache`](/zh/guide/advanced/player-cache) 的 `Map<UUID, List<Mail>>` 字段中，并在处理前检查该项是否仍然存在。箱子界面中的列表使用 [`PagedGrid`](/zh/guide/advanced/ui-service)。
+
 ### 旧式颜色码和占位符 {#legacy-text}
 
 自 v7.0.0 起，框架只用 MiniMessage 读取自身的文字和你的语言文件。现有的配置文件里可能仍有 `&aWelcome, {PLAYER}!` 这样的文字。在你的代码里转换它们，顺序是：先读取模板的颜色码，再把值作为纯文字填进去。

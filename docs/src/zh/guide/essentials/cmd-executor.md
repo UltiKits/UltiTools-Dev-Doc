@@ -165,6 +165,8 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
 
+如果自由文字后面还有字面量或其他参数，请使用普通的 `String` 参数，例如 `/ban` 命令中的 `<reason> silent`。理由包含空格时由发送者加双引号：`/ban "too many alts" silent`。
+
 ### 离线玩家名
 
 自 v7.8.0 起，模块和已连接外部插件的同步命令只按玩家名精确匹配在线玩家，再查 Paper 的档案缓存。`OfflinePlayer` 或 `OfflinePlayer[]` 中有一个名字未命中，发送者就会收到「没找到这个玩家」和该名字，整个方法都不会执行。默认 Tab 补全只列出在线玩家名，补全数组的后续元素时也不会查询档案。
@@ -220,6 +222,16 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 自 v7.7.0 起，启动检查和默认执行校验也识别从父类继承的类级 `@CmdExecutor` 和 `@CmdTarget`，以及通过运行时保留的自定义注解声明的这两种注解。该规则同时适用于模块和已连接的外部插件的命令。映射方法上的 `@CmdTarget` 必须直接声明，方法上的自定义注解不会设置发送者类型。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
+
+### 权限中的数字 {#permission-numbers}
+
+自 v7.10.0 起，模块和外部插件可以读取服主写在权限末段的上限，例如 `home.max.5`：
+
+```java
+int homes = PermissionLimits.highest(player, "home.max").orElse(3);
+```
+
+`com.ultikits.ultitools.utils.PermissionLimits.highest` 返回已授予的最大数字；没有授予任何数字时返回空的 `OptionalInt`。被否定的数字会跳过。OP 身份和 `home.max.*` 都不代表数字，因此「无上限」需要检查另一个权限。请在服务器线程上调用。
 
 ### 可见性
 

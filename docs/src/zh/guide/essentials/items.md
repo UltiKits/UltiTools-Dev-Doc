@@ -110,6 +110,8 @@ public class ShopItems {
 
 自 v7.0.0 起，写入使用 Paper 的物品字节格式（`ItemStack.serializeItemsAsBytes`），再以 Base64 编码。读取接受带换行的 Base64。数组可以包含 `null` 槽位；读取时空物品还原为 `null` 槽位，数组长度和空位位置不变。
 
+自 v7.10.0 起，`ItemStackUtils.toSlots(items, size)` 把这样的数组转成[存储容器](/zh/guide/advanced/ui-service)需要的列表：恰好 `size` 个槽位，空的或缺少的槽位为 `ItemStack.empty()`。如果有物品位于 `size` 之外，它抛出 `IllegalArgumentException`，不会丢掉该物品。请先检查数组是否为 `null`，因为这表示存储的物品读不出来。反方向使用 `container.contents().toArray(ItemStack[]::new)`。
+
 读取同样接受旧版 `ItemStackUtils` 写出的 Bukkit 对象流：解码后的字节以 `0xAC 0xED` 开头时，按对象流读取。当前写入端不再产生这种格式。模块自己定义的物品格式不在读取范围内。
 
 ## 物品存储的限制

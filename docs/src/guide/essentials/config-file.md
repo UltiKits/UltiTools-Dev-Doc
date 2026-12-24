@@ -411,7 +411,16 @@ A panel edit writes only the keys it names, through the write gate: it replaces 
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-This call reloads the files only. It does not apply configuration bindings, reread module message overrides, refresh comments or call `onReload()`. `/ul reload` runs all of these steps for a module, and so do the module's own `reloadSelf()` and `reloadWithReport()`. A module can therefore offer the same reload from its own command:
+This call reloads the files only. It does not apply configuration bindings, reread module message overrides, refresh comments or call `onReload()`. `/ul reload` runs all of these steps for a module, and so do the module's own `reloadSelf()` and `reloadWithReport()`. A module can therefore offer the same reload from its own command. As of v7.10.0, `reloadAndReply` also answers the sender with the messages of `/ul reload <name>`, in the sender's language:
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    plugin.reloadAndReply(sender); // plugin is the injected UltiToolsPlugin
+}
+```
+
+A failed reload is logged and answered, not thrown. For a partial reload the console gets no reply, because the log line already names the parts that did not reload. In earlier versions, or for a reply of your own, use `reloadWithReport()`:
 
 ```java
 @CmdMapping(format = "reload", permission = "mymodule.reload")
@@ -429,7 +438,7 @@ public void reload(@CmdSender CommandSender sender) {
 
 `reloadWithReport()` returns the parts that did not reload; `reloadSelf()` runs the same steps and returns nothing. Both log a failure and then rethrow it. Call them on the server thread, so do not add `@RunAsync` to this command. On another thread nothing is reloaded: the refusal is logged and the report is partial.
 
-An external plugin has no `onReload()` hook. It calls [`UltiToolsAPI.reload(this)`](/guide/advanced/external-plugin-api#typed-configuration), which also returns a `ReloadReport`.
+An external plugin has no `onReload()` hook. It calls [`UltiToolsAPI.reload(this)`](/guide/advanced/external-plugin-api#typed-configuration), which also returns a `ReloadReport`, or, as of v7.10.0, `UltiToolsAPI.reloadAndReply(this, sender)`.
 
 Reload performs a three-way comparison of the last effective baseline, live fields and incoming file. Memory-only edits survive and stay dirty; disk-only edits are adopted; conflicts take disk with a located, redacted warning. Maps merge recursively by whole keys and lists/scalars are atomic. A whole field the operator deleted from the file binds its declared default, with one warning naming the key, unless the module changed it since the last load or save; the file is not written either way. A failed reload of one configuration entity is all-or-nothing: if it fails, for example because validation rejects a value, memory is exactly as it was before the call and the exception is rethrown. A rejected value therefore cannot stay in a field and be kept by the next reload as an unsaved edit over the corrected file; fix the file and reload again. The same applies to a file that cannot be read or parsed: the reload throws `ConfigurationException` naming the file, and a module that calls `reload()` itself and catches only `IOException` should also catch `ConfigurationException` to report it. Memory-only map order is preserved when that disk map is unchanged; reload does not write it. This is not a concurrent map-insertion ordering policy.
 

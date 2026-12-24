@@ -110,6 +110,8 @@ See [ItemStack persistence in YAML](./config-file#itemstack-yaml-round-trip) for
 
 As of v7.0.0, writing uses Paper's item byte format (`ItemStack.serializeItemsAsBytes`) encoded with Base64. Reading accepts line-wrapped Base64. Arrays may contain `null` slots; on reading, an empty item comes back as a `null` slot, so the array keeps its length and its empty positions.
 
+As of v7.10.0, `ItemStackUtils.toSlots(items, size)` turns such an array into the list that a [storage container](/guide/advanced/ui-service) needs: exactly `size` slots, with `ItemStack.empty()` for every empty or missing one. It throws `IllegalArgumentException` instead of losing an item that lies beyond `size`. Check the array for `null` first, because that means the stored items could not be read. For the other direction, use `container.contents().toArray(ItemStack[]::new)`.
+
 Reading also accepts the legacy Bukkit object streams written by old `ItemStackUtils`: when the decoded bytes start with `0xAC 0xED`, they are read as an object stream. This writer never produces that format. Item formats that a module defined itself are not read.
 
 ## Stored-item limitations
