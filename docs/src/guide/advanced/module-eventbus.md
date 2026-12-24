@@ -59,7 +59,7 @@ EventBus eventBus = UltiToolsAPI.getEventBus();
 
 // Simple subscription
 Subscription sub = eventBus.subscribe(BalanceChangeEvent.class, event -> {
-    player.sendMessage("Balance changed by " + event.getAmount());
+    player.sendMessage("Balance changed by " + BigDecimal.valueOf(event.getAmountCents(), 2));
 });
 
 // Later, unsubscribe when no longer needed
@@ -91,7 +91,7 @@ Handlers run on the calling thread in priority order:
 ```java
 EventBus eventBus = UltiToolsAPI.getEventBus();
 
-BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 100.0);
+BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 10_000); // 100.00
 event.setSourceModule("ExampleBank");
 eventBus.publish(event);
 ```
@@ -173,13 +173,13 @@ You do not need to manage handler lifecycle manually for annotation-based handle
 // In ExampleBank module
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
-    @Getter private final double oldBalance;
-    @Getter private final double newBalance;
+    @Getter private final long oldBalanceCents;
+    @Getter private final long newBalanceCents;
 
-    public BalanceChangeEvent(UUID player, double oldBalance, double newBalance) {
+    public BalanceChangeEvent(UUID player, long oldBalanceCents, long newBalanceCents) {
         this.player = player;
-        this.oldBalance = oldBalance;
-        this.newBalance = newBalance;
+        this.oldBalanceCents = oldBalanceCents;
+        this.newBalanceCents = newBalanceCents;
     }
 }
 
@@ -188,11 +188,11 @@ public class EconomyService {
     @Autowired
     private UltiToolsPlugin plugin;
 
-    public void setBalance(UUID player, double amount) {
-        double old = getBalance(player);
+    public void setBalanceCents(UUID player, long newBalanceCents) {
+        long oldBalanceCents = getBalanceCents(player);
         // ... update database ...
 
-        BalanceChangeEvent event = new BalanceChangeEvent(player, old, amount);
+        BalanceChangeEvent event = new BalanceChangeEvent(player, oldBalanceCents, newBalanceCents);
         event.setSourceModule(plugin.getPluginName());
         UltiToolsAPI.getEventBus().publish(event);
     }

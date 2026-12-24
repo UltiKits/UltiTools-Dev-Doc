@@ -17,7 +17,7 @@ List<HomeEntity> homes = dataOperator.query()
     .list();
 ```
 
-Use each fragment with an operator for its entity type. The `HomeEntity` in the [complete example](#complete-example) maps `player_id` and `name`; the fragments using `world` assume you added that mapping. `playerOperator` is a `DataOperator<PlayerEntity>` whose entity maps `balance` and `level`. Use the `@Column` name rather than the Java field name. As of v7.7.2, MySQL, SQLite and JSON reject unknown columns immediately in `where` or `and` with `DataAccessException` (`ULTI-3007`). Reads and deletes also reject incomplete chains such as `where("name").list()`. Give each comparison its own column and a non-null operand.
+Use each fragment with an operator for its entity type. The `HomeEntity` in the [complete example](#complete-example) maps `player_id` and `name`; the fragments using `world` assume you added that mapping. `playerOperator` is a `DataOperator<PlayerEntity>` whose entity maps `balance_cents` and `level`. Use the `@Column` name rather than the Java field name. As of v7.7.2, MySQL, SQLite and JSON reject unknown columns immediately in `where` or `and` with `DataAccessException` (`ULTI-3007`). Reads and deletes also reject incomplete chains such as `where("name").list()`. Give each comparison its own column and a non-null operand.
 
 ## Conditions
 
@@ -42,9 +42,9 @@ After calling `where()` or `and()`, chain one of these operators:
 | `eq(value)` | Backend `WhereCondition` with `EQUAL` | `.where("name").eq("base")` |
 | `ne(value)` | Non-null field value unequal to the operand in Java | `.where("name").ne("base")` |
 | `gt(value)` | Greater than | `.where("level").gt(10)` |
-| `lt(value)` | Less than | `.where("balance").lt(1000.0)` |
+| `lt(value)` | Less than | `.where("balance_cents").lt(100_000)` |
 | `gte(value)` | Greater than or equal to | `.where("level").gte(5)` |
-| `lte(value)` | Less than or equal to | `.where("balance").lte(500.0)` |
+| `lte(value)` | Less than or equal to | `.where("balance_cents").lte(50_000)` |
 | `like(pattern)` | Matches the entire string representation of a non-null value (see below) | `.where("name").like("%base%")` |
 | `in(collection)` | Non-null field value matching an element of the collection (see below) | `.where("world").in(worlds)` |
 
@@ -53,8 +53,8 @@ Match the field’s Java type. In these examples, `playerUuid` is a `String` fro
 ```java
 // Find players with balance between 100 and 1000
 List<PlayerEntity> players = playerOperator.query()
-    .where("balance").gte(100.0)
-    .and("balance").lte(1000.0)
+    .where("balance_cents").gte(10_000)
+    .and("balance_cents").lte(100_000)
     .list();
 
 // Find homes in specific worlds
@@ -79,7 +79,7 @@ Use `orderBy(column)` for ascending order or `orderByDesc(column)` for descendin
 ```java
 // Get players sorted by balance, highest first
 List<PlayerEntity> richest = playerOperator.query()
-    .orderByDesc("balance")
+    .orderByDesc("balance_cents")
     .list();
 
 // Sort by level ascending

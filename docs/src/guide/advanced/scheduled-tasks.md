@@ -50,6 +50,8 @@ Set `async = true` for work that does not access thread-unsafe Bukkit state, suc
 
 A purchase can change a balance between the bulk read and the interest write. The task uses the bulk read to find account IDs, then reads each current balance and uses a [conditional update](/guide/essentials/data-storage#conditional-update) to write only if that balance still matches. It skips deleted accounts, tries up to three times per account, and logs a warning if all three writes conflict. If you add other mutable fields to the entity, include their previous values in the conditions because the update writes the whole entity.
 
+If you used an earlier version of this example that stored `balance`, [fill `balance_cents` in `account_data`](/guide/essentials/data-storage#mysql-balance) before you switch. Otherwise the task skips old accounts on MySQL and SQLite and saves their balance as `0` on JSON.
+
 If the result requires Bukkit access, submit that part to the matching [scheduler context](#scheduler-api), for example `scheduler.entity(player).run(...)` for one player.
 
 ## Config-Bound Timing {#config-bound-timing}
