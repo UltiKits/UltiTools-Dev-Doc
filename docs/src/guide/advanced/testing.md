@@ -89,6 +89,8 @@ Merge these entries into your existing POM. Pin the compiler and Surefire versio
 
 The framework and test kit are available from Maven Central. Declare Paper API yourself: it is not transitive from the kit. In Gradle put the same Paper API coordinate on both `compileOnly` and `testImplementation`. In Maven declare the kit before any direct MockBukkit dependency so its registry mapping takes precedence, or remove the direct dependency. Without Paper, a test taking a `ServerMock` parameter may fail to compile, or Jupiter may report `NoClassDefFoundError: org/bukkit/Server` during discovery before the extension can report `ULTI-TEST-INPROC-018`. The dependency fix is the same.
 
+The kit also brings the libraries that UltiTools needs in process, including the SQLite driver and `commons-dbutils`. It does not bring the Vault API, which is published only on JitPack: a transitive dependency would break every build without that repository. UltiTools itself does not need it in a test; `EconomyUtils` reports that no economy is available. If your own code or test uses Vault classes, declare `com.github.MilkBowl:VaultAPI:1.7.1` in `provided` scope and add the `https://jitpack.io` repository.
+
 Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. At the `UltiTools-API version:` prompt, press Enter to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
 
 For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.9.0`).
@@ -302,7 +304,7 @@ In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. 
 // ...
 ```
 
-For either project kind, `TestTime.advanceTicks` advances the mock scheduler on the server thread; `advance(Duration)` accepts nonnegative whole multiples of 50 ms. Neither sets the system clock. For synchronous annotated work use `advanceTicksFor`; for tick-triggered async work use `advanceTicksAndAwait` with the annotation and a fresh completion signal. For config-bound async work include one tick after the trigger so MockBukkit dispatches the body. Signal after the work, not before it. Waiting does not advance extra ticks. The annotation-aware helpers reject literal async schedules with `ULTI-TEST-INPROC-013` before advancing. The raw helpers cannot validate the schedule or establish Paper’s wall-clock cadence.
+For either project kind, `TestTime.advanceTicks` advances the mock scheduler on the server thread; `advance(Duration)` accepts nonnegative whole multiples of 50 ms. Neither sets the system clock; for a clock that follows the ticks, see [Clock](#clock). For synchronous annotated work use `advanceTicksFor`; for tick-triggered async work use `advanceTicksAndAwait` with the annotation and a fresh completion signal. For config-bound async work include one tick after the trigger so MockBukkit dispatches the body. Signal after the work, not before it. Waiting does not advance extra ticks. The annotation-aware helpers reject literal async schedules with `ULTI-TEST-INPROC-013` before advancing. The raw helpers cannot validate the schedule or establish Paper’s wall-clock cadence.
 
 As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
 
@@ -317,6 +319,31 @@ Profile profile = new TestTime(server).advanceUntil(profiles.load(id), Duration.
 A stage that is already complete needs no tick. A failed, cancelled or late stage fails the test. The number of ticks depends on how long the background work takes, and they pass faster than on a server, so other scheduled work may run too. To assert an exact tick, keep using `advanceTicks`.
 
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
+
+### Clock
+
+As of v7.10.0, the framework provides a `java.time.Clock` that managed beans of modules and connected external plugins can inject. On a server it is the system clock. In an in-process test it starts at the system time of the server start and moves 50 ms with each tick, so `TestTime` moves the time your code reads:
+
+```java
+@UltiToolsTest(WelcomeModule.class)
+class SessionExpiryTest {
+    @Autowired
+    private Clock clock;
+    @Autowired
+    private SessionService sessions; // receives the same Clock through its constructor
+
+    @Test
+    void expiresAfterFiveMinutes(ServerMock server) {
+        var session = sessions.open();
+        new TestTime(server).advance(Duration.ofMinutes(5));
+        assertTrue(session.isExpiredAt(clock.instant()));
+    }
+}
+```
+
+If your module or plugin declares its own `Clock` bean, your beans receive that one and `TestTime` does not move it. The same applies to code that calls `System.currentTimeMillis()` or `Instant.now()` without a clock. The framework's `Clock` cannot be replaced with `BeanOverrides`, which replaces only beans that the module declares itself. Declare your own `Clock` bean if a test needs a fixed instant.
+
+A test field receives the `Clock` through a listed module. With several modules, it receives the `Clock` that one of them declares, or the framework's if none does. If two modules declare different ones, the field fails with `ULTI-TEST-INPROC-006`; inject a service of the module you mean instead. In a class that lists only external plugins, read the time through your plugin instance.
 
 ## Module bean replacements
 
@@ -548,7 +575,7 @@ Paper does not infer load order from a bare legacy dependency list. An optional 
 
 ### Additional JARs
 
-For either project kind, `alsoInstall` accepts a `groupId:artifactId` coordinate or a JAR path relative to the project directory. To use a coordinate, declare the dependency in `test` or `provided` scope. Exactly one JAR on the test classpath must contain `META-INF/maven/<groupId>/<artifactId>/pom.properties` for that coordinate. Otherwise, use a path. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:
+For either project kind, `alsoInstall` accepts a `groupId:artifactId` coordinate, a JAR path relative to the project directory or, as of v7.10.0, a [URL with a checksum](#jar-from-a-url). To use a coordinate, declare the dependency in `test` or `provided` scope. Exactly one JAR on the test classpath must contain `META-INF/maven/<groupId>/<artifactId>/pom.properties` for that coordinate. Otherwise, use a path. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:
 
 ```java
 package org.example.welcome;
@@ -590,6 +617,36 @@ class WelcomeWithCompanionIT {
 ```
 
 Supply those dependencies before running the examples. The additional JAR’s own descriptor determines its destination, not the project kind, filename or array position. Paper and UltiTools still decide load order.
+
+#### JAR from a URL
+
+As of v7.10.0, append the JAR's SHA-256 to an HTTP(S) URL to install a plugin that is in no Maven repository:
+
+```java
+@UltiToolsServerTest(alsoInstall = "https://downloads.example.org/helper-2.4.jar"
+        + "#sha256=<64 hex digits>")
+```
+
+The kit downloads the JAR, checks it and keeps it in `also-install` below the Paper cache directory. Later runs verify that copy and send no request, so they also work offline. If the download fails or the bytes have a different SHA-256, the class fails with `ULTI-TEST-SERVER-027`. A URL without a checksum or with credentials fails with `ULTI-TEST-SERVER-020`. The installed file is named after the checksum.
+
+### Start with existing files
+
+As of v7.10.0, `seed` names a directory that the kit copies into the new server directory before Paper starts. Use it to check that data saved by an earlier release still loads. It works for either project kind:
+
+```java
+@UltiToolsServerTest(seed = "src/test/resources/v1-server")
+class UpgradeFromV1IT {
+    @Test
+    void loadsDataFromTheEarlierRelease(RealServer server) {
+        server.assertModuleLoaded("WelcomeModule");
+        server.assertNoErrors();
+    }
+}
+```
+
+The path is relative to the project directory, and the layout is that of a server: `plugins/UltiTools/` for module data, `plugins/<name>/` for an external plugin's own folder, and `world/` if you need a world. Copy the directories from a stopped server, without credentials or real player data. Do not copy the hidden `.ultikits` directory at its root: it holds UltiCloud credentials and queued module changes, which UltiTools would apply at startup. The kit refuses it with `ULTI-TEST-SERVER-028`. Each run gets its own copy, so the originals do not change.
+
+JARs directly in `plugins/`, `plugins/update/` or `plugins/UltiTools/plugins/` are refused with `ULTI-TEST-SERVER-028`, because they would be loaded next to the JAR under test. Install them with `alsoInstall`. If a seeded `bukkit.yml` sets `settings.update-folder` to another name, the kit does not check the JARs in that folder. Settings in a seeded `server.properties` apply, except for `server-ip` and `server-port`, which the kit always sets.
 
 ### Paper JVM and cache
 

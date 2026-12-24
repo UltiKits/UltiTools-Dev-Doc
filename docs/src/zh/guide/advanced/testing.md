@@ -89,6 +89,8 @@
 
 框架和测试包均来自 Maven Central。显式声明 Paper API，测试包不会传递该依赖。Gradle 项目在 `compileOnly` 和 `testImplementation` 中添加同一 Paper API 坐标。Maven 项目若直接依赖 MockBukkit，将测试包写在它之前，使测试包的注册表映射优先；也可以移除直接依赖。缺少 Paper 时，带 `ServerMock` 参数的测试可能无法编译，或在 Jupiter 发现测试时先报 `NoClassDefFoundError: org/bukkit/Server`，扩展来不及报告 `ULTI-TEST-INPROC-018`。两种情况都通过补全依赖解决。
 
+测试包还会带上 UltiTools 在进程内运行所需的库，包括 SQLite 驱动和 `commons-dbutils`。它不带 Vault API：该库只发布在 JitPack 上，若作为传递依赖，没有配置该仓库的项目都会构建失败。UltiTools 本身在测试中不需要它，`EconomyUtils` 会报告经济服务不可用。如果你的代码或测试用到 Vault 的类，请以 `provided` 范围声明 `com.github.MilkBowl:VaultAPI:1.7.1`，并添加仓库 `https://jitpack.io`。
+
 使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
 
 使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.9.0`）。
@@ -302,7 +304,7 @@ void warnsAboutAnUnknownKit(CapturedLog log) {
 // ...
 ```
 
-两类项目都可以用 `TestTime.advanceTicks` 在服务器线程推进模拟调度器；`advance(Duration)` 只接受 50 毫秒的非负整数倍，两者都不改变系统时钟。测试同步注解任务用 `advanceTicksFor`；测试由 tick 触发的异步工作用带注解参数的 `advanceTicksAndAwait`，每次传入新的完成信号。异步配置绑定任务需要推进到触发 tick 后再多一个 tick，让 MockBukkit 分派任务体。被测工作完成后再发出信号，等待期间不会额外推进 tick。带注解参数的两个方法遇到使用字面量的异步计划时会在推进前报 `ULTI-TEST-INPROC-013`。不带注解的方法不校验计划，也不能证明 Paper 上按实际时间执行的频率。
+两类项目都可以用 `TestTime.advanceTicks` 在服务器线程推进模拟调度器；`advance(Duration)` 只接受 50 毫秒的非负整数倍，两者都不改变系统时钟；需要随 tick 前进的时钟，见[时钟](#clock)。测试同步注解任务用 `advanceTicksFor`；测试由 tick 触发的异步工作用带注解参数的 `advanceTicksAndAwait`，每次传入新的完成信号。异步配置绑定任务需要推进到触发 tick 后再多一个 tick，让 MockBukkit 分派任务体。被测工作完成后再发出信号，等待期间不会额外推进 tick。带注解参数的两个方法遇到使用字面量的异步计划时会在推进前报 `ULTI-TEST-INPROC-013`。不带注解的方法不校验计划，也不能证明 Paper 上按实际时间执行的频率。
 
 自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
 
@@ -317,6 +319,31 @@ Profile profile = new TestTime(server).advanceUntil(profiles.load(id), Duration.
 传入时已经完成的，不再推进 tick。失败、被取消或超时都会让测试失败。推进多少个 tick 取决于后台工作用时，而且比真实服务器上快，因此其他定时任务也可能执行。要断言准确的 tick，仍用 `advanceTicks`。
 
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
+
+### 时钟 {#clock}
+
+自 v7.10.0 起，框架提供 `java.time.Clock`，模块和已连接外部插件的托管 Bean 都可以注入。在服务器上它是系统时钟。在进程内测试中，它从服务器启动时的系统时间开始，每个 tick 前进 50 毫秒，因此 `TestTime` 会推进代码读到的时间：
+
+```java
+@UltiToolsTest(WelcomeModule.class)
+class SessionExpiryTest {
+    @Autowired
+    private Clock clock;
+    @Autowired
+    private SessionService sessions; // receives the same Clock through its constructor
+
+    @Test
+    void expiresAfterFiveMinutes(ServerMock server) {
+        var session = sessions.open();
+        new TestTime(server).advance(Duration.ofMinutes(5));
+        assertTrue(session.isExpiredAt(clock.instant()));
+    }
+}
+```
+
+如果模块或插件声明了自己的 `Clock` Bean，注入的就是它，`TestTime` 不会推进它。直接调用 `System.currentTimeMillis()` 或不带时钟的 `Instant.now()` 也不受影响。`BeanOverrides` 只能替换模块自己声明的 Bean，不能替换框架的 `Clock`。测试需要固定时刻时，请声明自己的 `Clock` Bean。
+
+测试字段通过列出的模块取得 `Clock`。列出多个模块时，字段得到其中某个模块自己声明的 `Clock`；都没有声明时得到框架的。如果两个模块声明了不同的 `Clock`，该字段报 `ULTI-TEST-INPROC-006`，请改为注入目标模块的服务。只列出外部插件的测试类，请通过插件实例读取时间。
 
 ## 模块 Bean 替换
 
@@ -548,7 +575,7 @@ Paper 不会单凭旧式依赖列表推断加载顺序。可选依赖、仅引�
 
 ### 附加 JAR
 
-两类项目都可用 `alsoInstall` 指定`groupId:artifactId` 坐标，或相对于项目目录的 JAR 路径。使用坐标时，以 `test` 或 `provided` 范围声明依赖。测试类路径上必须恰好有一个 JAR 含有该坐标对应的 `META-INF/maven/<groupId>/<artifactId>/pom.properties`。否则使用路径。以下分别是模块项目添加依赖模块、外部插件项目添加配套插件的示例：
+两类项目都可用 `alsoInstall` 指定 `groupId:artifactId` 坐标、相对于项目目录的 JAR 路径，或自 v7.10.0 起指定[带校验和的 URL](#jar-from-a-url)。使用坐标时，以 `test` 或 `provided` 范围声明依赖。测试类路径上必须恰好有一个 JAR 含有该坐标对应的 `META-INF/maven/<groupId>/<artifactId>/pom.properties`。否则使用路径。以下分别是模块项目添加依赖模块、外部插件项目添加配套插件的示例：
 
 ```java
 package org.example.welcome;
@@ -590,6 +617,36 @@ class WelcomeWithCompanionIT {
 ```
 
 运行前须提供示例列出的依赖。附加 JAR 的安装位置由它自己的描述符决定，不取决于被测项目的类型、文件名或数组位置。加载顺序仍由 Paper 和 UltiTools 决定。
+
+#### 从 URL 安装 JAR {#jar-from-a-url}
+
+自 v7.10.0 起，对于不在任何 Maven 仓库中的插件，可以在 HTTP(S) URL 后附上 JAR 的 SHA-256 来安装：
+
+```java
+@UltiToolsServerTest(alsoInstall = "https://downloads.example.org/helper-2.4.jar"
+        + "#sha256=<64 hex digits>")
+```
+
+测试包下载并校验 JAR，把它保存在 Paper 缓存目录下的 `also-install` 中。以后运行时只校验这份副本，不发送请求，因此离线也能运行。下载失败或 SHA-256 不一致时，测试类报 `ULTI-TEST-SERVER-027` 并失败。URL 缺少校验和或带有凭据时报 `ULTI-TEST-SERVER-020`。安装后的文件以校验和命名。
+
+### 使用已有文件启动 {#start-with-existing-files}
+
+自 v7.10.0 起，`seed` 指定一个目录，测试包在 Paper 启动前把它复制到新的服务器目录。可以用它检查旧版本保存的数据能否继续加载。两类项目都可使用：
+
+```java
+@UltiToolsServerTest(seed = "src/test/resources/v1-server")
+class UpgradeFromV1IT {
+    @Test
+    void loadsDataFromTheEarlierRelease(RealServer server) {
+        server.assertModuleLoaded("WelcomeModule");
+        server.assertNoErrors();
+    }
+}
+```
+
+路径相对于项目目录，目录结构与服务器相同：模块数据放在 `plugins/UltiTools/`，外部插件自己的文件夹是 `plugins/<name>/`，需要世界时再加 `world/`。请从已停止的服务器复制这些目录，不要包含凭据或真实玩家数据。不要复制根目录下的隐藏目录 `.ultikits`：它保存 UltiCloud 凭据和排队的模块变更，UltiTools 会在启动时应用这些变更。测试包会拒绝它并报 `ULTI-TEST-SERVER-028`。每次运行都使用单独的副本，原文件不会改变。
+
+直接放在 `plugins/`、`plugins/update/` 或 `plugins/UltiTools/plugins/` 中的 JAR 会与被测 JAR 一起加载，因此测试包会拒绝并报 `ULTI-TEST-SERVER-028`。请改用 `alsoInstall` 安装。如果目录中的 `bukkit.yml` 把 `settings.update-folder` 改成了别的名字，测试包不会检查那个目录里的 JAR。目录中 `server.properties` 的设置会生效，但 `server-ip` 和 `server-port` 始终由测试包设置。
 
 ### Paper JVM 与缓存
 

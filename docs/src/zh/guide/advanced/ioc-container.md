@@ -125,6 +125,8 @@ public class MyService {
 
 缓存无法解决没有实例可供提前引用的构造器或供应器循环、原型循环，或两个已有对象分别调用 `registerSingleton` 时形成的循环。
 
+自 v7.10.0 起，模块和已连接的外部插件都可以注入 `java.time.Clock`。它是使用服务器时区的系统时钟，进程内测试可以[随 tick 推进它](./testing#clock)。自己的容器中有 `Clock` Bean 时优先使用该 Bean。
+
 ### Bean 实例化扩展
 
 自 v7.5.0 起，模块和已连接的外部插件可以用 `com.ultikits.ultitools.context.BeanInstantiationExtension` 提供已有实例，或排除不应参与选择的构造器。扩展适用于容器创建的 Bean，不适用于模块或插件入口、`@Configuration`、`@ConfigEntity`、`@ContextEntry` 或 `@Bean` 工厂方法。

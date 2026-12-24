@@ -125,6 +125,8 @@ Publication is per bean, not per cycle. If creating A in a field-injection cycle
 
 The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
 
+As of v7.10.0, `java.time.Clock` can be injected in modules and connected external plugins. It is the system clock in the server's time zone, and an in-process test can [move it with ticks](./testing#clock). A `Clock` bean in your own container is used first.
+
 ### Bean instantiation extensions
 
 As of v7.5.0, `com.ultikits.ultitools.context.BeanInstantiationExtension` lets a module or a connected external plugin supply an existing instance or hide constructors that the container should not consider. It applies to container-created beans, not module or plugin entry points, `@Configuration`, `@ConfigEntity`, `@ContextEntry`, or `@Bean` factory methods.
