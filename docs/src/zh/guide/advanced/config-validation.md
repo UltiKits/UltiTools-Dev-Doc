@@ -134,6 +134,8 @@ private Map<String, OutputItem> recipes = new HashMap<>();
 
 `OutputItem` 由转换器从文件构造，框架只校验设置 `recipes` 本身，从不校验其中各个值的字段。请在模块的转换器中校验这些字段，在那里可以跳过或拒绝单个条目。
 
+自 v7.10.0 起，[不需要转换器的 record](/zh/guide/advanced/config-converters#records) 是例外：它的组件无论嵌套多深都会检查，例如 `Map<String, Button>` 中 `position` 上的 `@Range`。消息会写明组件，如 `key 'buttons.shop.position': value 54 is out of range [0.0, 53.0]`。对组件使用 `USE_DEFAULT` 会替换整个设置；`@NotEmpty` 除空文本外，也会拒绝空列表和空映射。`@Nullable` 组件的 `null` 不检查。
+
 ## 组合使用
 
 `Object` 设置上的约束必须同时满足，不是按运行时类型择一使用。`@Range` 与 `@Pattern`、`@Size` 或 `@NotEmpty` 组合时，种类不能满足全部注解的普通非空内置值会被拒绝。`@Range + @Pattern` 和 `@Range + @Size` 仍允许 null 加载；`@NotEmpty` 拒绝 null。`Object` 字段中的空容器在 `@NotEmpty` 下会被拒绝，不会改用声明默认值：容器默认值替代依据声明的容器类型，而不是运行时值。需要这种替代时应将字段声明为列表、集合、映射或数组，并选择适用于该值类型的约束（[#635](https://github.com/UltiKits/UltiTools-Reborn/issues/635)）。
