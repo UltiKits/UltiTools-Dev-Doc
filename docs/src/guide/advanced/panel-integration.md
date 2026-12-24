@@ -109,6 +109,12 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 
 `com.ultikits.ultitools.websocket.SensitiveCommandRegistry` matches names case-insensitively, without the namespace prefix. The framework replaces matched arguments with `***` in forwarded log text and in its own remote-command echo, refusal and audit records. It does not rewrite console lines that other plugins print locally. Do not print sensitive values in command replies or log messages; registration is not general-purpose secret filtering.
 
+As of v7.9.0, the framework recognizes a registered command in spellings that earlier versions missed. A longer name, such as `/privateactions`, is still a different command. This applies to commands registered by modules and by external plugins.
+
+As of v7.9.0, if a remote-console command throws and the framework redacts its arguments, the log and the panel's reply keep the exception types without the exception messages, because a message can repeat an argument. The log also keeps the stack frames. If you need more detail for diagnosis, log it in the command yourself without its arguments.
+
+The server writes each player's command to its own console and `logs/latest.log` as typed. The framework does not redact those.
+
 ## Module extension points {#module-extension-point}
 
 ### Request observation: `PanelMessageEvent` {#observing-every-message-panelmessageevent}
