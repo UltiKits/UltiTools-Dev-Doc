@@ -6,9 +6,11 @@ As of v7.0.0, the module container is assembled during plugin enable, not during
 
 ## Module container
 
-Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers.
+Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers. To offer a bean to other modules or plugins, see [Sharing Services](./sharing-services).
 
 As of v7.0.0, obtain the framework `NotificationService` by its interface (`com.ultikits.ultitools.services.NotificationService`), through injection or `getBean(NotificationService.class)`. The old name aliases are gone. The framework creates and caches the service on first type lookup.
+
+As of v7.10.0, `CloudPlayerLinks` and `SensitiveCommandRegistry` (both in `com.ultikits.ultitools.websocket`) are also in the shared container. Modules and connected external plugins can inject them. These are the same objects that `UltiTools.getInstance()` returns. A class that receives them through its constructor can be unit-tested without a running framework.
 
 As of v7.2.0, by-type injection of Bukkit's `CommandExecutor`, `TabExecutor` and `TabCompleter` uses only matching components in the module's own container. It does not use the framework's plugin instance through the parent. If there is no match, optional dependencies stay absent and required injection fails. Inject the module's main class to obtain the running module instance.
 
@@ -122,6 +124,8 @@ The singleton cache can expose an already constructed instance on its creating t
 Publication is per bean, not per cycle. If creating A in a field-injection cycle requires creating B, B can finish initialization and be published while A is still initializing. Other threads can look up B before A's `@PostConstruct` finishes. They must not assume that A is ready when using B.
 
 The cache cannot resolve a constructor or supplier cycle with no instance to expose, a prototype cycle, or a cycle between two already-created objects registered through separate `registerSingleton` calls.
+
+As of v7.10.0, `java.time.Clock` can be injected in modules and connected external plugins. It is the system clock in the server's time zone, and an in-process test can [move it with ticks](./testing#clock). A `Clock` bean in your own container is used first.
 
 ### Bean instantiation extensions
 

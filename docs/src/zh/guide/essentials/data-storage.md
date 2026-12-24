@@ -749,6 +749,60 @@ dataOperator.transaction(() -> {
 
 调用方收到原来的异常；事务被标记为仅回滚时收到 `UnexpectedRollbackException`。`transaction(...)` 中抛出的 `Error` 会使事务回滚（JSON 引擎丢弃暂存的写入），并原样抛出同一个实例。
 
+## 多台服务器共用一个数据库 {#several-servers}
+
+多台服务器可以使用同一个 MySQL 数据库。SQLite 文件和 JSON 数据目录只能属于一台服务器。
+
+### 服务器编号
+
+`com.ultikits.ultitools.utils` 中的 `CommonUtils.getUltiToolsUUID()` 返回一个编号，你可以保存它来记录某一行由哪台服务器写入。它是 32 位十六进制数字组成的字符串，不含连字符。
+
+- UltiTools 在首次启动时生成它，如果更早有代码调用这个方法，则在首次调用时生成。重启和更新后保持不变。它是服务器根目录下 `.ultikits/credentials.json` 的 `uuid` 字段。该文件还保存 UltiCloud 凭据，不要复制它的内容或写进日志。
+- 文件无法读写，或者存在但不是有效的 JSON 文档时，方法抛出 `IOException`。它不会用新编号替换损坏的文件。拿不到编号时，不要开始依赖它的工作。
+- 每次调用都会读取文件。在启动时调用一次并保留结果。
+- 它不是 `/ulticloud status` 显示的服务器 ID。那个 ID 由 UltiCloud 在绑定服务器时分配。未绑定的服务器只有这里所说的编号。
+
+#### 复制的服务器目录
+
+如果复制整个服务器目录，两台服务器的编号相同，各自会把对方的行当成自己的。下面的类可以发现这种情况，并且不比较时钟。每次启动都向本服务器编号对应的行写入一个随机值。如果这个值在运行期间改变，说明有另一台编号相同的服务器启动了：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/ServerMark.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/DuplicateServerCheck.java
+
+只有先启动的服务器能看到变化。`replaced()` 返回 `true` 时，停止依赖编号的工作，并记录一条包含该编号的错误日志。
+
+修复方法：停止副本，只删除副本中的 `.ultikits` 目录，然后重新启动。它会得到新编号，并且不再绑定 UltiCloud。需要绑定时，在副本上执行 `/ulticloud login`。副本中待生效的 `/upm` 安装、更新和卸载会随目录一起丢失，需要重新执行。副本已经写入的行保留旧编号，无法与原服务器的行区分。
+
+### 只能由一台服务器执行的工作
+
+由数据库决定哪台服务器得到某一行，得到之后才执行工作。先读取再写入是不够的：两台服务器可能都在对方写入之前读到「空闲」。[`updateIf`](#条件更新) 在一条语句中完成检查和写入：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/PendingReward.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/RewardClaims.java
+
+模块传入 `getDataOperator(PendingReward.class)`，外部插件传入 `UltiToolsAPI.getDataOperator(this, PendingReward.class)`。如果多台服务器可能创建同一行，为它使用固定的 ID。这样第二次 `insert` 会失败，不会多出一行。
+
+#### 执行期间崩溃
+
+如果服务器在领取之后、写入 `delivered = true` 之前停止，这一行保持已领取状态，其他服务器不会再处理它。仅凭这一行无法判断发放是否已经执行。按工作的性质选择：
+
+- 不能重复执行，例如发放物品：保留这一行，由人检查。`unfinished()` 列出本服务器的这类行。
+- 可以重复执行，例如发送通知：启动时先重做 `unfinished()` 中的行，再领取新行。复制出来的服务器会重做原服务器正在处理的行。`replaced()` 无法防止这种情况，因为最后启动的服务器总是得到 `false`。只把这种做法用于确实可以重复执行、也可以同时执行的工作。
+- 只修改同一个数据库：把领取和修改放进同一个[事务](#事务)。崩溃会同时撤销两者，任何服务器都可以重新领取这一行。
+
+永久停用的服务器会留下已领取的行，需要手动释放。
+
+#### 领取没有时间限制
+
+UltiTools 不提供租约（lease），即过一段时间自动失效的领取。示例也没有使用租约，因为领取过期不能证明持有者已经停止：
+
+- 两台服务器的时钟可能不同，一台认为领取已经过期时，另一台可能仍在依赖它。
+- 服务器可能暂停，例如遇到很长的 tick 或虚拟机快照，并在领取过期、另一台服务器接手之后继续执行。
+
+两种情况都会使工作执行两次。如果你自行实现租约，只把它用于可以重复执行的工作。
+
 ## JSON 存储的取舍
 
 自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和事务日志（journal）请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
@@ -801,4 +855,4 @@ UltiTools 只在首次获取数据操作器时读取一次数据表。服主停�
 
 ## 物品存档
 
-自 v7.0.0 起，`ItemStackUtils` 将 Paper 物品字节编码为 Base64 后写入；读取仍接受旧版 Bukkit 对象流，也接受换行的 Base64。保留五个公开方法：`serializeItems`、`deserializeItems`、`serializeItem`、`deserializeItem` 和 `isValidSerialized`。数组读取保留空槽为 `null`；单物品读取返回 `null` 可能是空槽，也可能是读取失败。只读取可信的服务器数据。转换失败时以 `SEVERE` 记录 `Failed to serialize ItemStack array` 或 `Failed to deserialize ItemStack array` 并返回 `null`。
+自 v7.0.0 起，`ItemStackUtils` 将 Paper 物品字节编码为 Base64 后写入；读取仍接受旧版 Bukkit 对象流，也接受换行的 Base64。保留五个公开方法：`serializeItems`、`deserializeItems`、`serializeItem`、`deserializeItem` 和 `isValidSerialized`。数组读取保留空槽为 `null`；单物品读取返回 `null` 可能是空槽，也可能是读取失败。只读取可信的服务器数据。转换失败时以 `SEVERE` 记录 `Failed to serialize ItemStack array` 或 `Failed to deserialize ItemStack array` 并返回 `null`。自 v7.10.0 起，替换背包之前可用 [`OrThrow` 方法](./items#or-throw)区分数据损坏和没有存过物品。

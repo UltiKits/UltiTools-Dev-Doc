@@ -63,14 +63,73 @@ How to fix: Register the command during module startup or, for an external plugi
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-如果另一 UltiTools 所有者已占用同一根标签或别名，框架记录一条 `SEVERE` 日志，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未注册请求的标签，框架记录一条 `WARNING` 日志：
+自 v7.10.0 起，UltiTools 命令之间的标签冲突按以下规则处理：
+
+- **根标签已被占用。** 框架记录一条 `SEVERE` 日志，只拒绝这个命令，不影响该所有者的其他命令。同一模块或插件中两个命令类使用同一根标签时也是如此；v7.10.0 之前，后注册的类会替换先注册的类，且没有任何日志。先注册的命令保留根标签：模块在 `registerSelf()` 中注册的类在前，随后是扫描到的注解执行器，最后是 `BrigadierCommand` Bean，两组各按 Bean 名称顺序注册。要在一个根标签下放多个子命令，请把 `@CmdMapping` 方法写在同一个执行器类中。
+- **只有别名被占用。** 框架去掉该别名，记录一条 `WARNING` 日志，并注册命令的其余部分。v7.10.0 之前，别名被其他所有者占用时会拒绝整个命令。先注册的命令保留别名，因此结果可能取决于加载顺序。如果占用别名的所有者在服务器运行中被卸载，需要重启，另一个命令才能用上该别名，`/minecraft:reload` 不起作用。在同一模块或插件内，根标签优先于别名。
+
+如果 Paper 注册器未注册请求的标签，框架也会记录一条 `WARNING` 日志：
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
+[ULTI-4017] What happened: Alias /<alias> of /<label> from <owner> (<executor class>) is already used by <holding owner> (<holding class>); the alias was dropped and /<label> still works.
 [ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).
 ```
 
+自 v7.10.0 起，框架用两种 `INFO` 日志说明命令缺失或行为改变的原因：
+
+- 启动完成后，用一行列出设置了 `manualRegister = true` 但始终没有注册的执行器。
+- 根标签或别名与原版命令同名时，用一行说明是哪个命令替换了它。原版命令仍可加 `minecraft:` 前缀使用，例如 `/minecraft:clear`。
+
 `/minecraft:reload` 重载数据包并重新触发命令事件。`/ul reload` 不重建执行器、不重新绑定命令树，也不应用条件注册配置的变动；这类变动需要重启。框架不会自行重载数据包。安装或更新模块 JAR 仍需重启：Paper 会保留参数类型实例，包括其中持有的自定义解析器。Bukkit 的插件 `/reload` 与热重载不受支持。
+
+### 命令名来自配置文件 {#runtime-labels}
+
+假设服主在文件里列出菜单，每个菜单都要能用命令打开。推荐用一条固定命令加参数，例如 `/menu open <名称>`，并用这份列表补全参数。重载配置后新条目马上能用，玩家在补全里能看到它，名为 `stop` 的条目也不会替换服务器命令。模块和已连接的外部插件都可以使用这个执行器：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuCommand.java
+
+`MenuService#names()` 每次调用都从配置对象读取列表。
+
+#### 独立的命令标签
+
+如果每个条目必须有自己的标签，例如 `/shop`，上次命令事件之后新增的标签需要执行 `/minecraft:reload` 或重启才可用。`/minecraft:reload` 会重载服务器的全部数据包，所以框架不会自动执行它。下面的示例为每个标签保留一个 Bean。标签使用小写，不含空格。注意，标签可能替换同名的服务器命令。
+
+跳过你自己的命令已使用的标签和别名，示例对 `menu` 就是这样处理的。在 v7.9.0 及更早版本中，标签为 `menu` 的 Bean 会替换 `/menu` 命令，没有消息指出冲突，删除条目后也要重启才能恢复该命令。自 v7.10.0 起，先注册的命令保留主标签。这里先注册的是 `/menu`，这个 Bean 会被拒绝，并记录一条写明两个类的 `ULTI-4017` 错误。别名不受保护：在所有版本中 Bean 都会占用它，自 v7.10.0 起会记录一条警告。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuModule.java
+
+| 修改文件后执行 `/ul reload <模块名>` | 结果 |
+|---|---|
+| 新增条目 | `/menu open <名称>` 马上可用。`/<名称>` 在 `/minecraft:reload` 或重启之前仍是未知命令。 |
+| 删除条目 | `/<名称>` 马上被拒绝，因为 `requires` 读取当前列表。标签本身仍被占用：被它替换的服务器命令要重启后才恢复。 |
+| 在重启之前加回已删除的条目 | `/<名称>` 马上恢复可用。 |
+
+`ReloadReport#partial` 把提醒写进 `/ul reload <模块名>` 的回复，执行命令的人能直接看到。只有首次加入标签的那次重载会显示提醒。每次重载时，控制台都会为每个等待中的标签记录一条 `ULTI-4020` 警告。
+
+`getCommandManager()` 的其他公开方法用于这一场景时有以下限制：
+
+- `unregisterAll(this)` 隐藏该模块的全部命令。没有移除单个标签的方法。随后调用 `registerAll(this)` 会恢复形式未变的命令。
+- `register(this, type, permission, description, aliases...)` 可以接受运行时才知道的标签。别名属于命令形式的一部分：给运行中的命令增加别名，会使整条命令（包括原有标签）停用，直到下一次命令事件。
+
+外部插件不能在已有连接上继续注册命令。需要独立标签时，可以直接使用 Paper 的 API。Paper 在启动时和每次 `/minecraft:reload` 时都会运行这个处理器，所以它总是读取当前列表。这里同样要跳过你自己的命令标签：
+
+```java
+// 在 onEnable() 中
+getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+    for (String label : menuNames()) {
+        event.registrar().register(Commands.literal(label)
+                .requires(source -> source.getSender() instanceof Player && menuNames().contains(label))
+                .executes(context -> {
+                    openMenu((Player) context.getSource().getSender(), label);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .build());
+    }
+});
+```
 
 ### 被拒绝的格式 {#被拒绝的格式}
 
@@ -153,6 +212,16 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 - 使用方法提供者时，将方法名填入 `suggest`。返回 `List<String>`，参数列表只能为 `()`、`(String)`、`(Player)`、`(Player, String)`、`(Player, Command, String[])`、`(CommandSender)`、`(CommandSender, String)` 或 `(CommandSender, Command, String[])`。`String` 是未输完的参数，`Command` 按标签从公开命令表查找，`String[]` 包含命令参数。非玩家请求会跳过只接受玩家的方法。不支持的参数签名会在加载时被拒绝。
 - 方法优先在执行器中查找。模块可以用类级 `@CmdSuggest({PointSuggest.class})` 指定容器中的 Bean 来共享提供者。外部执行器应把方法写在执行器本身；共享提供者的 Bean 查找只支持模块。
 - 如果没有匹配的方法，模块可用[模块消息路径](/zh/guide/essentials/messages#module-annotation-text)作为补全提示；路径无效或键不存在时使用原文。外部执行器在此分支不提供提示，即使外部插件有自己的消息目录。
+
+### 含空格的候选值
+
+自 v7.10.0 起，补全提供者和 `suggest` 钩子直接返回原值即可，例如 `my shop`。参数是单个 `String`，或是已注册 `TypeParser` 的类型时，框架会自动加引号：玩家选中后输入框中是 `"my shop"`，方法收到的是一个参数 `my shop`。以双引号开头的值也会加引号，引号内的双引号和反斜杠会自动转义。模块和已连接的外部插件都适用。在更早的版本中，选中的值会被拆成两个参数。
+
+- 玩家输入 `my` 或 `"my` 都能找到这个值。在未闭合的引号内补全时，提供者收到的是去掉引号的一个参数，例如 `my sh`。如果没有匹配的候选，框架会再调用一次提供者，这次的输入与以前的版本相同：保留引号并按空白拆分。例如输入 `"my sh` 时，当前参数是 `sh`，只有 `TabCompletionContext.getPartialArg()` 是完整的原文。
+- 你已经加好引号的值（如 `"my shop"`）会原样提供。如果你还自行过滤这些值，玩家输入空格后就不再匹配，建议改为返回原值。
+- 设置了 `raw = true` 的参数、`<name...>` 参数、其他参数类型和固定的提示文字都不加引号。如果候选要填满余下的整行，请用 `String` 类型的 `<name...>`。
+- 提供者或钩子收到的 `String[]` 数组中，前面已输完的带引号参数如果含空格，仍会占用多个元素，与以前的版本相同。
+- 从控制台或面板发送命令时，引号内的连续空白会在解析前合并为一个空格。
 
 ## 权限与回复
 

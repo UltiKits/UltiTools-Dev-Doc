@@ -12,6 +12,40 @@ Declare a mutable `Map<UUID, ?>` field in a managed singleton and annotate it wi
 
 On `PlayerQuitEvent`, the framework calls `cooldowns.remove(playerUuid)`. It does not populate the map on join or load it from storage; the bean decides when to add or load entries.
 
+For cooldowns, the framework provides a service, so you do not need a map of your own as of v7.10.0. See [Cooldowns Outside Commands](#cooldowns-outside-commands).
+
+## Cooldowns Outside Commands {#cooldowns-outside-commands}
+
+As of v7.10.0, modules and connected external plugins can inject `com.ultikits.ultitools.services.Cooldowns` to limit how often a player can click, chat or trigger a listener. For commands, keep using [`@CmdCD`](../essentials/cmd-executor#cooldown-and-execution-lock).
+
+```java
+@Service
+public class MentionLimiter {
+    @Autowired
+    private Cooldowns cooldowns;
+
+    public boolean allow(Player player) {
+        if (cooldowns.tryStart(player, "mention", Duration.ofSeconds(30))) {
+            return true;
+        }
+        long seconds = cooldowns.remaining(player, "mention").toSeconds() + 1;
+        player.sendMessage(Component.text("Wait " + seconds + " seconds."));
+        return false;
+    }
+}
+```
+
+| Method | Behavior |
+|--------|----------|
+| `tryStart(player, key, duration)` | Starts the cooldown and returns `true` if none is running for this player and key. Otherwise returns `false` and keeps the running end time. A zero duration starts nothing, and a negative one throws `IllegalArgumentException`. |
+| `remaining(player, key)` | Returns the time left as a `Duration`, or `Duration.ZERO`. |
+
+The framework starts no cooldown and sends no message on its own. To limit attempts, call `tryStart` before the action, as above. To count only successful actions, check `remaining` first and call `tryStart` after the action succeeds.
+
+Each module or external plugin has its own cooldowns, so two of them can use the same key. Both methods can be called from any thread. If several threads call `tryStart` for the same player and key at once, one call succeeds.
+
+Cooldowns are kept in memory and follow the same clean-up rules as `@CmdCD`. The framework removes them when the player quits, so reconnecting clears them. They are also lost when the module is unloaded, the external plugin disconnects or the server restarts, but a configuration reload keeps them. If a limit must survive a reconnect or a restart, [store](../essentials/data-storage) the end time yourself.
+
 ## Caching Stored Data
 
 A `@PlayerCache` map works best as a read cache for data that is stored elsewhere, such as a database table. Read through the cache, write each change when it is made, and let the framework drop the entry when the player quits:
@@ -117,8 +151,37 @@ For example, if the framework processes `scores` first, it has already removed t
 
 ## Complete Example
 
-<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportRequestService.java
+<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportPrefsService.java
 
-::: tip Quit cleanup
-A UUID-keyed map evicts entries by key. In the teleport example a departing requester’s entry is removed, but requests that name the departing player only as a target are not removed by the annotation.
-:::
+## Requests Between Two Players {#player-requests}
+
+`@PlayerCache` does not fit teleport, trade or friend requests. Such an entry belongs to two players and must go when either of them leaves, but the annotation removes an entry only for the one player it is stored under. It also has no time limit.
+
+Keep the requests in one bean of your own. This one works in a module and in a [connected plugin](./external-plugin-api); a module needs [listener auto-registration](./auto-register):
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequests.java
+
+The bean follows three rules:
+
+- Every method drops expired requests before it does anything else. An expired request is never returned and never blocks a new one, and no cleanup task is needed.
+- The bean listens for the quit event itself and checks both sides of each request.
+- All calls must run on the server thread, so that nothing changes the map while a method reads it. `incoming` returns a copy. From a `@RunAsync` command or another worker, go through [`scheduler.global()`](./scheduled-tasks#scheduler-api) first.
+
+A command then needs one call per action. To deny or withdraw a request, call `take` and ignore the request:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequestCommand.java
+
+Always pass the player who asked as `from` and the player who was asked as `to`. In `accept`, the player who runs the command is `to`, so nobody can accept a request that was sent to someone else.
+
+The rest depends on your feature:
+
+| Rule you want | Change |
+|---|---|
+| One open request per receiver | Refuse the new request if `incoming(to)` is not empty. |
+| Asking back accepts | Call `take(to, from)` first. If it returns `true`, act as if the request was accepted; otherwise call `offer(from, to)`. |
+| Keep the request if the action fails | Check `incoming(to).contains(from)`, act, and call `take` only after success. Do all of it in one handler call, without waiting for a future in between. |
+| Keep requests when a player leaves | Remove `onQuit`. The request still expires, so check that both players are online before you act. |
+| Tell players that a request expired | Call `dropExpired` from a `@Scheduled(period = 20)` method in this bean as well, and send the message in `dropExpired` for each request it removes. |
+| Keep requests across a restart | Store them in a [table](../essentials/data-storage) with a deadline from `System.currentTimeMillis()`. A `System.nanoTime()` value has no meaning after a restart. |
+
+Unloading the module or disconnecting the plugin discards the open requests.

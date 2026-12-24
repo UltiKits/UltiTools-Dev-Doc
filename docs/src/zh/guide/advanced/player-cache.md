@@ -12,6 +12,40 @@
 
 收到 `PlayerQuitEvent` 时，框架调用 `cooldowns.remove(playerUuid)`。框架不会在玩家加入时填充 Map，也不会从存储中载入数据；添加或读取条目的时机由 Bean 决定。
 
+自 v7.10.0 起，框架提供了冷却服务，无需再为冷却自行维护 Map，见[命令以外的冷却](#cooldowns-outside-commands)。
+
+## 命令以外的冷却 {#cooldowns-outside-commands}
+
+自 v7.10.0 起，模块和已连接的外部插件可以注入 `com.ultikits.ultitools.services.Cooldowns`，限制玩家点击、聊天或触发监听器的频率。命令的冷却仍使用 [`@CmdCD`](../essentials/cmd-executor#冷却与执行锁)。
+
+```java
+@Service
+public class MentionLimiter {
+    @Autowired
+    private Cooldowns cooldowns;
+
+    public boolean allow(Player player) {
+        if (cooldowns.tryStart(player, "mention", Duration.ofSeconds(30))) {
+            return true;
+        }
+        long seconds = cooldowns.remaining(player, "mention").toSeconds() + 1;
+        player.sendMessage(Component.text("请等待 " + seconds + " 秒。"));
+        return false;
+    }
+}
+```
+
+| 方法 | 行为 |
+|------|------|
+| `tryStart(player, key, duration)` | 该玩家的这个键没有正在进行的冷却时，开始冷却并返回 `true`；否则返回 `false`，原结束时间不变。时长为零时不开始冷却，为负时抛出 `IllegalArgumentException`。 |
+| `remaining(player, key)` | 以 `Duration` 返回剩余时间，没有冷却时返回 `Duration.ZERO`。 |
+
+框架不会自行开始冷却，也不会发送提示。要限制尝试次数，在动作之前调用 `tryStart`，如上例。只想统计成功的动作时，先检查 `remaining`，动作成功后再调用 `tryStart`。
+
+每个模块或外部插件都有自己的冷却，使用相同的键也互不影响。两个方法都可以在任意线程调用。多个线程同时为同一玩家的同一个键调用 `tryStart` 时，只有一次调用成功。
+
+冷却保存在内存中，清理规则与 `@CmdCD` 相同。玩家退出时框架会移除其冷却，因此重新连接会清除冷却。模块卸载、外部插件断开连接或服务器重启后冷却也会丢失，重载配置则会保留。如果限制需要在重新连接或重启后仍然有效，请自行[存储](../essentials/data-storage)结束时间。
+
 ## 缓存已存储的数据
 
 `@PlayerCache` 的 Map 最适合用作存放在别处（例如数据库表）的数据的读缓存。通过缓存读取，每次修改在发生时就写入，玩家退出时由框架移除条目：
@@ -117,8 +151,37 @@ public interface PlayerCacheSaver {
 
 ## 完整示例
 
-<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportRequestService.java
+<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportPrefsService.java
 
-::: tip 退出清理
-以 UUID 为键的 Map 按键清理。传送示例会移除退出玩家发出的请求，但如果该玩家只是其他请求的目标，注解不会移除那些请求。
-:::
+## 两个玩家之间的请求 {#player-requests}
+
+`@PlayerCache` 不适合传送、交易或好友请求。这类条目属于两个玩家，任何一方离开都应当移除，而该注解只为条目所属的那一个玩家清理。它也没有时限。
+
+把请求放在你自己的一个 Bean 里。下面的写法在模块和[已连接的插件](./external-plugin-api)中都可用；模块需要启用[监听器自动注册](./auto-register)：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequests.java
+
+这个 Bean 遵循三条规则：
+
+- 每个方法都先移除过期的请求，再做其他事。过期的请求不会被返回，也不会挡住新的请求，因此不需要清理任务。
+- Bean 自己监听退出事件，并检查每个请求的双方。
+- 所有调用都必须在服务器线程上执行，这样方法读取 Map 时不会有其他代码修改它。`incoming` 返回的是副本。在 `@RunAsync` 命令或其他工作线程中，先切换到 [`scheduler.global()`](./scheduled-tasks#调度器-api)。
+
+这样，命令中的每个操作只需要一次调用。要拒绝或撤回请求，调用 `take` 后不执行该请求即可：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequestCommand.java
+
+始终把发出请求的玩家作为 `from`，把收到请求的玩家作为 `to`。在 `accept` 中，执行命令的玩家是 `to`，因此没有人能接受发给别人的请求。
+
+其余规则取决于你的功能：
+
+| 需要的规则 | 修改方式 |
+|---|---|
+| 每个接收者只能有一个未处理的请求 | `incoming(to)` 不为空时拒绝新请求。 |
+| 反向请求视为接受 | 先调用 `take(to, from)`。返回 `true` 时按已接受处理，否则调用 `offer(from, to)`。 |
+| 操作失败时保留请求 | 先检查 `incoming(to).contains(from)`，再执行操作，成功后才调用 `take`。这些步骤要在同一次处理方法调用中完成，中间不能等待 future。 |
+| 玩家离开后保留请求 | 去掉 `onQuit`。请求仍会过期，因此执行操作前要检查双方是否在线。 |
+| 请求过期时通知玩家 | 在这个 Bean 中再加一个 `@Scheduled(period = 20)` 方法调用 `dropExpired`，并在 `dropExpired` 中为每个被移除的请求发送消息。 |
+| 重启后保留请求 | 存入[数据表](../essentials/data-storage)，截止时间使用 `System.currentTimeMillis()`。`System.nanoTime()` 的值在重启后没有意义。 |
+
+卸载模块或断开插件连接时，未处理的请求会被丢弃。
