@@ -14,9 +14,9 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 
 | Key | Default | Framework behavior when enabled |
 |---|---|---|
-| `monitoring` | `true` | Sends server metrics and player, plugin and world snapshots. |
-| `logs` | `true` | Sends console log lines. |
-| `player-events` | `true` | Sends player join, leave and command events. |
+| `monitoring` | `true` | Sends server metrics and player, plugin and world snapshots. As of v7.9.0, also records minute readings and hourly totals in the local history. |
+| `logs` | `true` | Sends console log lines. As of v7.9.0, also records them and commands sent from the panel in the local history. |
+| `player-events` | `true` | Sends player join, leave and command events. As of v7.9.0, also records joins and leaves in the local history. |
 | `file-read` | `true` | Allows file reading and listing, and reading module configuration. |
 | `file-write` | `false` | Allows file and module configuration writes. |
 | `file-delete` | `false` | Allows remote file deletion. |
@@ -24,6 +24,8 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 | `server-properties` | `false` | Allows reads and edits of permitted `server.properties` keys. |
 | `power-actions` | `false` | Allows structured stop and restart requests, separate from remote commands. |
 | `player-actions` | `false` | Allows kick, game mode and teleport requests. |
+
+As of v7.9.0, a linked server keeps a recent history in `.ultikits/history` on its own disk, whether or not the panel is connected. Turning off `monitoring`, `logs` or `player-events` also stops recording that data. The [7.9.0 release notes](../release-notes/7.9.0#uploads-to-ulticloud-only-while-someone-is-watching) list what is kept and for how long.
 
 The framework checks applicable capabilities when admitting requests. If a capability was not accepted for the session or its switch is off, the framework returns a correlated `error` with code `capability_not_accepted` and the capability name in `details.capability`. Error reporting uses the separate `ultipanel.logging.error-reporting.enabled` switch (default `true`). `/ul reload` reloads the configuration; an established session reconnects if the set of capabilities it offered has changed. This includes changes to the advertised module capabilities. Reload does not re-read the command blocklist or apply pending module changes.
 
