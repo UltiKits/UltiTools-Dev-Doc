@@ -119,7 +119,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ### 时长
 
-自 v7.10.0 起，模块和已连接外部插件的命令可以声明 `java.time.Duration` 参数：
+自 v7.10.0 起，模块和已连接外部插件的命令可以声明 `java.time.Duration` 参数。使用它的模块必须声明 `api-version: 71000`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 ```java
 @CmdMapping(format = "tempban <player> <time>")

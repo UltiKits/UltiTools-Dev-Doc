@@ -119,7 +119,7 @@ Both online and cache checks match the full name case-insensitively. Paper saves
 
 ### Lengths of time
 
-As of v7.10.0, commands in modules and connected external plugins can declare a `java.time.Duration` parameter:
+As of v7.10.0, commands in modules and connected external plugins can declare a `java.time.Duration` parameter. A module that uses it must declare `api-version: 71000`; an external plugin needs UltiTools 7.10.0 or later on the server.
 
 ```java
 @CmdMapping(format = "tempban <player> <time>")
