@@ -567,6 +567,49 @@ class WelcomeWithCompanionIT {
 
 Supply those dependencies before running the examples. The additional JAR’s own descriptor determines its destination, not the project kind, filename or array position. Paper and UltiTools still decide load order.
 
+### Test players
+
+As of v7.10.0, `RealServer.join` adds a player to the running test server. It works the same for modules and external plugins and needs no extra dependency. For a module with a `/shop` command that opens a screen titled “Shop”:
+
+```java
+package org.example.shop;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.TestPlayer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest
+class ShopPlayerIT {
+    @Test
+    void survivesAPlayerWhoLeavesInTheTickOfTheClick(RealServer server) {
+        TestPlayer player = server.join("Alex");
+        assertTrue(player.offersCommand("shop"));
+        player.command("shop");
+        player.awaitScreen("Shop");
+        player.clickAndDisconnect(4);
+        server.assertNoErrors();
+    }
+}
+```
+
+| Method | Effect |
+| --- | --- |
+| `command(line)` | Runs a command as the player and returns once the server has run it |
+| `awaitScreen(title)` | Waits up to 30 seconds for a screen whose plain-text title matches exactly |
+| `click(slot)` | Left-clicks a raw slot and returns once the server has handled the click |
+| `clickAndDisconnect(slot)` | Has the server handle the click and remove the player in the same tick |
+| `disconnect()` | Leaves, and returns once the server has removed the player |
+| `offersCommand(label)` | Checks the command tree the client last received |
+
+Separate `click` and `disconnect` calls are handled in different ticks. The server sends a new command tree asynchronously after a permission change, so repeat `offersCommand` until it reports the change.
+
+Test players are experimental and join through Paper's in-memory connection. They do not cover the real network, encryption, compression, account verification or anything the client draws. They do not move, acknowledge teleports or answer resource pack requests, and messages sent to them are not captured. Use a real client for those.
+
+`join` uses Paper's internal classes. When the framework moves to another Paper version, `join` may return one release later than the rest of the test kit. Until then it fails with `ULTI-TEST-SERVER-025`, which names the Paper version and every missing server member. Server tests that do not call `join` are unaffected.
+
 ### Paper JVM and cache
 
 As of v7.7.0, `ultitools.test.paperJvmArgs` defaults to empty. Give it whitespace-separated arguments such as `-Xms512m -Xmx1g` to configure only the Paper server JVM. The test kit does not use a shell to parse the value: quoting and arguments containing whitespace are not supported. This does not affect the test JVM or the Paperclip bundle-preparation JVM.

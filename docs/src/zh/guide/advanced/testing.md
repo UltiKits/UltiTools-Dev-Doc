@@ -567,6 +567,49 @@ class WelcomeWithCompanionIT {
 
 运行前须提供示例列出的依赖。附加 JAR 的安装位置由它自己的描述符决定，不取决于被测项目的类型、文件名或数组位置。加载顺序仍由 Paper 和 UltiTools 决定。
 
+### 测试玩家
+
+自 v7.10.0 起，`RealServer.join` 可让一个玩家进入正在运行的测试服务器。模块和外部插件的用法相同，不需要额外依赖。假设某个模块的 `/shop` 命令会打开标题为 “Shop” 的界面：
+
+```java
+package org.example.shop;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.TestPlayer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest
+class ShopPlayerIT {
+    @Test
+    void survivesAPlayerWhoLeavesInTheTickOfTheClick(RealServer server) {
+        TestPlayer player = server.join("Alex");
+        assertTrue(player.offersCommand("shop"));
+        player.command("shop");
+        player.awaitScreen("Shop");
+        player.clickAndDisconnect(4);
+        server.assertNoErrors();
+    }
+}
+```
+
+| 方法 | 效果 |
+| --- | --- |
+| `command(line)` | 以该玩家身份执行命令，服务器执行完后返回 |
+| `awaitScreen(title)` | 等待纯文本标题完全一致的界面打开，最多 30 秒 |
+| `click(slot)` | 左键点击原始槽位，服务器处理完点击后返回 |
+| `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家 |
+| `disconnect()` | 断开连接，服务器移除该玩家后返回 |
+| `offersCommand(label)` | 检查客户端最近一次收到的命令树 |
+
+分别调用 `click` 和 `disconnect` 时，两者在不同的 tick 处理。权限变化后，服务器会异步发送新的命令树，请重复调用 `offersCommand`，直到出现预期的变化。
+
+测试玩家属于实验性功能，通过 Paper 的内存连接进入服务器。它不覆盖真实网络、加密、压缩、账号验证和客户端画面，也不会移动、确认传送或回应资源包请求；发给它的消息不会被记录。这些情况请用真实客户端测试。
+
+`join` 使用 Paper 的内部类。框架改用另一个 Paper 版本后，`join` 可能比测试包的其他部分晚一个版本恢复。在此之前，它会报 `ULTI-TEST-SERVER-025`，并指出 Paper 版本和所有缺失的服务器成员。不调用 `join` 的真服测试不受影响。
+
 ### Paper JVM 与缓存
 
 自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务器 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务器包时使用的 JVM。
