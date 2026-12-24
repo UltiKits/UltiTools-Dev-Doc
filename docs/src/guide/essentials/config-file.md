@@ -17,7 +17,7 @@ the `AbstractConfigEntity` class.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-This complete 7.8 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
+This complete 7.9 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
 
 ```java
 package com.example.mymodule.config;
@@ -161,7 +161,7 @@ boolean something = someConfig.isSomething();
 Nothing is saved when the server stops. Call `save()` when your code makes a change that should reach the file.
 :::
 
-Nothing writes configuration at server stop, module unload or module replacement. A module change that was never saved is named in one warning (`ULTI-5025` as of v7.1.0), listing the file and the keys but never values, and is dropped; `ConfigManager#saveAll()` writes nothing and is deprecated. An edit an operator makes to the file while the server runs is never touched by a stop. A file that could not be read or parsed at its last load is named once instead. Panel edits acknowledge only touched fields, so unrelated unsaved fields stay unsaved.
+Nothing writes configuration at server stop, module unload or module replacement. A module change that was never saved is named in one warning (`ULTI-5025` as of v7.1.0), listing the file and the keys but never values, and is dropped; `ConfigManager#saveAll()` writes nothing and is deprecated. An edit an operator makes to the file while the server runs is never touched by a stop. A file that could not be read or parsed at its last load is named once instead. As of v7.9.0, a valid file whose missing keys or comments could not be written at startup gets its own message, which asks the operator to check write permission on the file and its folder. Earlier versions reported it as a file that could not be parsed. Panel edits acknowledge only touched fields, so unrelated unsaved fields stay unsaved.
 
 As of v7.3.0, the framework reads configuration and bundled module defaults before validating configuration bindings, but writes only after validation passes. If binding validation refuses a module load, existing configuration files are unchanged and missing ones are not created. This also applies in the in-process test kit; directly constructing a module outside framework loading still initializes its files immediately.
 
@@ -336,7 +336,7 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `read`) or `REFUSED` (a layout or anchors, with the gate's WARNING). Each key in the list is one whole key, so a name containing `.` stays one key. `OperatorFiles` never creates, deletes or renames a file and is not for `@ConfigEntity` files.
 
-As of v7.7.2, `OperatorFiles.write` accepts immutable key paths created with `List.of(...)`. In v7.7.1, passing such a path could throw `NullPointerException` ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support that version.
+As of v7.7.2, `OperatorFiles.write` and `CrashSafeYamlFiles.write` accept immutable key paths created with `List.of(...)`. In v7.7.1 and earlier, both methods throw `NullPointerException` for such a path ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support those versions.
 
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 
@@ -395,7 +395,7 @@ Writes first force a same-directory temporary, then replace atomically. Only uns
 
 If putting the file back fails too, one SEVERE names the file and the backup, never content, and the backup is kept. The configuration then treats the file as changed since it was read until a reload: an operator change or a panel edit is refused with "the file changed since it was read", and `save()` writes nothing. The operator compares the file with the backup, copies the backup over it if needed, and reloads. A backup that served a successful in-place write is removed by the next successful strict load of the file, and only while its bytes still match what was written.
 
-An unreadable, malformed or non-UTF-8 file is protected on every entity write route until a successful load clears that protection.
+An unreadable, malformed or non-UTF-8 file is protected on every entity write route until a successful load clears that protection. A startup write that fails with an I/O error protects the file in the same way; as of v7.9.0, refused panel edits and operator saves then name the failed write as the reason.
 
 Registration batches buffer initialization writes until every selected entity binds and validates; refused batches change no files. Accepted files then persist independently, through the write gate and only while each file still holds the bytes read at registration. Multi-file panel updates instead validate and stage all touched files, then commit and acknowledge together, with in-process rollback on ordinary refusal. Persistent storage failure can prevent restoration; crashes between moves are not a crash-safe multi-file transaction.
 

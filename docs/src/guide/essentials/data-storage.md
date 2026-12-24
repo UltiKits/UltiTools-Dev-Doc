@@ -38,7 +38,7 @@ As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgr
 | `mysql.connectTimeout` | `3000` | One TCP connection attempt. The pool uses `mysql.connectionTimeout` to wait for a connection and rounds it to whole seconds for the JDBC login timeout. The driver uses the shorter of the remaining login time and the positive TCP limit. At `0` the login timeout still applies. |
 | `mysql.socketTimeout` | `30000` | Waiting for the next network read. Even a valid query can be interrupted if it sends no data for 30 seconds. |
 
-To allow more than the default three seconds to connect, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`. For long silent queries, increase `mysql.socketTimeout` or set it to `0` for unlimited reads. This limit applies per read, so a query can run longer. Framework table creation and column additions can time out on large tables or while waiting for a metadata lock. MySQL may still finish the operation. Wait for it to finish and check the schema before retrying operator creation or restarting. Check other timed-out writes before retrying too.
+To allow more than the default three seconds to connect, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`. For long silent queries, increase `mysql.socketTimeout` or set it to `0` for unlimited reads. This limit applies per read, so a query can run longer. Over TLS, the calling thread can wait up to about twice the configured value, about 60 seconds by default, because the driver waits for one more read when it closes the connection. The driver uses TLS whenever the server offers it. Framework table creation and column additions can time out on large tables or while waiting for a metadata lock. MySQL may still finish the operation. Wait for it to finish and check the schema before retrying operator creation or restarting. Check other timed-out writes before retrying too.
 
 SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
 
@@ -217,7 +217,7 @@ Ordinary creation failures log a warning naming the table and columns and leave 
 
 In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only when the table is absent. Adding `@Column("world") String world` leaves existing tables unchanged. Old rows can still be read. A missing column supplies no value for that field, so its value depends on how Gson constructs the entity. Inserts, full-entity updates, and queries that refer to the missing column fail.
 
-As of v7.7.2, opening an operator checks for missing mapped columns and adds them. The database account must be allowed to add columns; if an addition fails, opening the operator fails and reports the table and column. Existing columns are never renamed, changed or dropped. Make a new column nullable or specify a SQL `DEFAULT` for existing rows in `@Column(type = ...)`; a Java initializer is not a SQL default. On SQLite, schema initialization joins an active transaction for the same store and rolls back with it.
+As of v7.7.2, opening an operator checks for missing mapped columns and adds them. The database account must be allowed to add columns; if an addition fails, opening the operator fails and reports the table and column. As of v7.9.0, the operator reads the table again after a failure and still opens if another server sharing the database has added the column. Existing columns are never renamed, changed or dropped. Make a new column nullable or specify a SQL `DEFAULT` for existing rows in `@Column(type = ...)`; a Java initializer is not a SQL default. On SQLite, schema initialization joins an active transaction for the same store and rolls back with it.
 
 If you add columns yourself, for example when the server account lacks permission, stop writes and back up the database first. On a copy, add the missing column with a database tool or JDBC, backfill values as needed and verify existing rows and new writes before repeating the change on production. With no active transaction, close a connection acquired through `JdbcTransactionManager.getConnection()` after use. In an active transaction, the manager owns its connection. MySQL implicitly commits `ALTER TABLE`.
 
@@ -319,6 +319,10 @@ dataOperator.insert(entity);
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 
 As of v7.7.3, SQLite and MySQL bind a `java.util.UUID` passed to `update(column, value, id)` or `WhereCondition` for a mapped `String` field as `uuid.toString()`. On earlier versions, pass `uuid.toString()` explicitly to avoid MySQL write or lookup errors. Upgrading does not retry failed writes or repair damaged rows.
+
+As of v7.9.0, SQLite and MySQL bind a `Character` as text, both for mapped `char` and `Character` fields and for arguments to `update(column, value, id)` and `WhereCondition`. On earlier versions MySQL rejects these writes on UTF-8 tables, including the ones the framework creates, so map the field as a `String` there. A `latin1` table accepted them but stored Java-serialized bytes that cannot be read as a character. Back up such a table and correct those values with SQL.
+
+MySQL drops trailing spaces from `CHAR` columns. As of v7.9.0, the framework reads such an empty value back into a character field as a space. If the column uses a NO PAD collation such as `utf8mb4_0900_ai_ci`, `eq`, `exist`, `del` and `updateIf` do not match that space. Use `VARCHAR(1)` or the framework's default collation if you compare spaces. Conditions on MySQL follow the column's collation, so `'a'` can also match `A`.
 
 ### Query
 
@@ -573,6 +577,27 @@ As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep 
 - JDBC and JSON timeouts differ: an exhausted JDBC budget still permits a statement with a one-second query timeout; JSON rejects a post-deadline operation and marks rollback-only. A waiting JSON read also uses the `JSON write failed ...` lock-error prefix. Handle the failure and rollback state, not the word “write” as proof that the call was a write. See [Timeout Configuration](/guide/advanced/transactions#timeout-configuration).
 - JSON keeps raw `<id>.json` names, with no versioned portable encoding or automatic migration. Windows-forbidden characters can be valid on Linux. Check existing IDs before moving data; do not delete entries to get around the restriction.
 - Case-only ids collide on case-insensitive filesystems. The device-name check does not universally forbid `COM0` or `LPT0`, and support by every Windows tool/provider is not promised. Prefer UUID ids; do not assume character checks alone make arbitrary names portable.
+
+### Unreadable Rows (experimental) {#unreadable-rows}
+
+If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set. Check it before creating a row because none was found:
+
+```java
+// id is a String
+Account account = accounts.getById(id);
+if (account == null) {
+    if (accounts.unreadableIds().contains(id)) {
+        throw new IllegalStateException("Account " + id + " exists but could not be read");
+    }
+    accounts.insert(new Account(id, startingBalance));
+}
+```
+
+This check works when you look rows up by id. The set holds string ids, so if your id is another type, such as a `UUID`, compare with `id.toString()`; `contains(uuid)` compiles but is always `false`. If you look them up by another column, such as a player UUID stored in its own field, the ids do not tell you which player a file belongs to. In that case, do not create a row while `unreadableIds()` is not empty.
+
+UltiTools reads a table once, when its operator is first obtained. An id stays in the set until the server owner stops the server, repairs or moves the file, and restarts. Until then, inserting under that id throws `DataAccessException`, and deleting it leaves the file in place. SQLite, MySQL and custom operators that do not override the method always return an empty set, which does not mean that every row was readable.
+
+Both modules and external plugins connected through `UltiToolsAPI.connect(this)` can call it on their own data operators. Module authors must declare `api-version` of at least `790`. Connected external plugins need UltiTools 7.9.0 or later installed on the server.
 
 ## Operating JSON Storage
 

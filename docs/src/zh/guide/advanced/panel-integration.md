@@ -14,9 +14,9 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 | 键 | 默认值 | 启用后的框架行为 |
 |---|---|---|
-| `monitoring` | `true` | 发送服务器指标以及玩家、插件和世界快照。 |
-| `logs` | `true` | 发送控制台日志行。 |
-| `player-events` | `true` | 发送玩家进服、离服和命令事件。 |
+| `monitoring` | `true` | 发送服务器指标以及玩家、插件和世界快照。自 v7.9.0 起，还在本地历史中记录每分钟读数和每小时总计。 |
+| `logs` | `true` | 发送控制台日志行。自 v7.9.0 起，还在本地历史中记录这些日志行和面板发送的命令。 |
+| `player-events` | `true` | 发送玩家进服、离服和命令事件。自 v7.9.0 起，还在本地历史中记录进服和离服。 |
 | `file-read` | `true` | 允许读取和列出文件，以及读取模块配置。 |
 | `file-write` | `false` | 允许写入文件和模块配置。 |
 | `file-delete` | `false` | 允许远程删除文件。 |
@@ -24,6 +24,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 | `server-properties` | `false` | 允许读写 `server.properties` 中准许操作的键。 |
 | `power-actions` | `false` | 允许结构化的停服和重启请求，不经过远程命令。 |
 | `player-actions` | `false` | 允许踢出玩家、修改游戏模式和传送请求。 |
+
+自 v7.9.0 起，无论面板是否连接，已绑定的服务器都会在本机的 `.ultikits/history` 中保存近期历史。关闭 `monitoring`、`logs` 或 `player-events` 后，对应的数据也不再记录。保存的内容和期限见 [7.9.0 发布说明](../release-notes/7.9.0#仅在有人查看时上传到-ulticloud)。
 
 框架接收请求时检查适用的能力。如果会话未接受某项能力，或该能力的开关已关闭，框架会返回与原请求关联的 `error`，错误码为 `capability_not_accepted`，`details.capability` 给出能力名称。错误上报使用独立开关 `ultipanel.logging.error-reporting.enabled`，默认 `true`。`/ul reload` 会重载配置；已建立的会话在声明的能力集合改变后会重新连接，模块能力也包含在这个集合内。重载不会重读命令黑名单，也不会应用待生效的模块变更。
 
@@ -108,6 +110,12 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 ```
 
 `com.ultikits.ultitools.websocket.SensitiveCommandRegistry` 匹配命令名时忽略命名空间和大小写。框架会在转发的日志文本，以及自身生成的远程命令回显、拒绝和审计记录中，把匹配命令的参数替换为 `***`。框架不会改写其他插件打印到本地控制台的文本。不要在命令回复或日志消息中输出敏感值；注册并不提供通用的敏感信息过滤。
+
+自 v7.9.0 起，框架能识别早期版本漏掉的已注册命令写法。更长的命令名（如 `/privateactions`）仍是另一条命令。模块和外部插件注册的命令都适用。
+
+自 v7.9.0 起，如果远程控制台执行的命令抛出异常，且框架会对其参数脱敏，那么日志和返回面板的回复只保留异常类型，不含异常消息，因为消息可能重复参数内容。日志还会保留堆栈帧。如果排查问题需要更多信息，请在命令中自行记录，并且不要包含参数。
+
+玩家输入的命令由服务端按原文写入本地控制台和 `logs/latest.log`，框架不会对其脱敏。
 
 ## 模块扩展点 {#模块扩展点}
 

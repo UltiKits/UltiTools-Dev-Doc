@@ -10,7 +10,7 @@
 
 后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
 
-如果要手工创建 7.8 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+如果要手工创建 7.9 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 
@@ -83,7 +83,7 @@ ultikits logout     # 删除已保存的凭据
 
 `ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.8.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.9.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ```bash
 ultikits create
@@ -625,7 +625,7 @@ api-version: 700
 
 服务器请求使用 `minApiLevel=700`，`/upm install` 和 `/upm update` 只接受从 700 到框架自身级别的整数声明。
 
-脚手架会根据你选择的版本生成级别。版本号各段为一位数字时，拼接可以保持版本顺序。任意一段有多位数字时，请按[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)核对目标正式版的实际 API 级别。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
+脚手架会根据你选择的版本生成级别。它直接拼接版本号各段，得到的级别适用于 7.10.0 之前的版本。面向 7.10.0 或更高版本时，请按[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)中的表格自行填写级别。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
 
 根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 会在上传时被拒绝：版本不会发布，仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
 

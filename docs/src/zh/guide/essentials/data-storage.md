@@ -38,7 +38,7 @@ SQLite 启用预写日志（WAL）时，`sqlite.synchronous` 默认改为 `NORMA
 | `mysql.connectTimeout` | `3000` | 单次 TCP 建连。连接池用 `mysql.connectionTimeout` 限制取连接的等待时间，并将它四舍五入到整秒作为 JDBC 登录时限。驱动取剩余登录时间与正数建连时限中的较小值。设为 `0` 时仍受登录时限约束。 |
 | `mysql.socketTimeout` | `30000` | 驱动等待下一次网络读取。正常查询若超过 30 秒没有返回数据，也可能被中断。 |
 
-要把建连等待延长到 3 秒以上，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。对于长时间没有响应的查询，可调高 `mysql.socketTimeout` 或设为 `0` 关闭读取超时。它只限制单次读取，整条查询可能运行更久。框架建表、给大表加列或等待元数据锁时也可能超时。MySQL 仍可能完成操作，请等执行结束后核实表结构，再重试获取操作器或重启。其他写入超时后也应先核实结果。
+要把建连等待延长到 3 秒以上，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。对于长时间没有响应的查询，可调高 `mysql.socketTimeout` 或设为 `0` 关闭读取超时。它只限制单次读取，整条查询可能运行更久。使用 TLS 时，驱动关闭连接会再等一次读取，调用线程最长约等设定值的两倍，默认约 60 秒。只要服务器支持 TLS，驱动就会使用它。框架建表、给大表加列或等待元数据锁时也可能超时。MySQL 仍可能完成操作，请等执行结束后核实表结构，再重试获取操作器或重启。其他写入超时后也应先核实结果。
 
 SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。仅按非主键列查询可能会扫描全表。自 v7.8.0 起，你可以为常用查询[声明索引](#declared-indexes)。
 
@@ -217,7 +217,7 @@ SQLite 建索引没有固定的耗时上限。MySQL 需要容纳完整的索引�
 
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
 
-自 v7.7.2 起，打开数据操作器时会检查并添加缺失的映射列。数据库账号需要有修改表结构的权限。添加失败时，操作器不会打开，并报告表名和列名。现有列不会被重命名、修改或删除。新增列应允许空值，或通过 `@Column(type = ...)` 为旧行指定 SQL `DEFAULT`；Java 字段初始值不是数据库默认值。SQLite 会在同一存储的活动事务中初始化表结构，并随该事务回滚。
+自 v7.7.2 起，打开数据操作器时会检查并添加缺失的映射列。数据库账号需要有修改表结构的权限。添加失败时，操作器不会打开，并报告表名和列名。自 v7.9.0 起，添加失败后会重新读取表结构，如果共用数据库的另一台服务器已经添加了该列，操作器会照常打开。现有列不会被重命名、修改或删除。新增列应允许空值，或通过 `@Column(type = ...)` 为旧行指定 SQL `DEFAULT`；Java 字段初始值不是数据库默认值。SQLite 会在同一存储的活动事务中初始化表结构，并随该事务回滚。
 
 如果需要手工加列，例如服务器账号没有权限，请先停止写入并备份。使用数据库工具或 JDBC 在副本上添加缺失列、按需补填旧行，并验证旧数据和新写入后再对正式数据库执行。没有活动事务时，通过 `JdbcTransactionManager.getConnection()` 获取的连接用完后须关闭；事务中的连接由事务管理器负责。MySQL 的 `ALTER TABLE` 会隐式提交。
 
@@ -319,6 +319,10 @@ dataOperator.insert(entity);
 自 v7.7.2 起，SQLite 和 MySQL 原样写入字符串 ID。带类型的条件和按列更新使用与实体写入相同的值表示，也可以直接传入存储的文本。旧版已转义的 ID 不会改变。确需修复时，请停止写入并备份，根据可信原始值核实存储的 ID，并检查数据库排序规则下的键冲突。在事务中只重命名已确认的键及其引用，并在提交前验证查找结果。
 
 自 v7.7.3 起，对映射为 `String` 的字段使用 `update(column, value, id)` 或 `WhereCondition` 时，SQLite 和 MySQL 会将传入的 `java.util.UUID` 绑定为 `uuid.toString()` 返回的文本。使用旧版本时，请显式传入 `uuid.toString()`，以免 MySQL 写入或查询失败。升级不会重试失败的写入，也不会修复已损坏的行。
+
+自 v7.9.0 起，SQLite 和 MySQL 将 `Character` 绑定为文本，适用于映射的 `char`、`Character` 字段，以及传给 `update(column, value, id)` 和 `WhereCondition` 的参数。在旧版本中，MySQL 会拒绝向 UTF-8 编码的表（包括框架创建的表）写入这类值，请将字段映射为 `String`。`latin1` 表会接受写入，但存入的是 Java 序列化字节，无法读回为字符。请先备份这样的表，再用 SQL 修正这些值。
+
+MySQL 会去掉 `CHAR` 列的尾部空格。自 v7.9.0 起，框架将由此得到的空文本读入字符字段时，会还原为一个空格。如果列使用 `utf8mb4_0900_ai_ci` 这类 NO PAD 排序规则，`eq`、`exist`、`del` 和 `updateIf` 匹配不到这个空格。需要比较空格时，请使用 `VARCHAR(1)` 或框架默认的排序规则。MySQL 上的条件遵循列的排序规则，因此 `'a'` 也可能匹配 `A`。
 
 ### 查询
 
@@ -573,6 +577,27 @@ dataOperator.transaction(() -> {
 - JDBC 与 JSON 的超时不同：JDBC 预算耗尽后仍允许语句以一秒查询超时执行；JSON 拒绝期限后的操作，并标记仅回滚。等待锁的 JSON 读取也使用 `JSON write failed ...` 错误前缀。应处理失败和回滚状态，不要根据 “write” 一词认定调用就是写入。见[超时配置](/zh/guide/advanced/transactions#超时配置)。
 - JSON 保留原始 `<id>.json` 名称，没有版本化的可移植编码或自动迁移。Windows 禁用的字符在 Linux 上可能有效。迁移前请检查已有 ID，而不是删除记录来绕过限制。
 - 只有大小写不同的 id 在不区分大小写的文件系统上会冲突。设备名检查不在所有平台上一律禁止 `COM0` 或 `LPT0`，也不保证所有 Windows 工具或提供者均支持它们。优先使用 UUID id；不要以为字符检查能让任意名称跨平台可用。
+
+### 无法读取的行（实验性） {#unreadable-rows}
+
+如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。因查不到记录而新建之前，请先检查它：
+
+```java
+// id 的类型为 String
+Account account = accounts.getById(id);
+if (account == null) {
+    if (accounts.unreadableIds().contains(id)) {
+        throw new IllegalStateException("Account " + id + " exists but could not be read");
+    }
+    accounts.insert(new Account(id, startingBalance));
+}
+```
+
+按 ID 查找时可以使用上面的检查。集合中是字符串 ID，如果你的 ID 是 `UUID` 等其他类型，请用 `id.toString()` 比较；`contains(uuid)` 可以编译，但始终返回 `false`。如果按其他列查找，例如单独保存在一个字段中的玩家 UUID，仅凭 ID 无法判断文件属于哪个玩家。此时只要 `unreadableIds()` 不为空，就不要新建记录。
+
+UltiTools 只在首次获取数据操作器时读取一次数据表。服主停服、修复或移走文件并重启之前，该 ID 会一直保留在集合中。在此期间，以该 ID 插入会抛出 `DataAccessException`，删除该 ID 也不会移除文件。SQLite、MySQL 以及未覆盖此方法的自定义数据操作器始终返回空集合，这不表示所有行都能读取。
+
+模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。模块必须声明 `api-version` 至少为 `790`。连接的外部插件需要服务器安装 UltiTools 7.9.0 或更高版本。
 
 ## JSON 存储的运维
 

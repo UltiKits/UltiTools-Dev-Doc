@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.8.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.8.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.9.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.9.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.8.0 的非实验性公开 API 保持二进制兼容。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.9.0 的非实验性公开 API 保持二进制兼容。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.8 的行为变化 | [7.1 至 7.8 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.9 的行为变化 | [7.1 至 7.9 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -437,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.8 的行为变化 {#later-changes}
+## 7.1 至 7.9 的行为变化 {#later-changes}
 
-7.1.0 至 7.8.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.9.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -539,7 +539,19 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 在 MySQL 严格模式下，事务内的 [`insertAll` 失败](../release-notes/7.8.0#查询与写入)时，`DataAccessException` 的原因不一定是 `BatchUpdateException`。请从原始异常 `SQLException` 中读取 SQL 状态和厂商错误码。
 - MySQL 默认连续 30 秒未读到数据就超时。必要时调高 `mysql.socketTimeout`，写入或修改表结构超时后，等操作结束并核实结果再重试。要延长连接时间，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。
 - SQLite 在 WAL 模式下默认改用 `NORMAL`，断电可能丢失最近几次提交。需要每次提交都同步到磁盘时，将 `sqlite.synchronous` 设为 `FULL`。修改这些设置后请重启服务器。
-- 在下一个小版本前，为同名的 `@Bean` 方法指定不同的主名称，并更新按名称查找的代码。模块的 `@EnableAutoRegister.scanPackage` 已弃用。仅在组件也应使用相同扫描范围时，才改用 `@UltiToolsModule(scanBasePackages = {...})`。请列出所有根包，需要时包含模块主类所在的包。
+- 升级到 7.9.0 前，为同名的 `@Bean` 方法指定不同的主名称，并更新按名称查找的代码。7.9.0 会[拒绝启动或连接](./ioc-container#工厂方法-bean)存在重名的模块或插件。模块的 `@EnableAutoRegister.scanPackage` 已弃用。仅在组件也应使用相同扫描范围时，才改用 `@UltiToolsModule(scanBasePackages = {...})`。请列出所有根包，需要时包含模块主类所在的包。
+
+### 7.9.0
+
+先核对 [7.9.0 升级注意事项](../release-notes/7.9.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.9.0 的模块应设置 `api-version: 790`。外部插件应单独说明最低框架版本。
+
+- 两个 `@Bean` 方法的主名称相同时，模块不会启动，外部插件调用 `UltiToolsAPI.connect(this)` 会抛出 `ULTI-2004`。请删除或[重命名重复的方法](../release-notes/7.9.0#重名的-bean)，并更新按名称查找的代码。
+- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在 7.10.0 之前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。届时 `UltiTools.getPluginVersion() >= 800` 这类判断在 7.10.0 上也会成立，要求 8.0.0 时应与 `80000` 比较。只要模块还支持更早的版本，就保留现有的 `api-version`。
+- 执行 `/upm uninstall` 的脚本应使用模块的标识符。在停服日志中搜索 `could not be parsed` 的脚本需要更新，[新文本](../release-notes/7.9.0#依赖旧行为的脚本和代码)见发布说明。
+- `EmailService#getLastError()` 不再包含完整地址，请改用传给发送方法的地址。
+- 直接调用 `UsageLockValidator` 时，请为每次调用新建 `CommandContext`，并用该上下文或由它派生的上下文释放锁。
+- 如果旧版本曾在 MySQL 上将 `char` 或 `Character` 字段写入 `latin1` 表，请先备份，再[修正已存储的值](../release-notes/7.9.0#mysql-上-latin1-表中的字符)。升级不会修复它们。
+- 请在模块或插件启用期间注册[敏感命令](./panel-integration#敏感命令)。已绑定的服务器现在会把控制台日志保存到本机磁盘，如果注册得太晚，启动阶段的日志会保留这些命令的参数。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

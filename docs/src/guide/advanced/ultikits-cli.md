@@ -10,7 +10,7 @@ This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with 
 
 For later 7.x releases, start with the 7.1 template and adjust the generated POM.
 
-To create a 7.8 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
+To create a 7.9 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
 The optional argument to `ultikits create [directory]` selects the output directory. In CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). `create` always prompts for the project details and has no other non-interactive options.
 
@@ -83,7 +83,7 @@ ultikits logout     # Remove stored credentials
 
 `ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 accepts only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.8.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.9.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ```bash
 ultikits create
@@ -625,7 +625,7 @@ api-version: 700
 
 Server requests use `minApiLevel=700`, and `/upm install` and `/upm update` accept only integer declarations from 700 up to the framework's level.
 
-The scaffold generates a level from the selected version. Joining the version parts preserves their order when each part is one digit. If any part has multiple digits, verify the target release’s actual API level as described in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level). The framework refuses to load a module whose declared level exceeds the framework’s own level.
+The scaffold generates a level from the selected version. By joining the version parts, it gives the right level for releases before 7.10.0. For 7.10.0 or later, set the level from the table in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level) yourself. The framework refuses to load a module whose declared level exceeds the framework’s own level.
 
 A JAR whose root `plugin.yml` does not declare an integer `api-version` is refused when it is uploaded: the version is not published and stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
 
