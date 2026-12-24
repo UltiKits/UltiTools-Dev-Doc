@@ -203,7 +203,7 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 
 箱子界面首次打开，或改标题后的重新打开被拒绝（例如其他插件取消了打开事件）时，会话也立即以 `INTERRUPTED` 结束。存储照常提交（见下文）。
 
-自 v7.3.0 起，两种后端都一样：如果玩家在调用 `show(...)` 时已经离线，或在首次打开任务运行时离线，会话以 `DISCONNECTED` 结束。退出监听器以 `MONITOR` 优先级运行，会结束该玩家的所有会话，包括尚未打开的会话。只有在退出监听器运行后才调用 `show`，或在另一个线程上与退出处理并发调用 `show`，首次打开任务才可能检查到玩家离线。
+自 v7.3.0 起，两种后端都一样：如果玩家在调用 `show(...)` 时已经离线，或在首次打开任务运行时离线，会话以 `DISCONNECTED` 结束。退出监听器以 `MONITOR` 优先级运行，会结束该玩家的所有会话，包括尚未打开的会话。只有在退出监听器运行后才调用 `show`，或在另一个线程上与退出处理并发调用 `show`，首次打开任务才可能检查到玩家离线。自 v7.10.0 起，显示了 `returnDuringQuit(true)` 容器的会话在 `LOWEST` 优先级就会结束，见[玩家退出时归还物品](#return-items-while-the-player-is-quitting)。
 
 自 v7.7.0 起，对话框后端也会在为显示界面而准备物品栏之前检查玩家状态。玩家离线时，会话以 `DISCONNECTED` 结束；玩家死亡时，以 `INTERRUPTED` 结束。两种情况下都不会准备物品栏或显示对话框。
 
@@ -359,6 +359,33 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 ```
 
 存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
+
+#### 按键打开容器 {#open-a-container-by-key}
+
+自 v7.10.0 起，模块作者和已连接的外部插件都可以按键打开容器。调用会返回这个键当前的活动容器，没有时才加载，因此两名玩家不会各自编辑同一批物品的不同副本：
+
+```java
+ui.container("bag:" + ownerId + ":" + page, () -> loadPageSpec(ownerId, page)) // returns CompletionStage<ContainerSpec>
+        .thenAccept(bag -> ui.show(player, bagGrid(bag)).result().thenRun(() -> {
+            if (!bag.isViewed()) { bag.end(); } // the player left before the page was shown
+        }));
+```
+
+- 已有活动容器时直接返回，不调用加载函数。它可能处于 `COMMITTING` 或 `FAILED`，需要区分时请检查 `state()`。
+- 上一个容器还在保存时，会先等存储给出回答，再调用加载函数。
+- 加载期间的其他调用共用同一个结果。加载失败时本次调用失败，下一次调用会重新加载。
+- 加载函数在服务器线程上运行，返回的阶段可以在任何线程完成。框架不限制加载时间。
+- `ui.findContainer(key)` 只返回活动容器，不会加载。
+
+键只属于一个模块或一个外部插件连接，并且只在一台服务器内有效。多台服务器共用数据库时，存储仍需拒绝过期的写入。
+
+#### 玩家退出时归还物品 {#return-items-while-the-player-is-quitting}
+
+默认情况下，欠退出玩家的物品会交给 `UndeliveredHandler`。自 v7.10.0 起，在 `RETURN_TO_CONTRIBUTORS` 容器上设置 `returnDuringQuit(true)`，物品会在 `PlayerQuitEvent` 中放回玩家的物品栏，赶在服务器保存玩家数据之前。模块作者和已连接的外部插件都可以使用。
+
+框架在 `LOWEST` 优先级关闭该玩家显示此容器的界面，并在那时完成会话结果。容器若在此时结束，会立即归还物品。这个选项不会结束仍有其他玩家查看的容器，也不会结束设置了 `endWhenUnviewed(false)` 的容器；这两种情况请在会话结果的回调中，或在自己优先级低于 `MONITOR` 的 `PlayerQuitEvent` 监听器中调用 `end()`。
+
+`UndeliveredHandler` 仍须正常工作。退出玩家的储物槽放不下的物品、玩家在死亡状态下退出时欠他的全部物品，以及欠其他离线玩家的物品，都会交给它。框架不会为退出的玩家把物品掉在地上。
 
 自 v7.3.0 起，若保护插件拒绝生成掉落物，相应物品计入 `Delivery.undelivered()` 而非 `Delivery.dropped()`。归还存储物品时，`UndeliveredHandler` 也会收到这些物品。
 

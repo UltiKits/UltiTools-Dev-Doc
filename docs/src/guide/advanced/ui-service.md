@@ -203,7 +203,7 @@ On Paper 26.3 build 258, teleporting does not by itself close a chest screen. Pa
 
 A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
-As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread.
+As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread. As of v7.10.0, sessions that show a container with `returnDuringQuit(true)` already end at `LOWEST` priority; see [Return items while the player is quitting](#return-items-while-the-player-is-quitting).
 
 As of v7.7.0, the dialog backend also checks the viewer immediately before preparing the inventory for display. An offline viewer closes the dialog session with `DISCONNECTED`; a dead viewer closes it with `INTERRUPTED`. Neither case prepares the inventory or presents the dialog.
 
@@ -359,6 +359,33 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 ```
 
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
+
+#### Open a container by key
+
+As of v7.10.0, module authors and connected external plugins can open a container by key. The call returns the live container for that key, or loads one if there is none, so two viewers never edit separate copies of the same items:
+
+```java
+ui.container("bag:" + ownerId + ":" + page, () -> loadPageSpec(ownerId, page)) // returns CompletionStage<ContainerSpec>
+        .thenAccept(bag -> ui.show(player, bagGrid(bag)).result().thenRun(() -> {
+            if (!bag.isViewed()) { bag.end(); } // the player left before the page was shown
+        }));
+```
+
+- A live container is returned without calling the loader. It can be `COMMITTING` or `FAILED`, so check `state()` if that matters to you.
+- While the previous container is still saving, the stage waits for the store's answer and only then calls the loader.
+- Callers that ask during a load share its result. If the load fails, the stage fails and the next call loads again.
+- The loader runs on the server thread and can complete its stage on any thread. The framework sets no time limit on it.
+- `ui.findContainer(key)` returns the live container without loading one.
+
+Keys are private to one module or one external plugin connection. They only cover one server: servers that share a database still need a store that refuses outdated writes.
+
+#### Return items while the player is quitting
+
+By default, items owed to a player who quits go to the `UndeliveredHandler`. As of v7.10.0, `returnDuringQuit(true)` on a `RETURN_TO_CONTRIBUTORS` container puts them into the player's inventory inside `PlayerQuitEvent`, before the server saves the player. This works for module authors and connected external plugins.
+
+The framework closes the player's screens on that container at `LOWEST` priority and completes their results there. A container that ends at that point returns the items at once. The option does not end a container that another player still views or that uses `endWhenUnviewed(false)`; for those, call `end()` from the session's result or from your own `PlayerQuitEvent` listener below `MONITOR` priority.
+
+Keep the `UndeliveredHandler` working. It still receives what does not fit in the quitting player's storage slots, everything owed to a player who quits while dead, and items owed to other contributors who are offline. Nothing is dropped on the ground for the quitting player.
 
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too.
 
