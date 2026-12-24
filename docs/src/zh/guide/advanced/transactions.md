@@ -60,6 +60,38 @@ try {
 
 `Callable<R>` 重载声明 `throws Exception`。如果调用加入了已有事务，拿到结果不等于外层事务已经提交。
 
+### 先读后写 <Badge type="tip" text="v7.10.0" />
+
+自 v7.10.0 起，如果写入的内容取决于同一事务中读到的数据，请使用 `writeTransaction(...)`。它与 `transaction(...)` 一样有两个重载，提交和回滚规则也相同。独立 Paper 插件在 `UltiToolsAPI.getDataOperator(...)` 返回的操作器上调用它。
+
+```java
+DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
+
+boolean paid = dataOperator.writeTransaction(() -> {
+    AccountEntity account = dataOperator.getById(accountId);
+    if (account == null || account.getBalance() < price) {
+        return false;
+    }
+    account.setBalance(account.getBalance() - price);
+    dataOperator.update(account);
+    return true;
+});
+```
+
+在 SQLite 上，普通 `transaction(...)` 读取数据后，如果另一个连接在此期间写入，它的第一次写入会立即失败，不会等待。`writeTransaction(...)` 在回调开始前就取得写锁。
+
+| 后端 | 加锁 | 其他写入者能否改动回调已读取的数据 |
+|------|------|------|
+| SQLite | 回调开始前取得整个数据库文件的写锁 | 不能 |
+| JSON | 第一次读取或写入某张表时锁住该表，与 `transaction(...)` 相同 | 不能 |
+| MySQL | 开始时不加锁，等同于普通 `transaction(...)` | 能，其他线程或服务器都可以 |
+
+如果模块可能在 MySQL 上运行，还需要用 `updateIf` 进行条件写入并检查返回结果。否则，写入可能覆盖读取之后发生的改动。
+
+在 SQLite 上，对同一数据库文件的其他写入都要等到回调结束，超过三秒则失败。回调应当简短，不要在其中等待其他线程、玩家或网络。`writeTransaction(...)` 自身也会这样等待，因此请在工作线程中调用。如果三秒后锁仍被占用，它会抛出 `DataAccessException`（`ULTI-3006`，`TRANSACTION_FAILED`），回调不会执行。
+
+在另一个 `writeTransaction(...)` 中调用时，会加入该事务。在由 `transaction(...)` 或 `@Transactional` 开启的事务中调用时，因为已无法在事务开始时取得写锁，所有后端都会抛出 `IllegalStateException`。请用 `writeTransaction(...)` 开启最外层事务。`@Transactional` 没有对应的设置。
+
 ## 批量操作
 
 内置的 JSON、SQLite 和 MySQL `DataOperator` 实现在事务中执行 `insertAll` 和 `updateAll`。接口默认的 `updateAll` 只逐项调用 `update`，不会开启事务。以下示例使用内置操作器。

@@ -60,6 +60,38 @@ try {
 
 The `Callable<R>` overload declares `throws Exception`. If the call joined an existing transaction, receiving the result does not mean the outer transaction has committed.
 
+### Reading Before Writing <Badge type="tip" text="v7.10.0" />
+
+As of v7.10.0, use `writeTransaction(...)` when a write depends on something read in the same transaction. It has the same two overloads as `transaction(...)` and the same commit and rollback rules. Standalone Paper plugins call it on the operator from `UltiToolsAPI.getDataOperator(...)`.
+
+```java
+DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
+
+boolean paid = dataOperator.writeTransaction(() -> {
+    AccountEntity account = dataOperator.getById(accountId);
+    if (account == null || account.getBalance() < price) {
+        return false;
+    }
+    account.setBalance(account.getBalance() - price);
+    dataOperator.update(account);
+    return true;
+});
+```
+
+On SQLite, an ordinary `transaction(...)` that has read something fails at its first write, without waiting, if another connection wrote in between. `writeTransaction(...)` takes the write lock before the callback starts.
+
+| Backend | Lock | Can another writer change what the callback has read? |
+|---------|------|------|
+| SQLite | The write lock of the whole database file, before the callback starts | No |
+| JSON | Each table at its first read or write, as in `transaction(...)` | No |
+| MySQL | None at the start. The call is an ordinary `transaction(...)` | Yes, another thread or server can |
+
+If the module can run on MySQL, also make the write conditional with `updateIf` and check its result. Otherwise the write can replace a change made after the read.
+
+On SQLite, all other writes to the same database file wait until the callback ends. After three seconds they fail. Keep the callback short and do not wait in it for another thread, a player or the network. `writeTransaction(...)` waits in the same way, so call it from a worker thread. If the lock is still held after three seconds, it throws `DataAccessException` (`ULTI-3006`, `TRANSACTION_FAILED`) and the callback has not run.
+
+Inside another `writeTransaction(...)` the call joins it. Inside a transaction started by `transaction(...)` or `@Transactional` it throws `IllegalStateException` on every backend, because the lock can no longer be taken at the start. Start the outermost transaction with `writeTransaction(...)`. `@Transactional` has no equivalent setting.
+
 ## Batch Operations
 
 The built-in JSON, SQLite and MySQL `DataOperator` implementations run `insertAll` and `updateAll` in a transaction. The interface’s default `updateAll` only loops over `update`; it does not open a transaction. The examples below use a built-in operator.
