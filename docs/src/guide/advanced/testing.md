@@ -7,6 +7,7 @@ As of v7.1.0, `com.ultikits:ultitools-testkit` offers two optional ways to test 
 | In-process startup and annotated commands | List module entry classes in `value` | List plugin entry classes in `externalPlugins`; the plugin connects itself |
 | Inject a bean into a test field | Yes, from a listed module | No, the extension searches module containers only |
 | Compare rendered chat and advance ticks | Yes | Yes, with the connected plugin’s own catalogue |
+| Check that message files agree (v7.10.0+) | Yes | Yes |
 | Replace a bean before injection | Yes, for one listed module | No, `BeanOverrides.replace` targets an `UltiToolsPlugin` class |
 | Override startup configuration | Yes, for one listed module | No, `ConfigOverride.module` selects an `UltiToolsPlugin`, not a plugin data folder |
 | Assert log lines (v7.10.0+) | Yes | Yes, including `JavaPlugin.getLogger()` |
@@ -345,6 +346,28 @@ class SessionExpiryTest {
 If your module or plugin declares its own `Clock` bean, your beans receive that one and `TestTime` does not move it. The same applies to code that calls `System.currentTimeMillis()` or `Instant.now()` without a clock. The framework's `Clock` cannot be replaced with `BeanOverrides`, which replaces only beans that the module declares itself. Declare your own `Clock` bean if a test needs a fixed instant.
 
 A test field receives the `Clock` through a listed module. With several modules, it receives the `Clock` that one of them declares, or the framework's if none does. If two modules declare different ones, the field fails with `ULTI-TEST-INPROC-006`; inject a service of the module you mean instead. In a class that lists only external plugins, read the time through your plugin instance.
+
+## Message files
+
+As of v7.10.0, `CatalogueAssertions` checks that the bundled `messages/<locale>.yml` files of a module or an external plugin agree with each other. It starts no server, so call it from a plain JUnit test without `@UltiToolsTest`:
+
+```java
+// ...
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
+// ...
+```
+
+Pass the module's main class or the plugin's `JavaPlugin` class. If classes and resources are in separate directories, the files are read from beside the `plugin.yml`, or an external plugin's `paper-plugin.yml`, that names this class as `main`. `of` fails if the project has no messages, or if UltiTools would log a warning when loading a file, for example for malformed YAML or for a `zh_TW.yml` without `zh.yml`. Each check reports every problem it found.
+
+| Check | Fails when |
+| --- | --- |
+| `requireLocales` | One of the named files is missing. The other checks compare only the files that exist, so a single file always passes the key and argument checks |
+| `sameKeysInEveryLocale` | A key is missing from a language. A regional file may omit keys that its base language defines |
+| `sameArgumentsInEveryLocale` | A message uses different argument names in two files, including names in hover text and in the branches of a `choice` format. Formats may differ |
+| `everyValueParses` | A value contains a legacy code such as `§a`, a built-in tag with a value it does not accept such as `<color:nope>`, or an argument format that is valid neither for a number nor for a date and time |
+
+Where the framework replaces arguments, a tag that MiniMessage does not know counts as one, so escape literal text there as `\<name>`. The command, text or URL inside a `click` or `insert` tag is different: arguments are not replaced there and the check ignores them, so write `<click:suggest_command:'/msg <player> '>` without a backslash, which players would otherwise see. An argument named after a built-in tag that works on its own, such as `<gold>` or `<newline>`, looks like that tag and is not compared. MiniMessage accepts unclosed tags, so they are not reported. The check does not read source code: a key that your code uses but no file defines is not reported.
 
 ## Module bean replacements
 
