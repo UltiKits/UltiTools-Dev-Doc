@@ -97,9 +97,9 @@ The built-in operators call the hooks on these paths:
 | Hook | Called by |
 |------|-----------|
 | `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written |
-| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written |
+| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written; as of v7.10.0 also `modify`, on the row your function edited, before each attempt to write it |
 | `onDelete()` | `delById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
-| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
+| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads; as of v7.10.0 also `modify`, before each run of your function. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
 
 `update(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
 
@@ -415,6 +415,42 @@ if (dataOperator.updateCounted(entity) == 0) {
 A `DataOperator` implementation outside the framework that does not override `updateCounted` is counted by whether a row with the id exists before its `update`.
 
 As of v7.7.2, if startup reports that a legacy SQLite row without a usable stored key has a derived ID already held by another row, back up the database before cleanup. Verify on the backup that a direct condition matches only the intended row. Use that condition with `del(WhereCondition...)`, not a deletion addressed by the conflicting derived ID.
+
+### Modify a Row Safely {#modify}
+
+As of v7.10.0, `modify(id, change)` reads a row, lets your function edit it, and writes it only if no other writer changed the row in between. If one did, it reads the row again and runs your function again. Module authors and external plugin developers call it on the same `DataOperator`.
+
+```java
+DataOperator.ModifyResult result = accounts.modify(accountId, account -> {
+    if (account.getBalance() < price) {
+        return false; // nothing to write
+    }
+    account.setBalance(account.getBalance() - price);
+    return true;
+});
+if (result == DataOperator.ModifyResult.WRITTEN) {
+    // the money is taken: give the item here
+}
+```
+
+Unlike [`updateIf`](#conditional-update), there are no conditions to list. Every column mapped with `@Column` is compared with the value that was read, and text is compared by its exact characters. On SQLite and MySQL the comparison and the write are one statement, so this also holds between servers that share a MySQL database.
+
+:::warning The function can run more than once
+Only read and edit the row inside the function. Send messages, give items and write other rows after `modify` returns.
+:::
+
+| Result | Meaning |
+|--------|---------|
+| `WRITTEN` | The changed row was written. |
+| `UNCHANGED` | Your function returned `false`. Nothing was written. |
+| `MISSING` | No row has this ID. Nothing was written. |
+| `CONTENDED` | Other writers kept changing the row. Nothing was written. Tell the player to try again. |
+
+- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On `CONTENDED` in a transaction, let the transaction end and run all of it again. On SQLite, that result can also mean that another connection wrote a different row since the transaction's first read, and SQLite then refuses every later write in that transaction.
+- **MySQL `FLOAT` columns.** A `FLOAT` value does not reliably equal the value read from it, so `modify` throws `DataAccessException` before it runs your function if the entity maps a `FLOAT` column. Use `DOUBLE` or `DECIMAL`.
+- **Other values that cannot be compared.** If a stored value does not equal what was read from it, `modify` throws `DataAccessException` and names the column instead of retrying. Nothing was written.
+- **Hooks.** `onLoad()` runs after each read and `onUpdate()` before each write.
+- A `DataOperator` implementation outside the framework that does not implement it throws `UnsupportedOperationException`.
 
 ### Conditional Update
 

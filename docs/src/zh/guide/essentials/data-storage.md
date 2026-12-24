@@ -97,9 +97,9 @@ public class PlayerNote extends BaseDataEntity<String> {
 | 钩子 | 调用方 |
 |------|--------|
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前 |
-| `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
+| `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行；自 v7.10.0 起还有 `modify`，对函数修改过的行，在每次尝试写入之前 |
 | `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
-| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
+| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。自 v7.10.0 起还有 `modify`，在每次运行你的函数之前调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
 
 `update(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
 
@@ -415,6 +415,42 @@ if (dataOperator.updateCounted(entity) == 0) {
 框架之外的 `DataOperator` 实现如果没有覆写 `updateCounted`，按更新之前是否存在具有该 id 的行计数。
 
 自 v7.7.2 起，如果启动时报告某条旧 SQLite 数据行没有可用的存储键，且其派生 ID 已由另一行占用，请先备份数据库。先在备份上验证某个直接条件只匹配目标行，再将该条件传给 `del(WhereCondition...)`，不要按冲突的派生 ID 删除。
+
+### 安全地修改一行 {#modify}
+
+自 v7.10.0 起，`modify(id, change)` 读取一行，交给你的函数修改，并且只在期间没有其他写入方改过这一行时才写入。如果有人改过，它会重新读取，再运行一次你的函数。模块作者和外部插件开发者都在同一个 `DataOperator` 上调用它。
+
+```java
+DataOperator.ModifyResult result = accounts.modify(accountId, account -> {
+    if (account.getBalance() < price) {
+        return false; // 不需要写入
+    }
+    account.setBalance(account.getBalance() - price);
+    return true;
+});
+if (result == DataOperator.ModifyResult.WRITTEN) {
+    // 钱已扣除：在这里发放物品
+}
+```
+
+与 [`updateIf`](#条件更新) 不同，你不需要列出条件。每个用 `@Column` 映射的列都会与读到的值比较，文本按字符精确比较。在 SQLite 和 MySQL 上，比较与写入是同一条语句，因此在共用 MySQL 数据库的多台服务器之间同样有效。
+
+:::warning 函数可能运行多次
+在函数里只读取和修改这一行。发送消息、发放物品、写入其他行，都放到 `modify` 返回之后。
+:::
+
+| 结果 | 含义 |
+|------|------|
+| `WRITTEN` | 修改后的行已写入。 |
+| `UNCHANGED` | 你的函数返回了 `false`，没有写入任何内容。 |
+| `MISSING` | 没有这个 ID 的行，没有写入任何内容。 |
+| `CONTENDED` | 其他写入方一直在修改这一行，没有写入任何内容。提示玩家重试。 |
+
+- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在事务中得到 `CONTENDED` 时，应让事务结束，再把整个事务重新执行。在 SQLite 上，这个结果也可能表示：事务第一次读取之后，另一个连接写入了别的行；此后 SQLite 会拒绝该事务中的所有写入。
+- **MySQL 的 `FLOAT` 列。** `FLOAT` 的存储值不一定等于从中读到的值。因此，如果实体映射了 `FLOAT` 列，`modify` 会在运行你的函数之前抛出 `DataAccessException`。请改用 `DOUBLE` 或 `DECIMAL`。
+- **其他无法比较的值。** 如果某个存储值不等于从中读到的值，`modify` 会抛出 `DataAccessException` 并指出列名，不会重试，也没有写入任何内容。
+- **钩子。** 每次读取后调用 `onLoad()`，每次写入前调用 `onUpdate()`。
+- 框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
 
 ### 条件更新
 
