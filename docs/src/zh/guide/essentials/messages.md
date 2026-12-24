@@ -346,7 +346,7 @@ fallback-language: "auto"
 ## 配置注释、命令描述与补全提示 {#module-annotation-text}
 
 ::: info 注解文本（自 v7.0.0 起）
-配置注释、模块命令描述和补全提示按服务器后备语言解析，不随玩家语言变化。
+配置注释、模块的 `@CmdExecutor` 的 `description` 和补全提示按服务器后备语言解析，不随玩家语言变化。`@CmdMapping` 的 `description` 按读者的语言显示，见[自动生成的帮助](./cmd-executor#generated-help)。
 :::
 
 `@ConfigEntry(comment = "{path}")` 中的令牌、`@CmdExecutor(description = …)`、没有匹配补全方法时的 `@CmdParam(suggest = …)`，都可以引用模块 `messages/` 内的键。路径最多 128 个字符，只允许小写字母、数字、下划线或连字符组成的片段，用点号分隔。单个小写词也可能匹配顶层键；如果想保留描述或提示原文，请写成完整句子。
@@ -367,7 +367,7 @@ private int lockTimeout = 30;
 config.lock.timeout: "等待获取锁的最长时间"
 ```
 
-成功执行完整 `/ul reload` 后，补全提示使用新的后备语言，框架能识别为自己写入的配置注释也会刷新。命令描述只在注册时解析，改动后需重启才能更新。
+成功执行完整 `/ul reload` 后，补全提示使用新的后备语言，框架能识别为自己写入的配置注释也会刷新。`@CmdExecutor` 的描述只在注册时解析，改动后需重启才能更新。
 
 ## 已知限制
 

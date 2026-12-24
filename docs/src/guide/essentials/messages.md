@@ -346,7 +346,7 @@ A module using the [legacy connector constructor](../advanced/auto-register) doe
 ## Module annotation text {#module-annotation-text}
 
 ::: info Annotation text as of v7.0.0
-Configuration comments, module command descriptions and completion hints use the server fallback language, not the player's locale.
+Configuration comments, the `description` of a module's `@CmdExecutor` and completion hints use the server fallback language, not the player's locale. The `description` of `@CmdMapping` follows the reader's language; see [Generated help](./cmd-executor#generated-help).
 :::
 
 The token in `@ConfigEntry(comment = "{path}")`, `@CmdExecutor(description = …)`, and `@CmdParam(suggest = …)` when no completion method matches can reference a key in the module's `messages/` catalogue. Paths are at most 128 characters long and consist of segments of lowercase letters, digits, underscores or hyphens, separated by dots. A single lowercase word can also match a top-level key; use a full sentence for a literal description or hint.
@@ -367,7 +367,7 @@ private int lockTimeout = 30;
 config.lock.timeout: "How long to wait for the lock"
 ```
 
-After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. Command descriptions are resolved only when the command is registered, so restart to refresh them after a change.
+After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. `@CmdExecutor` descriptions are resolved only when the command is registered, so restart to refresh them after a change.
 
 ## Known limitations
 
