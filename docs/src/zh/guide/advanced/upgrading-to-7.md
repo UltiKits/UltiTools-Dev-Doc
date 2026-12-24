@@ -141,7 +141,7 @@ api-version: 700
 
 自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。留在配置文件里的文字见[旧式颜色码和占位符](../essentials/messages#legacy-text)与[配置文件中的文字](../essentials/messages#configuration-texts)。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。

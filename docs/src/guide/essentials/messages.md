@@ -132,6 +132,41 @@ shop:
 
 Text that a player or operator typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. Tags are interpreted only in catalogue values; `Text.plain` and `Arg.string` show their characters as they are.
 
+### Legacy color codes and placeholders {#legacy-text}
+
+As of v7.0.0, the framework reads its own texts, and those of your message files, only as MiniMessage. Existing configuration files can still hold texts such as `&aWelcome, {PLAYER}!`. Convert them in your code, in this order: first read the color codes of the template, then insert the values as plain text.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/LegacyText.java
+
+```java
+messages.send(player, LegacyText.of(config.getJoinMessage(), Map.of("PLAYER", player.getName())));
+```
+
+The order matters. The following code inserts the value first, so a player can choose the color and format of the message:
+
+```java
+// Wrong: with the input "&cAdmin" the message shows a red "Admin".
+String filled = "&a{PLAYER}".replace("{PLAYER}", input);
+Component text = LegacyComponentSerializer.legacyAmpersand().deserialize(filled);
+```
+
+| Value for `{PLAYER}` in `&a{PLAYER}` | `LegacyText.of` shows |
+| --- | --- |
+| `&cAdmin` | `&cAdmin` in green |
+| `<red>Admin` | `<red>Admin` in green |
+| `{WORLD}` | `{WORLD}` in green, even if the call also has a value for `WORLD` |
+| `§cAdmin` | `cAdmin` in green |
+
+The example removes `§` from values because the Minecraft client applies `§` codes inside plain text too. `Arg.string` and `Text.plain` keep the character, so remove it there as well if a value can come from a file, a database or a website. The serializer also reads hex colors written as `&#12abef`. It does not read `§` codes in the template; use `legacySection()` for those. A placeholder without a value stays visible.
+
+A converted text is the same in every language. To move a text into a message file instead, convert it once and copy the printed line:
+
+```java
+Component old = LegacyComponentSerializer.legacyAmpersand().deserialize("&aWelcome, &l{PLAYER}&r!");
+String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<player>");
+// <green>Welcome, <bold><player></bold></green>!
+```
+
 ## Language selection
 
 Two keys in `plugins/UltiTools/config.yml` control the language. New installations ship both as `auto`:
@@ -185,6 +220,33 @@ Next to them, the framework keeps read-only reference copies of the shipped file
 As of v7.4.0, a module's reference copies are written only after the module activates successfully. If validation or activation refuses the module, UltiTools leaves any existing copies untouched and does not create `messages/reference/`. External plugins already write their copies only after a successful connection.
 
 As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTools logs a warning. The module stays active or the external plugin stays connected, and its bundled catalogue remains available.
+
+## Texts in configuration files {#configuration-texts}
+
+A text shipped as the default of a setting is written to the operator's file in one language and stays that way when the operator changes the server language. Decide by who writes the text:
+
+| Text | Place |
+| --- | --- |
+| Your module or plugin ships the wording: replies, titles, item names, help | `messages/<locale>.yml`. Operators change it in an [override file](#operator-overrides). |
+| Only the operator can know it: server name, website address, the title of a shop they create | A setting. Use an empty or language-neutral default. |
+| Shipped wording that operators often replace with one text for everybody | Both: the message file has the text, and the setting is empty by default and wins when it is filled. |
+
+### Moving an existing default
+
+1. Add the old default to `messages/en.yml` and to every other language you ship, [converted to MiniMessage](#legacy-text).
+2. Collect every default the setting was ever released with, from all versions and languages. For a list setting, compare whole lists.
+3. Change the default of the setting to `''`. New files get the empty value. Existing files keep what they hold.
+4. When you read the setting, treat an empty value and every old default as "use the message file". Anything else is the operator's own text: show it as it is.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeConfig.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeText.java
+
+With this code an untouched default follows the player's language after the update, and an edited text stays in use for all languages. Nothing is written to the operator's file. Do not empty the setting or create an override file for the operator: a missed old default would then delete a text somebody wrote.
+
+An operator who wants exactly the old default for everybody cannot be told apart from one who never touched it. Mention this in your release notes. They can put the text into the override file of each language.
+
+External plugins connected through `UltiToolsAPI.connect(this)` can use the same code if their JAR ships its own `messages/` files.
 
 ## Reloading
 

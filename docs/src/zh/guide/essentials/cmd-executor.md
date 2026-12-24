@@ -72,6 +72,52 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 `/minecraft:reload` 重载数据包并重新触发命令事件。`/ul reload` 不重建执行器、不重新绑定命令树，也不应用条件注册配置的变动；这类变动需要重启。框架不会自行重载数据包。安装或更新模块 JAR 仍需重启：Paper 会保留参数类型实例，包括其中持有的自定义解析器。Bukkit 的插件 `/reload` 与热重载不受支持。
 
+### 命令名来自配置文件 {#runtime-labels}
+
+假设服主在文件里列出菜单，每个菜单都要能用命令打开。推荐用一条固定命令加参数，例如 `/menu open <名称>`，并用这份列表补全参数。重载配置后新条目马上能用，玩家在补全里能看到它，名为 `stop` 的条目也不会替换服务器命令。模块和已连接的外部插件都可以使用这个执行器：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuCommand.java
+
+`MenuService#names()` 每次调用都从配置对象读取列表。
+
+#### 独立的命令标签
+
+如果每个条目必须有自己的标签，例如 `/shop`，上次命令事件之后新增的标签需要执行 `/minecraft:reload` 或重启才可用。`/minecraft:reload` 会重载服务器的全部数据包，所以框架不会自动执行它。下面的示例为每个标签保留一个 Bean。标签使用小写，不含空格。注意，标签可能替换同名的服务器命令。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuModule.java
+
+| 修改文件后执行 `/ul reload <模块名>` | 结果 |
+|---|---|
+| 新增条目 | `/menu open <名称>` 马上可用。`/<名称>` 在 `/minecraft:reload` 或重启之前仍是未知命令。 |
+| 删除条目 | `/<名称>` 马上被拒绝，因为 `requires` 读取当前列表。 |
+| 在重启之前加回已删除的条目 | `/<名称>` 马上恢复可用。 |
+
+`ReloadReport#partial` 把提醒写进 `/ul reload <模块名>` 的回复，执行命令的人能直接看到。控制台还会为每个等待中的标签记录一条 `ULTI-4020` 警告。
+
+`getCommandManager()` 的其他公开方法用于这一场景时有以下限制：
+
+- `unregisterAll(this)` 隐藏该模块的全部命令。没有移除单个标签的方法。随后调用 `registerAll(this)` 会恢复形式未变的命令。
+- `register(this, type, permission, description, aliases...)` 可以接受运行时才知道的标签。别名属于命令形式的一部分：给运行中的命令增加别名，会使整条命令（包括原有标签）停用，直到下一次命令事件。
+
+外部插件不能在已有连接上继续注册命令。需要独立标签时，可以直接使用 Paper 的 API。Paper 在启动时和每次 `/minecraft:reload` 时都会运行这个处理器，所以它总是读取当前列表：
+
+```java
+// 在 onEnable() 中
+getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+    for (String label : menuNames()) {
+        event.registrar().register(Commands.literal(label)
+                .requires(source -> source.getSender() instanceof Player && menuNames().contains(label))
+                .executes(context -> {
+                    openMenu((Player) context.getSource().getSender(), label);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .build());
+    }
+});
+```
+
 ### 被拒绝的格式 {#被拒绝的格式}
 
 以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。

@@ -72,6 +72,52 @@ If another UltiTools owner already claims the same root or alias, the framework 
 
 `/minecraft:reload` reloads data packs and fires another commands event. `/ul reload` does not recreate executors, rebind trees, or apply changes to conditional command registration; those changes require a restart. The framework does not trigger a data-pack reload automatically. Installing or updating a module JAR still requires a restart: Paper retains argument-type instances, including those holding a custom parser. Bukkit's plugin `/reload` and hot reload are not supported.
 
+### Command names from a configuration file {#runtime-labels}
+
+Suppose the server owner lists menus in a file and each menu should open with a command. Use one fixed command with an argument, such as `/menu open <name>`, and complete the argument from the list. A new entry works as soon as the configuration is reloaded, players see it in completion, and an entry named `stop` cannot replace a server command. Modules and connected external plugins can both use this executor:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuCommand.java
+
+`MenuService#names()` returns the list from the configuration object on every call.
+
+#### Labels of their own
+
+If each entry must have its own label, such as `/shop`, a label that is new since the last commands event needs `/minecraft:reload` or a restart. The framework does not run `/minecraft:reload` itself, because it reloads every data pack of the server. The example keeps one bean per label. Use lower-case labels without spaces, and note that a label can replace a server command of the same name.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuModule.java
+
+| Change in the file, then `/ul reload <module>` | Result |
+|---|---|
+| Entry added | `/menu open <name>` works at once. `/<name>` stays unknown until `/minecraft:reload` or a restart. |
+| Entry removed | `/<name>` is refused at once, because `requires` reads the current list. |
+| Removed entry added again before a restart | `/<name>` works again at once. |
+
+`ReloadReport#partial` puts the reminder into the reply of `/ul reload <module>`, so the person who ran it sees it. The console also gets one `ULTI-4020` warning for each waiting label.
+
+The other public methods of `getCommandManager()` have limits you should know before using them for this:
+
+- `unregisterAll(this)` hides all commands of the module. There is no method that removes one label. A following `registerAll(this)` restores the commands whose form did not change.
+- `register(this, type, permission, description, aliases...)` accepts labels known only at run time. The aliases are part of the command's form: adding one to a running command disables the whole command, its old labels included, until the next commands event.
+
+An external plugin cannot register further commands on an existing connection. For labels of its own, it can use Paper's API directly. Paper runs this handler at startup and again on every `/minecraft:reload`, so it always reads the current list:
+
+```java
+// in onEnable()
+getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+    for (String label : menuNames()) {
+        event.registrar().register(Commands.literal(label)
+                .requires(source -> source.getSender() instanceof Player && menuNames().contains(label))
+                .executes(context -> {
+                    openMenu((Player) context.getSource().getSender(), label);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .build());
+    }
+});
+```
+
 ### Rejected formats {#rejected-formats}
 
 Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent. A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.

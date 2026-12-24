@@ -565,6 +565,60 @@ A transaction whose own failure path fails never ends in an implicit commit ([#6
 
 The caller gets the original exception, or `UnexpectedRollbackException` for a rollback-only transaction. An `Error` thrown inside `transaction(...)` rolls the transaction back (the JSON engine discards the staged writes) and is rethrown as the same instance.
 
+## Several Servers on One Database {#several-servers}
+
+Several servers can use the same MySQL database. A SQLite file or a JSON data folder belongs to one server.
+
+### Server ID
+
+`CommonUtils.getUltiToolsUUID()` in `com.ultikits.ultitools.utils` returns an ID you can store to record which server wrote a row. It is a string of 32 hexadecimal digits without hyphens.
+
+- UltiTools creates it on the first start, or on the first call if that comes earlier, and keeps it across restarts and updates. It is the `uuid` field of `.ultikits/credentials.json` in the server root. That file also holds the UltiCloud credential, so do not copy or log its content.
+- The method throws `IOException` if the file cannot be read or written, or exists but is not a valid JSON document. It never replaces a damaged file with a new ID. Without an ID, do not start the work that depends on it.
+- Every call reads the file. Call it once at startup and keep the value.
+- It is not the server ID that `/ulticloud status` shows. UltiCloud assigns that one when the server is linked. An unlinked server has only the ID described here.
+
+#### Copied server folders
+
+If you copy a whole server folder, both servers have the same ID, and each treats the rows of the other as its own. The class below finds this without comparing clocks. Every start writes a random value to the row of its server ID. If the value changes while the server runs, another server with the same ID has started:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/ServerMark.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/DuplicateServerCheck.java
+
+Only the server that started first sees the change. When `replaced()` returns `true`, stop the work that depends on the ID and log an error that names the ID.
+
+To repair it, stop the copy, delete the `.ultikits` folder in the copy only, and start it again. It gets a new ID and is no longer linked to UltiCloud. Run `/ulticloud login` there if you want to link it. Rows the copy already wrote keep the old ID and cannot be told apart from those of the original.
+
+### Work That Only One Server May Do
+
+Let the database decide which server gets a row, and do the work only if this server got it. Reading the row and then writing it is not enough: two servers can both read "free" before either writes. [`updateIf`](#conditional-update) checks and writes in one statement:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/PendingReward.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/RewardClaims.java
+
+A module passes `getDataOperator(PendingReward.class)`, an external plugin passes `UltiToolsAPI.getDataOperator(this, PendingReward.class)`. If several servers can create the same row, give it a fixed ID. The second `insert` then fails instead of adding a second row.
+
+#### Crash during the work
+
+If the server stops between the claim and `delivered = true`, the row stays claimed and no other server takes it. Nobody can tell from the row whether the delivery ran. Choose for each kind of work:
+
+- Must not happen twice, such as giving an item: leave the row and let a person check it. `unfinished()` lists the rows of this server.
+- May happen twice, such as sending a notice: repeat the rows of `unfinished()` at startup, before claiming new ones. Two servers with the same ID would repeat each other's running work, so check for copied folders first.
+- Changes only the same database: put the claim and the change into one [transaction](#transactions). A crash then undoes both, and any server can take the row again.
+
+A server that is removed for good leaves its claimed rows behind. Release them by hand.
+
+#### No time limits on claims
+
+UltiTools has no lease, which is a claim that expires after some time. The example has none either, because an expired claim does not prove that its holder has stopped:
+
+- The clocks of two servers can differ, so one server may consider a claim expired while the other still relies on it.
+- A server can pause, for example during a long tick or a virtual machine snapshot, and continue its work after the claim has expired and another server has taken the row.
+
+In both cases the work runs twice. If you build a lease yourself, use it only for work that may be repeated.
+
 ## JSON Storage Trade-offs
 
 As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep backups under a different suffix, and use real directories and regular files rather than symbolic links for tables, rows and journals. A missing table directory is allowed; if an existing directory cannot be listed, restore access before reopening. Only recorded deletes remove row files, including when you call `gc()`. If a write would replace an unreadable row, stop the server, repair or move that file, then restart and retry.
