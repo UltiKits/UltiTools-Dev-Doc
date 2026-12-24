@@ -132,6 +132,41 @@ shop:
 
 玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有消息目录中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
 
+### 旧式颜色码和占位符 {#legacy-text}
+
+自 v7.0.0 起，框架只用 MiniMessage 读取自身的文字和你的语言文件。现有的配置文件里可能仍有 `&aWelcome, {PLAYER}!` 这样的文字。在你的代码里转换它们，顺序是：先读取模板的颜色码，再把值作为纯文字填进去。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/LegacyText.java
+
+```java
+messages.send(player, LegacyText.of(config.getJoinMessage(), Map.of("PLAYER", player.getName())));
+```
+
+顺序不能颠倒。下面的代码先填入值，玩家因此可以决定消息的颜色和格式：
+
+```java
+// 错误：输入为 "&cAdmin" 时，消息显示红色的 "Admin"。
+String filled = "&a{PLAYER}".replace("{PLAYER}", input);
+Component text = LegacyComponentSerializer.legacyAmpersand().deserialize(filled);
+```
+
+| `&a{PLAYER}` 中 `{PLAYER}` 的值 | `LegacyText.of` 的显示 |
+| --- | --- |
+| `&cAdmin` | 绿色的 `&cAdmin` |
+| `<red>Admin` | 绿色的 `<red>Admin` |
+| `{WORLD}` | 绿色的 `{WORLD}`，即使这次调用也提供了 `WORLD` 的值 |
+| `§cAdmin` | 绿色的 `cAdmin` |
+
+Minecraft 客户端在纯文字里也会解析 `§` 颜色码，所以示例会从值中删除 `§`。`Arg.string` 和 `Text.plain` 会保留这个字符，如果值可能来自文件、数据库或网站，也要先删除它。序列化器还能读取 `&#12abef` 形式的十六进制颜色。它不读取模板里的 `§` 颜色码，这类模板使用 `legacySection()`。没有对应值的占位符会原样显示。
+
+转换后的文字在所有语言下都相同。如果要把文字移入语言文件，转换一次并复制输出的那一行：
+
+```java
+Component old = LegacyComponentSerializer.legacyAmpersand().deserialize("&aWelcome, &l{PLAYER}&r!");
+String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<player>");
+// <green>Welcome, <bold><player></bold></green>!
+```
+
 ## 语言选择 {#language-selection}
 
 `plugins/UltiTools/config.yml` 中有两个键控制语言。新装时两者都是 `auto`：
@@ -185,6 +220,33 @@ fallback-language: "auto"
 自 v7.4.0 起，模块成功启用后才写入参考副本。如果模块未通过校验或未能启用，UltiTools 不会改动已有副本，也不会创建 `messages/reference/`。外部插件原本就在连接成功后才写入副本。
 
 自 v7.5.0 起，如果写入参考副本时抛出运行时异常，UltiTools 会记录警告。模块保持启用，外部插件保持连接，各自的随包消息目录仍然可用。
+
+## 配置文件中的文字 {#configuration-texts}
+
+作为设置默认值提供的文字，会以某一种语言写进服主的文件，服主更换服务器语言后它不会改变。按文字由谁来写决定放在哪里：
+
+| 文字 | 位置 |
+| --- | --- |
+| 措辞由你的模块或插件提供：回复、标题、物品名、帮助 | `messages/<语言>.yml`。服主在[覆盖文件](#operator-overrides)中修改。 |
+| 只有服主才知道的内容：服务器名称、网站地址、服主自建商店的标题 | 设置项。默认值留空，或使用与语言无关的内容。 |
+| 随附的措辞，但服主常会换成对所有人相同的一段文字 | 两处都放：语言文件提供文字，设置项默认为空，填写后优先使用。 |
+
+### 迁移已有的默认文字
+
+1. 把旧默认文字加入 `messages/en.yml` 和你提供的其他语言文件，并[转换为 MiniMessage](#legacy-text)。
+2. 收集这项设置发布过的全部默认值，包括所有版本和所有语言。列表类设置按整个列表比较。
+3. 把设置的默认值改为 `''`。新文件得到空值，已有文件保留原内容。
+4. 读取设置时，把空值和每一个旧默认值都视为「使用语言文件」。其他内容都是服主自己写的文字，照原样显示。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeConfig.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeText.java
+
+使用这段代码，更新后未改动的默认文字会跟随玩家的语言，改过的文字继续对所有语言生效。服主的文件不会被写入。不要替服主清空设置或创建覆盖文件：只要漏掉一个旧默认值，就会删除别人写的文字。
+
+如果服主希望所有人都看到与旧默认值完全相同的文字，代码无法把它与从未改动过的情况区分开。在发布说明中写明这一点。服主可以把文字写进每种语言的覆盖文件。
+
+通过 `UltiToolsAPI.connect(this)` 连接的外部插件，只要 JAR 中带有自己的 `messages/` 文件，也可以使用同样的代码。
 
 ## 重载 {#reloading}
 
