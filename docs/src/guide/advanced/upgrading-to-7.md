@@ -538,7 +538,7 @@ Review the [7.8.0 upgrade checks](../release-notes/7.8.0#checks-before-upgrading
 - In strict MySQL mode, when [`insertAll` fails in a transaction](../release-notes/7.8.0#queries-and-writes), the cause of `DataAccessException` may no longer be a `BatchUpdateException`. Read the SQL state and vendor code from the underlying `SQLException`.
 - MySQL reads now time out after 30 seconds without data. Increase `mysql.socketTimeout` if needed. If a write or schema change times out, wait for it to finish and verify the result before retrying. For longer connection attempts, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`.
 - In SQLite WAL mode, the new default `NORMAL` can lose recent commits on power loss. Set `sqlite.synchronous` to `FULL` for per-commit syncing. Restart after changing these settings.
-- Give duplicate `@Bean` methods distinct primary names and update named lookups before the next minor release. For modules, replace the deprecated `@EnableAutoRegister.scanPackage` with `@UltiToolsModule(scanBasePackages = {...})` only if components should share the same scan roots. List all scan roots, including the package of the module’s main class if needed.
+- Give duplicate `@Bean` methods distinct primary names and update named lookups before upgrading to 7.9.0, which [refuses to start or connect](./ioc-container#factory-method-beans) the affected module or plugin. For modules, replace the deprecated `@EnableAutoRegister.scanPackage` with `@UltiToolsModule(scanBasePackages = {...})` only if components should share the same scan roots. List all scan roots, including the package of the module’s main class if needed.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
