@@ -421,9 +421,9 @@ As of v7.10.0, the package `com.ultikits.ultitools.testkit.doubles` has stand-in
 | Stand-in | What it is | What it does not show |
 | --- | --- | --- |
 | `TestEconomy` | An economy plugin with balances in memory | How a particular economy plugin rounds, or which accounts it creates |
-| `TestDatabase` | The framework’s SQLite operators on an in-memory database | JSON or MySQL behavior. There is one connection, so other threads wait while a transaction is open |
+| `TestDatabase` | The framework’s SQLite store on a temporary file, which `close()` deletes | JSON or MySQL behavior |
 | `TestMessages` | The project’s real `messages/<locale>.yml` files, found next to the compiled main class | Files edited by a server owner, and UltiTools’ own messages |
-| `TestScheduler` | The framework’s scheduler on a clock that moves only when the test advances it | Races: async tasks run on another thread, but one at a time |
+| `TestScheduler` | The framework’s scheduler on a clock that moves only when the test advances it | Races: async tasks run on another thread, but one at a time. Code that reads the system clock, which `advance` does not change |
 
 Dependency injection, `@Transactional`, `@Scheduled`, commands and events need the running framework. Use `@UltiToolsTest` for them.
 
@@ -454,9 +454,9 @@ Some economy plugins return `null` from `format`. Use `economy.format(amount -> 
 // ...
 ```
 
-`TestScheduler` needs no server. One `advance` runs everything that becomes due, in order, including tasks submitted along the way. Nothing runs before the clock moves, not even `async().run(…)`; `advanceTicks(0)` runs async work that has no delay. `removeEntity(player)` ends the player’s tasks as a quit does, and `unload()` ends all of them as unloading the module or disconnecting the plugin does.
+`TestScheduler` needs no server. One `advance` runs everything that becomes due, in order, including tasks submitted along the way. Within a tick, global and region tasks run before entity tasks, as on Paper, and otherwise in the order they were submitted. An entity task that a global task submits runs on the next tick here; Paper can run it in the same tick. Nothing runs before the clock moves, not even `async().run(…)`; `advanceTicks(0)` runs async work that has no delay. `removeEntity(player)` ends the player’s tasks as a quit does, and `unload()` ends all of them as unloading the module or disconnecting the plugin does.
 
-The clock waits for each async task. An async task that blocks on later work, such as `global().supply(…).join()`, fails the test after ten seconds. Use `TestTime` for modules and plugins started by `@UltiToolsTest`.
+The clock waits for each async task. An async task that blocks on later work, such as `global().supply(…).join()`, fails the test after ten seconds. An async task that keeps resubmitting itself needs a delay; without one, `advance` never returns. Use `TestTime` for modules and plugins started by `@UltiToolsTest`.
 
 ## Differences from a real server
 

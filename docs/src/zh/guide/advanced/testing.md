@@ -421,9 +421,9 @@ class WelcomeConfigTest {
 | 替身 | 实际内容 | 不能说明的问题 |
 | --- | --- | --- |
 | `TestEconomy` | 余额存在内存里的经济插件 | 具体某个经济插件怎样取整、会创建哪些账户 |
-| `TestDatabase` | 框架自己的 SQLite 操作器，数据库在内存中 | JSON 或 MySQL 的行为。只有一个连接，事务未结束时其他线程要等待 |
+| `TestDatabase` | 框架自己的 SQLite 存储，数据库是临时文件，`close()` 时删除 | JSON 或 MySQL 的行为 |
 | `TestMessages` | 工程真实的 `messages/<locale>.yml`，从编译后的主类所在目录读取 | 服主修改过的文件，以及 UltiTools 自己的消息 |
-| `TestScheduler` | 框架自己的调度器，时钟只在测试推进时才走 | 竞态：异步任务在另一个线程上运行，但一次只运行一个 |
+| `TestScheduler` | 框架自己的调度器，时钟只在测试推进时才走 | 竞态：异步任务在另一个线程上运行，但一次只运行一个。读取系统时钟的代码：`advance` 不改变系统时钟 |
 
 依赖注入、`@Transactional`、`@Scheduled`、命令和事件需要运行中的框架，请使用 `@UltiToolsTest`。
 
@@ -454,9 +454,9 @@ class WelcomeConfigTest {
 // ...
 ```
 
-`TestScheduler` 不需要服务器。一次 `advance` 会按顺序运行所有到期的任务，包括途中新提交的任务。时钟不走就什么都不运行，`async().run(…)` 也不例外；`advanceTicks(0)` 运行没有延迟的异步任务。`removeEntity(player)` 像玩家退出那样结束该玩家的任务，`unload()` 像卸载模块或断开插件那样结束全部任务。
+`TestScheduler` 不需要服务器。一次 `advance` 会按顺序运行所有到期的任务，包括途中新提交的任务。同一 tick 内，全局任务和区域任务先于实体任务运行，与 Paper 一致；其余按提交顺序。全局任务里提交的实体任务在这里要到下一 tick 才运行，Paper 可能在同一 tick 内就运行它。时钟不走就什么都不运行，`async().run(…)` 也不例外；`advanceTicks(0)` 运行没有延迟的异步任务。`removeEntity(player)` 像玩家退出那样结束该玩家的任务，`unload()` 像卸载模块或断开插件那样结束全部任务。
 
-时钟会等待每个异步任务结束。异步任务如果阻塞等待之后的任务，例如 `global().supply(…).join()`，测试会在十秒后失败。由 `@UltiToolsTest` 启动的模块和插件请使用 `TestTime`。
+时钟会等待每个异步任务结束。异步任务如果阻塞等待之后的任务，例如 `global().supply(…).join()`，测试会在十秒后失败。不断重新提交自己的异步任务必须带延迟，否则 `advance` 永远不会返回。由 `@UltiToolsTest` 启动的模块和插件请使用 `TestTime`。
 
 ## 与真服务器的差异
 
