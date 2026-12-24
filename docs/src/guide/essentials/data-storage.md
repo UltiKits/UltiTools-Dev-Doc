@@ -96,12 +96,12 @@ The built-in operators call the hooks on these paths:
 
 | Hook | Called by |
 |------|-----------|
-| `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written |
-| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written |
-| `onDelete()` | `delById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
-| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
+| `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written. As of v7.10.0 also `insertIfAbsent`, whether or not the row is then stored |
+| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted(entity)` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written |
+| `onDelete()` | `delById`, `deleteById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
+| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads, and `insertIfAbsent` for a row that already existed. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
 
-`update(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
+`update(column, value, id)`, `updateCounted(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
 
 ### AuditableDataEntity
 
@@ -219,7 +219,7 @@ In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only whe
 
 As of v7.7.2, opening an operator checks for missing mapped columns and adds them. The database account must be allowed to add columns; if an addition fails, opening the operator fails and reports the table and column. As of v7.9.0, the operator reads the table again after a failure and still opens if another server sharing the database has added the column. Existing columns are never renamed, changed or dropped. Make a new column nullable or specify a SQL `DEFAULT` for existing rows in `@Column(type = ...)`; a Java initializer is not a SQL default. On SQLite, schema initialization joins an active transaction for the same store and rolls back with it.
 
-As of v7.10.0, opening an operator on MySQL also compares existing columns with the entity. If a column is narrower than its `@Column` type, for example `TEXT` where the entity now declares `LONGTEXT`, the log shows one warning with the exact `ALTER TABLE` statement. The framework never runs it, because changing a large table can lock it for a long time and cannot be undone. The server owner stops the server, backs up the table and runs the statement. If you widen a column in an update of your module or plugin, say so in your release notes. The comparison covers text, binary, integer, decimal and floating-point types of the same kind. It reports a column only when the declared type holds everything the column can hold and more. Changes such as `INT` to `VARCHAR` or `INT UNSIGNED` to `INT` are not reported. Before widening `FLOAT` to `DOUBLE`, read [Existing MySQL balance columns](#mysql-balance). SQLite does not enforce declared lengths and never warns.
+As of v7.10.0, opening an operator on MySQL also compares existing columns with the entity. If a column is narrower than its `@Column` type, for example `TEXT` where the entity now declares `LONGTEXT`, the log shows one warning with the exact `ALTER TABLE` statement. The framework never runs it, because changing a large table can lock it for a long time and cannot be undone. The server owner stops the server, backs up the table and runs the statement. The statement replaces the column's own character set, collation, default and nullability, so first compare it with `SHOW CREATE TABLE` and add what you want to keep. It leaves out `UNIQUE`, because the existing index stays. If you widen a column in an update of your module or plugin, say so in your release notes. The comparison covers text, binary, integer, decimal and floating-point types of the same kind. It reports a column only when the declared type holds everything the column can hold and more. Changes such as `INT` to `VARCHAR`, `INT` to `INT UNSIGNED` or `VARBINARY` to `BINARY` are not reported. Before widening `FLOAT` to `DOUBLE`, read [Existing MySQL balance columns](#mysql-balance). SQLite does not enforce declared lengths and never warns.
 
 When MySQL refuses a value because it is too long or out of range, the message of the `DataAccessException` names the table and the column as of v7.10.0. Retrying the same value cannot succeed.
 
@@ -327,6 +327,35 @@ As of v7.7.3, SQLite and MySQL bind a `java.util.UUID` passed to `update(column,
 As of v7.9.0, SQLite and MySQL bind a `Character` as text, both for mapped `char` and `Character` fields and for arguments to `update(column, value, id)` and `WhereCondition`. On earlier versions MySQL rejects these writes on UTF-8 tables, including the ones the framework creates, so map the field as a `String` there. A `latin1` table accepted them but stored Java-serialized bytes that cannot be read as a character. Back up such a table and correct those values with SQL.
 
 MySQL drops trailing spaces from `CHAR` columns. As of v7.9.0, the framework reads such an empty value back into a character field as a space. If the column uses a NO PAD collation such as `utf8mb4_0900_ai_ci`, `eq`, `exist`, `del` and `updateIf` do not match that space. Use `VARCHAR(1)` or the framework's default collation if you compare spaces. Conditions on MySQL follow the column's collation, so `'a'` can also match `A`.
+
+### Insert if Absent
+
+As of v7.10.0, `insertIfAbsent(entity)` stores a row unless its ID is already stored, and reports what happened. It works on JSON, SQLite and MySQL. When several callers insert the same new ID at once, only one of them gets `CREATED`, also across servers that share a MySQL database.
+
+```java
+InsertResult<Account> result = accounts.insertIfAbsent(account);
+switch (result.outcome()) {
+    case CREATED -> giveStarterBalance(result.row());
+    case EXISTED -> useAccount(result.row());
+    case UNKNOWN -> logger.warning("Read the account again: " + result.failure());
+}
+```
+
+| Outcome | Meaning | `row()` |
+|---------|---------|---------|
+| `CREATED` | This call stored the row. `created()` is `true` only here. | The entity you passed |
+| `EXISTED` | A row with this ID was already stored. Nothing was written. | A copy read from storage |
+| `UNKNOWN` | The MySQL connection was lost before the answer arrived. The row may be stored now or shortly afterwards. | Throws `DataAccessException` |
+
+After `UNKNOWN`, read the row again before you act on it. A row that you find then does not tell you which caller stored it. Any other failure throws `DataAccessException`, and the call stored nothing.
+
+Only the ID decides whether a row exists. A conflict in another unique column throws. To keep one row per player, use the player's UUID as the ID.
+
+Inside a transaction, a lost connection throws instead of returning `UNKNOWN`, so that the transaction rolls back. `CREATED` becomes final when the transaction commits.
+
+A `DataOperator` implementation outside the framework that does not implement this method throws `UnsupportedOperationException`.
+
+Modules that call `insertIfAbsent`, `deleteById` or `updateCounted(column, value, id)` must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ### Query
 
@@ -441,6 +470,12 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 A `DataOperator` implementation outside the framework that does not override `updateCounted` is counted by whether a row with the id exists before its `update`.
 
+`updateCounted(entity)` writes every mapped column, so it can put back an old value of a column that another writer has just changed. As of v7.10.0, `updateCounted(column, value, id)` writes one column and returns the count. A row that already holds the value counts as written.
+
+```java
+int changed = friends.updateCounted("favorite", true, friendId);
+```
+
 As of v7.7.2, if startup reports that a legacy SQLite row without a usable stored key has a derived ID already held by another row, back up the database before cleanup. Verify on the backup that a direct condition matches only the intended row. Use that condition with `del(WhereCondition...)`, not a deletion addressed by the conflicting derived ID.
 
 ### Conditional Update
@@ -470,6 +505,14 @@ Delete by ID:
 
 ```java
 dataOperator.delById(entityId);
+```
+
+As of v7.10.0, `deleteById(id)` also reports whether this call removed a row. When several callers delete the same row, only one gets `true`:
+
+```java
+if (!homes.deleteById(homeId)) {
+    // No row had this ID, or another caller removed it first.
+}
 ```
 
 Delete by condition:
