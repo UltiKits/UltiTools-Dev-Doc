@@ -606,6 +606,8 @@ class ShopPlayerIT {
 
 Separate `click` and `disconnect` calls are handled in different ticks. The server sends a new command tree asynchronously after a permission change, so repeat `offersCommand` until it reports the change.
 
+The test server starts with its whitelist off, so players can join. Run `server.console("whitelist on")` to test a refusal.
+
 Test players are experimental and join through Paper's in-memory connection. They do not cover the real network, encryption, compression, account verification or anything the client draws. They do not move, acknowledge teleports or answer resource pack requests, and messages sent to them are not captured. Use a real client for those.
 
 `join` uses Paper's internal classes. When the framework moves to another Paper version, `join` may return one release later than the rest of the test kit. Until then it fails with `ULTI-TEST-SERVER-025`, which names the Paper version and every missing server member. Server tests that do not call `join` are unaffected.
