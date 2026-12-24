@@ -56,6 +56,7 @@
 
 - `ULTI-3010`（`ENTITY_NOT_OWNED`）：请求的实体未注册到调用模块或外部插件，或模块、已连接的外部插件没有数据作用域。尚未连接的外部插件会收到 `IllegalStateException`。注册方法和拒绝消息见[数据存储](../essentials/data-storage)。这是配置或归属问题，不表示查不到某一行。
 - `ULTI-3009`（`TRANSACTION_ROLLBACK_ONLY`）：最外层提交时发现事务已被标记为仅回滚，因此执行回滚。异常原文为 `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.`，另见[事务](./transactions)。
+- `ULTI-3006`（`TRANSACTION_FAILED`）：事务无法开始、执行、提交或回滚。只看这个错误码，看不出结果是否未知。自 v7.10.0 起，请按类型识别 SQLite 或 MySQL 的提交失败：`CommitOutcomeUnknownException`，它是 `DataAccessException` 的子类。参见[提交失败时](./transactions#commit-outcome-unknown)。
 
 ## 默认返回值
 
