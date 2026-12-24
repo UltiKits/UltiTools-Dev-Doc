@@ -287,7 +287,7 @@ public void report(Player player, @CmdParam("name") String name) {
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.
 ```
 
-`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
+`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。自 v7.10.0 起，[串行队列](/zh/guide/advanced/scheduled-tasks#有序后台任务)也使用这份额度：停服时等待某个模块的队列任务，会减少后卸载模块的命令可用的等待时间。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
 
 ```text
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background
