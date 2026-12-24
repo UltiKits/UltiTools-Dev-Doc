@@ -44,6 +44,52 @@ if (EconomyUtils.withdraw(player, 10.0)) {
 }
 ```
 
+## 带退款的购买
+
+自 v7.10.0 起，`EconomyUtils.purchase` 立即向在线玩家扣款，在该玩家的下一个 tick 执行发货，发货没有开始时自动退款。请传入注入到模块或已连接外部插件中的 `Scheduler`。模块需要声明 `api-version: 71000`，外部插件应在文档中注明最低版本为 UltiTools 7.10.0。
+
+```java
+import com.ultikits.ultitools.utils.EconomyUtils;
+import com.ultikits.ultitools.utils.FailedDelivery;
+
+EconomyUtils.purchase(scheduler, player, 100, FailedDelivery.REFUND, () -> giveKit(player))
+        .thenAccept(result -> {
+            switch (result) {
+                case DELIVERED -> player.sendMessage("Enjoy your kit.");
+                case DECLINED -> player.sendMessage("You cannot afford this kit.");
+                case REFUNDED -> player.sendMessage("The kit was not delivered. You got your money back.");
+                default -> player.sendMessage("Something went wrong. Please contact an administrator.");
+            }
+        });
+```
+
+该方法须在服务器线程调用。在其他线程调用时，它会在扣款之前抛出 `IllegalStateException`，因为 Vault 没有承诺经济插件可以从其他线程调用。在异步命令中，请把调用提交到 `scheduler.global()`。价格必须是大于零的有限数值，免费物品请直接发放，不要使用此方法。
+
+### 购买结果
+
+| 结果 | 款项 | 发货 |
+|---|---|---|
+| `DECLINED` | 未扣款。玩家付不起、经济插件拒绝扣款或无法查询余额，或者没有可用的经济服务。 | 未开始 |
+| `CHARGE_UNKNOWN` | 不明。经济插件在扣款时抛出异常。 | 未开始 |
+| `DELIVERED` | 已扣款 | 正常返回 |
+| `REFUNDED` | 已退回 | 未开始，或在 `FailedDelivery.REFUND` 下抛出异常 |
+| `DELIVERY_FAILED` | 保留扣款 | 在 `FailedDelivery.KEEP_CHARGE` 下抛出异常 |
+| `REFUND_UNCONFIRMED` | 应当退款，但经济插件没有确认。 | 未开始，或在 `FailedDelivery.REFUND` 下抛出异常 |
+
+不要把 `CHARGE_UNKNOWN` 当作扣款被拒绝，因为款项可能已经扣除。`CHARGE_UNKNOWN` 和 `REFUND_UNCONFIRMED` 各输出一条 WARNING，写明玩家、金额和原因，供管理员更正余额。退款只尝试一次，并且只退到原来扣款的经济插件。后续版本可能增加结果，因此 `switch` 需要默认分支。
+
+### 发货中断与发货失败
+
+玩家离开或处于死亡界面、模块被卸载、插件断开连接，或服务器先停止时，发货不会开始。此时无论 `FailedDelivery` 参数是什么，都会退款。
+
+发货开始后抛出异常时，可能已经发出了一部分物品。框架无法判断，因此该参数必须填写。如果失败意味着玩家什么都没有得到，例如发货只有一步，选择 `REFUND`。如果玩家可能既保留物品又拿回款项，选择 `KEEP_CHARGE`。发货方法返回即视为完成，由它启动的异步操作不在保证范围内。不要在自己的代码中再次退款。
+
+### 服务器停止与崩溃
+
+服务器正常停止时，等待中的购买会在模块或插件卸载期间退款。如果经济插件此前已被禁用，结果为 `REFUND_UNCONFIRMED`。外部插件在 `softdepend` 中列出经济插件即可避免，因为服务器会先禁用依赖方。模块无法控制这一顺序。
+
+崩溃不在保证范围内。如果服务器进程在扣款之后、发货完成之前终止，不会退款，也没有记录。如果需要处理这种情况，请自行记录贵重物品的购买。
+
 ## 外部 JavaPlugin 调用方
 
 声明对 UltiTools 的依赖，并在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`。经济操作使用同一组 `EconomyUtils` 静态方法；`UltiToolsAPI` 没有单独的经济接口。若在 `onDisable()` 中显式断开连接，调用 `UltiToolsAPI.disconnect(this)`。连接方式见[外部插件 API](./external-plugin-api.md)。

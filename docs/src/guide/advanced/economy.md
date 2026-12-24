@@ -44,6 +44,52 @@ if (EconomyUtils.withdraw(player, 10.0)) {
 }
 ```
 
+## Purchases with refund
+
+As of v7.10.0, `EconomyUtils.purchase` charges an online player at once, runs the delivery on the player's next tick, and refunds a delivery that never started. Pass the `Scheduler` injected into your module or into your connected external plugin. Modules need `api-version: 71000`. External plugins should document UltiTools 7.10.0 as their minimum.
+
+```java
+import com.ultikits.ultitools.utils.EconomyUtils;
+import com.ultikits.ultitools.utils.FailedDelivery;
+
+EconomyUtils.purchase(scheduler, player, 100, FailedDelivery.REFUND, () -> giveKit(player))
+        .thenAccept(result -> {
+            switch (result) {
+                case DELIVERED -> player.sendMessage("Enjoy your kit.");
+                case DECLINED -> player.sendMessage("You cannot afford this kit.");
+                case REFUNDED -> player.sendMessage("The kit was not delivered. You got your money back.");
+                default -> player.sendMessage("Something went wrong. Please contact an administrator.");
+            }
+        });
+```
+
+Call it on the server thread. Elsewhere it throws `IllegalStateException` before taking anything, because Vault does not promise that an economy plugin can be called from other threads. In an asynchronous command, submit the call to `scheduler.global()`. The price must be finite and greater than zero, so deliver free items without this method.
+
+### Purchase results
+
+| Result | Money | Delivery |
+|---|---|---|
+| `DECLINED` | Not taken. The player cannot pay, the economy refused or could not check the balance, or no economy is available. | Not started |
+| `CHARGE_UNKNOWN` | Unknown. The economy plugin threw while it was charged. | Not started |
+| `DELIVERED` | Taken | Returned normally |
+| `REFUNDED` | Returned | Not started, or threw with `FailedDelivery.REFUND` |
+| `DELIVERY_FAILED` | Kept | Threw with `FailedDelivery.KEEP_CHARGE` |
+| `REFUND_UNCONFIRMED` | A refund was due, but the economy did not confirm it. | Not started, or threw with `FailedDelivery.REFUND` |
+
+Do not treat `CHARGE_UNKNOWN` as a refusal, because the money may be gone. `CHARGE_UNKNOWN` and `REFUND_UNCONFIRMED` each log one WARNING with the player, the amount and the reason, so that an administrator can correct the balance. A refund is tried once, and only in the economy that took the money. Later versions may add results, so give a `switch` a default branch.
+
+### Interrupted and failed deliveries
+
+A delivery does not start if the player leaves or is on the death screen, if the module is unloaded or the plugin disconnects, or if the server stops first. The player is then refunded, whatever the `FailedDelivery` argument says.
+
+A delivery that starts and throws may already have handed something over. The framework cannot tell, so the argument is required. Choose `REFUND` if a failure means that the player got nothing, for example because the delivery is a single step. Choose `KEEP_CHARGE` if the player could keep items and get the money back. A delivery counts as done when it returns, so asynchronous work that it starts is not covered. Do not refund in your own code as well.
+
+### Server stop and crash
+
+At a normal stop, waiting purchases are refunded while the module or plugin is unloaded. If the economy plugin was disabled earlier, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`, because the server disables dependents first. A module cannot control this order.
+
+A crash is not covered. If the server process dies between the charge and the end of the delivery, nothing is refunded or recorded. Keep your own record of valuable purchases if you need to resolve that case.
+
 ## External JavaPlugin consumers
 
 Declare the UltiTools dependency and call `UltiToolsAPI.connect(this)` from `onEnable()`. Use the same static `EconomyUtils` methods; there is no economy accessor on `UltiToolsAPI`. If you disconnect explicitly in `onDisable()`, call `UltiToolsAPI.disconnect(this)`. See [External Plugin API](./external-plugin-api.md) for setup.
