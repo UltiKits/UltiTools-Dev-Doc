@@ -546,11 +546,12 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 先核对 [7.9.0 升级注意事项](../release-notes/7.9.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.9.0 的模块应设置 `api-version: 790`。外部插件应单独说明最低框架版本。
 
 - 两个 `@Bean` 方法的主名称相同时，模块不会启动，外部插件调用 `UltiToolsAPI.connect(this)` 会抛出 `ULTI-2004`。请删除或[重命名重复的方法](../release-notes/7.9.0#重名的-bean)，并更新按名称查找的代码。
-- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在 7.10.0 之前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。只要模块还支持更早的版本，就保留现有的 `api-version`。
+- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在 7.10.0 之前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。届时 `UltiTools.getPluginVersion() >= 800` 这类判断在 7.10.0 上也会成立，要求 8.0.0 时应与 `80000` 比较。只要模块还支持更早的版本，就保留现有的 `api-version`。
 - 执行 `/upm uninstall` 的脚本应使用模块的标识符。在停服日志中搜索 `could not be parsed` 的脚本需要更新，[新文本](../release-notes/7.9.0#依赖旧行为的脚本和代码)见发布说明。
 - `EmailService#getLastError()` 不再包含完整地址，请改用传给发送方法的地址。
 - 直接调用 `UsageLockValidator` 时，请为每次调用新建 `CommandContext`，并用该上下文或由它派生的上下文释放锁。
 - 如果旧版本曾在 MySQL 上将 `char` 或 `Character` 字段写入 `latin1` 表，请先备份，再[修正已存储的值](../release-notes/7.9.0#mysql-上-latin1-表中的字符)。升级不会修复它们。
+- 请在模块或插件启用期间注册[敏感命令](./panel-integration#敏感命令)。已绑定的服务器现在会把控制台日志保存到本机磁盘，如果注册得太晚，启动阶段的日志会保留这些命令的参数。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

@@ -545,11 +545,12 @@ Review the [7.8.0 upgrade checks](../release-notes/7.8.0#checks-before-upgrading
 Review the [7.9.0 upgrade checks](../release-notes/7.9.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.9.0 should set `api-version: 790`. External plugins should document their minimum framework version separately.
 
 - Two `@Bean` methods with the same primary name now stop the module from starting or make `UltiToolsAPI.connect(this)` throw `ULTI-2004`. Remove or [rename the duplicates](../release-notes/7.9.0#duplicate-bean-names) and update lookups by name.
-- If a build script or your code removes the dots from a version to get an API level, change it before 7.10.0, whose [level is `71000`](../release-notes/7.9.0#module-api-levels-from-7-10-0). Keep the current `api-version` while the module supports an earlier release.
+- If a build script or your code removes the dots from a version to get an API level, change it before 7.10.0, whose [level is `71000`](../release-notes/7.9.0#module-api-levels-from-7-10-0). A check such as `UltiTools.getPluginVersion() >= 800` would then be true on 7.10.0, so compare with `80000` to require 8.0.0. Keep the current `api-version` while the module supports an earlier release.
 - Use the module’s identifier in scripts that run `/upm uninstall`, and update scripts that search the stop log for `could not be parsed`. The [new texts](../release-notes/7.9.0#scripts-and-code-that-depend-on-changed-behaviour) are in the release notes.
 - `EmailService#getLastError()` no longer contains full addresses. Use the address you passed to the send method.
 - If you call `UsageLockValidator` directly, build a new `CommandContext` for each call and release the lock with that context or one derived from it.
 - If an earlier version wrote `char` or `Character` fields to a `latin1` table on MySQL, back up the table and [correct the stored values](../release-notes/7.9.0#characters-stored-in-latin1-tables-on-mysql). Upgrading does not repair them.
+- Register [sensitive commands](./panel-integration#sensitive-commands) while your module or plugin is enabling. A linked server now stores console lines on its own disk, and start-up lines keep the arguments of commands that are registered later.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
