@@ -102,6 +102,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。 |
 | `Material` | 小写资源键，例如 `minecraft:diamond`。 |
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
+| `Duration` | 自 v7.10.0 起，`1d12h30m` 这样的时长，见[时长](#时长)。 |
 | 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
@@ -115,6 +116,26 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 即使开启在线验证，名字不存在或网络请求失败时，Paper 也可能返回带离线 UUID 的玩家对象。此时方法体照常执行，冷却照常生效。转账或封禁前，请用 `hasPlayedBefore()` 检查玩家是否来过本服，或在自己的数据中核实 UUID。Bukkit 返回空值或抛出异常时，框架会跳过方法体、释放使用锁且不开始冷却。查询期间玩家下线、插件停用或命令被替换时，框架会丢弃结果。已提交的方法体沿用原有的卸载规则。
 
 在线玩家和缓存都按完整名字匹配，忽略大小写。Paper 默认最多保存 1,000 条缓存到磁盘（`spigot.yml` 中的 `settings.user-cache-size`），重启后曾登录的玩家也可能不在缓存中。离线模式（`online-mode=false` 且不使用代理转发）下，异步查询不在线的玩家时按输入的原始大小写计算 UUID。输入 `alex`，同步查询可能命中缓存中的 `Alex`，异步查询却得到另一个 UUID。
+
+### 时长
+
+自 v7.10.0 起，模块和已连接外部插件的命令可以声明 `java.time.Duration` 参数：
+
+```java
+@CmdMapping(format = "tempban <player> <time>")
+public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String player,
+        @CmdParam("time") Duration time) {
+    messages.send(sender, messages.key("ban.remaining"), Arg.duration("left", time));
+}
+```
+
+单位为小写的 `w`（周）、`d`（天）、`h`（小时）、`m`（分钟）和 `s`（秒），从大到小排列，每个单位最多用一次。以下输入会被拒绝，发送者会收到按其语言显示的说明，方法不会执行：
+
+- 数字后没有单位，例如 `30` 或 `1d12`；
+- 其他写法，例如 `1m1h`、`1.5h`、`-1h` 或 `1M`；
+- 超过 `Long.MAX_VALUE` 毫秒一半的时长。因此 `System.currentTimeMillis() + time.toMillis()` 不会溢出。
+
+`0s` 可以通过，如果命令要求时长大于零，请自行检查。框架没有表示「永久」的写法，请另外声明映射，例如 `tempban <player> permanent`。如果有为 `Duration` 注册的 `TypeParser`，则由它代替上述语法；解析器注册表由所有模块和已连接插件共用。在消息中显示时长，请使用 [`Arg.duration`](./messages.md#参数)。
 
 ### 原样参数
 

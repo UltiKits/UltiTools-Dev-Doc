@@ -102,6 +102,7 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. |
 | `Material` | Lowercase resource key such as `minecraft:diamond`. |
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
+| `Duration` | As of v7.10.0, a length of time such as `1d12h30m`; see [Lengths of time](#lengths-of-time). |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
@@ -115,6 +116,26 @@ In v7.7.4 an uncached name could block the main thread before the cooldown check
 Even in online mode, Paper can return an offline UUID for an unknown name or a failed network request. The body then runs and the usual cooldown applies. Before transfers or bans, check `hasPlayedBefore()` for prior visits or verify the UUID in your own records. A null result or an exception from Bukkit skips the body, releases the lock and starts no cooldown. Leaving, disabling the plugin or replacing the command discards pending results. Submitted bodies follow the usual unload rules.
 
 Both online and cache checks match the full name case-insensitively. Paper saves up to 1,000 entries by default (`settings.user-cache-size` in `spigot.yml`), so even a previous visitor may miss the cache after restart. In offline mode (`online-mode=false`, no proxy forwarding), async lookups for an absent player derive the UUID from the exact input. A synchronous lookup of `alex` may find cached `Alex` while an async lookup returns a different UUID.
+
+### Lengths of time
+
+As of v7.10.0, commands in modules and connected external plugins can declare a `java.time.Duration` parameter:
+
+```java
+@CmdMapping(format = "tempban <player> <time>")
+public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String player,
+        @CmdParam("time") Duration time) {
+    messages.send(sender, messages.key("ban.remaining"), Arg.duration("left", time));
+}
+```
+
+The units are `w`, `d`, `h`, `m` (minutes) and `s`, in lower case. Use each unit at most once, largest first. These inputs are refused with an explanation in the sender's language, and the method does not run:
+
+- a number without a unit, such as `30` or `1d12`;
+- anything else, such as `1m1h`, `1.5h`, `-1h` or `1M`;
+- a length above half of `Long.MAX_VALUE` milliseconds. `System.currentTimeMillis() + time.toMillis()` therefore cannot overflow.
+
+`0s` is accepted, so check for zero if your command needs a positive length. There is no word for "permanent"; declare a separate mapping such as `tempban <player> permanent`. If a `TypeParser` is registered for `Duration`, it replaces this syntax. The parser registry is shared by all modules and connected plugins. To show a length of time in a message, use [`Arg.duration`](./messages.md#arguments).
 
 ### Verbatim arguments
 
