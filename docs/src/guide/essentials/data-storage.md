@@ -27,7 +27,7 @@ A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLi
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
-As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
+As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. As of v7.10.0, tables of entities that declare [`@Unique`](#unique-constraints) are opened while the module loads or the plugin connects. If the database cannot be opened, the module does not load, or `connect` throws. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
 
 With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
 
@@ -282,10 +282,12 @@ The table also stays closed if the database cannot create the index for another 
 | Values | SQLite, JSON | MySQL |
 |--------|--------------|-------|
 | `null` in one of the columns | Never compared, so any number of rows | Never compared, so any number of rows |
-| `Bob` and `BOB` | Different | The same under the default `utf8mb4_unicode_520_ci` |
+| `Bob` and `BOB` | Different, except in a SQLite column declared `COLLATE NOCASE` | The same under the default `utf8mb4_unicode_520_ci` |
 | `Bob` and `Bob` with a trailing space | Different | The same under the default collation |
 
-On MySQL the collation of the column decides. For the same result on every backend, store UUIDs, or normalize text before you store it.
+On MySQL and SQLite the collation of the column decides. For the same result on every backend, store UUIDs, or normalize text before you store it.
+
+Declare `type = "DOUBLE"` for a `double` field in `@Unique`. A SQLite column of the default type keeps only 15 significant digits, so nearly equal numbers can count as the same.
 
 #### Limits {#unique-limits}
 
@@ -413,7 +415,7 @@ dataOperator.insert(entity);
 
 #### Choosing the ID to Keep Rows Unique {#business-key-id}
 
-The ID is the only column that is unique on every backend. If your code searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. Build the ID from whatever makes the record unique instead:
+As of v7.10.0, [`@Unique`](#unique-constraints) keeps other columns unique on every backend, and rows that already have random IDs can keep them. Without `@Unique`, only the ID is unique on every backend. If your code then searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. To avoid that without `@Unique`, build the ID from whatever makes the record unique:
 
 | One row per | ID |
 |---|---|
@@ -849,7 +851,7 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 - Back up the `.ultitools-journal` folder together with the table folders, or back up with the server stopped. A copy such as `cp dir/*` skips folders whose name starts with a dot.
 - Never delete `.ultitools-journal`, not even after a crash: it holds commits that are not yet in the table files.
 - After a crash, start the server once before you edit any JSON data file by hand: the start replays the journal and would overwrite the edit.
-- A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart.
+- A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart. As of v7.10.0, a module or plugin with an `@Unique` entity opens its data while it loads or connects, so it is refused at that start.
 - One entity file that keeps failing to move (for example, a file another program keeps locked) stops every flush of that plugin from emptying the journal: records accumulate, start-up recovery takes longer, and each failed flush is reported in the server log.
 - On Windows, a journal file move that another program (an antivirus scanner, an indexer, a backup tool) briefly holds is retried for at most 150 ms before the commit fails.
 - A JSON data folder whose ids contain `<`, `>`, `:`, `"`, `|`, `?` or `*` cannot be copied from Linux to Windows: Windows cannot create those files. Data whose ids differ only in letter case cannot be moved to Windows or to a default macOS volume either: the files collide. If a journal record holding such an id reaches a Windows server, start-up keeps that plugin's JSON data closed and names the record: apply it on the Linux server that wrote it, or move it out of the journal folder and lose its changes.
