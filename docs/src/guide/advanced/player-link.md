@@ -15,6 +15,9 @@ The API is `com.ultikits.ultitools.websocket.CloudPlayerLinks`. Get the single i
 is disabled, before, during and between connections, and it returns `null` only before the framework has
 enabled.
 
+As of v7.10.0, a module or connected external plugin can also inject `CloudPlayerLinks` into a managed bean,
+through a constructor parameter or an `@Autowired` field.
+
 ## Requesting a link
 
 `create(requester, playerUuid, playerName, gameAuth, offeredProofs)` sends one request and returns a

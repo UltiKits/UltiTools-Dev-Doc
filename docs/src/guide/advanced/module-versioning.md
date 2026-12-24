@@ -199,6 +199,8 @@ Compare against the version you declare in `api-version`, not the one you pinned
 
 This `scripts/symcheck.py` is a manual symbol-comparison tool in the docs repository, not the removed framework startup or offline server-linkage audit. Passing it does not replace the v7.0.0 integer floor of 700 or the rebuild requirement.
 
+The next Maven plugin release after 2.1.0 will run this comparison in your build and name the lowest `api-version` that is high enough. It also reports gaps the script does not check: new annotation types and attributes, hooks you override that the older framework never calls, and methods you leave to the framework that the older version does not implement. See [API level check](./maven-plugin#check-api-version).
+
 #### Reading the output
 
 First distinguish two situations, because they need different work:

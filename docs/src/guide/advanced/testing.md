@@ -10,7 +10,9 @@ As of v7.1.0, `com.ultikits:ultitools-testkit` offers two optional ways to test 
 | Check that message files agree (v7.10.0+) | Yes | Yes |
 | Replace a bean before injection | Yes, for one listed module | No, `BeanOverrides.replace` targets an `UltiToolsPlugin` class |
 | Override startup configuration | Yes, for one listed module | No, `ConfigOverride.module` selects an `UltiToolsPlugin`, not a plugin data folder |
+| Assert log lines (v7.10.0+) | Yes | Yes, including `JavaPlugin.getLogger()` |
 | Exercise SQLite storage | `module.getDataOperator(…)` | `UltiToolsAPI.getDataOperator(plugin, …)` after connection |
+| Test one class with stand-ins, without starting UltiTools (v7.10.0+) | Yes | Yes |
 | Check a packaged JAR and install dependencies on Paper | `MODULE` (default) | `EXTERNAL_PLUGIN` |
 
 ## Dependencies
@@ -88,6 +90,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
 Merge these entries into your existing POM. Pin the compiler and Surefire versions rather than relying on Maven defaults: older Surefire versions, such as 2.12.4, do not run Jupiter tests. With `failIfNoTests`, the build fails if no tests run.
 
 The framework and test kit are available from Maven Central. Declare Paper API yourself: it is not transitive from the kit. In Gradle put the same Paper API coordinate on both `compileOnly` and `testImplementation`. In Maven declare the kit before any direct MockBukkit dependency so its registry mapping takes precedence, or remove the direct dependency. Without Paper, a test taking a `ServerMock` parameter may fail to compile, or Jupiter may report `NoClassDefFoundError: org/bukkit/Server` during discovery before the extension can report `ULTI-TEST-INPROC-018`. The dependency fix is the same.
+
+The kit also brings the libraries that UltiTools needs in process, including the SQLite driver and `commons-dbutils`. It does not bring the Vault API, which is published only on JitPack: a transitive dependency would break every build without that repository. UltiTools itself does not need it in a test; `EconomyUtils` reports that no economy is available. If your own code or test uses Vault classes, declare `com.github.MilkBowl:VaultAPI:1.7.1` in `provided` scope and add the `https://jitpack.io` repository.
 
 Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. At the `UltiTools-API version:` prompt, press Enter to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
 
@@ -274,6 +278,21 @@ The module test injects `Messages`, clears the player's earlier messages and run
 
 The external plugin's `/welcomeguide greet` subcommand sends `welcome.greeting` from its `messages/en.yml` catalogue.
 
+As of v7.10.0, a test or lifecycle method can also request `CapturedLog` as a parameter, like `ServerMock`, to check what was logged. Here `messages` is the `Messages` of the module or external plugin under test, and the action logs `kit.unknown` as a warning:
+
+```java
+@Test
+void warnsAboutAnUnknownKit(CapturedLog log) {
+    log.clear();
+    kits.give(player, "missing");
+    log.assertWarning(messages.key("kit.unknown"), Arg.string("kit", "missing"));
+}
+```
+
+`assertWarning` and `assertError` look for a WARNING or SEVERE line that is the message rendered without styles in the server's language. The `[name] ` prefix of a module logger is ignored; any other extra text is a mismatch. A key without a translation fails with `ULTI-TEST-INPROC-014`. `assertNoWarnings()` covers every visible line, the framework's own included. For literal text or an attached exception, read `log.entries()`.
+
+A test method sees the lines logged while the class's modules and plugins started and the lines logged since its own setup began. Call `clear()` to leave out the lines logged so far. Only `java.util.logging` is captured, which includes `getLogger()` of a module or a `JavaPlugin`; SLF4J output and text sent to the console sender are not.
+
 In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. Its `markReady` method has `@Scheduled(delay = 2)` and increments the count returned by `runs()`. This is the only test method in its class.
 
 ```java
@@ -287,13 +306,46 @@ In the next module test, `heartbeat` is an injected `WelcomeHeartbeat` service. 
 // ...
 ```
 
-For either project kind, `TestTime.advanceTicks` advances the mock scheduler on the server thread; `advance(Duration)` accepts nonnegative whole multiples of 50 ms. Neither sets the system clock. For synchronous annotated work use `advanceTicksFor`; for tick-triggered async work use `advanceTicksAndAwait` with the annotation and a fresh completion signal. For config-bound async work include one tick after the trigger so MockBukkit dispatches the body. Signal after the work, not before it. Waiting does not advance extra ticks. The annotation-aware helpers reject literal async schedules with `ULTI-TEST-INPROC-013` before advancing. The raw helpers cannot validate the schedule or establish Paper’s wall-clock cadence.
+For either project kind, `TestTime.advanceTicks` advances the mock scheduler on the server thread; `advance(Duration)` accepts nonnegative whole multiples of 50 ms. Neither sets the system clock; for a clock that follows the ticks, see [Clock](#clock). For synchronous annotated work use `advanceTicksFor`; for tick-triggered async work use `advanceTicksAndAwait` with the annotation and a fresh completion signal. For config-bound async work include one tick after the trigger so MockBukkit dispatches the body. Signal after the work, not before it. Waiting does not advance extra ticks. The annotation-aware helpers reject literal async schedules with `ULTI-TEST-INPROC-013` before advancing. The raw helpers cannot validate the schedule or establish Paper’s wall-clock cadence.
 
 As of v7.7.0, if `advanceTicksAndAwait` times out, the assertion includes any asynchronous `@Scheduled` errors the framework logged during that call. Those errors explain what else happened during the wait; they do not identify which task was supposed to signal completion.
 
 If any such failure was observed, the `AssertionError` uses the first task exception as its cause and attaches the `TimeoutException` as a suppressed exception. Otherwise, the `TimeoutException` is the cause.
 
+As of v7.10.0, use `advanceUntil` for work that goes to the background and returns to the server thread, where one advance would run too early. It alternates between advancing one tick and waiting briefly, stops when the stage completes, and returns its result:
+
+```java
+Profile profile = new TestTime(server).advanceUntil(profiles.load(id), Duration.ofSeconds(5));
+```
+
+A stage that is already complete needs no tick. A failed, cancelled or late stage fails the test. The number of ticks depends on how long the background work takes, and they pass faster than on a server, so other scheduled work may run too. To assert an exact tick, keep using `advanceTicks`.
+
 Ticks and the phase of registered tasks carry over between methods of a test class. Measure new tasks relative to their registration tick. To check the exact boundary of a startup task, use a separate test class with one method.
+
+### Clock
+
+As of v7.10.0, the framework provides a `java.time.Clock` that managed beans of modules and connected external plugins can inject. On a server it is the system clock. In an in-process test it starts at the system time of the server start and moves 50 ms with each tick, so `TestTime` moves the time your code reads:
+
+```java
+@UltiToolsTest(WelcomeModule.class)
+class SessionExpiryTest {
+    @Autowired
+    private Clock clock;
+    @Autowired
+    private SessionService sessions; // receives the same Clock through its constructor
+
+    @Test
+    void expiresAfterFiveMinutes(ServerMock server) {
+        var session = sessions.open();
+        new TestTime(server).advance(Duration.ofMinutes(5));
+        assertTrue(session.isExpiredAt(clock.instant()));
+    }
+}
+```
+
+If your module or plugin declares its own `Clock` bean, your beans receive that one and `TestTime` does not move it. The same applies to code that calls `System.currentTimeMillis()` or `Instant.now()` without a clock. The framework's `Clock` cannot be replaced with `BeanOverrides`, which replaces only beans that the module declares itself. Declare your own `Clock` bean if a test needs a fixed instant.
+
+A test field receives the `Clock` through a listed module. With several modules, it receives the `Clock` that one of them declares, or the framework's if none does. If two modules declare different ones, the field fails with `ULTI-TEST-INPROC-006`; inject a service of the module you mean instead. In a class that lists only external plugins, read the time through your plugin instance.
 
 ## Message files
 
@@ -413,6 +465,72 @@ The kit stages new YAML for the listed module before loading it, so startup cond
 ```
 
 A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. A packaged module is scanned for `@Table` entities across the entire JAR. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages, selected by `scanBasePackages` or other scan settings. The default is the main class's package and subpackages. For an unregistered `@Table` entity with no known owner in the main class's output directory but outside all scanned packages and their subpackages, `ULTI-3010` lists the scan packages and says that a module JAR is scanned in full. Move your entity under one of the listed packages or add it to `@UltiToolsModule(additionalEntities = {MyEntity.class})`, keeping existing entries. If the entity is in a different output directory, such as `target/test-classes`, and has no known owner, the refusal recommends the owning module's exposed service or the EventBus, without package advice. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
+
+## Unit tests without UltiTools
+
+As of v7.10.0, the package `com.ultikits.ultitools.testkit.doubles` has stand-ins for a test that constructs a service itself. Your code still receives the ordinary UltiTools and Vault types, so it needs no change. Module authors and external plugin developers use them the same way.
+
+```java
+// ...
+    @Test
+    void buysAHome() {
+        var server = MockBukkit.mock();
+        try (var database = new TestDatabase(); var texts = TestMessages.of(MyModule.class)) {
+            var economy = new TestEconomy().install(server);
+            var player = server.addPlayer();
+            economy.setBalance(player, 100);
+            var service = new HomeService(database.operator(Home.class), texts.messages());
+
+            assertTrue(service.buy(player, "base"));
+
+            assertEquals(75, economy.balanceOf(player));
+            assertEquals(1, database.operator(Home.class).getAll().size());
+        } finally {
+            MockBukkit.unmock();
+        }
+    }
+// ...
+```
+
+| Stand-in | What it is | What it does not show |
+| --- | --- | --- |
+| `TestEconomy` | An economy plugin with balances in memory | How a particular economy plugin rounds, or which accounts it creates |
+| `TestDatabase` | The framework’s SQLite store on a temporary file, which `close()` deletes | JSON or MySQL behavior |
+| `TestMessages` | The project’s real `messages/<locale>.yml` files, found next to the compiled main class | Files edited by a server owner, and UltiTools’ own messages |
+| `TestScheduler` | The framework’s scheduler on a clock that moves only when the test advances it | Races: async tasks run on another thread, but one at a time. Code that reads the system clock, which `advance` does not change |
+
+Dependency injection, `@Transactional`, `@Scheduled`, commands and events need the running framework. Use `@UltiToolsTest` for them.
+
+### Payments
+
+Pass a `TestEconomy` to code that takes Vault’s `Economy`. For code that uses `EconomyUtils` or Bukkit’s services manager, call `install(server)`, which also works in an `@UltiToolsTest` class. Add `com.github.MilkBowl:VaultAPI:1.7.1` from `https://jitpack.io` in `test` or `provided` scope, because the kit does not bring it. The other stand-ins do not need Vault.
+
+`rule` refuses chosen calls with a reason. A rule that throws makes the call throw. For example, this one checks that a buyer gets the money back when the seller’s account refuses it:
+
+```java
+// ...
+        economy.rule((operation, player, amount) ->
+                operation == Operation.DEPOSIT && player.equals(seller.getUniqueId()) ? "Account frozen" : null);
+// ...
+```
+
+Some economy plugins return `null` from `format`. Use `economy.format(amount -> null)` to test that case.
+
+### Scheduled work
+
+```java
+// ...
+        var time = new TestScheduler();
+        var reminder = new Reminder(time.scheduler());
+        reminder.start();
+
+        time.advance(Duration.ofMinutes(5));
+// ...
+```
+
+`TestScheduler` needs no server. One `advance` runs everything that becomes due, in order, including tasks submitted along the way. Within a tick, global and region tasks run before entity tasks, as on Paper, and otherwise in the order they were submitted. An entity task that a global task submits runs on the next tick here; Paper can run it in the same tick. Nothing runs before the clock moves, not even `async().run(…)`; `advanceTicks(0)` runs async work that has no delay. `removeEntity(player)` ends the player’s tasks as a quit does, and `unload()` ends all of them as unloading the module or disconnecting the plugin does.
+
+The clock waits for each async task. An async task that blocks on later work, such as `global().supply(…).join()`, fails the test after ten seconds. An async task that keeps resubmitting itself needs a delay; without one, `advance` never returns. Use `TestTime` for modules and plugins started by `@UltiToolsTest`.
 
 ## Differences from a real server
 
@@ -547,7 +665,7 @@ Paper does not infer load order from a bare legacy dependency list. An optional 
 
 ### Additional JARs
 
-For either project kind, `alsoInstall` accepts a `groupId:artifactId` coordinate or a JAR path relative to the project directory. To use a coordinate, declare the dependency in `test` or `provided` scope. Exactly one JAR on the test classpath must contain `META-INF/maven/<groupId>/<artifactId>/pom.properties` for that coordinate. Otherwise, use a path. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:
+For either project kind, `alsoInstall` accepts a `groupId:artifactId` coordinate, a JAR path relative to the project directory or, as of v7.10.0, a [URL with a checksum](#jar-from-a-url). To use a coordinate, declare the dependency in `test` or `provided` scope. Exactly one JAR on the test classpath must contain `META-INF/maven/<groupId>/<artifactId>/pom.properties` for that coordinate. Otherwise, use a path. For example, a module project can add a dependency module, and an external plugin project can add a companion plugin:
 
 ```java
 package org.example.welcome;
@@ -589,6 +707,36 @@ class WelcomeWithCompanionIT {
 ```
 
 Supply those dependencies before running the examples. The additional JAR’s own descriptor determines its destination, not the project kind, filename or array position. Paper and UltiTools still decide load order.
+
+#### JAR from a URL
+
+As of v7.10.0, append the JAR's SHA-256 to an HTTP(S) URL to install a plugin that is in no Maven repository:
+
+```java
+@UltiToolsServerTest(alsoInstall = "https://downloads.example.org/helper-2.4.jar"
+        + "#sha256=<64 hex digits>")
+```
+
+The kit downloads the JAR, checks it and keeps it in `also-install` below the Paper cache directory. Later runs verify that copy and send no request, so they also work offline. If the download fails or the bytes have a different SHA-256, the class fails with `ULTI-TEST-SERVER-027`. A URL without a checksum or with credentials fails with `ULTI-TEST-SERVER-020`. The installed file is named after the checksum.
+
+### Start with existing files
+
+As of v7.10.0, `seed` names a directory that the kit copies into the new server directory before Paper starts. Use it to check that data saved by an earlier release still loads. It works for either project kind:
+
+```java
+@UltiToolsServerTest(seed = "src/test/resources/v1-server")
+class UpgradeFromV1IT {
+    @Test
+    void loadsDataFromTheEarlierRelease(RealServer server) {
+        server.assertModuleLoaded("WelcomeModule");
+        server.assertNoErrors();
+    }
+}
+```
+
+The path is relative to the project directory, and the layout is that of a server: `plugins/UltiTools/` for module data, `plugins/<name>/` for an external plugin's own folder, and `world/` if you need a world. Copy the directories from a stopped server, without credentials or real player data. Do not copy the hidden `.ultikits` directory at its root: it holds UltiCloud credentials and queued module changes, which UltiTools would apply at startup. The kit refuses it with `ULTI-TEST-SERVER-028`. Each run gets its own copy, so the originals do not change.
+
+JARs directly in `plugins/`, `plugins/update/` or `plugins/UltiTools/plugins/` are refused with `ULTI-TEST-SERVER-028`, because they would be loaded next to the JAR under test. Install them with `alsoInstall`. If a seeded `bukkit.yml` sets `settings.update-folder` to another name, the kit does not check the JARs in that folder. Settings in a seeded `server.properties` apply, except for `server-ip` and `server-port`, which the kit always sets.
 
 ### Paper JVM and cache
 

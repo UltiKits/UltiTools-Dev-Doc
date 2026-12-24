@@ -143,6 +143,7 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `LifecycleEventOwner`, `Namespaced` | As of v7.2.0, an assignable local component wins; otherwise, injection gives you the connected plugin. |
 | `UltiTools` (concrete class) | As of v7.2.0, the framework plugin is not a by-type fallback. Without a matching local component, an optional dependency stays absent and a required dependency fails the connection. |
 | `Scheduler`, `UiService` | As of v7.2.0, each connection receives its own [scheduler](./scheduled-tasks#scheduler-api) and [UI service](./ui-service). |
+| `Cooldowns` | As of v7.10.0, each connection receives its own [cooldowns](./player-cache#cooldowns-outside-commands). |
 
 As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. To obtain the framework plugin, use `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 
@@ -170,14 +171,15 @@ The following console results were observed with UltiTools 7.7.0 and Paper 26.3 
 
 An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
-Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. If an executor uses a custom `TypeParser`, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree. Custom parsers do not replace built-in argument mappings.
+Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. As of v7.10.0, the console names such executors after start-up. If an executor uses a custom `TypeParser`, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree. Custom parsers do not replace built-in argument mappings.
 
 As of v7.1.0, each diagnostic has three lines: `What happened:`, `How to fix:` and `Where to read:`. The table shows the first line.
 
 | Situation | Console diagnostic |
 |---|---|
 | A new root or changed tree is connected after the initial event | `[ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.` |
-| The label collides with a command already bound by UltiTools for another owner | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
+| The root label is already used by another UltiTools command, as of v7.10.0 also by another class of your plugin | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
+| Only an alias is already used by another UltiTools command (as of v7.10.0) | `[ULTI-4017] What happened: Alias /<alias> of /<label> from <owner> (<executor class>) is already used by <holding owner> (<holding class>); the alias was dropped and /<label> still works.` |
 | The Paper registrar does not return the requested label | `[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).` |
 
 An invalid mapping can cause the connection to fail. The registration diagnostic, as of v7.1.0, starts with `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`, where `<owner>` is the plugin name and the code depends on the cause. For a rejected format, `<detail>` has the form described in [Rejected formats](/guide/essentials/cmd-executor#rejected-formats). A label conflict alone does not mean that `connect` failed.
@@ -228,7 +230,7 @@ UltiTools does not copy bundled YAML for an external plugin. If a file is missin
 
 Call `UltiToolsAPI.disconnect(this)` on the server thread. It releases the registered configuration entities and warns about any unsaved changes without saving them. The panel configuration editor does not list or edit external plugin files.
 
-Register a `ConfigChangeListener` with the injected entity's `addChangeListener(...)` to react to reloads. A successful entity reload calls `onConfigReload`; a rejected reload leaves that entity's running values unchanged and does not notify its listeners.
+Register a `ConfigChangeListener` with the injected entity's `addChangeListener(...)` to react to reloads. A successful entity reload calls `onConfigReload`; a rejected reload leaves that entity's running values unchanged and does not notify its listeners. As of v7.10.0, a bean method marked `@OnConfigChange` or `@OnReload` does this without a listener. See [Reload hooks on beans](/guide/essentials/config-file#bean-reload-hooks).
 
 `/ul reload` reloads connected external plugins after the modules, with separate results for each group. `/ul reload <name>` targets one connected plugin by name, ignoring case. Completion includes connected plugins; if a module has the same name, the command selects the module. Use the full reload or `UltiToolsAPI.reload(this)` to reach that external plugin instead.
 
@@ -270,7 +272,7 @@ After connecting, an external plugin can register [panel responders and observe 
 
 | Feature | External plugin |
 |---|---|
-| Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods. |
+| Module lifecycle | No `@UltiToolsModule` lifecycle, `registerSelf()`, or module `onReload()` hook. Use `JavaPlugin` lifecycle methods. As of v7.10.0, beans can use `@OnReload`. |
 | Module bootstrap | `connect` is an enable-time API, not an entry point to UltiTools' early bootstrap for module enchantments, tags and data packs. An external plugin does not get `ModuleBootstrapContext`, regardless of which descriptor it uses. |
 | Module admission and updates | Module-level `api-version` and `/upm` do not apply. Install your JAR as a server plugin. |
 

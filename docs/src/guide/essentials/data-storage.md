@@ -50,8 +50,8 @@ Create a class that extends `BaseDataEntity<String>`, and use the `@Table` and `
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
-::: warning Existing MySQL tables
-Changing an existing `balance` column from `FLOAT` to `DOUBLE` can change the values you read. Review the [MySQL migration steps](#mysql-balance) before changing the table.
+::: warning Tables created from earlier versions of this example
+Earlier versions stored a decimal `balance`. With the entity above, those rows read as a balance of `0` until you [fill the new column](#mysql-balance).
 :::
 
 The `UserData` example uses [Lombok](../quick-start#lombok) to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
@@ -195,6 +195,32 @@ As of v7.7.2, JSON, SQLite and MySQL preserve explicitly stored nulls in referen
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
 
+### Money Columns {#money-columns}
+
+Store money as a `long` in the smallest unit you use, such as cents, and declare the column as `BIGINT`. `UserData` above does this. Values read back unchanged on MySQL, SQLite and JSON, and adding or subtracting them is exact.
+
+Do not store money as a `double`. Most decimal fractions have no exact `double` value: `0.1 + 0.7` gives `0.7999999999999999`. A player is then shown `0.80` but cannot spend `0.80`.
+
+Convert only when you show or parse an amount:
+
+```java
+String shown = BigDecimal.valueOf(cents, 2).toPlainString();                // 1234 -> "12.34"
+long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();   // throws on a fraction of a cent
+```
+
+Choose a rounding rule wherever you multiply or divide. `cents / 100`, for example, is 1% with the fraction of a cent dropped. Vault and [`EconomyUtils`](/guide/advanced/economy) use `double` amounts, so convert at that call and keep your own stored value in cents.
+
+A `BigDecimal` field also works, but not the same way on every backend. These results were measured with UltiTools-API 7.9.0, MySQL 9.1.0 and SQLite 3.49.1:
+
+| Backend and column | Value read back | `eq` and `gt` on the column |
+|---|---|---|
+| MySQL or SQLite, default `VARCHAR(255)` | Unchanged, including trailing zeros | `WhereCondition` and `Query` `eq` compare text: `gt` `9.75` does not find `10.00`, and `eq` `10` does not find `10.00` |
+| MySQL, `DECIMAL(38,2)` | Rounded to two decimals; `100` reads back as `100.00` | Compares numbers |
+| SQLite, `DECIMAL(38,2)` | Stored as floating point: `99999999999999.99` reads back as `99999999999999.98`, and `12.30` as `12.3` | Compares numbers, after the same loss |
+| JSON, any declared type | Unchanged, including trailing zeros | Compares numbers as `double` |
+
+If you need `BigDecimal`, keep the default text column and compare the values in Java with `compareTo`.
+
 ### @Index (experimental) {#declared-indexes}
 
 As of v7.8.0, module authors and connected Paper plugins can declare non-unique indexes on an entity for SQLite and MySQL. JSON ignores the declarations. Modules that rely on this feature should set `api-version: 780`.
@@ -223,11 +249,24 @@ If you add columns yourself, for example when the server account lacks permissio
 
 As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables retain their collation. Check index limits (the default `VARCHAR(255)` primary key can take 1,020 bytes) and the 65,535-byte row limit when choosing column widths. Use a type such as `MEDIUMTEXT` for 20,000 four-byte characters. Before converting an existing table, back it up, check for unique key collisions under the new collation, and schedule downtime for a possible rebuild. For a planned conversion, substitute the table name in `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;`.
 
-#### Existing MySQL balance columns {#mysql-balance}
+#### Existing Balance Columns {#mysql-balance}
 
-The earlier `UserData` example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. The updated example uses `DOUBLE` for new tables. Updating the annotation leaves existing columns unchanged.
+The `UserData` example first mapped `balance` to `FLOAT` and later to `DOUBLE`. It now maps `balance_cents` to `BIGINT`. UltiTools adds the new column when it opens the table but does not fill it. Existing rows then read as `0`. On MySQL and SQLite, `updateIf` with that `0` as the expected value does not match them. On JSON it does match.
 
-Changing a column to `DOUBLE` can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
+To keep the balances, stop the server, back up the database and run these statements on a copy before you install the new version. They work on MySQL and SQLite:
+
+```sql
+ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
+UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
+```
+
+Check the results against trusted records, then repeat the steps on the live database. Do this before the new version runs, because any row it saves first gets a balance that started from `0`. The old `balance` column can stay; the entity ignores it. On JSON there is no SQL step: keep the old `balance` field mapped next to the new one until your module has converted every record. If the entity no longer maps `balance`, the first write to a record permanently removes its old value from the file.
+
+A `FLOAT` column on MySQL has already lost digits, and converting it does not restore them. In a test on MySQL 9.1.0, a stored `1234567.89` became `123456788` cents.
+
+The first version of the example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. Updating the annotation leaves existing columns unchanged.
+
+If you keep a decimal column instead of moving to cents, change `FLOAT` to `DOUBLE`. Doing so can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
 
 Module authors and external plugin developers who shipped the earlier mapping should include the affected table name and balance precision rules in their release notes. Each server operator manages the table in their own MySQL database. Before migrating it, pause writes, back up the database and test on a copy. For the original `user_data` table, run the first statement on the copy. If balances use two decimal places, use the second statement to preview rounding.
 
@@ -309,12 +348,43 @@ Check that the class can load, has `@Table`, and is packaged or explicitly regis
 ```java
 UserData entity = UserData.builder()
     .playerName("test")
-    .balance(42.0)
+    .balanceCents(4200) // 42.00
     .build();
 dataOperator.insert(entity);
 ```
 
 `insert` is not an upsert: a duplicate ID fails the SQL insert, whereas JSON keeps the existing entry. Use `update` to change an existing entry.
+
+#### Choosing the ID to Keep Rows Unique {#business-key-id}
+
+The ID is the only column that is unique on every backend. If your code searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. Build the ID from whatever makes the record unique instead:
+
+| One row per | ID |
+|---|---|
+| Player | `playerId.toString()` |
+| Player and target player | `playerId + "_" + targetId` |
+| Player and home name | `playerId + "_" + homeName.toLowerCase(Locale.ROOT)` |
+
+Set it with `setId` before `insert`. A second insert with the same ID never creates a second row, but the backends report it differently:
+
+| Backend | `insert` when the ID exists |
+|---|---|
+| MySQL, SQLite | Throws `DataAccessException` (`ULTI-3008`); the stored row is unchanged |
+| JSON | Returns normally; the stored row is unchanged and your values are not saved |
+
+After an insert, do not assume that your values are the stored ones. [`PlayerSettingsService`](/guide/advanced/player-cache#caching-stored-data) handles both cases: it looks the row up again after a `DataAccessException`, then writes the changed column by ID.
+
+Choose IDs that behave the same everywhere:
+
+- Join the parts with `_`, not `:`. JSON uses the ID as a file name, and Windows does not allow `:` there. JSON refuses `/` and `\` on every system. See [JSON Entity Ids](/guide/advanced/transactions#json-entity-ids).
+- Lowercase any name in the ID and check it before use; ASCII letters, digits, `-` and `_` are safe on every backend. With the default MySQL collation, `Base`, `base` and `báse` are the same ID; SQLite and JSON on Linux keep them apart.
+- Leave out anything that can change, such as a player's name. An ID cannot be updated.
+
+#### Moving Existing Rows to Chosen IDs {#moving-to-chosen-ids}
+
+Choosing the ID protects only the rows you insert that way. Rows that already have random IDs keep them, `getById` with the new ID does not find them, and existing duplicates stay. UltiTools does not merge or rename them.
+
+To move a table, stop all servers that write to it and back it up. The copying needs a running module, so do it once on a single server with no players online. Read and insert with the old entity class, which still maps the column that identifies the player, such as `player_id`. For each player or other key, decide which duplicate to keep, copy its values to a new entity instance with the chosen ID, and insert that. Delete the old rows only after you have checked the new ones, then switch to the new entity class. Use a new instance because SQLite and MySQL [refuse to insert a loaded one under another ID](#update).
 
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 
@@ -418,14 +488,14 @@ As of v7.7.2, if startup reports that a legacy SQLite row without a usable store
 
 ### Conditional Update
 
-`updateIf(entity, expected...)` writes only if the stored record matches every expected condition and reports whether it wrote. It writes back the whole mapped entity, not just the fields in the conditions. The example assumes the account maps only `balance` besides its ID; if it maps other mutable columns, check their previous values too to avoid overwriting concurrent changes from a stale snapshot.
+`updateIf(entity, expected...)` writes only if the stored record matches every expected condition and reports whether it wrote. It writes back the whole mapped entity, not just the fields in the conditions. The example assumes the account maps only `balance_cents` besides its ID; if it maps other mutable columns, check their previous values too to avoid overwriting concurrent changes from a stale snapshot.
 
 ```java
 Account read = dataOperator.getById(accountId);
-double seen = read.getBalance();
-read.setBalance(seen + amount);
+long seen = read.getBalanceCents();
+read.setBalanceCents(seen + amountCents);
 boolean written = dataOperator.updateIf(read,
-    WhereCondition.builder().column("balance").value(seen).build());
+    WhereCondition.builder().column("balance_cents").value(seen).build());
 if (!written) {
     // Another writer changed the row first: read it again and decide again.
 }
@@ -565,6 +635,60 @@ A transaction whose own failure path fails never ends in an implicit commit ([#6
 
 The caller gets the original exception, or `UnexpectedRollbackException` for a rollback-only transaction. An `Error` thrown inside `transaction(...)` rolls the transaction back (the JSON engine discards the staged writes) and is rethrown as the same instance.
 
+## Several Servers on One Database {#several-servers}
+
+Several servers can use the same MySQL database. A SQLite file or a JSON data folder belongs to one server.
+
+### Server ID
+
+`CommonUtils.getUltiToolsUUID()` in `com.ultikits.ultitools.utils` returns an ID you can store to record which server wrote a row. It is a string of 32 hexadecimal digits without hyphens.
+
+- UltiTools creates it on the first start, or on the first call if that comes earlier, and keeps it across restarts and updates. It is the `uuid` field of `.ultikits/credentials.json` in the server root. That file also holds the UltiCloud credential, so do not copy or log its content.
+- The method throws `IOException` if the file cannot be read or written, or exists but is not a valid JSON document. It never replaces a damaged file with a new ID. Without an ID, do not start the work that depends on it.
+- Every call reads the file. Call it once at startup and keep the value.
+- It is not the server ID that `/ulticloud status` shows. UltiCloud assigns that one when the server is linked. An unlinked server has only the ID described here.
+
+#### Copied server folders
+
+If you copy a whole server folder, both servers have the same ID, and each treats the rows of the other as its own. The class below finds this without comparing clocks. Every start writes a random value to the row of its server ID. If the value changes while the server runs, another server with the same ID has started:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/ServerMark.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/DuplicateServerCheck.java
+
+Only the server that started first sees the change. When `replaced()` returns `true`, stop the work that depends on the ID and log an error that names the ID.
+
+To repair it, stop the copy, delete the `.ultikits` folder in the copy only, and start it again. It gets a new ID and is no longer linked to UltiCloud. Run `/ulticloud login` there if you want to link it. Pending `/upm` installs, updates and removals of the copy are lost with the folder, so request them again. Rows the copy already wrote keep the old ID and cannot be told apart from those of the original.
+
+### Work That Only One Server May Do
+
+Let the database decide which server gets a row, and do the work only if this server got it. Reading the row and then writing it is not enough: two servers can both read "free" before either writes. [`updateIf`](#conditional-update) checks and writes in one statement:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/PendingReward.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/RewardClaims.java
+
+A module passes `getDataOperator(PendingReward.class)`, an external plugin passes `UltiToolsAPI.getDataOperator(this, PendingReward.class)`. If several servers can create the same row, give it a fixed ID. The second `insert` then fails instead of adding a second row.
+
+#### Crash during the work
+
+If the server stops between the claim and `delivered = true`, the row stays claimed and no other server takes it. Nobody can tell from the row whether the delivery ran. Choose for each kind of work:
+
+- Must not happen twice, such as giving an item: leave the row and let a person check it. `unfinished()` lists the rows of this server.
+- May happen twice, such as sending a notice: repeat the rows of `unfinished()` at startup, before claiming new ones. A copied server repeats rows that the original is still working on. `replaced()` cannot prevent this, because the server that starts last always gets `false`. Use this only for work that can really run twice, also at the same time.
+- Changes only the same database: put the claim and the change into one [transaction](#transactions). A crash then undoes both, and any server can take the row again.
+
+A server that is removed for good leaves its claimed rows behind. Release them by hand.
+
+#### No time limits on claims
+
+UltiTools has no lease, which is a claim that expires after some time. The example has none either, because an expired claim does not prove that its holder has stopped:
+
+- The clocks of two servers can differ, so one server may consider a claim expired while the other still relies on it.
+- A server can pause, for example during a long tick or a virtual machine snapshot, and continue its work after the claim has expired and another server has taken the row.
+
+In both cases the work runs twice. If you build a lease yourself, use it only for work that may be repeated.
+
 ## JSON Storage Trade-offs
 
 As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep backups under a different suffix, and use real directories and regular files rather than symbolic links for tables, rows and journals. A missing table directory is allowed; if an existing directory cannot be listed, restore access before reopening. Only recorded deletes remove row files, including when you call `gc()`. If a write would replace an unreadable row, stop the server, repair or move that file, then restart and retry.
@@ -617,4 +741,4 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 
 ## Stored Items
 
-As of v7.0.0, `ItemStackUtils` writes Base64-encoded Paper item bytes. It still reads legacy Bukkit object streams and accepts line-wrapped Base64. The five public methods remain available: `serializeItems`, `deserializeItems`, `serializeItem`, `deserializeItem`, and `isValidSerialized`. The array reader preserves empty slots as `null`; the single-item reader can return `null` for either an empty slot or a failed read. Read only trusted server data. A conversion failure logs `Failed to serialize ItemStack array` or `Failed to deserialize ItemStack array` at `SEVERE` and returns `null`.
+As of v7.0.0, `ItemStackUtils` writes Base64-encoded Paper item bytes. It still reads legacy Bukkit object streams and accepts line-wrapped Base64. The five public methods remain available: `serializeItems`, `deserializeItems`, `serializeItem`, `deserializeItem`, and `isValidSerialized`. The array reader preserves empty slots as `null`; the single-item reader can return `null` for either an empty slot or a failed read. Read only trusted server data. A conversion failure logs `Failed to serialize ItemStack array` or `Failed to deserialize ItemStack array` at `SEVERE` and returns `null`. As of v7.10.0, use the [`OrThrow` variants](./items#or-throw) to tell damaged data from nothing stored before you replace an inventory.

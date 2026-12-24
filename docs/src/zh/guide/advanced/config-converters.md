@@ -45,7 +45,7 @@ fromPlain(toPlain(fromPlain(q))) equals fromPlain(q)
 查找顺序为：
 
 1. 模块注册表：精确类、非 exact 父类链、非 exact 接口。
-2. 框架注册表，同样顺序。
+2. 框架注册表，同样顺序。自 v7.10.0 起包含 `Sound` 等 [Bukkit 注册表类型](/zh/guide/essentials/config-file#枚举与注册表值)；你为这些类型注册的转换器仍然优先。
 3. 泛型集合、映射、数组、枚举、`Object` 转换。
 4. 有注册别名的 Bukkit `ConfigurationSerializable` 后备转换。
 5. 所选字段类型缺少转换器时，模块加载或外部插件连接失败。

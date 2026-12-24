@@ -8,6 +8,8 @@
 
 API 是 `com.ultikits.ultitools.websocket.CloudPlayerLinks`，用 `UltiTools.getInstance().getCloudPlayerLinks()` 取得唯一的实例。它从框架启用到停用一直存在，连接建立之前、连接期间、两次连接之间都可以使用；只有在框架启用之前它才返回 `null`。
 
+自 v7.10.0 起，模块和已连接的外部插件也可以通过构造器参数或 `@Autowired` 字段，把 `CloudPlayerLinks` 注入托管 Bean。
+
 ## 申请链接
 
 `create(requester, playerUuid, playerName, gameAuth, offeredProofs)` 发出一次申请，立即返回 `CompletableFuture<LinkCreation>`，不阻塞，在主线程上调用也一样。
