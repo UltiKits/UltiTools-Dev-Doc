@@ -162,6 +162,7 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. See [Worlds by name](#worlds-by-name) for names instead of keys. |
 | `Material` | Lowercase resource key such as `minecraft:diamond`. |
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
+| `Duration` | As of v7.10.0, a length of time such as `1d12h30m`; see [Lengths of time](#lengths-of-time). |
 | Other types with a `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 | Other enum types, as of v7.10.0 | One constant name, ignoring case. See [Enum parameters](#enum-parameters). |
 
@@ -243,6 +244,26 @@ public void open(CommandSender sender, String name) {
 - **Never joined.** A player who is found may never have joined your server. Check `hasPlayedBefore()` if that matters.
 
 With the UUID you can send game mail. As of v7.10.0, `GameMailService` has `sendMailTo` and `sendSystemMailTo`, which take the receiver's UUID and return a `MailResult`. Only `SENT` means the mail was stored, so give attached items back for any other result. A mail service that only knows names gets the mail only if the server's profile cache maps the receiver's name to that UUID. Otherwise the result is `UNKNOWN_RECEIVER`. The cache can be out of date: if the receiver was renamed after last joining, the mail still goes to the old name. If you write a mail service, override both methods to report your own reasons, such as `MAILBOX_FULL`.
+
+### Lengths of time
+
+As of v7.10.0, commands in modules and connected external plugins can declare a `java.time.Duration` parameter. A module that uses it must declare `api-version: 71000`; an external plugin needs UltiTools 7.10.0 or later on the server.
+
+```java
+@CmdMapping(format = "tempban <player> <time>")
+public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String player,
+        @CmdParam("time") Duration time) {
+    messages.send(sender, messages.key("ban.remaining"), Arg.duration("left", time));
+}
+```
+
+The units are `w`, `d`, `h`, `m` (minutes) and `s`, in lower case. Use each unit at most once, largest first. These inputs are refused with an explanation in the sender's language, and the method does not run:
+
+- a number without a unit, such as `30` or `1d12`;
+- anything else, such as `1m1h`, `1.5h`, `-1h` or `1M`;
+- a length above half of `Long.MAX_VALUE` milliseconds. `System.currentTimeMillis() + time.toMillis()` therefore cannot overflow.
+
+`0s` is accepted, so check for zero if your command needs a positive length. There is no word for "permanent"; declare a separate mapping such as `tempban <player> permanent`. If a `TypeParser` is registered for `Duration`, it replaces this syntax. The parser registry is shared by all modules and connected plugins. To show a length of time in a message, use [`Arg.duration`](./messages.md#arguments).
 
 ### Verbatim arguments
 

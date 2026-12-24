@@ -112,10 +112,13 @@ A translation refers to arguments by name, for example `"Welcome, <player>!"`. P
 | `Arg.string(name, value)` | `String` | none; shown literally |
 | `Arg.number(name, value)` | immutable `Number` such as `Integer`, `Long`, `Double`, `BigDecimal` | `<n>` default number format; `<n:'#,##0.00'>` a `DecimalFormat` pattern; `<n:'de-DE':'#,##0.00'>` an explicit locale; `<n:choice:'…'>` a `ChoiceFormat` pattern |
 | `Arg.time(name, value)` | `Instant`, `ZonedDateTime`, `OffsetDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime` | `<t>` the locale's medium style; `<t:'d MMMM yyyy'>` a `DateTimeFormatter` pattern |
+| `Arg.duration(name, value)` | `Duration`, as of v7.10.0 | none; `1 day 12 hours 30 minutes` in the render locale |
 | `Arg.text(name, text)` | `Text` | none; rendered in the enclosing message's locale |
 | `Arg.component(name, component)` | `ComponentLike` | none; shorthand for `Arg.text(name, Text.literal(component))` |
 
 As of v7.3.0, `Arg.of(name, value)` chooses `Arg.text`, `Arg.component`, `Arg.number` or `Arg.time` based on whether the value is a `Text`, `ComponentLike`, `Number` or `TemporalAccessor`, respectively. It rejects `null`. Other values become literal string arguments through `String.valueOf(value)`, which calls `toString()`; MiniMessage does not parse the result.
+
+As of v7.10.0, `Arg.duration` shows every unit that is not zero, from days down to seconds. Two weeks are `14 days`, a fraction of a second is dropped, and a negative length starts with `-`. The unit names are the framework's own messages under `text.duration`, in English and Chinese. Other languages show the unit names in the server's fallback language, unless the server owner adds translations to `plugins/UltiTools/messages/<locale>.yml`. `Arg.of` still shows a `Duration` as its ISO form, such as `PT36H`. A module that uses `Arg.duration` must declare `api-version: 71000`; an external plugin needs UltiTools 7.10.0 or later on the server.
 
 Use immutable values. For example, pass an `Integer` instead of an `AtomicInteger`, whose later changes would change the rendered number. `Date` and `Calendar` become strings; convert them to an `Instant` for locale-aware formatting. A `MessageKey` likewise renders as the literal `namespace:path`; wrap it in `Text.of(key)` to render the translation instead.
 

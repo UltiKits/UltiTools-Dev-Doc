@@ -112,10 +112,13 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 | `Arg.string(name, value)` | `String` | 无，按原样显示 |
 | `Arg.number(name, value)` | 不可变的 `Number`，如 `Integer`、`Long`、`Double`、`BigDecimal` | `<n>` 默认数字格式；`<n:'#,##0.00'>` `DecimalFormat` 模式；`<n:'de-DE':'#,##0.00'>` 指定语言；`<n:choice:'…'>` `ChoiceFormat` 模式 |
 | `Arg.time(name, value)` | `Instant`、`ZonedDateTime`、`OffsetDateTime`、`LocalDateTime`、`LocalDate`、`LocalTime` | `<t>` 该语言的中等样式；`<t:'d MMMM yyyy'>` `DateTimeFormatter` 模式 |
+| `Arg.duration(name, value)` | `Duration`，自 v7.10.0 起 | 无，按渲染语言显示为 `1 天 12 小时 30 分钟` |
 | `Arg.text(name, text)` | `Text` | 无，按外层消息的语言渲染 |
 | `Arg.component(name, component)` | `ComponentLike` | 无，是 `Arg.text(name, Text.literal(component))` 的简写 |
 
 自 v7.3.0 起，`Arg.of(name, value)` 根据值的类型选择工厂方法：`Text` 对应 `Arg.text`，`ComponentLike` 对应 `Arg.component`，`Number` 对应 `Arg.number`，`TemporalAccessor` 对应 `Arg.time`。它不接受 `null`。其他值通过 `String.valueOf(value)` 调用 `toString()`，作为普通字符串参数显示，MiniMessage 不解析这个结果。
+
+自 v7.10.0 起，`Arg.duration` 从天到秒显示所有不为零的单位。两周显示为 `14 天`，不足一秒的部分舍去，负的时长以 `-` 开头。单位名称取自框架自带的 `text.duration` 消息，提供英文和中文。其他语言按服务器后备语言显示单位名称，除非服主在 `plugins/UltiTools/messages/<语言>.yml` 中补充译文。`Arg.of` 仍把 `Duration` 显示为 ISO 格式，例如 `PT36H`。使用 `Arg.duration` 的模块必须声明 `api-version: 71000`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 请传入不可变值。例如，使用 `Integer` 而不是 `AtomicInteger`，后者的值发生变化时，渲染的数字也会变。`Date` 和 `Calendar` 会转为字符串；如果需要按语言格式化，先转换为 `Instant`。`MessageKey` 同样按 `namespace:path` 原样显示；如果要渲染对应的译文，使用 `Text.of(key)` 封装消息键。
 

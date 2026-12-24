@@ -162,6 +162,7 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 | `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。要用名称代替资源键，见[按名称指定世界](#按名称指定世界)。 |
 | `Material` | 小写资源键，例如 `minecraft:diamond`。 |
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
+| `Duration` | 自 v7.10.0 起，`1d12h30m` 这样的时长，见[时长](#时长)。 |
 | 其他有 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
 | 其他枚举类型（自 v7.10.0 起） | 一个常量名，不区分大小写。见[枚举参数](#枚举参数)。 |
 
@@ -243,6 +244,26 @@ public void open(CommandSender sender, String name) {
 - **从未加入。** 查到的玩家可能从未来过你的服务器。如有需要，请用 `hasPlayedBefore()` 检查。
 
 有了 UUID 就可以发送游戏邮件。自 v7.10.0 起，`GameMailService` 提供 `sendMailTo` 和 `sendSystemMailTo`，它们接受收件人的 UUID 并返回 `MailResult`。只有 `SENT` 表示邮件已保存，其他结果都应退还附件物品。如果邮件服务只认名字，只有在服务器的档案缓存把收件人的名字对应到这个 UUID 时，框架才会把邮件交给它，否则返回 `UNKNOWN_RECEIVER`。缓存可能过时：收件人上次进服后改了名，邮件仍会寄往旧名字。如果你在编写邮件服务，请重写这两个方法，返回具体原因，例如 `MAILBOX_FULL`。
+
+### 时长
+
+自 v7.10.0 起，模块和已连接外部插件的命令可以声明 `java.time.Duration` 参数。使用它的模块必须声明 `api-version: 71000`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
+
+```java
+@CmdMapping(format = "tempban <player> <time>")
+public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String player,
+        @CmdParam("time") Duration time) {
+    messages.send(sender, messages.key("ban.remaining"), Arg.duration("left", time));
+}
+```
+
+单位为小写的 `w`（周）、`d`（天）、`h`（小时）、`m`（分钟）和 `s`（秒），从大到小排列，每个单位最多用一次。以下输入会被拒绝，发送者会收到按其语言显示的说明，方法不会执行：
+
+- 数字后没有单位，例如 `30` 或 `1d12`；
+- 其他写法，例如 `1m1h`、`1.5h`、`-1h` 或 `1M`；
+- 超过 `Long.MAX_VALUE` 毫秒一半的时长。因此 `System.currentTimeMillis() + time.toMillis()` 不会溢出。
+
+`0s` 可以通过，如果命令要求时长大于零，请自行检查。框架没有表示「永久」的写法，请另外声明映射，例如 `tempban <player> permanent`。如果有为 `Duration` 注册的 `TypeParser`，则由它代替上述语法；解析器注册表由所有模块和已连接插件共用。在消息中显示时长，请使用 [`Arg.duration`](./messages.md#参数)。
 
 ### 原样参数
 
