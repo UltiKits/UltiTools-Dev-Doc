@@ -400,8 +400,9 @@ class WelcomeConfigTest {
     @Test
     void reportsAnEntryThatWasNotStored(StorageFaults faults) {
         faults.on(WelcomeEntry.class).insert().failWith(StorageFaults.connectionLost());
-        assertFalse(welcome.register("Casey"));
-        assertTrue(module.getDataOperator(WelcomeEntry.class).getAll().isEmpty());
+        assertFalse(welcome.register("Robin"));
+        assertTrue(module.getDataOperator(WelcomeEntry.class).getAll().stream()
+                .noneMatch(entry -> "Robin".equals(entry.getRecipient())));
     }
 // ...
 ```
