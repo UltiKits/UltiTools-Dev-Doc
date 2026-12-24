@@ -109,6 +109,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", "paction");
 ```
 
+自 v7.10.0 起，也可以把 `SensitiveCommandRegistry` 注入模块或已连接外部插件的托管 Bean，在 `@PostConstruct` 方法中调用 `register`。
+
 `com.ultikits.ultitools.websocket.SensitiveCommandRegistry` 匹配命令名时忽略命名空间和大小写。框架会在转发的日志文本，以及自身生成的远程命令回显、拒绝和审计记录中，把匹配命令的参数替换为 `***`。框架不会改写其他插件打印到本地控制台的文本。不要在命令回复或日志消息中输出敏感值；注册并不提供通用的敏感信息过滤。
 
 自 v7.9.0 起，框架能识别早期版本漏掉的已注册命令写法。更长的命令名（如 `/privateactions`）仍是另一条命令。模块和外部插件注册的命令都适用。
