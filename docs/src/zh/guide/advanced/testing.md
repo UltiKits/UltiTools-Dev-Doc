@@ -391,6 +391,38 @@ class WelcomeConfigTest {
 
 模块通过公开的 `getDataOperator` 访问真实的 SQLite 文件。文件位于临时服务器根目录下，每个模块各用一份。已连接的外部插件使用 `UltiToolsAPI.getDataOperator`，传入连接时的插件实例和归它所有的实体。模块打成 JAR 后，框架扫描整个 JAR 中的 `@Table` 实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内自动发现实体。扫描包由 `scanBasePackages` 等扫描设置指定，默认是主类所在包及其子包。在主类所在的输出目录中访问未注册、没有已知归属的 `@Table` 实体时，如果它在所有扫描包及其子包之外，`ULTI-3010` 会列出扫描包，并说明模块 JAR 会被全量扫描。把自己的实体移入列出的任一扫描包，或将它追加到 `@UltiToolsModule(additionalEntities = {MyEntity.class})`，保留已有条目。如果实体在其他输出目录（如 `target/test-classes`）中且没有已知归属，报错只建议使用所属模块公开的服务或 EventBus，不给扫描包建议。同一测试类的各方法共用数据；需要独立状态时，使用不同记录或通过数据 API 清理。另一个测试类从空数据开始。这样的测试验证的是 SQLite，不是 MySQL 或 JSON 后端。
 
+### 存储失败
+
+自 v7.10.0 起，测试方法可以声明 `StorageFaults` 参数，让一次写入失败。用它检查数据没有存入时，插件是否保住了玩家的钱或物品。下例中的 `register` 捕获 `DataAccessException` 并返回 `false`。
+
+```java
+// ...
+    @Test
+    void reportsAnEntryThatWasNotStored(StorageFaults faults) {
+        faults.on(WelcomeEntry.class).insert().failWith(StorageFaults.connectionLost());
+        assertFalse(welcome.register("Casey"));
+        assertTrue(module.getDataOperator(WelcomeEntry.class).getAll().isEmpty());
+    }
+// ...
+```
+
+`insert()`、`update()`、`delete()` 和 `commit()` 用来选择写入，每种都可以指定两种失败：
+
+| 方法 | 数据是否写入 | 匹配的写入 |
+|---|---|---|
+| `failWith(exception)` | 否 | 下一次同类写入 |
+| `applyThenFailWith(exception)` | 是，但调用仍然失败 | 下一次在事务之外的同类写入，或下一次提交 |
+
+`commit()` 选择的是下一个写过该表的事务的提交，包括 `@Transactional` 方法、`DataOperator.transaction`、`insertAll`、`updateAll` 和 `Query.delete`。请在事务开始前指定失败。事务之外的单次写入没有单独的提交。
+
+`StorageFaults.connectionLost()` 模拟数据库连接断开。已打开的事务会丢失它写入的全部内容，事务之外的 `insertIfAbsent` 返回 `UNKNOWN`。要模拟磁盘已满等其他原因，请传入自己的 `SQLException`。
+
+每次调用只指定一次失败。测试方法结束时，没有用到的指定会被清除，测试以 `ULTI-TEST-INPROC-024` 失败，因为要让它失败的那次写入没有发生。
+
+`on` 接受列出的模块和已连接外部插件的实体。一个实体只能归其中一个所有，所以指定实体就确定了插件。不归它们任何一个所有的实体会以 `ULTI-TEST-INPROC-023` 拒绝。
+
+只有通过 `DataOperator` 写入 SQLite 的操作可以失败，不包括读取和 JSON 存储。
+
 ## 与真服务器的差异
 
 自 v7.1.0 起，`@UltiToolsTest` 在 MockBukkit 上加载编译后的类。有些写法在 Paper 上能运行，进程内测试却不接受；有些可以运行，但执行时机不同，或缺少所需的服务器功能。
