@@ -333,10 +333,20 @@ test('only the 404 HTML gets the same-origin version fallback, preserving query 
     ['/zh/v6.3.1-SNAPSHOT/guide/introduction', '/zh/guide/introduction'],
     ['/v6.3.2-SNAPSHOT/zh/guide/introduction', '/zh/guide/introduction'],
     ['/v5.0.0/guide/missing', '/guide/missing'],
+    ['/v7.7.2/', '/'],
+    ['/zh/v7.7.2/', '/zh/'],
+    ['/v7.7.2', '/'],
+    ['/zh/v7.7.2', '/zh/'],
+    ['/v7.7.2?view=all#usage', '/?view=all#usage'],
+    ['/v6.5.0', undefined],
+    ['/zh/v6.5.0', undefined],
+    ['/v7.8.0-SNAPSHOT', undefined],
+    ['/v7.7.2-other', undefined],
     ['/v6.5.0/guide/missing', undefined],
     ['/v7.8.0-SNAPSHOT/guide/missing', undefined],
     ['/guide/missing', undefined],
     ['/v6.3.0-SNAPSHOT//example.com/guide', undefined],
+    ['/v7.7.2/\\example.com', undefined],
   ]) {
     const location = new URL(`https://dev.ultikits.com${pathname}`);
     let replaced;

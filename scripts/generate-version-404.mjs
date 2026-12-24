@@ -11,9 +11,9 @@ const versions = JSON.stringify(KNOWN_VERSIONS.filter((version) => /^v\d+\.\d+\.
 const start = '<script id="version-404-fallback">';
 const script = `${start}
   (() => {
-    const match = ${String(/^\/(zh\/)?(v\d+\.\d+\.\d+(?:-SNAPSHOT)?)\/(.*)$/)}.exec(location.pathname);
+    const match = ${String(/^\/(zh\/)?(v\d+\.\d+\.\d+(?:-SNAPSHOT)?)(?:\/(.*))?$/)}.exec(location.pathname);
     if (!match || ${versions}.includes(match[2])) return;
-    const rest = match[3];
+    const rest = match[3] || '';
     if (rest.startsWith('/') || rest.includes('\\\\')) return;
     location.replace('/' + (match[1] || '') + rest + location.search + location.hash);
   })();
