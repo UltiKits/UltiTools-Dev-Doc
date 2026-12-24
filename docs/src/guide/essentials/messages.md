@@ -81,6 +81,12 @@ As of v7.3.0, modules and external plugins connected through `UltiToolsAPI.conne
 
 The `path` forms use the namespace of the `Messages` view, just like `key(path)`; pass `home.set.success`, not `namespace:home.set.success`. The send helpers use the same per-recipient language selection as `send` and `sendActionBar` with a `Text`.
 
+As of v7.10.0, `plain(text)` returns a `String` for log lines: the text in the server's [fallback language](#language-selection), without colours, decorations or click and hover events. Line breaks are kept. It works for modules (`api-version` of at least `71000`) and for connected external plugins:
+
+```java
+getLogger().info(messages.plain(messages.text("shop.loaded", Arg.number("count", count))));
+```
+
 `Messages` is thread-safe and can be called from any thread. A missing catalogue or key never throws.
 
 ### Per-recipient delivery

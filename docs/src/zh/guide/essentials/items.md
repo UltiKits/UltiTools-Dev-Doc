@@ -104,7 +104,34 @@ public class ShopItems {
 
 读取同样接受旧版 `ItemStackUtils` 写出的 Bukkit 对象流：解码后的字节以 `0xAC 0xED` 开头时，按对象流读取。当前写入端不再产生这种格式。模块自己定义的物品格式不在读取范围内。
 
+### 数据损坏与未存储 {#or-throw}
+
+自 v7.10.0 起，四个转换方法各有一个对应的方法，失败时抛出受检异常 `ItemSerializationException`，而不是记录日志并返回 `null`：`serializeItemsOrThrow`、`deserializeItemsOrThrow`、`serializeItemOrThrow` 和 `deserializeItemOrThrow`。模块作者和外部插件开发者都可以调用。原有方法的行为不变。
+
+用存储的物品替换背包时，请使用这些方法。先读取，读取成功后再改动背包：
+
+```java
+try {
+    ItemStack[] items = ItemStackUtils.deserializeItemsOrThrow(stored);
+    if (items == null) {
+        player.sendMessage(Component.text("Nothing is stored."));
+        return;
+    }
+    player.getInventory().setContents(items);
+} catch (ItemSerializationException e) {
+    // 背包没有改动。保留存储的字符串：它是这些物品唯一的副本。
+    getLogger().log(Level.SEVERE, "Could not restore the kit of " + player.getName(), e);
+}
+```
+
+- 返回 `null` 不表示失败。数组方法只在数组为 `null`、字符串为 `null` 或为空时返回 `null`。第一个槽位为空或数组没有槽位时，`deserializeItemOrThrow` 也返回 `null`。
+- 异常消息会写明槽位，`getSlot()` 返回它的下标，从 0 开始。失败与某个槽位无关时下标为空，例如字符串不是合法的 Base64。
+- `deserializeItemsOrThrow` 能读的格式与 `deserializeItems` 相同，但还会报告原有方法会接受的两种损坏：既不是 Base64 也不是空白的字符，以及最后一个槽位之后多出的数据。
+- 由更高版本 Minecraft 写入的数据同样报告为无法读取。
+
+调用这些方法的模块必须把 `api-version` 声明为至少 [`71000`](../advanced/module-versioning)。外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
+
 ## 物品存储的限制
 
-- 正常读出的空物品和读取失败，`deserializeItem` 都返回 `null`。需要区分时，查看日志，或使用 `deserializeItems` 返回的数组。
+- 正常读出的空物品和读取失败，`deserializeItem` 都返回 `null`。需要区分时，自 v7.10.0 起使用 [`deserializeItemOrThrow`](#or-throw)；更早的版本请查看日志，或使用 `deserializeItems` 返回的数组。
 - `ItemStackUtils` 只用于服务器自己先前保存的可信数据。不要把玩家上传、聊天输入或外部 Java 对象流交给它。它的读取器不是安全边界：损坏或恶意的输入可能耗尽内存，旧格式读取器没有类允许列表。

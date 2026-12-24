@@ -104,7 +104,34 @@ As of v7.0.0, writing uses Paper's item byte format (`ItemStack.serializeItemsAs
 
 Reading also accepts the legacy Bukkit object streams written by old `ItemStackUtils`: when the decoded bytes start with `0xAC 0xED`, they are read as an object stream. This writer never produces that format. Item formats that a module defined itself are not read.
 
+### Damaged data and empty storage {#or-throw}
+
+As of v7.10.0, each of the four conversion methods has a variant that throws a checked `ItemSerializationException` instead of logging and returning `null`: `serializeItemsOrThrow`, `deserializeItemsOrThrow`, `serializeItemOrThrow` and `deserializeItemOrThrow`. Both module authors and external plugin developers can call them. The older methods behave as before.
+
+Use them when you replace an inventory with stored items. Read first, and change the inventory only after the read succeeded:
+
+```java
+try {
+    ItemStack[] items = ItemStackUtils.deserializeItemsOrThrow(stored);
+    if (items == null) {
+        player.sendMessage(Component.text("Nothing is stored."));
+        return;
+    }
+    player.getInventory().setContents(items);
+} catch (ItemSerializationException e) {
+    // The inventory is unchanged. Keep the stored text: it is the only copy of the items.
+    getLogger().log(Level.SEVERE, "Could not restore the kit of " + player.getName(), e);
+}
+```
+
+- A returned `null` does not mean a failure. The array methods return it only for a `null` array or a `null` or empty string. `deserializeItemOrThrow` also returns it when the first slot is empty or the array has no slots.
+- The exception message names the slot, and `getSlot()` returns its index, counted from 0. The index is empty when the failure is not tied to one slot, for example when the text is not valid Base64.
+- `deserializeItemsOrThrow` reads the same formats as `deserializeItems`, but also reports two kinds of damage that the older method accepts: characters that are neither Base64 nor whitespace, and data left over after the last slot.
+- Data written by a newer Minecraft version is reported as unreadable too.
+
+Module authors who call these methods must declare `api-version` of at least [`71000`](../advanced/module-versioning). External plugins need UltiTools 7.10.0 or later on the server.
+
 ## Stored-item limitations
 
-- `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. Check the log, or use the array from `deserializeItems`, when the difference matters.
+- `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. When the difference matters, use [`deserializeItemOrThrow`](#or-throw) as of v7.10.0. On earlier versions, check the log or use the array from `deserializeItems`.
 - `ItemStackUtils` is for trusted data your own server saved earlier. Do not pass player uploads, chat input or Java object streams from outside to it. Its readers are not a security boundary: corrupt or hostile input can exhaust memory, and the legacy-format reader has no class allowlist.
