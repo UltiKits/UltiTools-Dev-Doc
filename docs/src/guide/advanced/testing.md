@@ -600,11 +600,13 @@ class ShopPlayerIT {
 | `command(line)` | Runs a command as the player and returns once the server has run it |
 | `awaitScreen(title)` | Waits up to 30 seconds for a screen whose plain-text title matches exactly |
 | `click(slot)` | Left-clicks a raw slot and returns once the server has handled the click |
-| `clickAndDisconnect(slot)` | Has the server handle the click and remove the player in the same tick |
+| `clickAndDisconnect(slot)` | Has the server handle the click and remove the player in the same tick, so work the click defers, even with `runTask`, finds the player gone |
 | `disconnect()` | Leaves, and returns once the server has removed the player |
 | `offersCommand(label)` | Checks the command tree the client last received |
 
 Separate `click` and `disconnect` calls are handled in different ticks. The server sends a new command tree asynchronously after a permission change, so repeat `offersCommand` until it reports the change.
+
+A player who is not an operator is kicked for spam after about ten commands in quick succession; run `server.console("op Alex")` first. The server may refuse commands that need a signed chat message, such as `/msg`, and then reports an error, which `assertNoErrors` finds.
 
 The test server starts with its whitelist off, so players can join. Run `server.console("whitelist on")` to test a refusal.
 

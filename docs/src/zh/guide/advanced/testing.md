@@ -600,11 +600,13 @@ class ShopPlayerIT {
 | `command(line)` | 以该玩家身份执行命令，服务器执行完后返回 |
 | `awaitScreen(title)` | 等待纯文本标题完全一致的界面打开，最多 30 秒 |
 | `click(slot)` | 左键点击原始槽位，服务器处理完点击后返回 |
-| `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家 |
+| `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家；点击推迟执行的任务（包括用 `runTask` 推迟的）运行时，玩家已经离开 |
 | `disconnect()` | 断开连接，服务器移除该玩家后返回 |
 | `offersCommand(label)` | 检查客户端最近一次收到的命令树 |
 
 分别调用 `click` 和 `disconnect` 时，两者在不同的 tick 处理。权限变化后，服务器会异步发送新的命令树，请重复调用 `offersCommand`，直到出现预期的变化。
+
+非管理员玩家连续快速执行约十条命令后，会因刷屏被踢出；请先运行 `server.console("op Alex")`。需要签名聊天消息的命令（如 `/msg`）可能被服务器拒绝，此时服务器会记录错误，`assertNoErrors` 能发现。
 
 测试服务器启动时白名单是关闭的，玩家可以直接加入。要测试白名单拒绝，请先运行 `server.console("whitelist on")`。
 
