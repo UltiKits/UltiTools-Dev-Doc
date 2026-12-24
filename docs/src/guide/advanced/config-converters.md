@@ -51,10 +51,11 @@ File 'config/menu.yml', key 'buttons.shop.position', declared as int: found Doub
 While the file holds a record that cannot be read:
 
 - `save()` does not write over it.
-- `saveOperatorChange` on that setting throws `ConfigWriteRefusedException`, because writing the setting would delete what the operator wrote. `saveOperatorMapEntry` can still write the other entries of a map.
+- `saveOperatorChange` on that setting throws `ConfigWriteRefusedException`, because writing the setting would delete what the operator wrote. `saveOperatorMapEntry` can still write the other entries of a map, but refuses an entry that itself holds such a record, for example in a list.
 
 Also note:
 
+- A component you add in a later release is missing from every existing file, so all existing records would be refused. Declare it `@Nullable` and choose the default in your code.
 - A reload never mixes two versions of a record. If both your code and the operator changed the same one, the file's version wins, with a warning.
 - When your code changes a list of records, an element keeps its unknown keys if the file has an equal element. If the list kept its length, an element changed in place keeps them too. Any other element counts as new.
 - An unknown key with a value such as an unquoted date (`since: 2026-01-01`) refuses the record, because a save could not write it back. Quote the value.

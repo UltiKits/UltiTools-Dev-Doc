@@ -51,10 +51,11 @@ File 'config/menu.yml', key 'buttons.shop.position', declared as int: found Doub
 文件中存在无法读取的 record 时：
 
 - `save()` 不会覆盖它。
-- 对该设置调用 `saveOperatorChange` 会抛出 `ConfigWriteRefusedException`，因为写入整个设置会删掉服主写的内容。仍可用 `saveOperatorMapEntry` 写入映射中的其他条目。
+- 对该设置调用 `saveOperatorChange` 会抛出 `ConfigWriteRefusedException`，因为写入整个设置会删掉服主写的内容。仍可用 `saveOperatorMapEntry` 写入映射中的其他条目；如果条目自身就含有这样的 record（例如在列表里），写入同样会被拒绝。
 
 另请注意：
 
+- 以后版本中新增的组件，在已有文件里都没有对应的键，会导致已有的 record 全部被拒绝。请将它标为 `@Nullable`，并在代码中取默认值。
 - 重载不会把一个 record 的两个版本混在一起。代码和服主都改了同一个 record 时，以文件为准，并输出警告。
 - 代码修改 record 列表时，如果文件中有相等的元素，该元素会保留陌生键；列表长度不变时，原位修改的元素也会保留。其他元素视为新元素。
 - 陌生键的值如果是未加引号的日期（`since: 2026-01-01`）等，保存时无法写回，因此会拒绝该 record。请给值加上引号。
