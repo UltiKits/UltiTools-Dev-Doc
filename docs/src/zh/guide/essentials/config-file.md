@@ -284,7 +284,7 @@ config.removeOperatorEntry("autoreply.rules", name);
 `changeAndSave` 也可以传入 `Map`，一次修改多个设置：要么全部写入并生效，要么都不变。`putOperatorEntry` 也可以不带条件。这些方法写文件的方式与 `saveOperatorChange`、`saveOperatorMapEntry` 相同，上文关于拒绝写入和服主手加条目的说明同样适用，也都在服务器线程执行。
 
 - 值必须符合声明的类型，否则抛 `IllegalArgumentException`；还必须满足校验注解，否则抛 `ConfigurationException`。两种情况都不写入。
-- 请传入新的对象。要修改列表或映射，先复制一份，改好后传入副本。如果直接改动配置正在使用的对象再传进来，会抛 `IllegalArgumentException`，因为原来的内容已经无法恢复。
+- 请传入新的对象。要修改列表或映射，先复制一份（要改动其中的元素时，元素也要复制），改好后传入副本。如果直接改动配置正在使用的对象再传进来，会抛 `IllegalArgumentException`，因为原来的内容已经无法恢复。
 - `putOperatorEntry` 和 `removeOperatorEntry` 会用改好的副本替换原映射，正在遍历原映射的线程不受影响。请每次都从配置读取映射，不要长期保留引用。
 - 字段没有同步。检查新值期间，其他线程可能短暂看到它，即使它随后被拒绝。
 - 不会通知配置变更监听器。

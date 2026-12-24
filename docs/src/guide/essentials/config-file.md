@@ -285,7 +285,7 @@ config.removeOperatorEntry("autoreply.rules", name);
 `changeAndSave` also takes a `Map` of several settings: either all of them are written and changed, or none is. `putOperatorEntry` works without a condition too. These methods write the file exactly as `saveOperatorChange` and `saveOperatorMapEntry` do, so everything above about refusals and hand-added entries applies, and they also run on the server thread.
 
 - The value must fit the declared type (`IllegalArgumentException` otherwise) and the validation annotations (`ConfigurationException` otherwise). Nothing is written in either case.
-- Pass a new object. To change a list or a map, change a copy and pass the copy. If you change the object the configuration already holds and pass that, the call throws `IllegalArgumentException`, because the earlier content could not be restored.
+- Pass a new object. To change a list or a map, change a copy, including any element you change, and pass the copy. If you change the object the configuration already holds and pass that, the call throws `IllegalArgumentException`, because the earlier content could not be restored.
 - `putOperatorEntry` and `removeOperatorEntry` replace the map with a changed copy, so a thread that is iterating over it is not disturbed. Read the map from the configuration each time instead of keeping a reference to it.
 - Fields are not synchronized. Another thread can briefly see the new value while it is being checked, even if it is then refused.
 - Change listeners are not called.
