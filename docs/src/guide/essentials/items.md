@@ -144,7 +144,15 @@ Do not give the items again after any of these outcomes. If the stage fails, the
 
 ### Crashes and several servers {#owed-items-crashes}
 
-A record is marked as being delivered before the first item is handed over. It is marked as delivered after the player's data was saved. If the server crashes in between, nobody can tell whether the player has the items, so the framework never delivers that record again by itself.
+A record is marked as being delivered before the first item is handed over. It is marked as delivered after the player's data was saved. If the server crashes in between, nobody can tell whether the player has the items, so the framework never delivers that record again by itself. The server logs a warning when it finds such records, and an administrator decides:
+
+| Command | What it does |
+|---|---|
+| `/ul owed list` | Lists these deliveries with the player, items, owner, reason, start time and server |
+| `/ul owed redeliver <id>` | Owes the items again |
+| `/ul owed void <id>` | Writes the items off |
+
+The last two commands first show the record and a command with a confirmation code. Before you confirm, check whether the player has the items, and that the named server is not still delivering them. The commands require operator status. When they run from the panel or RCON, the server console shows the result.
 
 Servers that share one MySQL database also share these records. Only one of them can deliver a record.
 
