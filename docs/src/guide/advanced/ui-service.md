@@ -411,13 +411,15 @@ SlotContainer bag = ui.container(ContainerSpec.storage(27)
         .baseline(loadBag(player.getUniqueId()))
         .disposition(Disposition.COMMIT)
         .store(snapshot -> saveBag(player.getUniqueId(), snapshot)) // returns CompletionStage<StoreAnswer>
-        .undelivered((playerId, items) -> keepForLater(playerId, items))
+        .undelivered(owed.handler("bag"))
         .build());
 
 ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
         .bindRange(0, 0, 27, bag, 0, BindingMode.EDITABLE)
         .build());
 ```
+
+As of v7.10.0, `owed` in this example is an injected [`OwedItems`](../essentials/items#owed-items). It stores the items that could not be returned and hands them to the player later. You can also write the handler yourself as `(playerId, items) -> …`.
 
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
 
