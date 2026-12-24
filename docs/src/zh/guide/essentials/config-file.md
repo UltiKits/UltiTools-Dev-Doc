@@ -158,9 +158,9 @@ sound:
   open: minecraft:block.chest.open
 ```
 
-值以命名空间键保存。读取时，框架忽略大小写和首尾空格，`minecraft:` 前缀可以省略。框架也接受 `BLOCK_CHEST_OPEN` 这样的旧常量名，因此以前按文字保存的文件仍可加载。在代码或面板修改该设置之前，框架不会改写服主的写法。名称未知时使用声明的默认值，并在警告中指出键名。
+值以命名空间键保存。读取时，框架忽略大小写和首尾空格，`minecraft:` 前缀可以省略。如果常量名只是把现行键中的点换成下划线，例如 `BLOCK_CHEST_OPEN`，框架也能识别。改过名的常量无法识别，例如 `SLOW` 现在是 `minecraft:slowness`。现有文件可能含有这类名称时，请注册[自己的转换器](/zh/guide/advanced/config-converters)，或请服主修改文件。在代码修改该设置之前，框架不会改写服主的写法。名称未知时使用声明的默认值，并在警告中指出键名。
 
-支持的类型有 `Sound`、`PotionEffectType`、`Enchantment`、`Attribute`、`Biome`、`DamageType`、`Structure`、`StructureType`、`GameEvent`、`Fluid`、`Art`、`MusicInstrument`、`JukeboxSong`、`PatternType`、`TrimMaterial`、`TrimPattern`、`Villager.Profession`、`Villager.Type`、`Cat.Type`，以及 `Chicken`、`Cow`、`Frog`、`Pig`、`Wolf` 的 `Variant` 类型。`Material`、`Particle` 等 Bukkit 枚举按常量名保存。只存在于资源包中的声音不在服务器注册表里，请用 `String` 保存它的键。
+支持的类型有 `Sound`、`PotionEffectType`、`Enchantment`、`Attribute`、`Biome`、`DamageType`、`Structure`、`StructureType`、`GameEvent`、`Fluid`、`Art`、`MusicInstrument`、`JukeboxSong`、`PatternType`、`TrimMaterial`、`TrimPattern`、`Villager.Profession`、`Villager.Type`、`Cat.Type`，以及 `Chicken`、`Cow`、`Frog`、`Pig`、`Wolf` 的 `Variant` 类型。`Material`、`Particle` 等 Bukkit 枚举按常量名保存。只存在于资源包中的声音不在服务器注册表里，请用 `String` 保存它的键。面板的设置编辑器不列出这些注册表类型的设置。
 
 #### 集合与 null
 
