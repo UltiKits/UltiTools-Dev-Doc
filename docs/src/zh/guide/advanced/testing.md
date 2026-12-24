@@ -10,6 +10,7 @@
 | 注入前替换 Bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
 | 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
 | 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
+| 不启动 UltiTools，用替身测试单个类（v7.10.0+） | 可以 | 可以 |
 | 在 Paper 上检查打包的 JAR、安装依赖 | `MODULE`（默认） | `EXTERNAL_PLUGIN` |
 
 ## 项目依赖
@@ -390,6 +391,72 @@ class WelcomeConfigTest {
 ```
 
 模块通过公开的 `getDataOperator` 访问真实的 SQLite 文件。文件位于临时服务器根目录下，每个模块各用一份。已连接的外部插件使用 `UltiToolsAPI.getDataOperator`，传入连接时的插件实例和归它所有的实体。模块打成 JAR 后，框架扫描整个 JAR 中的 `@Table` 实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内自动发现实体。扫描包由 `scanBasePackages` 等扫描设置指定，默认是主类所在包及其子包。在主类所在的输出目录中访问未注册、没有已知归属的 `@Table` 实体时，如果它在所有扫描包及其子包之外，`ULTI-3010` 会列出扫描包，并说明模块 JAR 会被全量扫描。把自己的实体移入列出的任一扫描包，或将它追加到 `@UltiToolsModule(additionalEntities = {MyEntity.class})`，保留已有条目。如果实体在其他输出目录（如 `target/test-classes`）中且没有已知归属，报错只建议使用所属模块公开的服务或 EventBus，不给扫描包建议。同一测试类的各方法共用数据；需要独立状态时，使用不同记录或通过数据 API 清理。另一个测试类从空数据开始。这样的测试验证的是 SQLite，不是 MySQL 或 JSON 后端。
+
+## 不启动 UltiTools 的单元测试
+
+自 v7.10.0 起，`com.ultikits.ultitools.testkit.doubles` 包提供一组替身，供自行构造服务对象的测试使用。被测代码拿到的仍是普通的 UltiTools 和 Vault 类型，无需改动。模块作者和外部插件开发者的用法相同。
+
+```java
+// ...
+    @Test
+    void buysAHome() {
+        var server = MockBukkit.mock();
+        try (var database = new TestDatabase(); var texts = TestMessages.of(MyModule.class)) {
+            var economy = new TestEconomy().install(server);
+            var player = server.addPlayer();
+            economy.setBalance(player, 100);
+            var service = new HomeService(database.operator(Home.class), texts.messages());
+
+            assertTrue(service.buy(player, "base"));
+
+            assertEquals(75, economy.balanceOf(player));
+            assertEquals(1, database.operator(Home.class).getAll().size());
+        } finally {
+            MockBukkit.unmock();
+        }
+    }
+// ...
+```
+
+| 替身 | 实际内容 | 不能说明的问题 |
+| --- | --- | --- |
+| `TestEconomy` | 余额存在内存里的经济插件 | 具体某个经济插件怎样取整、会创建哪些账户 |
+| `TestDatabase` | 框架自己的 SQLite 操作器，数据库在内存中 | JSON 或 MySQL 的行为。只有一个连接，事务未结束时其他线程要等待 |
+| `TestMessages` | 工程真实的 `messages/<locale>.yml`，从编译后的主类所在目录读取 | 服主修改过的文件，以及 UltiTools 自己的消息 |
+| `TestScheduler` | 框架自己的调度器，时钟只在测试推进时才走 | 竞态：异步任务在另一个线程上运行，但一次只运行一个 |
+
+依赖注入、`@Transactional`、`@Scheduled`、命令和事件需要运行中的框架，请使用 `@UltiToolsTest`。
+
+### 付款
+
+被测代码接收 Vault 的 `Economy` 时，直接传入 `TestEconomy`。被测代码使用 `EconomyUtils` 或 Bukkit 服务管理器时，调用 `install(server)`，在 `@UltiToolsTest` 类中同样可用。测试包不附带 Vault API，请自行以 `test` 或 `provided` 范围加入 `https://jitpack.io` 上的 `com.github.MilkBowl:VaultAPI:1.7.1`。其他替身不需要 Vault。
+
+`rule` 可以拒绝指定的调用并给出原因，规则抛出异常时调用也会抛出。下面的规则用来检查卖家账户拒收时，买家能否拿回钱：
+
+```java
+// ...
+        economy.rule((operation, player, amount) ->
+                operation == Operation.DEPOSIT && player.equals(seller.getUniqueId()) ? "Account frozen" : null);
+// ...
+```
+
+有些经济插件的 `format` 会返回 `null`，用 `economy.format(amount -> null)` 测试这种情况。
+
+### 定时任务
+
+```java
+// ...
+        var time = new TestScheduler();
+        var reminder = new Reminder(time.scheduler());
+        reminder.start();
+
+        time.advance(Duration.ofMinutes(5));
+// ...
+```
+
+`TestScheduler` 不需要服务器。一次 `advance` 会按顺序运行所有到期的任务，包括途中新提交的任务。时钟不走就什么都不运行，`async().run(…)` 也不例外；`advanceTicks(0)` 运行没有延迟的异步任务。`removeEntity(player)` 像玩家退出那样结束该玩家的任务，`unload()` 像卸载模块或断开插件那样结束全部任务。
+
+时钟会等待每个异步任务结束。异步任务如果阻塞等待之后的任务，例如 `global().supply(…).join()`，测试会在十秒后失败。由 `@UltiToolsTest` 启动的模块和插件请使用 `TestTime`。
 
 ## 与真服务器的差异
 
