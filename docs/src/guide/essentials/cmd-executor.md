@@ -63,14 +63,73 @@ How to fix: Register the command during module startup or, for an external plugi
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-If another UltiTools owner already claims the same root or alias, the framework logs a `SEVERE` message and rejects only that binding, not the owner's other commands. If the Paper registrar does not register a requested label, the framework logs a `WARNING`:
+As of v7.10.0, label conflicts between UltiTools commands are handled as follows:
+
+- **The root label is taken.** The framework logs a `SEVERE` message and rejects only that command, not the owner's other commands. This also applies to two command classes of one module or plugin that share a root; before v7.10.0 the later class replaced the earlier one without a message. The first command registered keeps the root: classes a module registers in `registerSelf()` come first, then scanned annotation executors in bean-name order, then `BrigadierCommand` beans in bean-name order. To put many subcommands under one root, declare their `@CmdMapping` methods in one executor class.
+- **Only an alias is taken.** The framework drops that alias, logs a `WARNING` and registers the rest of the command. Before v7.10.0, an alias used by another owner rejected the whole command. Whichever command registers first keeps the alias, so it can depend on load order. If the owner of the alias is unloaded while the server runs, a restart gives the alias to the other command; `/minecraft:reload` does not. Within one module or plugin, a root label wins over an alias.
+
+If the Paper registrar does not register a requested label, the framework also logs a `WARNING`:
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
+[ULTI-4017] What happened: Alias /<alias> of /<label> from <owner> (<executor class>) is already used by <holding owner> (<holding class>); the alias was dropped and /<label> still works.
 [ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).
 ```
 
+As of v7.10.0, two `INFO` messages explain why a command is missing or behaves differently:
+
+- After start-up, one line names the scanned executors with `manualRegister = true` that nobody registered.
+- When a root or alias has the same name as a vanilla command, one line names the command that replaces it. The vanilla command stays available with the `minecraft:` prefix, such as `/minecraft:clear`.
+
 `/minecraft:reload` reloads data packs and fires another commands event. `/ul reload` does not recreate executors, rebind trees, or apply changes to conditional command registration; those changes require a restart. The framework does not trigger a data-pack reload automatically. Installing or updating a module JAR still requires a restart: Paper retains argument-type instances, including those holding a custom parser. Bukkit's plugin `/reload` and hot reload are not supported.
+
+### Command names from a configuration file {#runtime-labels}
+
+Suppose the server owner lists menus in a file and each menu should open with a command. Use one fixed command with an argument, such as `/menu open <name>`, and complete the argument from the list. A new entry works as soon as the configuration is reloaded, players see it in completion, and an entry named `stop` cannot replace a server command. Modules and connected external plugins can both use this executor:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuCommand.java
+
+`MenuService#names()` returns the list from the configuration object on every call.
+
+#### Labels of their own
+
+If each entry must have its own label, such as `/shop`, a label that is new since the last commands event needs `/minecraft:reload` or a restart. The framework does not run `/minecraft:reload` itself, because it reloads every data pack of the server. The example keeps one bean per label. Use lower-case labels without spaces, and note that a label can replace a server command of the same name.
+
+Skip the labels and aliases of your own commands, as the example does with `menu`. Up to v7.9.0 a bean with the label `menu` replaces the `/menu` command, no message names the conflict, and removing the entry does not bring the command back until a restart. As of v7.10.0 the command that was registered first keeps its main label. Here that is `/menu`, and the bean is refused with an `ULTI-4017` error that names both classes. An alias is not protected: the bean takes it over in every version, as of v7.10.0 with a warning.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuModule.java
+
+| Change in the file, then `/ul reload <module>` | Result |
+|---|---|
+| Entry added | `/menu open <name>` works at once. `/<name>` stays unknown until `/minecraft:reload` or a restart. |
+| Entry removed | `/<name>` is refused at once, because `requires` reads the current list. The label itself stays taken: a server command that it replaced comes back only after a restart. |
+| Removed entry added again before a restart | `/<name>` works again at once. |
+
+`ReloadReport#partial` puts the reminder into the reply of `/ul reload <module>`, so the person who ran it sees it. Only the reload that first adds a label shows it. The console gets an `ULTI-4020` warning for each waiting label on every reload.
+
+The other public methods of `getCommandManager()` have limits you should know before using them for this:
+
+- `unregisterAll(this)` hides all commands of the module. There is no method that removes one label. A following `registerAll(this)` restores the commands whose form did not change.
+- `register(this, type, permission, description, aliases...)` accepts labels known only at run time. The aliases are part of the command's form: adding one to a running command disables the whole command, its old labels included, until the next commands event.
+
+An external plugin cannot register further commands on an existing connection. For labels of its own, it can use Paper's API directly. Paper runs this handler at startup and again on every `/minecraft:reload`, so it always reads the current list. Skip the labels of your own commands here too:
+
+```java
+// in onEnable()
+getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+    for (String label : menuNames()) {
+        event.registrar().register(Commands.literal(label)
+                .requires(source -> source.getSender() instanceof Player && menuNames().contains(label))
+                .executes(context -> {
+                    openMenu((Player) context.getSource().getSender(), label);
+                    return Command.SINGLE_SUCCESS;
+                })
+                .build());
+    }
+});
+```
 
 ### Rejected formats {#rejected-formats}
 
@@ -220,6 +279,16 @@ If the redirect alias itself starts with `/` and completion parses from the firs
 - For a method provider, use its name in `suggest`. Return `List<String>` and use exactly one of `()`, `(String)`, `(Player)`, `(Player, String)`, `(Player, Command, String[])`, `(CommandSender)`, `(CommandSender, String)`, or `(CommandSender, Command, String[])`. `String` is the partial token, `Command` is looked up in the public command map by label, and `String[]` contains the arguments. Player-only providers are skipped for non-player requests. Unsupported parameter signatures are refused at load.
 - Method lookup starts on the executor. Modules can share providers by listing module container beans in class-level `@CmdSuggest({PointSuggest.class})`. For external executors, keep method providers on the executor itself; the shared-provider bean lookup is module-only.
 - If no method matches, a module can use a [module message path](/guide/essentials/messages#module-annotation-text) as the hint; a missing or invalid path uses the literal value. For an external executor, this missing-method branch supplies no hint, even if the plugin has its own catalogue.
+
+### Values that contain spaces
+
+As of v7.10.0, return plain values from a provider or the `suggest` hook, for example `my shop`. When the parameter is a single `String` or a type with a registered `TypeParser`, the framework adds the quotes: accepting the suggestion inserts `"my shop"`, and your method receives `my shop` as one argument. It also quotes a value that starts with a double quote, and escapes quotes and backslashes inside a quoted value. This applies to both modules and connected external plugins. In earlier versions the accepted value was split into two arguments.
+
+- The player can type `my` or `"my` to find the value. Inside an open quote, your provider receives the text without the quote as one argument, for example `my sh`. If nothing matches, the framework calls the provider again with the same input as in earlier versions, split at whitespace with the quote kept. After `"my sh`, the current argument is then `sh`, and only `TabCompletionContext.getPartialArg()` holds the whole text.
+- A value you already quoted, such as `"my shop"`, is offered as you wrote it. If you also filter such values yourself, they stop matching once the player types a space, so return plain values instead.
+- Parameters with `raw = true`, `<name...>` parameters, other argument types and fixed hint text are not quoted. Use `<name...>` with `String` if a suggestion should fill the rest of the line.
+- In the `String[]` array your provider or hook receives, an earlier quoted argument that contains a space still takes up several entries, as in previous versions.
+- Paper's console dispatch and the panel collapse repeated whitespace inside the quotes before the command is parsed.
 
 ## Access and feedback
 

@@ -50,6 +50,8 @@ Set `async = true` for work that does not access thread-unsafe Bukkit state, suc
 
 A purchase can change a balance between the bulk read and the interest write. The task uses the bulk read to find account IDs, then reads each current balance and uses a [conditional update](/guide/essentials/data-storage#conditional-update) to write only if that balance still matches. It skips deleted accounts, tries up to three times per account, and logs a warning if all three writes conflict. If you add other mutable fields to the entity, include their previous values in the conditions because the update writes the whole entity.
 
+If you used an earlier version of this example that stored `balance`, [fill `balance_cents` in `account_data`](/guide/essentials/data-storage#mysql-balance) before you switch. Otherwise the task skips old accounts on MySQL and SQLite and saves their balance as `0` on JSON.
+
 If the result requires Bukkit access, submit that part to the matching [scheduler context](#scheduler-api), for example `scheduler.entity(player).run(...)` for one player.
 
 ## Config-Bound Timing {#config-bound-timing}
@@ -229,6 +231,58 @@ On Paper 26.3 a repeating task can still run during a player's death animation b
 A one-shot delivery that Paper skips because the entity is unavailable ends `RETIRED`. For a permanently removed entity, `run`, `runLater` and `runRepeating` return an already `RETIRED` handle, `supply` returns a future failed with `TaskRetiredException`, and `execute` throws `RejectedExecutionException`.
 
 An async delay is not a deadline: the actual start depends on the server’s async pool. Do not call thread-unsafe Bukkit API from it.
+
+### Batches, countdowns and retries {#scheduling-helpers}
+
+As of v7.10.0, three helpers cover work that otherwise needs hand-written state. Modules and connected external plugins pass them their injected `Scheduler` or one of its contexts. All three end when the module unloads or the plugin disconnects, and none of them is changed by a configuration reload.
+
+**`BatchRun`** works through a long list, a few items per tick, so that the server does not freeze:
+
+```java
+BatchRun<UUID> removal = BatchRun.start(scheduler.global(), entityIds, 50, id -> {
+    Entity entity = Bukkit.getEntity(id);
+    if (entity != null && mayRemove(entity)) {
+        entity.remove();
+    }
+});
+removal.completion().thenRun(() -> announce(removal.processed()));
+```
+
+- The list is copied at the start, and conditions can change while an item waits. Pass ids, look the object up in the action and repeat every check there. For example, a player may have named the entity since the list was built.
+- `isRunning()` answers "is a run already going?". `total()`, `processed()` and `failed()` report progress. `cancel()` stops before the next item.
+- A failing item does not stop the others. Only the first failure is logged, with its stack trace; the rest are counted in `failed()`.
+
+**`Countdown`** repeats a task and reports the remaining times you choose before each run:
+
+```java
+Countdown cleanup = Countdown.start(scheduler.global(), Duration.ofMinutes(10),
+        List.of(Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)),
+        left -> warn(left.toSeconds()), this::cleanUp);
+
+cleanup.remaining(); // time left until the next run
+cleanup.restart();   // begin the full interval again, for example after a manual run
+```
+
+- All times are whole seconds. A reminder that is not shorter than the interval is skipped, so a default list of reminders also works with a short interval.
+- To apply an interval changed in the configuration, `cancel()` the countdown and start another.
+
+**`RetryingTask`** runs background work on `scheduler.async()` and tries again after a failure, with growing delays:
+
+```java
+RetryingTask.untilSuccess(scheduler, "Stake recovery",
+        Duration.ofSeconds(5), Duration.ofMinutes(5), this::recoverStakes);
+RetryingTask.repeating(scheduler, "Balance sync",
+        Duration.ofMinutes(1), Duration.ofMinutes(30), this::syncBalances);
+```
+
+- `untilSuccess` ends after the first success. `repeating` goes on and waits the given period after each successful run. In both, each further failure in a row doubles the delay up to the maximum.
+- The first failure in a row is logged with its stack trace, each following one as a single line, and the recovery as one line. Every line names the task and its owner.
+
+::: warning Retry only repeatable work
+A failed attempt may already have done part of its work, and the next one starts from the beginning. Do not retry a payment or another step that must happen once, unless the task first checks what was already done.
+:::
+
+Module authors must declare an `api-version` of at least `71000` to use these helpers. External plugins need UltiTools 7.10.0 or later on the server.
 
 ### Unload and shutdown
 

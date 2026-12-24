@@ -56,12 +56,20 @@ Inject the renderer like any other bean:
 public class ShopItems {
     @Autowired
     private ItemRenderer itemRenderer;
+    @Autowired
+    private UiService ui;
 
     public void give(Player player, ItemSpec spec) {
-        player.getInventory().addItem(itemRenderer.render(spec, player));
+        ui.deliver(player, List.of(itemRenderer.render(spec, player))).thenAccept(delivery -> {
+            if (!delivery.undelivered().isEmpty()) {
+                keepForLater(player.getUniqueId(), delivery.undelivered()); // your own storage
+            }
+        });
     }
 }
 ```
+
+When the inventory is full, `deliver` drops the rest at the player's feet. `undelivered()` holds the items that were neither given nor dropped, for example because the player left first. If you call Paper's `Inventory#addItem` instead, handle the map it returns: it holds the items that did not fit, and they are lost if you ignore it.
 
 Modules and connected plugins can inject the same framework singleton, `ItemRenderer`. It has two methods:
 
@@ -104,7 +112,40 @@ As of v7.0.0, writing uses Paper's item byte format (`ItemStack.serializeItemsAs
 
 Reading also accepts the legacy Bukkit object streams written by old `ItemStackUtils`: when the decoded bytes start with `0xAC 0xED`, they are read as an object stream. This writer never produces that format. Item formats that a module defined itself are not read.
 
+### Damaged data and empty storage {#or-throw}
+
+As of v7.10.0, each of the four conversion methods has a variant that throws a checked `ItemSerializationException` instead of logging and returning `null`: `serializeItemsOrThrow`, `deserializeItemsOrThrow`, `serializeItemOrThrow` and `deserializeItemOrThrow`. Both module authors and external plugin developers can call them. The older methods behave as before.
+
+Use them when you replace an inventory with stored items. Read first, and change the inventory only after the read succeeded. This example is for an external plugin, a `JavaPlugin`:
+
+```java
+try {
+    ItemStack[] items = ItemStackUtils.deserializeItemsOrThrow(stored);
+    if (items == null) {
+        player.sendMessage(Component.text("Nothing is stored."));
+        return;
+    }
+    player.getInventory().setContents(items);
+} catch (ItemSerializationException e) {
+    // The inventory is unchanged. Keep the stored text: it is the only copy of the items.
+    getLogger().log(Level.SEVERE, "Could not restore the kit of " + player.getName(), e);
+}
+```
+
+In a module, `getLogger()` on the main class returns the framework's `PluginLogger`. Log the failure with that instead:
+
+```java
+getLogger().error(e, "Could not restore the kit of " + player.getName());
+```
+
+- A returned `null` does not mean a failure. The array methods return it only for a `null` array or a `null` or empty string. `deserializeItemOrThrow` also returns it when the first slot is empty or the array has no slots.
+- The exception message names the slot, and `getSlot()` returns its index, counted from 0. The index is empty when the failure is not tied to one slot, for example when the text is not valid Base64.
+- `deserializeItemsOrThrow` reads the same formats as `deserializeItems`, but also reports damage that the older method can accept: characters that are neither Base64 nor whitespace, data left over after the last slot, and an item whose bytes no longer match their checksum or hold no item. Strings in the legacy object stream format have no checksum, so a change that still decodes is not noticed there.
+- Data written by a newer Minecraft version is reported as unreadable too.
+
+Module authors who call these methods must declare `api-version` of at least [`71000`](../advanced/module-versioning). External plugins need UltiTools 7.10.0 or later on the server.
+
 ## Stored-item limitations
 
-- `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. Check the log, or use the array from `deserializeItems`, when the difference matters.
+- `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. When the difference matters, use [`deserializeItemOrThrow`](#or-throw) as of v7.10.0. On earlier versions, check the log or use the array from `deserializeItems`.
 - `ItemStackUtils` is for trusted data your own server saved earlier. Do not pass player uploads, chat input or Java object streams from outside to it. Its readers are not a security boundary: corrupt or hostile input can exhaust memory, and the legacy-format reader has no class allowlist.

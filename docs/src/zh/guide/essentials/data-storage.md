@@ -50,8 +50,8 @@ SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
-::: warning 已有的 MySQL 表
-将已有的 `balance` 列从 `FLOAT` 改为 `DOUBLE` 后，读回的余额可能会变化。改表前请先查看 [MySQL 迁移步骤](#mysql-balance)。
+::: warning 用本示例旧版本创建的表
+旧版本以小数存储 `balance`。改用上面的实体后，这些行的余额读作 `0`，直到你[填充新列](#mysql-balance)。
 :::
 
 `UserData` 示例用 [Lombok](../quick-start#lombok) 生成访问器、构造器、构建器以及 `equals` 和 `hashCode` 方法。下面是不依赖 Lombok 的完整实体，保存为 `PlayerNote.java`：
@@ -195,6 +195,32 @@ if (entry != null && entry.wasModified()) {
 
 在 SQLite 中，默认的 `VARCHAR(255)` 列具有 TEXT 亲和性，因此 `int`、`long` 等数值字段会按文本存储，除非显式声明数值列类型。如果需要在 UltiTools 之外查询数据，请为新列声明数值类型。对已有的默认类型列手写 SQL 时，按数值比较或排序须用 `CAST` 转成数值，否则可能按文本顺序处理。SQLite 操作器仅在受支持的数值字段使用 `WhereCondition` 的 `GREATER` 或 `LESS` 时，才按 Java 字段类型添加数值 `CAST`；`EQUAL` 不做这项转换。查询 DSL 则在内存中对 Java 值执行 `gt`、`lt`、`gte`、`lte` 和 `orderBy`，`count()` 返回结果列表的大小。
 
+### 金额列 {#money-columns}
+
+用 `long` 以最小单位（例如分）存储金额，并把列声明为 `BIGINT`，上面的 `UserData` 就是这样做的。在 MySQL、SQLite 和 JSON 上，读回的值都与写入时一致，加减运算也是精确的。
+
+不要用 `double` 存储金额。大多数小数没有精确的 `double` 值：`0.1 + 0.7` 得到 `0.7999999999999999`。玩家看到的余额是 `0.80`，却无法花费 `0.80`。
+
+只在显示或解析金额时转换：
+
+```java
+String shown = BigDecimal.valueOf(cents, 2).toPlainString();                // 1234 -> "12.34"
+long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();   // 金额小于一分的部分不为零时抛出异常
+```
+
+凡是乘法或除法，都要确定舍入规则。例如 `cents / 100` 表示 1%，不足一分的部分舍去。Vault 和 [`EconomyUtils`](/zh/guide/advanced/economy) 使用 `double` 金额，请在调用处转换，自己存储的值仍以分为单位。
+
+`BigDecimal` 字段也可以使用，但各后端的行为不同。以下结果使用 UltiTools-API 7.9.0、MySQL 9.1.0 和 SQLite 3.49.1 实测：
+
+| 后端与列 | 读回的值 | 对该列使用 `eq` 和 `gt` |
+|---|---|---|
+| MySQL 或 SQLite，默认 `VARCHAR(255)` | 不变，保留末尾的零 | `WhereCondition` 和 `Query` 的 `eq` 按文本比较：`gt` `9.75` 查不到 `10.00`，`eq` `10` 也查不到 `10.00` |
+| MySQL，`DECIMAL(38,2)` | 舍入到两位小数；`100` 读回为 `100.00` | 按数值比较 |
+| SQLite，`DECIMAL(38,2)` | 以浮点数存储：`99999999999999.99` 读回为 `99999999999999.98`，`12.30` 读回为 `12.3` | 按数值比较，精度损失相同 |
+| JSON，任意声明类型 | 不变，保留末尾的零 | 转换为 `double` 后按数值比较 |
+
+如果需要 `BigDecimal`，请保留默认文本列，并在 Java 中用 `compareTo` 比较。
+
 ### @Index 注解（实验性） {#declared-indexes}
 
 自 v7.8.0 起，模块作者和已连接框架的 Paper 插件开发者可以在实体类上为 SQLite 和 MySQL 声明非唯一索引。JSON 存储忽略这些声明。依赖该功能的模块应设置 `api-version: 780`。
@@ -223,11 +249,24 @@ SQLite 建索引没有固定的耗时上限。MySQL 需要容纳完整的索引�
 
 自 v7.7.2 起，MySQL 新表使用 `utf8mb4_unicode_520_ci`，现有表保留原有排序规则。选择列宽时请检查索引大小限制（默认 `VARCHAR(255)` 主键最多需要 1,020 字节）及 65,535 字节的行大小上限。若要存储 20,000 个四字节字符，可使用 `MEDIUMTEXT` 等类型。转换已有表前，请先备份、检查新排序规则下的唯一键冲突，并安排可能需要重建表的停机时间。如要执行转换，请在 `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;` 中换上实际表名。
 
-#### MySQL 现有余额列 {#mysql-balance}
+#### 现有余额列 {#mysql-balance}
 
-旧版 `UserData` 示例将 Java 的 `double` 字段映射到单精度的 `FLOAT` 列。在 MySQL 9.1.0 和 Connector/J 9.2.0 的测试中，读回的值约有六位有效数字。写入 `99999.99`，读回的是 `100000.0`。新示例建表时为该字段使用 `DOUBLE`。修改注解不会改变已有列的类型。
+`UserData` 示例最初将 `balance` 映射为 `FLOAT`，后来改为 `DOUBLE`，现在改为映射到 `BIGINT` 的 `balance_cents`。UltiTools 打开表时会添加新列，但不会填充数据。此时已有的行读作 `0`。在 MySQL 和 SQLite 上，以这个 `0` 为预期值的 `updateIf` 不会匹配这些行；在 JSON 上则会匹配。
 
-将列改为 `DOUBLE` 后，原先存入 `FLOAT` 时产生的误差可能会显现出来。在同一次测试中，修改前读作 `12.34` 的余额，修改后读作 `12.34000015258789`。改列无法恢复已经丢失的数字。
+要保留余额，请停服、备份数据库，并在安装新版本之前先在副本上执行以下语句。MySQL 和 SQLite 都适用：
+
+```sql
+ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
+UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
+```
+
+将结果与可信记录核对，再对正式数据库重复这些步骤。请在新版本运行之前完成，否则新版本先保存的行会以 `0` 为起点计算余额。旧的 `balance` 列可以保留，实体会忽略它。JSON 没有对应的 SQL 步骤：请同时映射旧的 `balance` 字段和新字段，直到模块转换完所有记录。如果实体不再映射 `balance`，首次写入某条记录时，文件中的旧值会被永久删除。
+
+MySQL 的 `FLOAT` 列已经丢失了部分数字，转换无法恢复。在 MySQL 9.1.0 上的测试中，存入的 `1234567.89` 转换后是 `123456788` 分。
+
+该示例的最初版本将 Java 的 `double` 字段映射到单精度的 `FLOAT` 列。在 MySQL 9.1.0 和 Connector/J 9.2.0 的测试中，读回的值约有六位有效数字。写入 `99999.99`，读回的是 `100000.0`。修改注解不会改变已有列的类型。
+
+如果保留小数列而不改用分，请将 `FLOAT` 改为 `DOUBLE`。改列后，原先存入 `FLOAT` 时产生的误差可能会显现出来。在同一次测试中，修改前读作 `12.34` 的余额，修改后读作 `12.34000015258789`。改列无法恢复已经丢失的数字。
 
 如果发布过采用旧映射的模块或外部插件，模块作者和外部插件开发者应在发布说明中写明受影响的表名和余额精度规则。表由各服主管理，位于各自服务器使用的 MySQL 数据库中。迁移前，服主应暂停写入、备份数据库，并在副本上测试迁移步骤。对于原示例的 `user_data` 表，请先在副本上修改列类型。如果余额保留两位小数，可用查询预览舍入结果。
 
@@ -309,12 +348,43 @@ public class PlayerNoteStore {
 ```java
 UserData entity = UserData.builder()
     .playerName("test")
-    .balance(42.0)
+    .balanceCents(4200) // 42.00
     .build();
 dataOperator.insert(entity);
 ```
 
 `insert` 不是按 ID 覆盖：已有相同 ID 时，SQL 插入失败，JSON 保留已有记录。请用 `update` 修改既有记录。
+
+#### 选择 ID 以保证行唯一 {#business-key-id}
+
+ID 是唯一在所有后端上都保证不重复的列。如果代码按其他列查找，查不到时再用自动生成的 ID 插入，两个同时进行的调用可能各插入一行。请改用决定记录唯一性的内容组成 ID：
+
+| 每行对应 | ID |
+|---|---|
+| 玩家 | `playerId.toString()` |
+| 玩家与目标玩家 | `playerId + "_" + targetId` |
+| 玩家与家的名称 | `playerId + "_" + homeName.toLowerCase(Locale.ROOT)` |
+
+在 `insert` 之前用 `setId` 设置。用相同 ID 再次插入不会产生第二行，但各后端的反馈不同：
+
+| 后端 | ID 已存在时的 `insert` |
+|---|---|
+| MySQL、SQLite | 抛出 `DataAccessException`（`ULTI-3008`）；已存储的行不变 |
+| JSON | 正常返回；已存储的行不变，你的值没有保存 |
+
+插入之后，不要假定存储的就是你的值。[`PlayerSettingsService`](/zh/guide/advanced/player-cache#缓存已存储的数据) 处理了这两种情况：遇到 `DataAccessException` 时重新查找该行，再按 ID 写入发生变化的列。
+
+请选择在各后端上行为一致的 ID：
+
+- 用 `_` 连接各部分，不要用 `:`。JSON 以 ID 作为文件名，而 Windows 不允许文件名包含 `:`。JSON 在所有系统上都拒绝 `/` 和 `\`。见 [JSON 实体 id](/zh/guide/advanced/transactions#json-实体-id)。
+- 将 ID 中的名称转为小写，并在使用前检查；ASCII 字母、数字、`-` 和 `_` 在所有后端上都安全。在 MySQL 默认排序规则下，`Base`、`base` 和 `báse` 是同一个 ID；SQLite 以及 Linux 上的 JSON 则将它们区分开。
+- 不要包含可能变化的内容，例如玩家名。ID 不能更新。
+
+#### 将已有行迁移到选定的 ID {#moving-to-chosen-ids}
+
+自行选择 ID 只能保护以这种方式插入的行。已经使用随机 ID 的行保持原 ID，用新 ID 调用 `getById` 查不到它们，已有的重复行也会保留。UltiTools 不会合并这些行，也不会更改它们的 ID。
+
+迁移一张表时，先停止所有写入该表的服务器并备份。复制数据需要模块处于运行状态，因此请在一台没有玩家的服务器上执行一次。读取和插入都使用旧实体类，它仍然映射用来识别玩家的列，例如 `player_id`。对每名玩家（或其他键），确定保留哪一条重复记录，把它的值复制到使用选定 ID 的新实体实例，再插入新实例。核对新行之后才能删除旧行，然后再切换到新实体类。请使用新实例，因为 SQLite 和 MySQL [拒绝以另一个 ID 插入已加载的实例](#更新)。
 
 自 v7.7.2 起，SQLite 和 MySQL 原样写入字符串 ID。带类型的条件和按列更新使用与实体写入相同的值表示，也可以直接传入存储的文本。旧版已转义的 ID 不会改变。确需修复时，请停止写入并备份，根据可信原始值核实存储的 ID，并检查数据库排序规则下的键冲突。在事务中只重命名已确认的键及其引用，并在提交前验证查找结果。
 
@@ -418,14 +488,14 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 ### 条件更新
 
-`updateIf(entity, expected...)` 只在已存储的记录满足全部预期条件时写入，并返回是否写入。它会写回整份映射实体，不只写入条件中的字段。下面示例假定账户除了 ID 只映射 `balance`；若还映射其他可变列，也应检查这些列的旧值，避免用旧快照覆盖并发修改。
+`updateIf(entity, expected...)` 只在已存储的记录满足全部预期条件时写入，并返回是否写入。它会写回整份映射实体，不只写入条件中的字段。下面示例假定账户除了 ID 只映射 `balance_cents`；若还映射其他可变列，也应检查这些列的旧值，避免用旧快照覆盖并发修改。
 
 ```java
 Account read = dataOperator.getById(accountId);
-double seen = read.getBalance();
-read.setBalance(seen + amount);
+long seen = read.getBalanceCents();
+read.setBalanceCents(seen + amountCents);
 boolean written = dataOperator.updateIf(read,
-    WhereCondition.builder().column("balance").value(seen).build());
+    WhereCondition.builder().column("balance_cents").value(seen).build());
 if (!written) {
     // 其他写入方先修改了这一行：重新读取，再做决定。
 }
@@ -565,6 +635,60 @@ dataOperator.transaction(() -> {
 
 调用方收到原来的异常；事务被标记为仅回滚时收到 `UnexpectedRollbackException`。`transaction(...)` 中抛出的 `Error` 会使事务回滚（JSON 引擎丢弃暂存的写入），并原样抛出同一个实例。
 
+## 多台服务器共用一个数据库 {#several-servers}
+
+多台服务器可以使用同一个 MySQL 数据库。SQLite 文件和 JSON 数据目录只能属于一台服务器。
+
+### 服务器编号
+
+`com.ultikits.ultitools.utils` 中的 `CommonUtils.getUltiToolsUUID()` 返回一个编号，你可以保存它来记录某一行由哪台服务器写入。它是 32 位十六进制数字组成的字符串，不含连字符。
+
+- UltiTools 在首次启动时生成它，如果更早有代码调用这个方法，则在首次调用时生成。重启和更新后保持不变。它是服务器根目录下 `.ultikits/credentials.json` 的 `uuid` 字段。该文件还保存 UltiCloud 凭据，不要复制它的内容或写进日志。
+- 文件无法读写，或者存在但不是有效的 JSON 文档时，方法抛出 `IOException`。它不会用新编号替换损坏的文件。拿不到编号时，不要开始依赖它的工作。
+- 每次调用都会读取文件。在启动时调用一次并保留结果。
+- 它不是 `/ulticloud status` 显示的服务器 ID。那个 ID 由 UltiCloud 在绑定服务器时分配。未绑定的服务器只有这里所说的编号。
+
+#### 复制的服务器目录
+
+如果复制整个服务器目录，两台服务器的编号相同，各自会把对方的行当成自己的。下面的类可以发现这种情况，并且不比较时钟。每次启动都向本服务器编号对应的行写入一个随机值。如果这个值在运行期间改变，说明有另一台编号相同的服务器启动了：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/ServerMark.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/DuplicateServerCheck.java
+
+只有先启动的服务器能看到变化。`replaced()` 返回 `true` 时，停止依赖编号的工作，并记录一条包含该编号的错误日志。
+
+修复方法：停止副本，只删除副本中的 `.ultikits` 目录，然后重新启动。它会得到新编号，并且不再绑定 UltiCloud。需要绑定时，在副本上执行 `/ulticloud login`。副本中待生效的 `/upm` 安装、更新和卸载会随目录一起丢失，需要重新执行。副本已经写入的行保留旧编号，无法与原服务器的行区分。
+
+### 只能由一台服务器执行的工作
+
+由数据库决定哪台服务器得到某一行，得到之后才执行工作。先读取再写入是不够的：两台服务器可能都在对方写入之前读到「空闲」。[`updateIf`](#条件更新) 在一条语句中完成检查和写入：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/PendingReward.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/RewardClaims.java
+
+模块传入 `getDataOperator(PendingReward.class)`，外部插件传入 `UltiToolsAPI.getDataOperator(this, PendingReward.class)`。如果多台服务器可能创建同一行，为它使用固定的 ID。这样第二次 `insert` 会失败，不会多出一行。
+
+#### 执行期间崩溃
+
+如果服务器在领取之后、写入 `delivered = true` 之前停止，这一行保持已领取状态，其他服务器不会再处理它。仅凭这一行无法判断发放是否已经执行。按工作的性质选择：
+
+- 不能重复执行，例如发放物品：保留这一行，由人检查。`unfinished()` 列出本服务器的这类行。
+- 可以重复执行，例如发送通知：启动时先重做 `unfinished()` 中的行，再领取新行。复制出来的服务器会重做原服务器正在处理的行。`replaced()` 无法防止这种情况，因为最后启动的服务器总是得到 `false`。只把这种做法用于确实可以重复执行、也可以同时执行的工作。
+- 只修改同一个数据库：把领取和修改放进同一个[事务](#事务)。崩溃会同时撤销两者，任何服务器都可以重新领取这一行。
+
+永久停用的服务器会留下已领取的行，需要手动释放。
+
+#### 领取没有时间限制
+
+UltiTools 不提供租约（lease），即过一段时间自动失效的领取。示例也没有使用租约，因为领取过期不能证明持有者已经停止：
+
+- 两台服务器的时钟可能不同，一台认为领取已经过期时，另一台可能仍在依赖它。
+- 服务器可能暂停，例如遇到很长的 tick 或虚拟机快照，并在领取过期、另一台服务器接手之后继续执行。
+
+两种情况都会使工作执行两次。如果你自行实现租约，只把它用于可以重复执行的工作。
+
 ## JSON 存储的取舍
 
 自 v7.7.2 起，JSON 只加载扩展名正好是 `.json` 的普通文件。备份请使用不同扩展名，数据表、行和事务日志（journal）请使用实际的目录和普通文件，不要用符号链接。表目录可以不存在；如果现有目录无法列出内容，请恢复访问权限再打开。即使直接调用 `gc()`，也只有已记录的删除会移除行文件。如果写入将替换无法读取的行，请停服，修复或移走该文件，然后重启并重试。
@@ -617,4 +741,4 @@ UltiTools 只在首次获取数据操作器时读取一次数据表。服主停�
 
 ## 物品存档
 
-自 v7.0.0 起，`ItemStackUtils` 将 Paper 物品字节编码为 Base64 后写入；读取仍接受旧版 Bukkit 对象流，也接受换行的 Base64。保留五个公开方法：`serializeItems`、`deserializeItems`、`serializeItem`、`deserializeItem` 和 `isValidSerialized`。数组读取保留空槽为 `null`；单物品读取返回 `null` 可能是空槽，也可能是读取失败。只读取可信的服务器数据。转换失败时以 `SEVERE` 记录 `Failed to serialize ItemStack array` 或 `Failed to deserialize ItemStack array` 并返回 `null`。
+自 v7.0.0 起，`ItemStackUtils` 将 Paper 物品字节编码为 Base64 后写入；读取仍接受旧版 Bukkit 对象流，也接受换行的 Base64。保留五个公开方法：`serializeItems`、`deserializeItems`、`serializeItem`、`deserializeItem` 和 `isValidSerialized`。数组读取保留空槽为 `null`；单物品读取返回 `null` 可能是空槽，也可能是读取失败。只读取可信的服务器数据。转换失败时以 `SEVERE` 记录 `Failed to serialize ItemStack array` 或 `Failed to deserialize ItemStack array` 并返回 `null`。自 v7.10.0 起，替换背包之前可用 [`OrThrow` 方法](./items#or-throw)区分数据损坏和没有存过物品。

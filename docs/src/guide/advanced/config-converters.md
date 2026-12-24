@@ -45,7 +45,7 @@ For an external plugin, put the converter in the package scanned by `UltiToolsAP
 Lookup order is:
 
 1. The module registry: exact class, non-exact superclass chain, then non-exact interfaces.
-2. The framework registry, in the same order.
+2. The framework registry, in the same order. As of v7.10.0 it includes [Bukkit registry types](/guide/essentials/config-file#enums-and-registry-values) such as `Sound`; your own converter for such a type still takes precedence.
 3. Generic collection/map/array/enum and `Object` conversion.
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
 5. No converter for a selected field type: module loading or plugin connection fails.

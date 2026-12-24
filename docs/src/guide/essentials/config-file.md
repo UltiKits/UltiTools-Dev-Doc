@@ -95,6 +95,24 @@ Module 'MyModule', file 'config/config.yml', key 'obsolete': no @ConfigEntry dec
 Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry declaration (not listed); left unchanged
 ```
 
+As of v7.10.0, put `@RemovedKey` on the configuration class to tell operators where a removed setting went. `now` is optional:
+
+```java
+@ConfigEntity("config/config.yml")
+@RemovedKey(path = "messages.prefix", now = "messages/<locale>.yml")
+@RemovedKey(path = "legacy-mode")
+public class ChatConfig extends AbstractConfigEntity {
+```
+
+If the file still holds the key, the same warning explains it:
+
+```text
+Module 'MyModule', file 'config/config.yml', key 'messages.prefix': no @ConfigEntry declaration for this key/subtree; removed, now: messages/<locale>.yml; left unchanged
+Module 'MyModule', file 'config/config.yml', key 'legacy-mode': no @ConfigEntry declaration for this key/subtree; removed, no replacement; left unchanged
+```
+
+The annotation only adds text. It does not move the old value or change the file. A path also covers the undeclared keys below it. Removed keys are listed before other undeclared keys. Modules and connected external plugins can both use it.
+
 ::: info Configuration comment tokens as of v7.0.0
 A comment such as `{config.lock.timeout}` is resolved through the module's `messages/` catalogue using the server fallback language.
 :::
@@ -124,6 +142,26 @@ Changing an override or the fallback language can leave behind an old comment th
 Primitives and boxed numeric fields use the same conversion rules. Panel JSON integers within the long range use `Long`; integers beyond the long range are kept exactly as `BigInteger`. Fractional panel numbers use `Double`. Integral narrowing must be exact and within range; numeric text such as `'30'` can bind to an integer. A decimal binds to `float`/`Float` only when the parsed float's shortest printable decimal has the same numeric value: `0.03` and `1.50` pass, `0.100000001` does not. Invalid fields keep their declared defaults with a located warning. Use `double` when more decimal precision is required; float acceptance is not exact binary representation.
 
 An `int`, `long`, `Integer` or `Long` field can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
+
+#### Enums and registry values
+
+As of v7.10.0, an enum name in the file matches ignoring case and surrounding spaces, so `both` binds to `BOTH`. An exact name takes precedence. If the text matches no constant, the field keeps its declared default and the warning lists up to 20 accepted values.
+
+As of v7.10.0, you can declare a field as `Sound` or another Bukkit registry type instead of storing text and resolving it yourself:
+
+```java
+@ConfigEntry(path = "sound.open")
+private Sound open = Sound.BLOCK_CHEST_OPEN;
+```
+
+```yaml
+sound:
+  open: minecraft:block.chest.open
+```
+
+The value is stored as a namespaced key. When reading, the framework ignores case and surrounding spaces, and the `minecraft:` prefix is optional. It also accepts a constant name that matches the current key with underscores for dots, such as `BLOCK_CHEST_OPEN`. Renamed constants are not recognized: `SLOW` is now `minecraft:slowness`. If existing files may hold such names, register [your own converter](/guide/advanced/config-converters) or ask operators to edit them. The framework does not rewrite the operator's spelling until your code changes that setting. An unknown name keeps the declared default and logs a warning that names the key.
+
+The supported types are `Sound`, `PotionEffectType`, `Enchantment`, `Attribute`, `Biome`, `DamageType`, `Structure`, `StructureType`, `GameEvent`, `Fluid`, `Art`, `MusicInstrument`, `JukeboxSong`, `PatternType`, `TrimMaterial`, `TrimPattern`, `Villager.Profession`, `Villager.Type`, `Cat.Type`, and the `Variant` types of `Chicken`, `Cow`, `Frog`, `Pig` and `Wolf`. Bukkit types that are enums, such as `Material` and `Particle`, are stored by constant name. A sound that exists only in a resource pack is not in the server registry, so store its key as a `String`. The panel's settings editor does not list settings of these registry types.
 
 #### Collections and null
 
@@ -411,13 +449,72 @@ A panel edit writes only the keys it names, through the write gate: it replaces 
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-This call reloads the files only. Configuration bindings, module message overrides, the comment refresh and `onReload()` run only through `/ul reload`.
+This call reloads the files only. It does not apply configuration bindings, reread module message overrides, refresh comments or call `onReload()`. As of v7.10.0, it does run the [`@OnConfigChange` methods](#bean-reload-hooks) of the reloaded files. `/ul reload` runs all of these steps for a module, and so do the module's own `reloadSelf()` and `reloadWithReport()`. A module can therefore offer the same reload from its own command:
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    try {
+        ReloadReport report = plugin.reloadWithReport(); // plugin is the injected UltiToolsPlugin
+        sender.sendMessage(report.isPartial()
+            ? "Partly reloaded: " + String.join("; ", report.getPartialReasons())
+            : "Reloaded");
+    } catch (RuntimeException e) {
+        sender.sendMessage("Reload failed: " + e.getMessage());
+    }
+}
+```
+
+`reloadWithReport()` returns the parts that did not reload; `reloadSelf()` runs the same steps and returns nothing. Both log a failure and then rethrow it. Call them on the server thread, so do not add `@RunAsync` to this command. On another thread nothing is reloaded: the refusal is logged and the report is partial.
+
+An external plugin has no `onReload()` hook. It calls [`UltiToolsAPI.reload(this)`](/guide/advanced/external-plugin-api#typed-configuration), which also returns a `ReloadReport`. As of v7.10.0, its beans can use [`@OnReload` methods](#bean-reload-hooks) instead.
 
 Reload performs a three-way comparison of the last effective baseline, live fields and incoming file. Memory-only edits survive and stay dirty; disk-only edits are adopted; conflicts take disk with a located, redacted warning. Maps merge recursively by whole keys and lists/scalars are atomic. A whole field the operator deleted from the file binds its declared default, with one warning naming the key, unless the module changed it since the last load or save; the file is not written either way. A failed reload of one configuration entity is all-or-nothing: if it fails, for example because validation rejects a value, memory is exactly as it was before the call and the exception is rethrown. A rejected value therefore cannot stay in a field and be kept by the next reload as an unsaved edit over the corrected file; fix the file and reload again. The same applies to a file that cannot be read or parsed: the reload throws `ConfigurationException` naming the file, and a module that calls `reload()` itself and catches only `IOException` should also catch `ConfigurationException` to report it. Memory-only map order is preserved when that disk map is unchanged; reload does not write it. This is not a concurrent map-insertion ordering policy.
 
 A module reload is not a transaction across files. The first failing file stops the remaining steps for that module. Earlier files keep their reloaded values; the failing file keeps its running values. The module override reload, final token-comment refresh and `onReload()` hook are not reached. A full reload still processes other modules.
 
-As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. As of v7.10.0, [bean hooks](#bean-reload-hooks) run just before it. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+
+### Reload hooks on beans {#bean-reload-hooks}
+
+As of v7.10.0, a singleton bean can react to a reload itself. This works in a module and in a connected external plugin, and the main class does not have to forward the call.
+
+```java
+@Service
+public class SideBarService {
+    @Autowired
+    private SideBarConfig config;
+
+    @OnConfigChange(SideBarConfig.class)
+    void rebuild() {
+        // Runs after the file was read again.
+    }
+
+    @OnReload
+    void restart(ReloadReport report) {
+        // Runs on every reload of the whole module or plugin.
+    }
+}
+```
+
+| | `@OnConfigChange` | `@OnReload` |
+|---|---|---|
+| `/ul reload`, `/ul reload <name>`, `UltiToolsAPI.reload(this)` | Runs once per method, first | Runs second |
+| Panel edit of the configuration file (modules only) | Runs | Does not run |
+| Your code calls `reload()` on the configuration | Runs | Does not run |
+| First load at startup, `save()` | Does not run | Does not run |
+| Parameters | None | None, or one `ReloadReport` |
+
+- During a reload of the whole module or plugin, both run after all its configurations, configuration bindings and messages are reloaded. A module's main-class `onReload()` runs last.
+- Beans run in the order in which they were created, so an injected bean runs before the bean that uses it.
+- `@OnConfigChange` runs each time the file is read again, even if no value differs. Do not reload the watched configuration inside it.
+- If a method throws, the console shows a warning with the stack trace and the other methods still run. The reload is reported as partial and names the method. A panel edit is answered as saved but not fully applied.
+- If one configuration fails to reload, the `@OnConfigChange` methods for the files that were already reloaded still run. `@OnReload` does not.
+- Methods must be non-static and return `void`; any visibility works. Any other declaration refuses the module or plugin at startup. Prototype beans and the main class are not called.
+
+A listener added with `addChangeListener(...)` stays until you remove it. Add it once, for example in a `@PostConstruct` method. If you add it in a method that runs on every reload, one more listener is added each time. The annotations need no registration.
+
+### Replaced copies and failure messages
 
 No configuration of an older module copy is saved when a newer copy replaces it. The newer copy reads the files as they are; once it is active, one warning names the old copy's dropped file and keys. Unload releases its registry owners and writes nothing.
 
