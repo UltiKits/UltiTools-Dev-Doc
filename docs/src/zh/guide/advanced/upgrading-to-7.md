@@ -539,7 +539,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 在 MySQL 严格模式下，事务内的 [`insertAll` 失败](../release-notes/7.8.0#查询与写入)时，`DataAccessException` 的原因不一定是 `BatchUpdateException`。请从原始异常 `SQLException` 中读取 SQL 状态和厂商错误码。
 - MySQL 默认连续 30 秒未读到数据就超时。必要时调高 `mysql.socketTimeout`，写入或修改表结构超时后，等操作结束并核实结果再重试。要延长连接时间，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。
 - SQLite 在 WAL 模式下默认改用 `NORMAL`，断电可能丢失最近几次提交。需要每次提交都同步到磁盘时，将 `sqlite.synchronous` 设为 `FULL`。修改这些设置后请重启服务器。
-- 在下一个小版本前，为同名的 `@Bean` 方法指定不同的主名称，并更新按名称查找的代码。模块的 `@EnableAutoRegister.scanPackage` 已弃用。仅在组件也应使用相同扫描范围时，才改用 `@UltiToolsModule(scanBasePackages = {...})`。请列出所有根包，需要时包含模块主类所在的包。
+- 升级到 7.9.0 前，为同名的 `@Bean` 方法指定不同的主名称，并更新按名称查找的代码。7.9.0 会[拒绝启动或连接](./ioc-container#工厂方法-bean)存在重名的模块或插件。模块的 `@EnableAutoRegister.scanPackage` 已弃用。仅在组件也应使用相同扫描范围时，才改用 `@UltiToolsModule(scanBasePackages = {...})`。请列出所有根包，需要时包含模块主类所在的包。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 
