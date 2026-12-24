@@ -111,6 +111,8 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 
 As of v7.9.0, the framework recognizes a registered command in spellings that earlier versions missed. A longer name, such as `/privateactions`, is still a different command. This applies to commands registered by modules and by external plugins.
 
+As of v7.9.0, if a remote-console command throws and the framework redacts its arguments, the log and the panel's reply keep the exception types without the exception messages, because a message can repeat an argument. The log also keeps the stack frames. If you need more detail for diagnosis, log it in the command yourself without its arguments.
+
 The server writes each player's command to its own console and `logs/latest.log` as typed. The framework does not redact those.
 
 ## Module extension points {#module-extension-point}
