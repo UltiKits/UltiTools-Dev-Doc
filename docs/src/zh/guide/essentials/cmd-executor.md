@@ -220,6 +220,30 @@ public void visit(@CmdSender Player player,
 
 在线玩家和缓存都按完整名字匹配，忽略大小写。Paper 默认最多保存 1,000 条缓存到磁盘（`spigot.yml` 中的 `settings.user-cache-size`），重启后曾登录的玩家也可能不在缓存中。离线模式（`online-mode=false` 且不使用代理转发）下，异步查询不在线的玩家时按输入的原始大小写计算 UUID。输入 `alex`，同步查询可能命中缓存中的 `Alex`，异步查询却得到另一个 UUID。
 
+### 在自己的代码里按名字查找玩家 {#在自己的代码里按名字查找玩家}
+
+`Bukkit.getOfflinePlayer(name)` 可能让主线程等待网络。自 v7.10.0 起，服务、监听器等代码可以改用 `PlayerLookup`（包 `com.ultikits.ultitools.services`）。模块通过[构造器注入](../advanced/ioc-container)取得它；已连接的外部插件也可以调用 `UltiToolsAPI.getBeanRegistry(this).getBean(PlayerLookup.class)`。
+
+```java
+public void open(CommandSender sender, String name) {
+    players.find(name).thenAcceptAsync(found -> {
+        if (found.isEmpty()) {
+            sender.sendMessage("没有玩家叫这个名字。");
+            return;
+        }
+        showProfile(sender, found.get());
+    }, scheduler.global());
+}
+```
+
+- **速度。** 在线玩家和缓存中的名字立即返回。其他名字在后台逐个查询，因此请限制单个玩家触发查询的频率，例如使用 `@CmdCD`。
+- **线程。** 像示例那样传入你自己的 `scheduler.global()`，后续操作就会在主线程执行，并且在你的模块或插件卸载后不再执行。直接用 `thenAccept` 时，后续操作可能在其他线程执行。
+- **查不到的名字。** 服务器或代理开启正版验证时，没有账号使用该名字，或档案服务连接失败，这两种情况的结果都为空，服务器不会区分。离线模式下，任何非空白名字都会得到一个玩家。
+- **查询失败。** 服务器抛出错误或 UltiTools 正在关闭时，查询会失败。此时 `thenAcceptAsync` 不会执行后续操作，也没有日志。如果需要回复玩家，请加上 `whenComplete` 或 `exceptionally`。以后的版本可能把档案服务连接失败也改为查询失败，而不是返回空结果。
+- **从未加入。** 查到的玩家可能从未来过你的服务器。如有需要，请用 `hasPlayedBefore()` 检查。
+
+有了 UUID 就可以发送游戏邮件。自 v7.10.0 起，`GameMailService` 提供 `sendMailTo` 和 `sendSystemMailTo`，它们接受收件人的 UUID 并返回 `MailResult`。只有 `SENT` 表示邮件已保存，其他结果都应退还附件物品。如果邮件服务只认名字，只有在服务器的档案缓存把收件人的名字对应到这个 UUID 时，框架才会把邮件交给它，否则返回 `UNKNOWN_RECEIVER`。缓存可能过时：收件人上次进服后改了名，邮件仍会寄往旧名字。如果你在编写邮件服务，请重写这两个方法，返回具体原因，例如 `MAILBOX_FULL`。
+
 ### 原样参数
 
 自 v7.4.0 起，`@CmdParam(value = "name", raw = true) String name` 原样读取由空白分隔的一个参数。例如，`"abc` 保留开头的引号，`a\b` 保留反斜杠。引号不能再把空格包进此参数，其他参数仍按各自的规则解析。

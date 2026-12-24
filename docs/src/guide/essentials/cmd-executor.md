@@ -220,6 +220,30 @@ Even in online mode, Paper can return an offline UUID for an unknown name or a f
 
 Both online and cache checks match the full name case-insensitively. Paper saves up to 1,000 entries by default (`settings.user-cache-size` in `spigot.yml`), so even a previous visitor may miss the cache after restart. In offline mode (`online-mode=false`, no proxy forwarding), async lookups for an absent player derive the UUID from the exact input. A synchronous lookup of `alex` may find cached `Alex` while an async lookup returns a different UUID.
 
+### Finding players by name in your own code {#finding-players}
+
+`Bukkit.getOfflinePlayer(name)` can make the server thread wait for the network. As of v7.10.0, services, listeners and other code can use `PlayerLookup` (package `com.ultikits.ultitools.services`) instead. Modules get it by [constructor injection](../advanced/ioc-container). A connected external plugin can also call `UltiToolsAPI.getBeanRegistry(this).getBean(PlayerLookup.class)`.
+
+```java
+public void open(CommandSender sender, String name) {
+    players.find(name).thenAcceptAsync(found -> {
+        if (found.isEmpty()) {
+            sender.sendMessage("Nobody has that name.");
+            return;
+        }
+        showProfile(sender, found.get());
+    }, scheduler.global());
+}
+```
+
+- **Speed.** Online and cached names answer at once. Other names are looked up one at a time in the background, so limit how often one player can cause a lookup, for example with `@CmdCD`.
+- **Threads.** Pass your own `scheduler.global()` as shown. The action then runs on the server thread, and never runs once your module or plugin is unloaded. A plain `thenAccept` may run on another thread.
+- **Unknown names.** If the server or its proxy authenticates players, the result is empty in two cases: no account has the name, or the profile service cannot be reached. The server does not tell them apart. In offline mode every name that is not blank gives a player.
+- **Failures.** The lookup fails if the server throws an error or UltiTools is shutting down. `thenAcceptAsync` then does not run your action and nothing is logged, so add `whenComplete` or `exceptionally` if the player should get a reply. A later version may also fail the lookup when the profile service cannot be reached, instead of returning an empty result.
+- **Never joined.** A player who is found may never have joined your server. Check `hasPlayedBefore()` if that matters.
+
+With the UUID you can send game mail. As of v7.10.0, `GameMailService` has `sendMailTo` and `sendSystemMailTo`, which take the receiver's UUID and return a `MailResult`. Only `SENT` means the mail was stored, so give attached items back for any other result. A mail service that only knows names gets the mail only if the server's profile cache maps the receiver's name to that UUID. Otherwise the result is `UNKNOWN_RECEIVER`. The cache can be out of date: if the receiver was renamed after last joining, the mail still goes to the old name. If you write a mail service, override both methods to report your own reasons, such as `MAILBOX_FULL`.
+
 ### Verbatim arguments
 
 As of v7.4.0, `@CmdParam(value = "name", raw = true) String name` reads one whitespace-delimited token verbatim. For example, `"abc` keeps the opening quote and `a\b` keeps the backslash. Quotes no longer group spaces for that parameter; other parameters retain their own parsing rules.
