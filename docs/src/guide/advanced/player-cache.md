@@ -2,7 +2,7 @@
 
 This page describes the player cache API as of v7.0.0. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview.
 
-`@PlayerCache` removes a player’s entries from managed collections on quit. It does not load data or guarantee persistence.
+`@PlayerCache` removes a player’s entries from managed collections on quit. It does not load data or guarantee persistence. To load a stored row for each online player, use [`PlayerDataService`](#player-data) (as of v7.10.0).
 
 ## Basic Usage
 
@@ -46,7 +46,75 @@ Each module or external plugin has its own cooldowns, so two of them can use the
 
 Cooldowns are kept in memory and follow the same clean-up rules as `@CmdCD`. The framework removes them when the player quits, so reconnecting clears them. They are also lost when the module is unloaded, the external plugin disconnects or the server restarts, but a configuration reload keeps them. If a limit must survive a reconnect or a restart, [store](../essentials/data-storage) the end time yourself.
 
+## One Stored Row per Player {#player-data}
+
+As of v7.10.0, `PlayerDataService` keeps one stored row per online player in memory. It reads the row off the server thread when the player joins and drops it when the player quits. A quit listener that needs the row must use a priority below `MONITOR`. Modules and external plugins inject it in the same way. Open the data in the constructor, so that rows load from the first join on:
+
+```java
+@Service
+public class TradeSettingsService {
+    private final PlayerData<TradeSettings> settings;
+
+    public TradeSettingsService(PlayerDataService players) {
+        settings = players.of(TradeSettings.class); // a @Table entity with BaseDataEntity<String>
+    }
+
+    public String describe(UUID player) {
+        PlayerRow<TradeSettings> known = settings.get(player); // memory only, safe on every tick
+        if (!known.isLoaded()) {
+            return "loading";
+        }
+        return known.row().map(row -> row.isEnabled() ? "on" : "off").orElse("on"); // no row: the default
+    }
+
+    public CompletableFuture<ModifyResult> setEnabled(UUID player, boolean enabled) {
+        return settings.change(player, row -> { // the stored row, or a new one
+            row.setEnabled(enabled);
+            return true; // false stores nothing
+        });
+    }
+}
+```
+
+:::warning The row ID must be the player's UUID
+The ID is `player.getUniqueId().toString()`. In a table with other IDs, every player looks as if they had no row.
+:::
+
+`get` has three answers:
+
+| `isLoaded()` | `row()` | Meaning |
+|--------------|---------|---------|
+| `false` | empty | The player is offline, the row is still loading, or storage could not be read. |
+| `true` | empty | Storage was read and has no row for this player. |
+| `true` | the row | The stored row. Do not edit it; use `change`. |
+
+A failed read logs one warning and is repeated after 5 seconds, then less often, up to every 60 seconds. The answer stays "not loaded" until a read succeeds.
+
+### Changing the Row {#player-data-change}
+
+`change` runs on an async thread and uses [`modify`](/guide/essentials/data-storage#modify), so it starts from the stored row and never writes an old copy back. If the player has no row, your function receives a new entity. It also works for offline players.
+
+- Only read and edit the row in the function. It can run more than once, and it is not on the server thread. Send messages or give items after the future completes with `WRITTEN`, on the player's scheduler: `thenAcceptAsync(..., scheduler.entity(player))`.
+- If the player has quit by then, that scheduler takes no more tasks, and the stage that `thenAcceptAsync` returns fails with `RejectedExecutionException`. If the change took something from the player, handle this, for example with a second `change` that gives it back.
+- Calls for one player run in the order you made them. Do not wait for a second call for the same player inside the function.
+- A change that fails, or ends `CONTENDED`, is logged as a warning and is not repeated. The future reports it too. `CONTENDED` means that other writers kept changing the row. That can be another server, or a write through a `DataOperator`.
+- `change` does not join a transaction that you have open.
+
+### Several Servers on One Database {#player-data-servers}
+
+The copy does not see writes from another server, or writes you make with a `DataOperator`. Use it for display and for settings. If a decision must be right, such as whether a player can pay, check it inside the function that you pass to `change`. `load(playerId)` reads the row again and replaces the copy.
+
+### Unload and Server Stop {#player-data-unload}
+
+Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`.
+
+:::warning Replacing a running module on JSON storage
+With the storage type `json`, do not replace a running module through `PluginManager#register` with a copy from another class loader: the old copy's last changes can be lost ([#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)). Restart the server instead. Updates installed through `/upm` take effect at a restart and are not affected.
+:::
+
 ## Caching Stored Data
+
+Use `@PlayerCache` for stored data if you need a version before v7.10.0, or if a player has more than one row.
 
 A `@PlayerCache` map works best as a read cache for data that is stored elsewhere, such as a database table. Read through the cache, write each change when it is made, and let the framework drop the entry when the player quits:
 
@@ -87,6 +155,8 @@ For data that is stored in a database, follow these rules:
 2. Never write a cached copy back: not when a value changes, not on quit (`saveBeforeRemove`), and not at shutdown.
 3. Use a single-column write by ID for an independent change, or read the current stored row before computing a change that depends on the old value.
 4. For a change that depends on the old value, such as an increment, use `modify` (as of v7.10.0). Never write the cached value plus the amount.
+
+[`PlayerDataService`](#player-data) follows these rules for you.
 
 `DataOperator#modify` reads the stored row, runs your function on it, and writes it only if no other server changed it in between. Otherwise it reads the row again and runs the function again, up to a limit. The function can run more than once, so only edit the row in it. See [Modify a Row Safely](/guide/essentials/data-storage#modify). Before v7.10.0, write that loop yourself with [`updateIf`](/guide/essentials/data-storage#conditional-update). This example assumes `PlayerStats` uses the player UUID string as its ID:
 
