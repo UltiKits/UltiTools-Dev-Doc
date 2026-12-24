@@ -161,7 +161,8 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. See [Worlds by name](#worlds-by-name) for names instead of keys. |
 | `Material` | Lowercase resource key such as `minecraft:diamond`. |
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
-| Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
+| Other types with a `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
+| Other enum types, as of v7.10.0 | One constant name, ignoring case. See [Enum parameters](#enum-parameters). |
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
 
@@ -222,15 +223,81 @@ As of v7.4.0, `@CmdParam(value = "name", raw = true) String name` reads one whit
 
 The client treats a `raw` parameter without any following command nodes as greedy to avoid marking special characters red. The server still reads one token and rejects extra text. When a node has a continuation, the client treats it as a word and can offer further completions after a word it can parse. It may mark quotes, `@`, `!`, or backslashes red, but the vanilla client still submits the command and the server parses it verbatim.
 
-This applies to both module and external-plugin commands. For a parameter backed by a registered `TypeParser`, the parser receives the original token and still controls how it is converted. Mappings that share a parameter node must agree on its parsing mode. The option has no effect on other types or on `<name...>` tails. It changes parsing, not logging or redaction.
+This applies to both module and external-plugin commands. For a parameter backed by a `TypeParser`, the parser receives the original token and still controls how it is converted. Mappings that share a parameter node must agree on its parsing mode. The option has no effect on other types or on `<name...>` tails. It changes parsing, not logging or redaction.
 
 As of v7.5.0, command registration logs a `WARNING` naming the owner, mapping method and parameter if `raw = true` is ignored. This includes numeric and boolean arguments, platform types such as `Player` and `GameMode`, and greedy `<name...>` arguments. Remove `raw = true` for those parameters; their parsing is unchanged.
 
 Known limitation: A player's raw token can contain a no-break space (`U+00A0`). Paper's console dispatch (`normalizeSpace`) and the panel's remote-command normalizer (`canonicalCommandLine`) convert it to a regular separator before parsing, so the same input can split into two tokens when sent from the console or panel.
 
+### Enum parameters
+
+As of v7.10.0, modules and connected external plugins can declare a parameter of any enum type:
+
+```java
+@CmdMapping(format = "difficulty <level>")
+public void difficulty(@CmdSender Player player, @CmdParam("level") Difficulty level) {
+    player.getWorld().setDifficulty(level);
+}
+```
+
+`/world difficulty HARD` and `/world difficulty hard` both pass `Difficulty.HARD`. Tab completion offers the constant names in lower case. Any other value is refused with the list of accepted values, at most 20 of them. `<levels...>` with `Difficulty[]` reads each value the same way.
+
+The constant names become part of your command, so renaming a constant changes what players type. To leave out some constants, for example `World.Environment.CUSTOM`, or to use other names, add a [type parser](#custom-type-parsers) for the enum. `GameMode` and `Material` keep the mappings in the table above. In v7.9 and earlier, an enum parameter without a parser stopped the command from registering (`ULTI-4015`).
+
 ### Custom type parsers
 
-Implement `TypeParser<T>` and call `TypeParserRegistry.getInstance().register(new ColorParser())` before compiling commands that use it (for automatic module registration, `registerSelf()` runs first). Use `@CmdParam("color") Color color` with a `<color>` placeholder. Use `<colors...>` with `Color[]` to parse a tail element by element; the tree does not call your `parseArray` override.
+As of v7.10.0, make the parser a component of your module or external plugin. The framework finds it, injects its dependencies, and uses it for your own annotation commands only:
+
+```java
+@Component
+public class CurrencyParser implements TypeParser<Currency> {
+    private final CurrencyService currencies;
+    private final Messages messages;
+
+    public CurrencyParser(CurrencyService currencies, Messages messages) {
+        this.currencies = currencies;
+        this.messages = messages;
+    }
+
+    @Override
+    public Class<Currency> getPrimaryType() {
+        return Currency.class;
+    }
+
+    @Override
+    public List<Class<?>> getSupportedTypes() {
+        return List.of(Currency.class);
+    }
+
+    @Override
+    public Currency parse(String value) {
+        Currency currency = currencies.find(value);
+        if (currency == null) {
+            throw TypeParseException.localized(
+                    messages.text("currency.not_found", Arg.string("name", value)));
+        }
+        return currency;
+    }
+
+    @Override
+    public Collection<String> suggestions(CommandSender sender) {
+        return currencies.ids();
+    }
+}
+```
+
+- `TypeParseException.localized` sends the text in the sender's language. An exception with a plain string shows that string to everyone.
+- `suggestions` supplies Tab completion for every parameter of the type. `@CmdParam(suggest = ...)` and the executor's `suggest` hook take precedence. Return plain values: a value that contains a space or starts with a double quote is offered in quotes, as one argument. This also applies to a provider or `suggest` hook for a single `String`, an enum, a `World` read by name, or a type with a `TypeParser`, whether a component or registered.
+- Two modules can each have a parser for the same Java type without affecting each other. If one module has several, the highest `getPriority()` wins, so give them different values.
+- An external plugin's parser must be inside the scanned packages, like its other components.
+
+::: warning Look up values in memory only
+`parse` and `suggestions` run on the server thread, before cooldowns, usage limits and custom validators, and possibly more than once for one input. Do not query a database, read files or call a web service in them.
+:::
+
+To share a parser with the commands of every module and plugin, or on v7.9 and earlier, call `TypeParserRegistry.getInstance().register(new ColorParser())` before compiling commands that use it (for automatic module registration, `registerSelf()` runs first), and unregister it when your module or plugin stops. For the same declared type, your own parser component comes before the registry. A parser registered for the exact parameter type comes before your component for a supertype.
+
+In both cases, use `@CmdParam("color") Color color` with a `<color>` placeholder. Use `<colors...>` with `Color[]` to parse a tail element by element; the tree does not call your `parseArray` override.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/ColorParser.java
 
@@ -240,7 +307,7 @@ The following parser accepts a range such as `1-100`; register it the same way b
 
 ## Tab completion
 
-Brigadier supplies literal suggestions. For an argument node, the framework merges explicit providers (`@CmdParam(suggest = ...)`) from accessible mappings that use it. Only when none of those mappings supplies a provider does `protected List<String> suggest(CommandSender sender, String label, String[] args)` receive the typed label and arguments, including the partial token. Return `null` for native suggestions, a list to replace them, or an empty list for no candidates.
+Brigadier supplies literal suggestions. For an argument node, the framework merges explicit providers (`@CmdParam(suggest = ...)`) from accessible mappings that use it. Only when none of those mappings supplies a provider does `protected List<String> suggest(CommandSender sender, String label, String[] args)` receive the typed label and arguments, including the partial token. Return `null` for the suggestions of the parameter type, a list to replace them, or an empty list for no candidates.
 
 As of v7.7.3, if a Brigadier alias redirects directly to a command in a module or connected external plugin, player completion omits the leading command slash from the label. For `/short info ch`, the `label` passed to `suggest` is `short`. A named provider gets the same value from `TabCompletionContext.getCommandName()`. Accepting `choice` replaces only `ch`, leaving `/short info choice` in the input. Paper copies the command tree for aliases declared with `@CmdExecutor(alias = …)`, so their behavior is unchanged.
 
@@ -293,14 +360,14 @@ As of v7.7.2, Paper no longer shows operator confirmation for an ordinary comman
 The framework adds a greedy fallback at non-greedy nodes, named `args` (`args_` or more underscores if needed), without asking the server for suggestions there. The fallback can make invalid input appear valid to the client; it does not accept invalid input as a successful mapping. When the input reaches framework recovery:
 
 - An unmatched first token gives `command.reply.unknown` and calls gated help. Failure deeper in the tree can give `command.reply.usage` for the accessible mappings below the deepest matched node. For example, `abc` in place of an `int` after a subcommand gets usage, not a custom parser error. A missing player selector result can also reach the usage path.
-- A `TypeParseException` from a custom argument parser gives `command.reply.argument_error` with its untranslated detail on the custom parser reply path. Where the reply receives a native translatable component, it preserves the component. Neither rule guarantees recovery from all native syntax errors: Paper can reject input before a framework callback runs.
+- A `TypeParseException` from a custom argument parser gives `command.reply.argument_error` with its detail on the custom parser reply path. The detail is untranslated unless the exception comes from `TypeParseException.localized` (as of v7.10.0). Where the reply receives a native translatable component, it preserves the component. Neither rule guarantees recovery from all native syntax errors: Paper can reject input before a framework callback runs.
 - Recovery normalizes repeated or trailing whitespace when reached, preserving quoted and greedy argument content. A native literal with exactly one trailing space (for example `ul reload `) can fail before the callback; trim console or panel input before dispatch.
 
 The `<label>` in framework replies is the primary root. The help literal defaults to `help` (`getHelpCommand()`); the default help path, including the bare root when no mapping handles it, is subject to root requirements and runs the applicable sender-type and permission validators present in the chain before calling `handleHelp`. It does not run the cooldown or execution-lock validators.
 
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the seventeen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|
@@ -319,6 +386,7 @@ With `language: auto`, framework feedback uses the player's client language; non
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
 | `command.error.world_not_found` (v7.10.0+) | `World not found: <name>` | `没找到这个世界：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
+| `command.error.invalid_choice` (v7.10.0+) | `<value> is not an accepted value. Accepted values: <accepted>` | `<value> 不是可用的值。可用的值：<accepted>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
 

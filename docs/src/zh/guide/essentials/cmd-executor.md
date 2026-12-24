@@ -161,7 +161,8 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 | `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。要用名称代替资源键，见[按名称指定世界](#按名称指定世界)。 |
 | `Material` | 小写资源键，例如 `minecraft:diamond`。 |
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
-| 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
+| 其他有 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
+| 其他枚举类型（自 v7.10.0 起） | 一个常量名，不区分大小写。见[枚举参数](#枚举参数)。 |
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
 
@@ -222,15 +223,81 @@ public void visit(@CmdSender Player player,
 
 对于没有后续命令节点的 `raw` 参数，客户端按贪婪参数显示，避免把特殊字符标红；服务器仍只读一个词元，多余文本会报错。有后续节点时，客户端按单词处理，并能在可解析的单词后提供后续补全。引号、`@`、`!` 或反斜杠可能标红，但原版客户端仍会发送命令，服务器也仍按原样解析。
 
-模块和外部插件的命令都可以使用此选项。参数绑定到已注册的 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
+模块和外部插件的命令都可以使用此选项。参数使用 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
 
 自 v7.5.0 起，命令注册时如果 `raw = true` 不生效，框架会记录一条 `WARNING`，标明所有者、映射方法和参数。这包括数值和布尔参数、`Player` 和 `GameMode` 等平台类型，以及贪婪参数 `<name...>`。请移除这些参数上的 `raw = true`，解析规则不变。
 
 已知限制：玩家发送的原样词元可包含不换行空格（`U+00A0`）。Paper 控制台分派（`normalizeSpace`）和面板远程命令（`canonicalCommandLine`）会在解析前将它换成普通分隔符，因此从控制台或面板发送同一段输入时，可能被拆成两个词元。
 
+### 枚举参数
+
+自 v7.10.0 起，模块和已连接的外部插件可以直接用任意枚举类型声明参数：
+
+```java
+@CmdMapping(format = "difficulty <level>")
+public void difficulty(@CmdSender Player player, @CmdParam("level") Difficulty level) {
+    player.getWorld().setDifficulty(level);
+}
+```
+
+`/world difficulty HARD` 和 `/world difficulty hard` 传入的都是 `Difficulty.HARD`。Tab 补全列出小写的常量名。输入其他值会被拒绝，回复会列出可用的值，最多 20 个。用 `<levels...>` 搭配 `Difficulty[]` 时，每个值按同样的方式读取。
+
+常量名会成为命令的一部分，改常量名就改变了玩家要输入的内容。如果要排除某些常量（例如 `World.Environment.CUSTOM`）或改用别的名称，请为该枚举添加[类型解析器](#自定义类型解析器)。`GameMode` 和 `Material` 仍按上表解析。在 v7.9 及更早版本中，没有解析器的枚举参数会使命令无法注册（`ULTI-4015`）。
+
 ### 自定义类型解析器
 
-实现 `TypeParser<T>`，并在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`）。用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。
+自 v7.10.0 起，可以把解析器声明为模块或外部插件的组件。框架会自动发现它并注入依赖，而且只用于你自己的注解命令：
+
+```java
+@Component
+public class CurrencyParser implements TypeParser<Currency> {
+    private final CurrencyService currencies;
+    private final Messages messages;
+
+    public CurrencyParser(CurrencyService currencies, Messages messages) {
+        this.currencies = currencies;
+        this.messages = messages;
+    }
+
+    @Override
+    public Class<Currency> getPrimaryType() {
+        return Currency.class;
+    }
+
+    @Override
+    public List<Class<?>> getSupportedTypes() {
+        return List.of(Currency.class);
+    }
+
+    @Override
+    public Currency parse(String value) {
+        Currency currency = currencies.find(value);
+        if (currency == null) {
+            throw TypeParseException.localized(
+                    messages.text("currency.not_found", Arg.string("name", value)));
+        }
+        return currency;
+    }
+
+    @Override
+    public Collection<String> suggestions(CommandSender sender) {
+        return currencies.ids();
+    }
+}
+```
+
+- `TypeParseException.localized` 按发送者的语言显示文本。用普通字符串构造的异常，对所有人都显示同一段文字。
+- `suggestions` 为所有该类型的参数提供 Tab 补全。`@CmdParam(suggest = ...)` 和执行器的 `suggest` 钩子优先于它。直接返回原值即可：含空格或以双引号开头的值，补全时会自动加上引号，作为一个参数。单个 `String`、枚举、按名称读取的 `World`，以及由 `TypeParser`（组件或已注册的）解析的参数，其补全提供者和 `suggest` 钩子返回的值也按此处理。
+- 两个模块可以各自为同一个 Java 类型提供解析器，互不影响。同一个模块有多个时，`getPriority()` 最高的生效，请设为不同的值。
+- 外部插件的解析器和其他组件一样，需要位于扫描包内才能被发现。
+
+::: warning 只查内存中的数据
+`parse` 和 `suggestions` 在服务器主线程运行，早于冷却、使用限制和自定义校验器，同一次输入可能调用多次。不要在其中查询数据库、读取文件或访问网络服务。
+:::
+
+如果要让所有模块和插件的命令共用一个解析器，或者使用 v7.9 及更早版本，请在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`），并在模块或插件停止时注销它。对同一个声明类型，你自己的解析器组件优先于注册表。注册表中与参数类型完全相同的解析器，优先于你为其父类型提供的组件。
+
+两种方式都用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/ColorParser.java
 
@@ -240,7 +307,7 @@ public void visit(@CmdSender Player player,
 
 ## Tab 补全
 
-字面量由 Brigadier 补全。框架合并使用该参数节点的可用映射所指定的补全提供者（`@CmdParam(suggest = ...)`）。只有这些映射都未指定提供者时，`protected List<String> suggest(CommandSender sender, String label, String[] args)` 接收实际输入的标签和参数（包括当前未输完的部分）。返回 `null` 保留原生补全，返回列表则替换原生补全，空列表表示没有候选。
+字面量由 Brigadier 补全。框架合并使用该参数节点的可用映射所指定的补全提供者（`@CmdParam(suggest = ...)`）。只有这些映射都未指定提供者时，`protected List<String> suggest(CommandSender sender, String label, String[] args)` 接收实际输入的标签和参数（包括当前未输完的部分）。返回 `null` 使用参数类型自带的补全，返回列表则替换它，空列表表示没有候选。
 
 自 v7.7.3 起，如果 Brigadier 别名直接重定向到模块或已连接的外部插件的命令，玩家补全时的标签不含命令开头的斜杠。输入 `/short info ch` 时，`suggest` 收到的 `label` 为 `short`，命名补全提供者通过 `TabCompletionContext.getCommandName()` 也会得到 `short`。选中 `choice` 后，只有 `ch` 被替换，输入框中显示 `/short info choice`。对于用 `@CmdExecutor(alias = …)` 声明的别名，Paper 会复制命令树，补全行为保持不变。
 
@@ -293,14 +360,14 @@ public void visit(@CmdSender Player player,
 框架在非贪婪节点下增加贪婪兜底参数 `args`（重名时用 `args_`，需要时继续追加下划线），该参数不向服务器请求补全。这可能让错误输入在客户端看起来有效，但不代表它会匹配到业务方法。输入到达框架恢复逻辑时：
 
 - 首段无法匹配时发送 `command.reply.unknown` 并调用受限帮助。更深位置匹配失败时，可能用 `command.reply.usage` 列出已匹配的最深节点下可用的映射。例如子命令之后应输入 `int` 却输入 `abc`，会收到用法而非自定义解析器错误；找不到玩家的选择器也可能走用法路径。
-- 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其未经翻译的详情。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
+- 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其详情。详情不会翻译，除非异常由 `TypeParseException.localized` 创建（自 v7.10.0 起）。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
 - 恢复逻辑可规范化连续或末尾空白，并保留引号内容与贪婪参数的内容。原生字面量末尾恰好有一个空格（例如 `ul reload `）时，可能在回调前失败。控制台或面板分派前应去除末尾空白。
 
 框架回复中的 `<label>` 是主标签。帮助字面量默认为 `help`（`getHelpCommand()`）。默认帮助路径（包括没有对应映射时只输入根命令）受根节点条件约束，在调用 `handleHelp` 前运行链中适用的发送者类型与权限校验器，不运行冷却或执行锁校验器。
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 17 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -319,6 +386,7 @@ public void visit(@CmdSender Player player,
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
 | `command.error.world_not_found` (v7.10.0+) | `World not found: <name>` | `没找到这个世界：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
+| `command.error.invalid_choice` (v7.10.0+) | `<value> is not an accepted value. Accepted values: <accepted>` | `<value> 不是可用的值。可用的值：<accepted>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
 
