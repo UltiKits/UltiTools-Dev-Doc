@@ -84,6 +84,8 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 如果每个条目必须有自己的标签，例如 `/shop`，上次命令事件之后新增的标签需要执行 `/minecraft:reload` 或重启才可用。`/minecraft:reload` 会重载服务器的全部数据包，所以框架不会自动执行它。下面的示例为每个标签保留一个 Bean。标签使用小写，不含空格。注意，标签可能替换同名的服务器命令。
 
+跳过你自己的命令已使用的标签和别名，示例对 `menu` 就是这样处理的。在 v7.9.0 及更早版本中，标签为 `menu` 的 Bean 会替换 `/menu` 命令且没有任何提示，删除条目后也要重启才能恢复该命令。自 v7.10.0 起，先注册的命令保留主标签。这里先注册的是 `/menu`，这个 Bean 会被拒绝，并记录一条写明两个类的 `ULTI-4017` 错误。别名不受保护：在所有版本中 Bean 都会占用它，自 v7.10.0 起会记录一条警告。
+
 <<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuModule.java
@@ -91,17 +93,17 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | 修改文件后执行 `/ul reload <模块名>` | 结果 |
 |---|---|
 | 新增条目 | `/menu open <名称>` 马上可用。`/<名称>` 在 `/minecraft:reload` 或重启之前仍是未知命令。 |
-| 删除条目 | `/<名称>` 马上被拒绝，因为 `requires` 读取当前列表。 |
+| 删除条目 | `/<名称>` 马上被拒绝，因为 `requires` 读取当前列表。标签本身仍被占用：被它替换的服务器命令要重启后才恢复。 |
 | 在重启之前加回已删除的条目 | `/<名称>` 马上恢复可用。 |
 
-`ReloadReport#partial` 把提醒写进 `/ul reload <模块名>` 的回复，执行命令的人能直接看到。控制台还会为每个等待中的标签记录一条 `ULTI-4020` 警告。
+`ReloadReport#partial` 把提醒写进 `/ul reload <模块名>` 的回复，执行命令的人能直接看到。只有首次加入标签的那次重载会显示提醒。每次重载时，控制台都会为每个等待中的标签记录一条 `ULTI-4020` 警告。
 
 `getCommandManager()` 的其他公开方法用于这一场景时有以下限制：
 
 - `unregisterAll(this)` 隐藏该模块的全部命令。没有移除单个标签的方法。随后调用 `registerAll(this)` 会恢复形式未变的命令。
 - `register(this, type, permission, description, aliases...)` 可以接受运行时才知道的标签。别名属于命令形式的一部分：给运行中的命令增加别名，会使整条命令（包括原有标签）停用，直到下一次命令事件。
 
-外部插件不能在已有连接上继续注册命令。需要独立标签时，可以直接使用 Paper 的 API。Paper 在启动时和每次 `/minecraft:reload` 时都会运行这个处理器，所以它总是读取当前列表：
+外部插件不能在已有连接上继续注册命令。需要独立标签时，可以直接使用 Paper 的 API。Paper 在启动时和每次 `/minecraft:reload` 时都会运行这个处理器，所以它总是读取当前列表。这里同样要跳过你自己的命令标签：
 
 ```java
 // 在 onEnable() 中

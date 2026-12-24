@@ -588,7 +588,7 @@ If you copy a whole server folder, both servers have the same ID, and each treat
 
 Only the server that started first sees the change. When `replaced()` returns `true`, stop the work that depends on the ID and log an error that names the ID.
 
-To repair it, stop the copy, delete the `.ultikits` folder in the copy only, and start it again. It gets a new ID and is no longer linked to UltiCloud. Run `/ulticloud login` there if you want to link it. Rows the copy already wrote keep the old ID and cannot be told apart from those of the original.
+To repair it, stop the copy, delete the `.ultikits` folder in the copy only, and start it again. It gets a new ID and is no longer linked to UltiCloud. Run `/ulticloud login` there if you want to link it. Pending `/upm` installs, updates and removals of the copy are lost with the folder, so request them again. Rows the copy already wrote keep the old ID and cannot be told apart from those of the original.
 
 ### Work That Only One Server May Do
 
@@ -605,7 +605,7 @@ A module passes `getDataOperator(PendingReward.class)`, an external plugin passe
 If the server stops between the claim and `delivered = true`, the row stays claimed and no other server takes it. Nobody can tell from the row whether the delivery ran. Choose for each kind of work:
 
 - Must not happen twice, such as giving an item: leave the row and let a person check it. `unfinished()` lists the rows of this server.
-- May happen twice, such as sending a notice: repeat the rows of `unfinished()` at startup, before claiming new ones. Two servers with the same ID would repeat each other's running work, so check for copied folders first.
+- May happen twice, such as sending a notice: repeat the rows of `unfinished()` at startup, before claiming new ones. A copied server repeats rows that the original is still working on. `replaced()` cannot prevent this, because the server that starts last always gets `false`. Use this only for work that can really run twice, also at the same time.
 - Changes only the same database: put the claim and the change into one [transaction](#transactions). A crash then undoes both, and any server can take the row again.
 
 A server that is removed for good leaves its claimed rows behind. Release them by hand.

@@ -32,6 +32,9 @@ public class MenuModule extends UltiToolsPlugin {
         MenuService menus = getBeanRegistry().getBean(MenuService.class);
         List<String> added = new ArrayList<>();
         for (String label : menus.names()) {
+            if (label.equalsIgnoreCase("menu")) {
+                continue; // Taken by MenuCommand. Players still use /menu open menu.
+            }
             if (labels.add(label)) {
                 getBeanRegistry().registerSingleton("menu-label-" + label, new MenuLabel(label, menus));
                 added.add(label);

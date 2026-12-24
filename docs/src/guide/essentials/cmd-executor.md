@@ -84,6 +84,8 @@ Suppose the server owner lists menus in a file and each menu should open with a 
 
 If each entry must have its own label, such as `/shop`, a label that is new since the last commands event needs `/minecraft:reload` or a restart. The framework does not run `/minecraft:reload` itself, because it reloads every data pack of the server. The example keeps one bean per label. Use lower-case labels without spaces, and note that a label can replace a server command of the same name.
 
+Skip the labels and aliases of your own commands, as the example does with `menu`. Up to v7.9.0 a bean with the label `menu` replaces the `/menu` command without a message, and removing the entry does not bring the command back until a restart. As of v7.10.0 the command that was registered first keeps its main label. Here that is `/menu`, and the bean is refused with an `ULTI-4017` error that names both classes. An alias is not protected: the bean takes it over in every version, as of v7.10.0 with a warning.
+
 <<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
 
 <<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuModule.java
@@ -91,17 +93,17 @@ If each entry must have its own label, such as `/shop`, a label that is new sinc
 | Change in the file, then `/ul reload <module>` | Result |
 |---|---|
 | Entry added | `/menu open <name>` works at once. `/<name>` stays unknown until `/minecraft:reload` or a restart. |
-| Entry removed | `/<name>` is refused at once, because `requires` reads the current list. |
+| Entry removed | `/<name>` is refused at once, because `requires` reads the current list. The label itself stays taken: a server command that it replaced comes back only after a restart. |
 | Removed entry added again before a restart | `/<name>` works again at once. |
 
-`ReloadReport#partial` puts the reminder into the reply of `/ul reload <module>`, so the person who ran it sees it. The console also gets one `ULTI-4020` warning for each waiting label.
+`ReloadReport#partial` puts the reminder into the reply of `/ul reload <module>`, so the person who ran it sees it. Only the reload that first adds a label shows it. The console gets an `ULTI-4020` warning for each waiting label on every reload.
 
 The other public methods of `getCommandManager()` have limits you should know before using them for this:
 
 - `unregisterAll(this)` hides all commands of the module. There is no method that removes one label. A following `registerAll(this)` restores the commands whose form did not change.
 - `register(this, type, permission, description, aliases...)` accepts labels known only at run time. The aliases are part of the command's form: adding one to a running command disables the whole command, its old labels included, until the next commands event.
 
-An external plugin cannot register further commands on an existing connection. For labels of its own, it can use Paper's API directly. Paper runs this handler at startup and again on every `/minecraft:reload`, so it always reads the current list:
+An external plugin cannot register further commands on an existing connection. For labels of its own, it can use Paper's API directly. Paper runs this handler at startup and again on every `/minecraft:reload`, so it always reads the current list. Skip the labels of your own commands here too:
 
 ```java
 // in onEnable()
