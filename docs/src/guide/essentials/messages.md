@@ -195,6 +195,39 @@ String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<pla
 // <green>Welcome, <bold><player></bold></green>!
 ```
 
+### Text from PlaceholderAPI {#placeholderapi-text}
+
+As of v7.10.0, `PlaceholderApiText.resolve(viewer, text)` replaces PlaceholderAPI placeholders such as `%player_name%`. Modules and external plugins can both call it, and neither needs its own dependency on PlaceholderAPI. An external plugin needs `depend: [UltiTools]` but does not have to be connected. Module authors must declare `api-version: 71000`, not `710` (see [Version selection by API level](/guide/advanced/module-versioning#version-selection-by-api-level)). External plugins need UltiTools 7.10.0 or later installed on the server.
+
+```java
+String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
+messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
+```
+
+- `viewer` can be an offline player or `null`. Without an online player, many expansions return empty text and others leave their placeholder as written. With `null`, both `%player_name%` and `%vault_rank%` become empty text. Do not compare the result with the original text to detect a missing value.
+- If PlaceholderAPI is missing or disabled, the text comes back unchanged. A placeholder that no expansion answers stays as written.
+- Call it on the server thread. Any other thread gets an `IllegalStateException`, even on a server without PlaceholderAPI, because expansions run on the calling thread and may read Bukkit state.
+- If an expansion throws, the whole text comes back unchanged. The framework logs a warning with the stack trace, at most once a minute for the server.
+- PlaceholderAPI loads the expansions in its own folder only after every plugin is enabled. Resolve a text when you show it, not while your module or plugin is starting.
+
+The result is untrusted, because many expansions return text that players choose, such as a nickname. Do not parse it as MiniMessage or join it into a template: a nickname could then add a click event. Pass it as `Arg.string`. To keep `&` color codes, convert it to a component first; use `legacySection()` for an expansion that returns `§` codes:
+
+```java
+Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
+messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
+```
+
+If operators choose the placeholders in a MiniMessage string, let them write `<papi:player_name>` instead of `%player_name%`, and insert each value as plain text:
+
+```java
+TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
+        Tag.selfClosingInserting(Component.text(PlaceholderApiText.resolve(player,
+                "%" + arguments.popOr("placeholder name").value() + "%"))));
+Component line = MiniMessage.miniMessage().deserialize(operatorText, papi);
+```
+
+Never pass text typed by a player as the `text` argument. The player could then read any placeholder on the server.
+
 ## Language selection
 
 Two keys in `plugins/UltiTools/config.yml` control the language. New installations ship both as `auto`:
