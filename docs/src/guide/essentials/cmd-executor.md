@@ -178,6 +178,32 @@ A live permission change does not refresh the client tree automatically; reconne
 
 As of v7.7.2, Paper no longer shows operator confirmation for an ordinary command just because it requires a player. If a root or intermediate prefix can itself execute an operator-only action, the client can still prompt before it reaches an ordinary subcommand. Put the operator action under a separate literal to keep ordinary paths independent.
 
+### Permission defaults
+
+A permission node that nobody registered is granted to operators only. To open a command to every player without configuration by the server owner, declare the node and its default.
+
+As of v7.10.0, a module can use the standard `permissions:` section in its `plugin.yml`. It works for any node the module checks, not only those on commands:
+
+```yaml
+permissions:
+  hello.use:
+    description: Use /hello
+    default: true
+  hello.admin:
+    description: Manage greetings
+    default: op
+    children:
+      hello.use: true
+```
+
+UltiTools registers the nodes before the module's `registerSelf()` runs. `default` accepts the same values as in a server plugin: `true`, `false`, `op` and `not op`. A node without `default` is granted to operators only. The top-level `default-permission` key is not read.
+
+If a node is already registered, for example in the server's `permissions.yml`, that definition stays in effect and the console shows an `ULTI-6000` warning naming the node. When the module stops, UltiTools removes only the nodes the module registered. When a newer version replaces a loaded one, its declarations take over.
+
+Before v7.10.0 the section had no effect in a module, so check the defaults of an existing one before you upgrade: `default: true` now opens the node to everyone, and `default: false` now withholds it from operators.
+
+External plugins declare `permissions:` in their own `plugin.yml`, or `paper-plugin.yml`, as usual. The server registers those nodes, and `UltiToolsAPI.connect(this)` does not change them.
+
 ### Framework replies
 
 The framework adds a greedy fallback at non-greedy nodes, named `args` (`args_` or more underscores if needed), without asking the server for suggestions there. The fallback can make invalid input appear valid to the client; it does not accept invalid input as a successful mapping. When the input reaches framework recovery:
