@@ -8,6 +8,8 @@ MySQL、SQLite 和 JSON 都支持 `DataOperator#transaction(...)` 与 `@Transact
 
 如果请求者的作用域未注册该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体注册](../essentials/data-storage#entity-registration)中列出的扫描包提示。
 
+`AccountEntity` 以分为单位存储余额。如果你使用过以 `balance` 存储余额的旧版示例，请先[填充 `balance_cents`](/zh/guide/essentials/data-storage#mysql-balance) 再切换。
+
 ## 基本用法
 
 ### 无返回值事务

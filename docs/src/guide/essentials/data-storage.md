@@ -251,7 +251,7 @@ As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables ret
 
 #### Existing Balance Columns {#mysql-balance}
 
-The `UserData` example first mapped `balance` to `FLOAT` and later to `DOUBLE`. It now maps `balance_cents` to `BIGINT`. UltiTools adds the new column when it opens the table but does not fill it. Existing rows then read as `0`, and `updateIf` with that `0` as the expected value does not match them.
+The `UserData` example first mapped `balance` to `FLOAT` and later to `DOUBLE`. It now maps `balance_cents` to `BIGINT`. UltiTools adds the new column when it opens the table but does not fill it. Existing rows then read as `0`. On MySQL and SQLite, `updateIf` with that `0` as the expected value does not match them. On JSON it does match.
 
 To keep the balances, stop the server, back up the database and run these statements on a copy before you install the new version. They work on MySQL and SQLite:
 
@@ -260,7 +260,7 @@ ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
 UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
 ```
 
-Check the results against trusted records, then repeat the steps on the live database. Do this before the new version runs, because any row it saves first gets a balance that started from `0`. The old `balance` column can stay; the entity ignores it. On JSON there is no SQL step: keep the old `balance` field mapped next to the new one until your module has converted every record.
+Check the results against trusted records, then repeat the steps on the live database. Do this before the new version runs, because any row it saves first gets a balance that started from `0`. The old `balance` column can stay; the entity ignores it. On JSON there is no SQL step: keep the old `balance` field mapped next to the new one until your module has converted every record. If the entity no longer maps `balance`, the first write to a record permanently removes its old value from the file.
 
 A `FLOAT` column on MySQL has already lost digits, and converting it does not restore them. In a test on MySQL 9.1.0, a stored `1234567.89` became `123456788` cents.
 
@@ -384,7 +384,7 @@ Choose IDs that behave the same everywhere:
 
 Choosing the ID protects only the rows you insert that way. Rows that already have random IDs keep them, `getById` with the new ID does not find them, and existing duplicates stay. UltiTools does not merge or rename them.
 
-To move a table, stop all servers that write to it and back it up. For each player or other key, decide which duplicate to keep, copy its values to a new entity instance with the chosen ID, and insert that. Delete the old rows only after you have checked the new ones. Use a new instance because SQLite and MySQL [refuse to insert a loaded one under another ID](#update).
+To move a table, stop all servers that write to it and back it up. The copying needs a running module, so do it once on a single server with no players online. Read and insert with the old entity class, which still maps the column that identifies the player, such as `player_id`. For each player or other key, decide which duplicate to keep, copy its values to a new entity instance with the chosen ID, and insert that. Delete the old rows only after you have checked the new ones, then switch to the new entity class. Use a new instance because SQLite and MySQL [refuse to insert a loaded one under another ID](#update).
 
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 

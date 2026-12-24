@@ -8,6 +8,8 @@ The examples assume a module and its registered entities. Package `@Table` class
 
 If the entity is not in the requesting scope and no owning module is known, lookup throws `DataAccessException` (`ULTI-3010`, `ENTITY_NOT_OWNED`), usually with this message: `Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` If an owner is known, the message is `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` As of v7.1.0, when no owner is known, callers loaded from a class directory may get the [scan-package advice under Entity Registration](../essentials/data-storage#entity-registration) instead.
 
+`AccountEntity` stores its balance in whole cents. If you used an earlier version of this example that stored `balance`, [fill `balance_cents`](/guide/essentials/data-storage#mysql-balance) before you switch.
+
 ## Basic Usage
 
 ### Void Transaction
