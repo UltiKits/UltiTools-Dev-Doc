@@ -51,6 +51,8 @@ public class ShopService {
 
 此注解在模块和已连接的外部插件中都有效。它不会让[其他插件的类](./startup-phases#其他插件的类)变得可见，因此还要在 `plugin.yml` 的 `softdepend` 中列出该插件。使用 `paper-plugin.yml` 的外部插件则在 `dependencies.server` 中声明，并设置 `load: BEFORE`、`required: false` 和 `join-classpath: true`。如果缺少某个插件时应当拒绝整个模块，请改用 `depend`。
 
+7.10.0 之前的版本不认识此注解，会把这个类当作普通组件扫描。因此，使用它的模块必须声明 `api-version: 71000`，外部插件则要自己检查 UltiTools 的版本。
+
 - 写多个名称时，例如 `@ConditionalOnPlugin({"Vault", "WorldGuard"})`，必须全部安装。
 - 条件同样适用于 `@Configuration`、`@ConfigEntity`、`@ConfigConverterFor` 和 `@Table` 类。框架不会按被跳过的配置实体的默认值生成文件，但仍会释放模块 JAR 自带的 YAML 文件。
 - 被注解类的嵌套类和子类需要同样的插件。如果它们有自己的注解，则两处列出的插件都需要。
