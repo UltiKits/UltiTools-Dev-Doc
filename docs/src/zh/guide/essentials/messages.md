@@ -132,6 +132,39 @@ shop:
 
 玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有消息目录中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
 
+### 来自 PlaceholderAPI 的文本 {#placeholderapi-text}
+
+自 v7.10.0 起，`PlaceholderApiText.resolve(viewer, text)` 会替换 `%player_name%` 这类 PlaceholderAPI 占位符。模块和外部插件都可以调用，都不需要自己声明对 PlaceholderAPI 的依赖。外部插件需要声明 `depend: [UltiTools]`，但不必先连接框架。
+
+```java
+String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
+messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
+```
+
+- `viewer` 可以是离线玩家，也可以是 `null`。没有在线玩家时，许多扩展会让占位符保持原样。
+- 未安装或未启用 PlaceholderAPI 时，原样返回文本。没有扩展处理的占位符保持原样。
+- 在服务器线程调用。扩展在调用它的线程上运行，并且可能读取 Bukkit 状态，因此在其他线程调用会抛出 `IllegalStateException`，服务器没有安装 PlaceholderAPI 时也一样。
+- 扩展抛出异常时，整段文本原样返回。框架会记录一条带堆栈的警告，整个服务器每分钟最多一条。
+- PlaceholderAPI 在所有插件启用之后才加载它自己目录中的扩展。请在显示文本时解析，不要在模块或插件启动期间解析。
+
+返回值不可信，因为许多扩展返回的是玩家自己填写的内容，例如昵称。不要把它当作 MiniMessage 解析，也不要拼接进模板，否则昵称可以加入点击事件。请用 `Arg.string` 传入。需要保留 `&` 颜色代码时，先转换为组件；扩展返回 `§` 代码时改用 `legacySection()`：
+
+```java
+Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
+messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
+```
+
+如果由服主在 MiniMessage 文本中选择占位符，让服主写 `<papi:player_name>`，而不是 `%player_name%`，并把每个值作为纯文本插入：
+
+```java
+TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
+        Tag.selfClosingInserting(Component.text(PlaceholderApiText.resolve(player,
+                "%" + arguments.popOr("placeholder name").value() + "%"))));
+Component line = MiniMessage.miniMessage().deserialize(operatorText, papi);
+```
+
+不要把玩家输入的文本作为 `text` 参数传入，否则玩家可以读取服务器上的任意占位符。
+
 ## 语言选择 {#language-selection}
 
 `plugins/UltiTools/config.yml` 中有两个键控制语言。新装时两者都是 `auto`：
