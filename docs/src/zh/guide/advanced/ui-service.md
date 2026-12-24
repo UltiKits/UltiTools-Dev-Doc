@@ -209,6 +209,35 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 
 别的物品栏打开并打断了对话框时，新打开的物品栏保持打开。
 
+### 打断原因 {#close-cause}
+
+自 v7.10.0 起，会话可以区分 `INTERRUPTED` 背后的各种情况，对话框和箱子界面都适用：
+
+- 服务器为玩家打开界面之后，`session.wasShown()` 为 `true`。打开被拒绝，或会话在打开前就已结束时，它一直是 `false`。它不能证明客户端画出了界面。
+- `session.closeCause()` 返回 `Optional<CloseCause>`。会话仍打开、玩家已作答，或关闭原因不是 `INTERRUPTED` 时为空。
+
+| `CloseCause` | 发生了什么 |
+| --- | --- |
+| `DEATH` | 玩家死亡 |
+| `WORLD_CHANGE` | 玩家换了世界。只有对话框会这样结束 |
+| `OTHER_SCREEN` | 游戏或其他插件打开了另一个物品栏 |
+| `PLUGIN` | 有插件调用了 `Player#closeInventory()`，包括你自己的代码 |
+| `OPEN_REFUSED` | 界面被拒绝打开，或箱子界面改标题后无法重新打开：玩家已死亡、其他插件取消了箱子的打开事件，或打开箱子物品栏时抛出异常。其他打开失败以 `UNSUPPORTED` 结束，没有 cause |
+| `OTHER` | 其他情况，包括服务器没有说明的原因 |
+
+```java
+GridSession session = ui.show(player, menu);
+session.result().thenAccept(result -> {
+    if (!session.wasShown()) {
+        cancelTrade();
+    } else if (session.closeCause().filter(CloseCause.DEATH::equals).isPresent()) {
+        returnItemsAfterDeath();
+    }
+});
+```
+
+在 Paper 26.3 build 258 上，所有 `PlayerDeathEvent` 监听器运行完之后，箱子界面才关闭。如果其中某个监听器自己关闭了物品栏，原因就是 `PLUGIN`。`CloseReason` 没有新增常量，已有的 `case INTERRUPTED` 仍然涵盖以上所有情况。7.x 的次版本可能增加 `CloseCause` 常量，请保留默认分支。
+
 ### 被打断的对话框 {#interrupted-dialogs}
 
 已显示的对话框在其玩家死亡、换世界，或为玩家打开了另一个物品栏时，以 `Closed(INTERRUPTED)` 结束。被取消的死亡事件或物品栏打开事件不会打断它。结果与其他结果一样，在观看者实体上下文的任务中送达。
@@ -313,6 +342,23 @@ public final class ArenaMenuExample {
 自 v7.4.0 起，数字键盘和数量按钮等需要连点的图标可用 `GridItem.of(icon, action).repeatable()` 跳过 250 毫秒检查，不影响其他图标。把返回的图标传给 `Grid.Builder.set(GridSlot, GridItem)`。在声明式 GUI 中，可在 `ItemDisplay` 或 `TextButton` 的构建器上调用 `repeatable()`。开启后，如果原版客户端在一次双击中发出两次普通左键点击，动作就会执行两次。`DOUBLE_CLICK` 事件本身仍会被取消，不执行动作。
 
 自 v7.5.0 起，两个组件的构建器都支持 `repeatable(boolean)`。复用构建器时，传入 `false` 可恢复默认的连点间隔限制。`GridItem.toString()` 包含是否允许连点的标志。
+
+自 v7.10.0 起，`click.arrivedAtNanos()` 给出服务器处理这次点击的时间，使用 `System.nanoTime()` 时钟。动作在之后的任务中才运行，所以请用这个值计算两次点击的间隔。服务器卡顿期间积压的点击会一起处理，它们的时间间隔可能比玩家实际点击的间隔更短。
+
+250 毫秒检查在每个界面上重新计时。自 v7.10.0 起，可以让多个界面共用一个 `ClickThrottle`，避免连点中的第二下作用到下一个界面上：
+
+```java
+private final ClickThrottle clicks = ClickThrottle.of(Duration.ofMillis(300));
+
+private void buy(GridClick click) {
+    if (!clicks.tryAcquire(click)) {
+        return;
+    }
+    // Charge the player and hand out the item.
+}
+```
+
+`tryAcquire` 在每个时间窗口内只接受每个玩家的一次点击，窗口从上一次被接受的点击算起。共用这个限制的每个动作都要在开头调用一次，包括打开下一个界面的动作。它只能看到通过 250 毫秒检查的点击。请把它放在模块或插件的字段里，不要放在静态字段里。
 
 自 v7.3.0 起，当前显示的网格绑定了存储容器时，箱子后端取消从绑定槽位丢弃物品以及把光标上的物品丢到窗外。从玩家物品栏格丢弃仍然有效。只有模板绑定或没有绑定的网格仍允许把光标上的物品丢到窗外。关闭网格时则按[正常的光标清理规则](#cursor-on-close)处理。
 

@@ -34,6 +34,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 | `@CmdSuggest` | 必填 `value`，即提供者类的数组。写在执行器类上：补全查找读取类上的标注，不读取映射方法上的标注。 |
 | `@CmdCD`（类或方法） | `value` 默认为 `0` 秒，`key` 默认为 `""`，`config` 默认为 `AbstractConfigEntity.class`。 |
 | `@UsageLimit`（类或方法） | 必填 `value`：`SENDER`、`ALL` 或 `NONE`。`ContainConsole` 默认为 `true`。 |
+| `@CmdConfirm`（方法，v7.10.0+） | `seconds` 默认为 `30`（1 到 43200），`message` 默认为 `""`。见[执行前确认](#confirmation)。 |
 | `@RunAsync`（方法） | 无属性。 |
 | `@AsyncCommand`（方法） | 默认 `showProcessing = true`、`processingMessageKey = ""`、`timeout = 30` 秒。 |
 
@@ -133,7 +134,7 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 ### 被拒绝的格式 {#被拒绝的格式}
 
-以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。
+以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点，但[可选参数](#可选的末尾参数)所在的位置除外。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。
 
 编译失败只回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因，`How to fix:` 行给出该错误码的修复建议。自 v7.1.0 起，首行会说明已注销该所有者的全部命令：
 
@@ -143,7 +144,7 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 格式被拒绝时，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。对于 `ULTI-4016`，若参数异名，原因为 `competing parameter '<name>' with '<sibling>' in <sibling method>`。自 v7.1.0 起，若同名参数的类型或是否为 `<name...>` 形式不同，原因会列出双方的类型，例如 `competing parameter 'n' (java.lang.String) with 'n' (int) in count`；若某个参数是 `<name...>` 形式的贪婪参数，其类型后会加上 `, greedy`。其他格式错误的原因包括 `duplicate path with <other method>` 和 `greedy parameter must be last: <part>`。
 
-自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。构建手写命令树时抛出的其他异常不按这种方式报告。对于 `ULTI-4022`，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
+自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。唯一的例外是自 v7.10.0 起，无效的 [`@CmdConfirm`](#confirmation) 使用 `ULTI-4022`，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。构建手写命令树时抛出的其他异常不按这种方式报告。对于手写命令树，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
 
 `How to fix: Fix the command tree that the named executor declares, using the cause below; every command of this owner has been unregistered.`
 
@@ -158,12 +159,57 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 | `short`、`byte` 及其装箱类型 | 限定在 Java 类型取值范围内的整数。 |
 | `Player` | Paper 玩家选择器，按命令来源解析。找不到玩家时拒绝。 |
 | `OfflinePlayer` | 同步命令只匹配在线或已缓存的玩家名，异步命令可查询档案。 |
-| `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。 |
+| `World`、`GameMode`、`UUID`、`Enchantment` | Paper 的世界、游戏模式、UUID 与附魔注册表参数。要用名称代替资源键，见[按名称指定世界](#按名称指定世界)。 |
 | `Material` | 小写资源键，例如 `minecraft:diamond`。 |
 | `Location` | 命令来源所在世界的 Paper 精确坐标 `x y z`，支持相对坐标。 |
-| 其他已注册 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
+| `Duration` | 自 v7.10.0 起，`1d12h30m` 这样的时长，见[时长](#时长)。 |
+| 其他有 `TypeParser` 的类型 | 一段文字，可用双引号括起，由该解析器解析。 |
+| 其他枚举类型（自 v7.10.0 起） | 一个常量名，不区分大小写。见[枚举参数](#枚举参数)。 |
 
 只在末尾使用 `<name...>`，对应 `String`（余下文字）或数组（`String[]` 按空白拆分，其他数组按元素类型逐个解析）。省略时收到 `""` 或空数组。普通 `<name>` 不能表示数组。
+
+如果自由文字后面还有字面量或其他参数，请使用普通的 `String` 参数，例如 `/ban` 命令中的 `<reason> silent`。理由包含空格时由发送者加双引号：`/ban "too many alts" silent`。
+
+### 可选的末尾参数
+
+自 v7.10.0 起，在模块和已连接的外部插件中，格式末尾的 `[name]` 表示可选参数。同一个方法处理两种输入，省略时收到 `null`：
+
+```java
+@CmdMapping(format = "deposit <amount> [currency]")
+public void deposit(@CmdSender Player player, @CmdParam("amount") double amount,
+                    @CmdParam("currency") String currency) {
+    String name = currency == null ? "coins" : currency;
+    player.sendMessage(amount + " " + name);
+}
+```
+
+两种输入属于同一个映射，共用校验器、冷却、使用限制和权限。用法提示显示声明的格式，即 `/<label> deposit <amount> [currency]`。
+
+以下情况会在注册时被拒绝：
+
+- 可选参数不在末尾（因此每个格式最多一个），或类型是基本类型。请用 `Integer` 代替 `int`。两者都报告 `ULTI-4012`。
+- 名称在格式前面已经出现过，例如 `<amount> [amount]`（`ULTI-4012`）。
+- 写成 `[name...]`，同样报告 `ULTI-4012`。`<name...>` 本来就接受空的结尾。
+- 另一个映射占用了较短的路径，例如 `deposit <amount>`（`ULTI-4011`）。
+- 另一个映射在同一位置有字面量，例如 `deposit <amount> all`（`ULTI-4016`），此时输入有歧义。
+
+可选参数可以直接跟在标签后面，例如 `/balance [player]`。此处帮助字面量（默认为 `help`）仍然优先，所以 `/balance help` 显示帮助。方括号中的词没有对应的 `@CmdParam` 时，仍是字面量。7.10.0 之前的 UltiTools 会以 `ULTI-4012` 拒绝这种格式。
+
+### 按名称指定世界
+
+`World` 参数读取 Paper 的资源键，例如 `minecraft:the_nether`。自 v7.10.0 起，设置 `byName = true` 可以接受玩家熟悉的世界名：
+
+```java
+@CmdMapping(format = "visit <world>")
+public void visit(@CmdSender Player player,
+                  @CmdParam(value = "world", byName = true) World world) {
+    player.teleportAsync(world.getSpawnLocation());
+}
+```
+
+该参数接受已加载世界的名称（不区分大小写）或资源键，名称优先于资源键。含空白的名称要加引号。默认 Tab 补全列出已加载世界的名称。输入其他内容时，发送者会收到以其语言显示的「没找到这个世界」和该名称，方法不会执行。
+
+只匹配已加载的世界，所以处理未加载世界的命令仍需使用 `String`。`byName = true` 只能用于单个 `World` 参数；用在其他类型（包括 `World[]`）上会在注册时以 `ULTI-4015` 拒绝。7.10.0 之前的 UltiTools 会忽略该选项，仍读取资源键。
 
 ### 离线玩家名
 
@@ -175,21 +221,131 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 在线玩家和缓存都按完整名字匹配，忽略大小写。Paper 默认最多保存 1,000 条缓存到磁盘（`spigot.yml` 中的 `settings.user-cache-size`），重启后曾登录的玩家也可能不在缓存中。离线模式（`online-mode=false` 且不使用代理转发）下，异步查询不在线的玩家时按输入的原始大小写计算 UUID。输入 `alex`，同步查询可能命中缓存中的 `Alex`，异步查询却得到另一个 UUID。
 
+### 在自己的代码里按名字查找玩家 {#在自己的代码里按名字查找玩家}
+
+`Bukkit.getOfflinePlayer(name)` 可能让主线程等待网络。自 v7.10.0 起，服务、监听器等代码可以改用 `PlayerLookup`（包 `com.ultikits.ultitools.services`）。模块通过[构造器注入](../advanced/ioc-container)取得它；已连接的外部插件也可以调用 `UltiToolsAPI.getBeanRegistry(this).getBean(PlayerLookup.class)`。
+
+```java
+public void open(CommandSender sender, String name) {
+    players.find(name).thenAcceptAsync(found -> {
+        if (found.isEmpty()) {
+            sender.sendMessage("没有玩家叫这个名字。");
+            return;
+        }
+        showProfile(sender, found.get());
+    }, scheduler.global());
+}
+```
+
+- **速度。** 在线玩家和缓存中的名字立即返回。其他名字在后台逐个查询，因此请限制单个玩家触发查询的频率，例如使用 `@CmdCD`。
+- **线程。** 像示例那样传入你自己的 `scheduler.global()`，后续操作就会在主线程执行，并且在你的模块或插件卸载后不再执行。直接用 `thenAccept` 时，后续操作可能在其他线程执行。
+- **查不到的名字。** 服务器或代理开启正版验证时，没有账号使用该名字，或档案服务连接失败，这两种情况的结果都为空，服务器不会区分。离线模式下，任何非空白名字都会得到一个玩家。
+- **查询失败。** 服务器抛出错误或 UltiTools 正在关闭时，查询会失败。此时 `thenAcceptAsync` 不会执行后续操作，也没有日志。如果需要回复玩家，请加上 `whenComplete` 或 `exceptionally`。以后的版本可能把档案服务连接失败也改为查询失败，而不是返回空结果。
+- **从未加入。** 查到的玩家可能从未来过你的服务器。如有需要，请用 `hasPlayedBefore()` 检查。
+
+有了 UUID 就可以发送游戏邮件。自 v7.10.0 起，`GameMailService` 提供 `sendMailTo` 和 `sendSystemMailTo`，它们接受收件人的 UUID 并返回 `MailResult`。只有 `SENT` 表示邮件已保存，其他结果都应退还附件物品。如果邮件服务只认名字，只有在服务器的档案缓存把收件人的名字对应到这个 UUID 时，框架才会把邮件交给它，否则返回 `UNKNOWN_RECEIVER`。缓存可能过时：收件人上次进服后改了名，邮件仍会寄往旧名字。如果你在编写邮件服务，请重写这两个方法，返回具体原因，例如 `MAILBOX_FULL`。
+
+### 时长
+
+自 v7.10.0 起，模块和已连接外部插件的命令可以声明 `java.time.Duration` 参数。使用它的模块必须声明 `api-version: 71000`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
+
+```java
+@CmdMapping(format = "tempban <player> <time>")
+public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String player,
+        @CmdParam("time") Duration time) {
+    messages.send(sender, messages.key("ban.remaining"), Arg.duration("left", time));
+}
+```
+
+单位为小写的 `w`（周）、`d`（天）、`h`（小时）、`m`（分钟）和 `s`（秒），从大到小排列，每个单位最多用一次。以下输入会被拒绝，发送者会收到按其语言显示的说明，方法不会执行：
+
+- 数字后没有单位，例如 `30` 或 `1d12`；
+- 其他写法，例如 `1m1h`、`1.5h`、`-1h` 或 `1M`；
+- 超过 `Long.MAX_VALUE` 毫秒一半的时长。因此 `System.currentTimeMillis() + time.toMillis()` 不会溢出。
+
+`0s` 可以通过，如果命令要求时长大于零，请自行检查。框架没有表示「永久」的写法，请另外声明映射，例如 `tempban <player> permanent`。用于 `Duration` 的 `TypeParser` 会代替上述语法：你自己的[解析器组件](#自定义类型解析器)只影响你的命令，`TypeParserRegistry` 中的解析器影响所有模块和已连接插件。在消息中显示时长，请使用 [`Arg.duration`](./messages.md#参数)。
+
 ### 原样参数
 
 自 v7.4.0 起，`@CmdParam(value = "name", raw = true) String name` 原样读取由空白分隔的一个参数。例如，`"abc` 保留开头的引号，`a\b` 保留反斜杠。引号不能再把空格包进此参数，其他参数仍按各自的规则解析。
 
 对于没有后续命令节点的 `raw` 参数，客户端按贪婪参数显示，避免把特殊字符标红；服务器仍只读一个词元，多余文本会报错。有后续节点时，客户端按单词处理，并能在可解析的单词后提供后续补全。引号、`@`、`!` 或反斜杠可能标红，但原版客户端仍会发送命令，服务器也仍按原样解析。
 
-模块和外部插件的命令都可以使用此选项。参数绑定到已注册的 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
+模块和外部插件的命令都可以使用此选项。参数使用 `TypeParser` 时，解析器会收到原样文字，并按自己的规则转换。共用一个参数节点的映射必须使用相同的解析模式。此选项不影响其他类型或末尾的 `<name...>`，也不改变日志记录或脱敏规则。
 
 自 v7.5.0 起，命令注册时如果 `raw = true` 不生效，框架会记录一条 `WARNING`，标明所有者、映射方法和参数。这包括数值和布尔参数、`Player` 和 `GameMode` 等平台类型，以及贪婪参数 `<name...>`。请移除这些参数上的 `raw = true`，解析规则不变。
 
 已知限制：玩家发送的原样词元可包含不换行空格（`U+00A0`）。Paper 控制台分派（`normalizeSpace`）和面板远程命令（`canonicalCommandLine`）会在解析前将它换成普通分隔符，因此从控制台或面板发送同一段输入时，可能被拆成两个词元。
 
+### 枚举参数
+
+自 v7.10.0 起，模块和已连接的外部插件可以直接用任意枚举类型声明参数：
+
+```java
+@CmdMapping(format = "difficulty <level>")
+public void difficulty(@CmdSender Player player, @CmdParam("level") Difficulty level) {
+    player.getWorld().setDifficulty(level);
+}
+```
+
+`/world difficulty HARD` 和 `/world difficulty hard` 传入的都是 `Difficulty.HARD`。Tab 补全列出小写的常量名。输入其他值会被拒绝，回复会列出可用的值，最多 20 个。用 `<levels...>` 搭配 `Difficulty[]` 时，每个值按同样的方式读取。
+
+常量名会成为命令的一部分，改常量名就改变了玩家要输入的内容。如果要排除某些常量（例如 `World.Environment.CUSTOM`）或改用别的名称，请为该枚举添加[类型解析器](#自定义类型解析器)。`GameMode` 和 `Material` 仍按上表解析。在 v7.9 及更早版本中，没有解析器的枚举参数会使命令无法注册（`ULTI-4015`）。
+
 ### 自定义类型解析器
 
-实现 `TypeParser<T>`，并在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`）。用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。
+自 v7.10.0 起，可以把解析器声明为模块或外部插件的组件。框架会自动发现它并注入依赖，而且只用于你自己的注解命令：
+
+```java
+@Component
+public class CurrencyParser implements TypeParser<Currency> {
+    private final CurrencyService currencies;
+    private final Messages messages;
+
+    public CurrencyParser(CurrencyService currencies, Messages messages) {
+        this.currencies = currencies;
+        this.messages = messages;
+    }
+
+    @Override
+    public Class<Currency> getPrimaryType() {
+        return Currency.class;
+    }
+
+    @Override
+    public List<Class<?>> getSupportedTypes() {
+        return List.of(Currency.class);
+    }
+
+    @Override
+    public Currency parse(String value) {
+        Currency currency = currencies.find(value);
+        if (currency == null) {
+            throw TypeParseException.localized(
+                    messages.text("currency.not_found", Arg.string("name", value)));
+        }
+        return currency;
+    }
+
+    @Override
+    public Collection<String> suggestions(CommandSender sender) {
+        return currencies.ids();
+    }
+}
+```
+
+- `TypeParseException.localized` 按发送者的语言显示文本。用普通字符串构造的异常，对所有人都显示同一段文字。
+- `suggestions` 为所有该类型的参数提供 Tab 补全。`@CmdParam(suggest = ...)` 和执行器的 `suggest` 钩子优先于它。直接返回原值即可：含空格或以双引号开头的值，补全时会自动加上引号，作为一个参数。单个 `String`、枚举、按名称读取的 `World`，以及由 `TypeParser`（组件或已注册的）解析的参数，其补全提供者和 `suggest` 钩子返回的值也按此处理。
+- 两个模块可以各自为同一个 Java 类型提供解析器，互不影响。同一个模块有多个时，`getPriority()` 最高的生效，请设为不同的值。
+- 外部插件的解析器和其他组件一样，需要位于扫描包内才能被发现。
+
+::: warning 只查内存中的数据
+`parse` 和 `suggestions` 在服务器主线程运行，早于冷却、使用限制和自定义校验器，同一次输入可能调用多次。不要在其中查询数据库、读取文件或访问网络服务。
+:::
+
+如果要让所有模块和插件的命令共用一个解析器，或者使用 v7.9 及更早版本，请在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`），并在模块或插件停止时注销它。对同一个声明类型，你自己的解析器组件优先于注册表。注册表中与参数类型完全相同的解析器，优先于你为其父类型提供的组件。
+
+两种方式都用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/ColorParser.java
 
@@ -199,7 +355,7 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 ## Tab 补全
 
-字面量由 Brigadier 补全。框架合并使用该参数节点的可用映射所指定的补全提供者（`@CmdParam(suggest = ...)`）。只有这些映射都未指定提供者时，`protected List<String> suggest(CommandSender sender, String label, String[] args)` 接收实际输入的标签和参数（包括当前未输完的部分）。返回 `null` 保留原生补全，返回列表则替换原生补全，空列表表示没有候选。
+字面量由 Brigadier 补全。框架合并使用该参数节点的可用映射所指定的补全提供者（`@CmdParam(suggest = ...)`）。只有这些映射都未指定提供者时，`protected List<String> suggest(CommandSender sender, String label, String[] args)` 接收实际输入的标签和参数（包括当前未输完的部分）。返回 `null` 使用参数类型自带的补全，返回列表则替换它，空列表表示没有候选。
 
 自 v7.7.3 起，如果 Brigadier 别名直接重定向到模块或已连接的外部插件的命令，玩家补全时的标签不含命令开头的斜杠。输入 `/short info ch` 时，`suggest` 收到的 `label` 为 `short`，命名补全提供者通过 `TabCompletionContext.getCommandName()` 也会得到 `short`。选中 `choice` 后，只有 `ch` 被替换，输入框中显示 `/short info choice`。对于用 `@CmdExecutor(alias = …)` 声明的别名，Paper 会复制命令树，补全行为保持不变。
 
@@ -215,7 +371,7 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 ### 含空格的候选值
 
-自 v7.10.0 起，补全提供者和 `suggest` 钩子直接返回原值即可，例如 `my shop`。参数是单个 `String`，或是已注册 `TypeParser` 的类型时，框架会自动加引号：玩家选中后输入框中是 `"my shop"`，方法收到的是一个参数 `my shop`。以双引号开头的值也会加引号，引号内的双引号和反斜杠会自动转义。模块和已连接的外部插件都适用。在更早的版本中，选中的值会被拆成两个参数。
+自 v7.10.0 起，补全提供者和 `suggest` 钩子直接返回原值即可，例如 `my shop`。参数是单个 `String`、枚举、按名称读取的 `World`，或有 `TypeParser` 的类型时，框架会自动加引号：玩家选中后输入框中是 `"my shop"`，方法收到的是一个参数 `my shop`。以双引号开头的值也会加引号，引号内的双引号和反斜杠会自动转义。模块和已连接的外部插件都适用。在更早的版本中，选中的值会被拆成两个参数。
 
 - 玩家输入 `my` 或 `"my` 都能找到这个值。在未闭合的引号内补全时，提供者收到的是去掉引号的一个参数，例如 `my sh`。如果没有匹配的候选，框架会再调用一次提供者，这次的输入与以前的版本相同：保留引号并按空白拆分。例如输入 `"my sh` 时，当前参数是 `sh`，只有 `TabCompletionContext.getPartialArg()` 是完整的原文。
 - 你已经加好引号的值（如 `"my shop"`）会原样提供。如果你还自行过滤这些值，玩家输入空格后就不再匹配，建议改为返回原值。
@@ -230,6 +386,18 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 自 v7.7.0 起，启动检查和默认执行校验也识别从父类继承的类级 `@CmdExecutor` 和 `@CmdTarget`，以及通过运行时保留的自定义注解声明的这两种注解。该规则同时适用于模块和已连接的外部插件的命令。映射方法上的 `@CmdTarget` 必须直接声明，方法上的自定义注解不会设置发送者类型。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
+
+### 权限中的数字 {#permission-numbers}
+
+自 v7.10.0 起，模块和外部插件可以读取服主写在权限末段的上限，例如 `home.max.5`：
+
+```java
+int homes = PermissionLimits.highest(player, "home.max").orElse(3);
+```
+
+`com.ultikits.ultitools.utils.PermissionLimits.highest` 返回已授予的最大数字；没有授予任何数字时返回空的 `OptionalInt`。被否定的数字会跳过。仅有 OP 身份或 `home.max.*` 都不代表数字，因此「无上限」需要检查另一个权限。请在服务器线程上调用。
+
+请让服主把带数字的权限直接授予玩家或权限组，不要在 `plugin.yml` 中声明这类权限。使用服务器自带的权限系统时，已声明的 `home.max.1` 对其 `default` 覆盖的所有玩家生效，不写 `default` 时即 OP，因此 OP 得到的是 1，而不是你的默认值。已授予权限的子权限也会计入。权限插件可能不列出这两种权限：LuckPerms 就不列出，但 `hasPermission` 对它们返回 `true`。
 
 ### 可见性
 
@@ -252,14 +420,14 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 框架在非贪婪节点下增加贪婪兜底参数 `args`（重名时用 `args_`，需要时继续追加下划线），该参数不向服务器请求补全。这可能让错误输入在客户端看起来有效，但不代表它会匹配到业务方法。输入到达框架恢复逻辑时：
 
 - 首段无法匹配时发送 `command.reply.unknown` 并调用受限帮助。更深位置匹配失败时，可能用 `command.reply.usage` 列出已匹配的最深节点下可用的映射。例如子命令之后应输入 `int` 却输入 `abc`，会收到用法而非自定义解析器错误；找不到玩家的选择器也可能走用法路径。
-- 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其未经翻译的详情。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
+- 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其详情。详情不会翻译，除非异常由 `TypeParseException.localized` 创建（自 v7.10.0 起）。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
 - 恢复逻辑可规范化连续或末尾空白，并保留引号内容与贪婪参数的内容。原生字面量末尾恰好有一个空格（例如 `ul reload `）时，可能在回调前失败。控制台或面板分派前应去除末尾空白。
 
 框架回复中的 `<label>` 是主标签。帮助字面量默认为 `help`（`getHelpCommand()`）。默认帮助路径（包括没有对应映射时只输入根命令）受根节点条件约束，在调用 `handleHelp` 前运行链中适用的发送者类型与权限校验器，不运行冷却或执行锁校验器。
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 16 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的大部分 `ultitools:` 命令键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -276,9 +444,16 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 | `command.error.player_lookup_busy` (v7.8.0+) | `Too many player lookups. Try again shortly.` | `玩家查询繁忙，请稍后重试。` |
 | `command.error.player_lookup_failed` (v7.8.0+) | `Player lookup failed. Try again later.` | `玩家查询出错，请稍后重试。` |
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
+| `command.error.world_not_found` (v7.10.0+) | `World not found: <name>` | `没找到这个世界：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
+| `command.error.invalid_choice` (v7.10.0+) | `<value> is not an accepted value. Accepted values: <accepted>` | `<value> 不是可用的值。可用的值：<accepted>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
+| `command.confirm.title` (v7.10.0+) | `Confirm command` | `确认命令` |
+| `command.confirm.question` (v7.10.0+) | `Run <command>?` | `要执行 <command> 吗？` |
+| `command.confirm.repeat` (v7.10.0+) | `Not run yet. Repeat the same command within <seconds> seconds to confirm.` | `尚未执行。请在 <seconds> 秒内再次输入同一条命令来确认。` |
+| `command.confirm.not_run` (v7.10.0+) | `<command> was not run.` | `<command> 没有执行。` |
+| `command.confirm.unsupported` (v7.10.0+) | `This command needs confirmation. Only players, the console and the panel can run it.` | `这条命令需要确认，只能由玩家、控制台或面板执行。` |
 
 默认的未知指令与参数错误回复是红色。用法前缀是黄色，命令格式是灰色。命令树可能先于校验器拒绝分派，此时不会发出校验器的拒绝提示。
 
@@ -311,6 +486,41 @@ public WorldCheckCommand() {
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
 自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。玩家退出时，框架会清除该玩家的锁，但不会停止仍在运行的异步方法体，因此玩家重连后可以在第一个方法体运行期间再次执行该命令。在更早的版本中，第一个方法体结束时会释放第二次调用的锁，使第三次调用得以进入。如果两个方法体在玩家重连后也绝不能重叠，请自行加一个在方法体运行期间始终有效的保护。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
+
+### 执行前确认 {#confirmation}
+
+自 v7.10.0 起，映射标注 `@CmdConfirm` 后，发送者确认了才会执行。适合会删除或覆盖内容的命令。模块和已连接的外部插件都能用，`BrigadierCommand` 不能用。
+
+```java
+@CmdConfirm(seconds = 30, message = "my-module:world.delete.confirm")
+@CmdMapping(format = "delete <world>")
+public void delete(@CmdSender CommandSender sender, @CmdParam("world") String name) {
+    World world = Bukkit.getWorld(name);
+    if (world == null) {
+        sender.sendMessage("No such world: " + name);
+        return;
+    }
+    // Delete it.
+}
+```
+
+| 发送者 | 怎样确认 |
+|---|---|
+| 玩家 | 在对话框里选「是」 |
+| 服务器控制台、远程控制台、面板 | 在 `seconds` 秒内用相同的参数再次输入同一条命令 |
+| 命令方块和其他发送者 | 不能确认，命令被拒绝 |
+
+`message` 是你的消息目录中的 `<namespace>:<path>` 键，文案里可以用 `<command>` 表示输入的命令。留空时框架询问「要执行 `<command>` 吗？」。键的格式不对或 `seconds` 超出范围时，注册失败，错误码为 `ULTI-4022`。
+
+::: warning 仍要自己再检查一次
+确认只说明发送者想执行这条命令。方法运行时，世界可能已经不在，玩家可能已经离线，所以请在方法里重新读取当前状态。
+:::
+
+::: warning 必须要求 7.10.0
+更早的版本会忽略 `@CmdConfirm`，不询问就直接执行命令。模块必须声明 `api-version: 71000`；外部插件不能在更早的 UltiTools 上注册这条命令。
+:::
+
+所有校验器在提问前运行一次，确认后执行前再运行一次。等待回答期间不占用 `@UsageLimit` 锁，也不开始冷却。控制台、远程控制台和面板各自为每个执行器保留一条待确认的命令，使用同一个入口的人共用这一条。同一服务器刻内的重复不算确认，所以一次 `execute as` 选中多个目标，或数据包函数执行一次，都只会提问。程序在之后的刻里再次以控制台身份执行同一条命令，则算确认。
 
 ### 命令失败处理 {#command-failure-handling}
 
@@ -356,7 +566,7 @@ public void report(Player player, @CmdParam("name") String name) {
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.
 ```
 
-`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
+`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。自 v7.10.0 起，[串行队列](/zh/guide/advanced/scheduled-tasks#有序后台任务)也使用这份额度：停服时等待某个模块的队列任务，会减少后卸载模块的命令可用的等待时间。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
 
 ```text
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background
@@ -365,6 +575,36 @@ Async command unload wait expired for <executor class>: <n> invocation(s); work 
 模块卸载后，超时监视器仍可能持有命令上下文，直到方法体结束、触发超时或调度器使任务退役。这可能延迟回收模块的类加载器，但不会让模块继续处于启用状态。
 
 卸载在 tick 线程上等待时，不要让异步方法体阻塞等待全局或实体回调。卸载后仍在运行的工作不得依赖已释放的资源；调度器退役后提交工作可能被拒绝。命令等待与界面存储等待的额度相互独立。详见[运行中卸载等待与 Paper 看门狗警告](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#live-unload-waits-and-paper-watchdog-warnings)。
+
+## 执行配置中的命令
+
+自 v7.10.0 起，`ConfiguredCommands` 执行配置文件里的命令行，并报告哪些行没有执行。模块作者和外部插件开发者都传入自己注入的 `Scheduler`：
+
+```java
+ConfiguredCommands.of(config.getRewardCommands())
+        .with("player", player.getName())
+        .runAsConsole(scheduler)
+        .thenAccept(report -> report.notRun().forEach(entry ->
+                logger.warning("'" + entry.command() + "' did not run: " + entry.message())));
+```
+
+设置 `player` 后，服主可以写 `give {player} diamond 3` 这样的命令行。开头的一个 `/` 可写可不写，空白条目会被跳过。各行在下一 tick 于服务器线程上按顺序执行，因此可以在点击事件或命令方法体内调用。某一行没有执行，不影响后面的行。`runAsPlayer(scheduler, player)` 以该玩家为发送者，使用该玩家的权限。
+
+| `Reason` | 原因 |
+|---|---|
+| `NOT_ACCEPTED` | 命令不存在，或发送者没有权限 |
+| `FAILED` | 命令抛出异常，例如无法解析某个参数。`cause()` 返回该异常 |
+| `UNKNOWN_PLACEHOLDER` | 命令行中的某个 `{name}` 没有设置值 |
+| `UNSAFE_PLACEHOLDER` | 值不符合要求，或占位符是命令名的一部分 |
+| `PLAYER_LEFT` | 应执行该行的玩家已离开服务器 |
+
+`report.accepted()` 中的条目只表示服务器接受了该命令。命令只打印用法、没有找到匹配的玩家，或稍后才完成工作时，同样算作已接受。
+
+服务器未开启正版验证时，玩家名可以是 `@a`；其他值可能含有空格，从而增加参数。因此值必须是数字，或者由字母（包括汉字）、数字、`_`、`.` 和 `-` 组成且不以 `-` 开头的单词。使用其他值的命令行不会执行。这项检查不包括在某些命令中有特殊含义的单词，例如 `all`。如果命令接受唯一 ID，请用它代替玩家名。不要把占位符直接放在 `@` 之后，也不要放在嵌套命令名的位置，例如 `execute run {name}`。
+
+其他形式的占位符（例如 `%name%`）会原样传递。请先解析，再通过 `with(...)` 传入结果。
+
+如果模块在下一 tick 之前被卸载，或插件在此之前断开连接，所有命令行都不会执行，返回的 future 以 `CancellationException` 失败。
 
 ## 命令测试
 

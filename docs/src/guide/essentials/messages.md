@@ -112,10 +112,13 @@ A translation refers to arguments by name, for example `"Welcome, <player>!"`. P
 | `Arg.string(name, value)` | `String` | none; shown literally |
 | `Arg.number(name, value)` | immutable `Number` such as `Integer`, `Long`, `Double`, `BigDecimal` | `<n>` default number format; `<n:'#,##0.00'>` a `DecimalFormat` pattern; `<n:'de-DE':'#,##0.00'>` an explicit locale; `<n:choice:'…'>` a `ChoiceFormat` pattern |
 | `Arg.time(name, value)` | `Instant`, `ZonedDateTime`, `OffsetDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime` | `<t>` the locale's medium style; `<t:'d MMMM yyyy'>` a `DateTimeFormatter` pattern |
+| `Arg.duration(name, value)` | `Duration`, as of v7.10.0 | none; `1 day 12 hours 30 minutes` in the render locale |
 | `Arg.text(name, text)` | `Text` | none; rendered in the enclosing message's locale |
 | `Arg.component(name, component)` | `ComponentLike` | none; shorthand for `Arg.text(name, Text.literal(component))` |
 
 As of v7.3.0, `Arg.of(name, value)` chooses `Arg.text`, `Arg.component`, `Arg.number` or `Arg.time` based on whether the value is a `Text`, `ComponentLike`, `Number` or `TemporalAccessor`, respectively. It rejects `null`. Other values become literal string arguments through `String.valueOf(value)`, which calls `toString()`; MiniMessage does not parse the result.
+
+As of v7.10.0, `Arg.duration` shows every unit that is not zero, from days down to seconds. Two weeks are `14 days`, a fraction of a second is dropped, and a negative length starts with `-`. The unit names are the framework's own messages under `text.duration`, in English and Chinese. Other languages show the unit names in the server's fallback language, unless the server owner adds translations to `plugins/UltiTools/messages/<locale>.yml`. `Arg.of` still shows a `Duration` as its ISO form, such as `PT36H`. A module that uses `Arg.duration` must declare `api-version: 71000`; an external plugin needs UltiTools 7.10.0 or later on the server.
 
 Use immutable values. For example, pass an `Integer` instead of an `AtomicInteger`, whose later changes would change the rendered number. `Date` and `Calendar` become strings; convert them to an `Instant` for locale-aware formatting. A `MessageKey` likewise renders as the literal `namespace:path`; wrap it in `Text.of(key)` to render the translation instead.
 
@@ -137,6 +140,25 @@ shop:
 ### Text from players and operators
 
 Text that a player or operator typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. Tags are interpreted only in catalogue values; `Text.plain` and `Arg.string` show their characters as they are.
+
+### Lists in pages {#chat-pages}
+
+As of v7.10.0, `ChatPage` selects one page of a list for chat. Modules and external plugins can both use it. The lines are your own messages:
+
+```java
+ChatPage<Mail> page = ChatPage.of(mails, 8, number);
+int position = page.first();
+for (Mail mail : page.entries()) {
+    messages.sendPath(sender, "mail.line",
+        Arg.number("position", position++), Arg.string("subject", mail.subject()));
+}
+messages.sendPath(sender, "mail.footer",
+    Arg.component("pages", page.turner(target -> "/mail list " + target)));
+```
+
+`turner` draws `« 2/5 »`. Clicking an arrow runs the command for the page before or after, and an arrow is left out where there is no such page. Pages are numbered from 1; a number outside the list selects the nearest page. `first()` is the position of the page's first entry in the whole list.
+
+To let a later command act on "number 2 of the list I was just shown", keep the list you showed in a `Map<UUID, List<Mail>>` field with [`@PlayerCache`](/guide/advanced/player-cache). Check that the entry still exists before acting on it. For a list in a chest screen, use [`PagedGrid`](/guide/advanced/ui-service).
 
 ### Legacy color codes and placeholders {#legacy-text}
 

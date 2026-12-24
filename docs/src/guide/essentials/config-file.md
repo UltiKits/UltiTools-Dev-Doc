@@ -209,7 +209,7 @@ As of v7.7.2, bundled module files not bound to a configuration entity are avail
 
 Initialization, reload and ConfigManager registry operations are server-thread confined while a server runs. As of v7.1.0, off-thread calls report `ULTI-5014`. Off-thread void operations warn and do nothing; registry getters, JSON readers/writers warn and throw `IllegalStateException`. Panel update/upload/reconnect callbacks queue their complete operation on the server thread and reply after it runs. Entity monitors serialize persistence, but your own asynchronous field mutation is not protected by those monitors. Schedule module mutations/reloads on the server thread.
 
-`UltiToolsPlugin#getConfig(Class<T>)` returns the entity, not a mutable Bukkit YAML object. `isPresentInFile("entry.path")` checks the key in the last load, not the current field value; explicit null and undeclared keys count. It does not establish presence if the file could not be read or parsed. Change the declared field and use the entity’s `save()` or the module’s `saveConfig(String path, Class<T> type)` to persist it; both declare `throws IOException`.
+`UltiToolsPlugin#getConfig(Class<T>)` returns the entity, not a mutable Bukkit YAML object. `isPresentInFile("entry.path")` checks the key in the last load, not the current field value; explicit null and undeclared keys count. It does not establish presence if the file could not be read or parsed. As of v7.10.0, it still reports the keys that were read when the server could not write missing keys or comments to the file at startup; earlier versions returned `false` for every key until a successful reload. Change the declared field and use the entity’s `save()` or the module’s `saveConfig(String path, Class<T> type)` to persist it; both declare `throws IOException`.
 
 ::: tip Who writes configuration
 Configuration is the operator's to read and edit. Write to it only for a change the operator asked for, preferably with `saveOperatorChange` or `saveOperatorMapEntry` (see [Saving configuration files](#saving-configuration-files)).
@@ -302,6 +302,34 @@ As of v7.8.0, modules and connected plugins can also save a nested key directly 
 The following restriction applies to single-entry writes with `saveOperatorMapEntry` (throws `ConfigWriteRefusedException`) and `save()` (logs a warning without throwing). If the operator wants to replace the entire map, `saveOperatorChange("rules")` can write it directly, overwriting any hand edits since the last read.
 If an older file already contains `rules: {first: hello}`, adding a second entry would also rewrite the line holding `first`. The framework refuses that edit. Back up the file, put each entry on a separate line under `rules:` with its original value, run `/ul reload` and retry.
 
+### Write the file first, then change memory
+
+As of v7.10.0, modules and connected plugins can pass the new value instead of setting it first. The configuration takes it only after the file was written. After any exception it holds the same objects as before, so there is nothing to roll back:
+
+```java
+// /setspawn
+try {
+    config.changeAndSave("spawn.location", player.getLocation());
+} catch (IOException failure) {
+    sender.sendMessage("Spawn was not changed.");
+}
+
+// /autoreply add <name>, setkeyword <name>, remove <name>
+config.putOperatorEntry("autoreply.rules", name, rule, EntryPresence.MUST_BE_ABSENT);
+config.putOperatorEntry("autoreply.rules", name, changedRule, EntryPresence.MUST_BE_PRESENT);
+config.removeOperatorEntry("autoreply.rules", name);
+```
+
+`changeAndSave` also takes a `Map` of several settings: either all of them are written and changed, or none is. `putOperatorEntry` works without a condition too. These methods write the file exactly as `saveOperatorChange` and `saveOperatorMapEntry` do, so everything above about refusals and hand-added entries applies, and they also run on the server thread.
+
+- The value must fit the declared type (`IllegalArgumentException` otherwise) and the validation annotations (`ConfigurationException` otherwise). Nothing is written in either case.
+- Pass a new object. To change a list or a map, change a copy, including any element you change, and pass the copy. If you change the object the configuration already holds and pass that, the call throws `IllegalArgumentException`, because the earlier content could not be restored.
+- `putOperatorEntry` and `removeOperatorEntry` replace the map with a changed copy, so a thread that is iterating over it is not disturbed. Read the map from the configuration each time instead of keeping a reference to it.
+- Fields are not synchronized. Another thread can briefly see the new value while it is being checked, even if it is then refused.
+- Change listeners are not called.
+
+To write one entry of a map inside a map, use `saveOperatorMapEntry` with several keys.
+
 ### Presence conditions
 
 A map-entry write can also depend on whether the entry is already in the file. Pass an `EntryPresence` as the first argument of `saveOperatorMapEntry`. Use `MUST_BE_ABSENT` for a command that creates an entry, so it never replaces one the operator added by hand since the last reload. Use `MUST_BE_PRESENT` for a command that changes an existing entry, so it never writes back one the operator deleted. The module does not need to read the file itself:
@@ -376,6 +404,23 @@ The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `re
 
 As of v7.7.2, `OperatorFiles.write` and `CrashSafeYamlFiles.write` accept immutable key paths created with `List.of(...)`. In v7.7.1 and earlier, both methods throw `NullPointerException` for such a path ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support those versions.
 
+As of v7.10.0, `OperatorFiles.writeAndReport` writes in the same way and also returns the snapshot for the next write, so you do not have to read the file again:
+
+```java
+OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, edit);
+snapshot = report.getSnapshot().orElse(snapshot);
+```
+
+`getSnapshot()` holds the text that was just written, not a new read of the file. If the operator edits the file afterwards, your next write returns `FILE_CHANGED` instead of treating that edit as your own. It is empty after `FILE_CHANGED` and `REFUSED`. After `REFUSED`, `getRefusal()` says what kind of obstacle there was:
+
+| Refusal | Meaning | What to do |
+|---|---|---|
+| `UNSUPPORTED_FILE_SYSTEM` | Only from `CrashSafeYamlFiles`: the file system is not supported | You can use `OperatorFiles.write` if its weaker guarantees are enough |
+| `UNSUPPORTED_TARGET` | Only from `CrashSafeYamlFiles`: the file is read-only, a symbolic link or not a regular file | Tell the operator. Do not write it another way, because this can be intended |
+| `UNEDITABLE_CONTENT` | The file cannot be read or parsed, or the edit would change something else in it | The operator has to edit the file |
+
+Later versions may add values, so treat one you do not know as "do not write".
+
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 
 On UltiTools 7.7.0 and Paper 26.3 build 258, a test wrote the Base64 strings from `ItemStackUtils` to an operator-managed YAML file with `OperatorFiles.write` and read them back after restarting the server. The diamond sword and the stack of three gold ingots each matched their input by `ItemStack.equals()`; the sword kept its name, lore and persistent data. The array kept its four positions, with both the original `null` and the empty AIR slot read back as `null`. Inserting one LF in the Base64 string did not change the decoded array.
@@ -400,6 +445,8 @@ OperatorFiles.WriteResult edited = CrashSafeYamlFiles.write(snapshot,
 OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
         Collections.singletonMap("items", serializedItems));
 ```
+
+As of v7.10.0, `CrashSafeYamlFiles.writeAndReport` and `createAndReport` also return the new snapshot and the kind of refusal, as described for [`OperatorFiles.writeAndReport`](#operator-files-a-module-manages).
 
 Update live state only after `WRITTEN` (or `UNCHANGED` for an edit). `FILE_CHANGED` means the snapshot no longer authorizes the edit, or a creation target exists; `REFUSED` means the gate cannot safely perform the operation. An edit reuses the plain-data, fingerprint and parse/render/reparse checks: every unowned byte, including comments, unknown keys, BOM and line endings, must remain identical. Malformed, anchored or unpreservable YAML is refused, never repaired. Empty edits and semantic no-ops return `UNCHANGED` without staging or metadata changes.
 
@@ -449,7 +496,16 @@ A panel edit writes only the keys it names, through the write gate: it replaces 
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-This call reloads the files only. It does not apply configuration bindings, reread module message overrides, refresh comments or call `onReload()`. As of v7.10.0, it does run the [`@OnConfigChange` methods](#bean-reload-hooks) of the reloaded files. `/ul reload` runs all of these steps for a module, and so do the module's own `reloadSelf()` and `reloadWithReport()`. A module can therefore offer the same reload from its own command:
+This call reloads the files only. It does not apply configuration bindings, reread module message overrides, refresh comments or call `onReload()`. As of v7.10.0, it does run the [`@OnConfigChange` methods](#bean-reload-hooks) of the reloaded files. `/ul reload` runs all of these steps for a module, and so do the module's own `reloadSelf()` and `reloadWithReport()`. A module can therefore offer the same reload from its own command. As of v7.10.0, `reloadAndReply` also answers the sender with the messages of `/ul reload <name>`, in the sender's language:
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    plugin.reloadAndReply(sender); // plugin is the injected UltiToolsPlugin
+}
+```
+
+A failed reload is logged and answered, not thrown. For a partial reload the console gets no reply, because the log line already names the parts that did not reload. In earlier versions, or for a reply of your own, use `reloadWithReport()`:
 
 ```java
 @CmdMapping(format = "reload", permission = "mymodule.reload")
@@ -467,7 +523,7 @@ public void reload(@CmdSender CommandSender sender) {
 
 `reloadWithReport()` returns the parts that did not reload; `reloadSelf()` runs the same steps and returns nothing. Both log a failure and then rethrow it. Call them on the server thread, so do not add `@RunAsync` to this command. On another thread nothing is reloaded: the refusal is logged and the report is partial.
 
-An external plugin has no `onReload()` hook. It calls [`UltiToolsAPI.reload(this)`](/guide/advanced/external-plugin-api#typed-configuration), which also returns a `ReloadReport`. As of v7.10.0, its beans can use [`@OnReload` methods](#bean-reload-hooks) instead.
+An external plugin has no `onReload()` hook. It calls [`UltiToolsAPI.reload(this)`](/guide/advanced/external-plugin-api#typed-configuration), which also returns a `ReloadReport`, or, as of v7.10.0, `UltiToolsAPI.reloadAndReply(this, sender)`. Also as of v7.10.0, its beans can use [`@OnReload` methods](#bean-reload-hooks) in place of the hook.
 
 Reload performs a three-way comparison of the last effective baseline, live fields and incoming file. Memory-only edits survive and stay dirty; disk-only edits are adopted; conflicts take disk with a located, redacted warning. Maps merge recursively by whole keys and lists/scalars are atomic. A whole field the operator deleted from the file binds its declared default, with one warning naming the key, unless the module changed it since the last load or save; the file is not written either way. A failed reload of one configuration entity is all-or-nothing: if it fails, for example because validation rejects a value, memory is exactly as it was before the call and the exception is rethrown. A rejected value therefore cannot stay in a field and be kept by the next reload as an unsaved edit over the corrected file; fix the file and reload again. The same applies to a file that cannot be read or parsed: the reload throws `ConfigurationException` naming the file, and a module that calls `reload()` itself and catches only `IOException` should also catch `ConfigurationException` to report it. Memory-only map order is preserved when that disk map is unchanged; reload does not write it. This is not a concurrent map-insertion ordering policy.
 

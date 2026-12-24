@@ -89,7 +89,7 @@ Paper normally fires `PluginDisableEvent` on the server thread. If a custom plug
 
 Do not call `disconnect` from your own registration code. As of v7.3.0, while `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
 
-On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service.
+On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions, finishes the work its [serial queues](./scheduled-tasks#ordered-background-work) have accepted (as of v7.10.0, within the same allowance), retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`; reconnecting gives the plugin a new scheduler and UI service. As of v7.10.0, disconnecting also removes the recipes registered with the connection's [`RecipeService`](../essentials/items#registering-recipes).
 
 As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Active command bindings, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
 
@@ -144,6 +144,7 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `UltiTools` (concrete class) | As of v7.2.0, the framework plugin is not a by-type fallback. Without a matching local component, an optional dependency stays absent and a required dependency fails the connection. |
 | `Scheduler`, `UiService` | As of v7.2.0, each connection receives its own [scheduler](./scheduled-tasks#scheduler-api) and [UI service](./ui-service). |
 | `Cooldowns` | As of v7.10.0, each connection receives its own [cooldowns](./player-cache#cooldowns-outside-commands). |
+| `RecipeService` | As of v7.10.0, each connection receives its own [recipe service](../essentials/items#registering-recipes). |
 
 As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. To obtain the framework plugin, use `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 
@@ -171,7 +172,7 @@ The following console results were observed with UltiTools 7.7.0 and Paper 26.3 
 
 An external plugin's `description` is literal even when it has its own message catalogue. Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
-Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. As of v7.10.0, the console names such executors after start-up. If an executor uses a custom `TypeParser`, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree. Custom parsers do not replace built-in argument mappings.
+Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. As of v7.10.0, the console names such executors after start-up. If an executor uses a custom `TypeParser`, as of v7.10.0 declare the parser as a `@Component` inside the scanned packages: `connect` finds it, only your plugin's commands use it, and it is released when your plugin disconnects. See [Custom type parsers](/guide/essentials/cmd-executor#custom-type-parsers). If component scanning is skipped for your plugin, you want to share the parser with other plugins, or you use v7.9 or earlier, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree, and unregister it when your plugin is disabled. Custom parsers can replace the built-in mapping only for `Duration` and for enum types other than `GameMode` and `Material`.
 
 As of v7.1.0, each diagnostic has three lines: `What happened:`, `How to fix:` and `Where to read:`. The table shows the first line.
 
@@ -184,7 +185,7 @@ As of v7.1.0, each diagnostic has three lines: `What happened:`, `How to fix:` a
 
 An invalid mapping can cause the connection to fail. The registration diagnostic, as of v7.1.0, starts with `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`, where `<owner>` is the plugin name and the code depends on the cause. For a rejected format, `<detail>` has the form described in [Rejected formats](/guide/essentials/cmd-executor#rejected-formats). A label conflict alone does not mean that `connect` failed.
 
-`/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. As of v7.2.0, `/ul reload` reloads [typed configuration](#typed-configuration) and message overrides for connected external plugins, but does not reconnect them or rebind commands. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
+`/minecraft:reload` reloads data packs and fires another commands event; it does not disconnect the plugin. It also drops recipes added at runtime, except those registered with [`RecipeService`](../essentials/items#registering-recipes). As of v7.2.0, `/ul reload` reloads [typed configuration](#typed-configuration) and message overrides for connected external plugins, but does not reconnect them or rebind commands. Stop and restart the server after installing or replacing a JAR. Bukkit `/reload` and plugin-manager hot reload are not supported.
 
 ## Data storage and transactions
 
@@ -236,6 +237,8 @@ Register a `ConfigChangeListener` with the injected entity's `addChangeListener(
 
 `UltiToolsAPI.reload(JavaPlugin)` uses the same reload steps as the named command. Call it after `connect` returns, on the server thread. Calling it from another thread for a connected plugin returns a partial `ReloadReport` explaining the refusal without changing anything. Calling it before connection completes or after disconnection throws `IllegalStateException`. The reload reads typed configuration, applies configuration bindings, refreshes messages and framework-owned comments, then checks for [conditional registration drift](/guide/advanced/conditional-registration). If a file fails to reload, the API throws `ConfigurationException` and the remaining steps for that plugin, including message refresh, do not run. A full reload continues with other plugins.
 
+As of v7.10.0, the plugin's own reload command can call `UltiToolsAPI.reloadAndReply(this, sender)`. It runs `UltiToolsAPI.reload(this)` and answers the sender with the messages of `/ul reload <name>`. A failed reload is logged and answered, not thrown; a plugin that is not connected still gets an `IllegalStateException`.
+
 Use one writer per file: either Bukkit or a configuration entity. When the entity saves, it rereads the file, skips conflicting keys changed by Bukkit and logs a warning, but still writes other eligible changes. Bukkit's `saveConfig()` rewrites the whole file from its in-memory copy. If that copy is stale, it can overwrite values and framework comments written by the entity.
 
 ### Config-bound timing {#config-bound-timing}
@@ -247,6 +250,8 @@ As of v7.2.0, a connected external plugin can bind an `@Scheduled` period or ini
 If a managed component calls `save()` on the plugin's own typed configuration during `connect` (for example, in `@PostConstruct`), the change joins the startup batch and reaches disk only if binding validation passes. Once `connect` returns successfully, `save()` writes immediately as before.
 
 `/ul reload`, `/ul reload <name>` and `UltiToolsAPI.reload(this)` apply valid changes. A rescheduled task keeps its place in the schedule: UltiTools cancels the old trigger before scheduling its replacement on the plugin's scheduler. New cooldown values apply to future invocations without resetting cooldowns already in progress. A rejected update keeps the previous timing and is reported as a partial reload. Disconnect retires the scheduler, including its bound tasks.
+
+As of v7.10.0, the same reload also applies [`enabledKey`](./scheduled-tasks#on-off-setting) on scheduled tasks and [`@EnabledBy`](./conditional-registration#enabled-by) on commands and on listeners the framework discovered. A listener that the plugin registers with Bukkit itself is not switched. UltiTools does not check the framework version for external plugins, and earlier releases ignore these settings; a plugin that uses them should require 7.10.0 or later itself.
 
 ## External plugin messages {#external-plugin-messages}
 

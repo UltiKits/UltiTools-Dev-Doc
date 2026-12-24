@@ -6,7 +6,7 @@
 
 ## 基本用法
 
-在任意受容器管理的 Bean（如 `@Service`）中，给 `void`、无参方法添加 `@Scheduled`：
+在任意受容器管理的 Bean（如 `@Service`）中，给 `void`、无参方法添加 `@Scheduled`（自 v7.10.0 起，也可以接收一个[停止信号](#stop-signal)）：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/AutoSaveService.java
 
@@ -21,6 +21,7 @@
 | `delay` | `long` | `0` | 首次执行前的延迟 tick 数；自 v7.0.0 起，负数延迟字面量会导致模块加载被拒绝 |
 | `period` | `long` | `-1` | 重复间隔 tick 数；非正数表示只执行一次 |
 | `async` | `boolean` | `false` | 在异步工作线程而非主线程上运行方法体 |
+| `overlap` | `Overlap` | `Overlap.ALLOW` | 自 v7.10.0 起，`Overlap.SKIP` 会在上一次执行未结束时丢弃到期的执行，见[重叠执行](#overlapping-runs) |
 
 `period` 和 `delay` 也可以通过 `config`、`periodKey`、`delayKey` 从配置项读取，见[绑定到配置项的时间](#绑定到配置项的时间)。
 
@@ -53,6 +54,32 @@
 如果你使用过以 `balance` 存储余额的旧版示例，请先[填充 `account_data` 的 `balance_cents`](/zh/guide/essentials/data-storage#mysql-balance) 再切换。否则，任务在 MySQL 和 SQLite 上会跳过旧账户，在 JSON 上会把它们的余额保存为 `0`。
 
 需要用结果访问 Bukkit 时，把这部分提交到对应的[调度上下文](#调度器-api)，例如对单个玩家用 `scheduler.entity(player).run(...)`。
+
+## 重叠执行 {#overlapping-runs}
+
+耗时的异步方法在下一次执行到期时可能仍在运行。默认情况下，配置绑定的任务照常开始下一次执行；使用周期字面量的任务则在上一次结束后立即开始下一次。
+
+自 v7.10.0 起，设置 `overlap = Overlap.SKIP` 可以丢弃这次到期的执行。它不会排队，下一次尝试在一个周期之后。已交给工作线程但尚未开始的执行也算未结束。同步任务和一次性任务不会重叠，此设置对它们没有影响。
+
+## 停止信号 {#stop-signal}
+
+框架不会中断正在运行的方法。自 v7.10.0 起，定时方法可以接收一个 `com.ultikits.ultitools.scheduling.StopSignal` 参数，并在每处理完一部分工作后检查它：
+
+```java
+@Scheduled(config = BackupConfig.class, enabledKey = "backup.enabled",
+        periodKey = "backup.minutes", unit = TimeUnit.MINUTES,
+        async = true, overlap = Overlap.SKIP)
+public void backUp(StopSignal stop) {
+    for (Path file : pendingFiles()) {
+        if (stop.isCancelled()) {
+            return;
+        }
+        copy(file);
+    }
+}
+```
+
+模块卸载、外部插件断开、服务器停止，或重载关闭了任务的[开关设置](#on-off-setting)后，`isCancelled()` 返回 `true`。卸载时，它在 `@PreDestroy` 方法运行前改变。框架不会等待方法返回。在单元测试中，可以用 `() -> false` 直接调用该方法。
 
 ## 绑定到配置项的时间 {#绑定到配置项的时间}
 
@@ -108,12 +135,14 @@ public class BoundScheduleService {
 | `config` | `Class<? extends AbstractConfigEntity>` | `AbstractConfigEntity.class`（未绑定） | `periodKey` 与 `delayKey` 所指键所在的配置实体类 |
 | `periodKey` | `String` | `""`（未绑定） | 其值（秒）作为重复间隔的键，取代 `period` |
 | `delayKey` | `String` | `""`（未绑定） | 其值（秒）作为首次延迟的键，取代 `delay` |
+| `unit` | `TimeUnit` | `SECONDS` | 自 v7.10.0 起，两个键的单位：`SECONDS`、`MINUTES`、`HOURS` 或 `DAYS`。字面量 `period` 和 `delay` 仍以 tick 为单位 |
+| `enabledKey` | `String` | `""`（始终开启） | 自 v7.10.0 起，用于开关任务的布尔配置键，见[开关设置](#on-off-setting) |
 
 ### 加载时检查
 
 框架在模块加载时检查绑定；自 v7.2.0 起，也在[外部插件连接](./external-plugin-api#config-bound-timing)时检查。以下是会拒绝加载或连接的情况：
 
-- 未指定 `config` 或两个键均未设置，或者同一设置同时指定了键和非默认字面量；
+- 未指定 `config` 或没有设置任何键，或者同一设置同时指定了键和非默认字面量；
 - 该配置类没有为所属模块或外部插件恰好注册一次。指向目录的 `@ConfigEntity` 不能用于绑定；
 - 键没有匹配到任何 `@ConfigEntry` 路径；
 - 被绑定字段的类型不是 `int`、`long`、`Integer` 或 `Long`；
@@ -126,6 +155,16 @@ public class BoundScheduleService {
 
 值被拒绝时，框架保留运行中的设置，记录 WARNING，并在部分重载报告中写明键、被拒绝的值和保留的时间设置。框架自己的绑定原因会本地化。如果绑定更新中途失败，报告会说明此前已应用的更新继续生效，其余更新未完成。面板修改在下一次重载生效；绑定值超出范围时，面板在写入前拒绝。
 
+### 开关设置 {#on-off-setting}
+
+自 v7.10.0 起，`enabledKey` 指定一个 `@ConfigEntry` 路径，其字段必须是基本类型 `boolean`。它可以单独使用，也可以与时间键一起使用。框架在加载或连接时读取它，并在每次重载时重新读取。
+
+- 关闭任务会取消触发器和排队的方法体。正在运行的方法体会执行完，其[停止信号](#stop-signal)会被置位。
+- 开启任务时，延迟从重载时开始计算，但距离上次执行不会少于一个周期。一次性任务每次加载最多执行一次。
+- 即使周期是字面量，该任务也与其他配置绑定的任务一样按服务器 tick 计时。
+
+需要用同一个键开关命令或监听器时，使用 [`@EnabledBy`](./conditional-registration#enabled-by)。
+
 ### 绑定的限制
 
 - 避免给绑定字段加 `@Range`。自定义范围可能让配置重载失败，导致任务绑定来不及处理该值并保留运行中的设置。
@@ -134,11 +173,13 @@ public class BoundScheduleService {
 
 绑定方法可以设置 `async = true`。`global()` 触发器先记录服务器 tick，再把方法体提交到 `async()`，按实际时间延迟 50 毫秒。这不是等待下一次服务器 tick。周期与重载相位按触发器的 tick 计算，不按工作线程的开始或完成时间计算。
 
-重载不会影响已派发的方法体。不同触发派发的耗时方法体可能重叠。卸载会取消尚未触发的任务和排队的方法体，已经运行的方法体可以完成。
+重载不会影响已派发的方法体。不同触发派发的耗时方法体可能重叠，除非方法设置了 [`overlap = Overlap.SKIP`](#overlapping-runs)。卸载会取消尚未触发的任务和排队的方法体，已经运行的方法体可以完成。
 
 ### 必需的 `api-version`
 
 无论是否使用绑定，7.0 的模块描述文件都必须声明整数 `api-version`，不低于 `700` 且不高于运行中的框架 API 级别。
+
+使用 `enabledKey` 或 `unit` 的模块至少要声明 `71000`，否则框架拒绝加载。更早的版本会忽略这两个属性，导致设置为关闭的任务仍然运行。更早的版本同样忽略 `overlap`，但没有这项检查；使用了 `StopSignal` 的类则无法在这些版本上加载。
 
 ::: tip 绑定命令冷却
 `@CmdCD` 也支持同样的绑定方式，见[命令冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。
@@ -168,6 +209,7 @@ public class RewardService {
 | `region(Location)` / `region(World, chunkX, chunkZ)` | 主线程，按 tick 计时 | 方块与区块；`region(Location)` 在位置没有世界时抛出 `IllegalArgumentException` |
 | `entity(Entity)` | 主线程，按 tick 计时 | 跟随某个实体或玩家的工作 |
 | `async()` | 异步线程池，按实际时间计时 | I/O、网络、计算；不要做 Bukkit API 相关工作 |
+| `serial(String)`，自 v7.10.0 起 | 每个队列一个后台线程，按实际时间计时 | 必须保持顺序、并在卸载前完成的写入；见[有序后台任务](#有序后台任务) |
 
 在 Paper 上，三种 tick 上下文都运行在主线程；该契约不声明支持 Folia。
 
@@ -181,7 +223,7 @@ public class RewardService {
 | `runLater(Duration, Runnable)` | 延迟后执行一次；延迟为零等同于 `run`；负延迟抛出 `IllegalArgumentException` |
 | `runRepeating(Duration, Duration, Consumer<? super TaskHandle>)` | 初始延迟后按周期重复，直到被取消、退役或卸载。回调会收到自己的句柄，可以自行取消 |
 | `supply(Supplier<? extends T>)` | 执行一次，并用结果或抛出的异常完成返回的 `CompletableFuture` |
-| `isCurrentThread()` | 调用线程当前是否拥有该上下文。异步上下文始终返回 `false` |
+| `isCurrentThread()` | 调用线程当前是否拥有该上下文。异步上下文始终返回 `false`；串行上下文在自己的任务中返回 `true` |
 
 tick 上下文使用 `Ticks.ceil(Duration)` 将时长向上取整为整数 tick，例如 51 毫秒向上取整为两个 tick。一个 tick 名义上是 50 毫秒，服务器卡顿时，按 tick 计算的延迟可能变长。tick 上下文的周期至少为一个 tick，异步上下文的周期必须为正。`Ticks.of(long)` 按每 tick 50 毫秒将 tick 数转换为 `Duration`。
 
@@ -204,6 +246,41 @@ tick 数不能为负，按 tick 传入的周期至少为一个 tick。在 tick �
 自 v7.0.0 起，通过 `run`、`runLater` 或 `execute` 提交的一次性任务抛出异常时，还会恰好记录一条 WARNING（`[UltiTools-API] Error executing scheduled task of <owner>`），附带原始异常及其堆栈；其 `completion()` 仍以该异常失败。`supply` 失败只交给返回的 future，不记录日志；只有 future 在任务开始后被取消、异常已无法被观察时，才记录一次。
 
 v7.3.0 明确了任务体抛出 `Error` 时也按上述规则处理，不会向投递任务的回调外抛出。在提交首次执行时抛出的 `Error` 则交给提交方。
+
+### 有序后台任务 {#有序后台任务}
+
+`async()` 上的任务完成顺序不定，卸载时还会取消尚未开始的任务。自 v7.10.0 起，`scheduler.serial(name)` 为不能这样处理的工作（例如保存文件）提供上下文：
+
+```java
+@Service
+public class BackupService {
+    @Autowired
+    private Scheduler scheduler;
+
+    public void save(Player player, Backup backup) {
+        scheduler.serial("backup-writes")
+                .supply(() -> write(backup))
+                .thenAcceptAsync(file -> player.sendMessage("Saved " + file), scheduler.global());
+    }
+}
+```
+
+- 名称相同就是同一个队列。不同名称、不同模块或插件的队列互相独立，可以同时运行。请使用固定的几个名称。
+- 队列在主线程之外按提交顺序执行，每次只执行一个任务。某个任务抛出异常，不影响后面的任务。
+- 延迟任务在延迟结束时排到队尾，重复任务的每次执行也是如此。
+- 队列没有长度上限。不要在任务里等待同一队列的另一个任务，因为它无法开始。
+
+模块卸载、外部插件断开或服务器停止时，队列拒绝新任务并抛出 `RejectedExecutionException`。框架等待队列中已有的任务完成，然后才调用 `onUnregister()` 和 `@PreDestroy`。卸载期间界面关闭时提交的写入仍会被接受。
+
+::: warning 尽早提交最后的写入
+`onUnregister()`、`@PreDestroy` 和外部插件的 `onDisable()` 都在队列关闭之后运行。请在这些回调中直接写入。
+:::
+
+这段等待与同一次卸载中的[异步命令](../essentials/cmd-executor)共用十秒。停服时所有模块共用一份，先于 UltiTools 停用的外部插件各有自己的一份。时间用完后，尚未开始的任务会被取消并丢失，框架也不再等待正在运行的任务。每个队列会记录一条 WARNING，写明队列名称和丢弃的任务数。重复任务和延迟尚未结束的任务会直接取消，不等待。
+
+等待期间主线程不执行其他任务。因此，队列中的任务不能等待 `global()`、`region(...)` 或 `entity(...)` 上的工作；卸载期间提交到这些上下文的后续任务也不会运行。
+
+模块作者须声明至少为 `71000` 的 `api-version` 才能使用 `serial`。外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 ### 句柄与取消
 
@@ -286,9 +363,9 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 ### 卸载与关服
 
-卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
+卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。自 v7.10.0 起，框架会先在限定时间内完成[串行队列](#有序后台任务)已接受的任务。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
 
-自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
+自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。自 v7.10.0 起，断开时也会像模块卸载一样，先完成[串行队列](#有序后台任务)已接受的任务。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
 
 ### 框架调度的工作 {#框架调度的工作}
 
@@ -320,7 +397,7 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 ## 使用要求
 
-- 被注解的方法必须是 `void` 且**无参数**
+- 被注解的方法必须是 `void` 且**无参数**，或自 v7.10.0 起只接收一个 `StopSignal`
 - 方法必须在受容器管理的 Bean 中（如 `@Service`）
 - 让框架自动发现的 Bean 应放在扫描范围内。默认扫描模块主类所在的包；下面的主类用 `scanBasePackageClasses = BoundScheduleService.class` 选择示例服务所在的包。
 

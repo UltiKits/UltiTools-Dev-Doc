@@ -89,7 +89,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 不要在插件自己的注册代码中调用 `disconnect`。自 v7.3.0 起，`connect` 仍在注册插件时，`disconnect` 不执行任何操作，也不会取消注册。请在 `connect` 成功返回后再调用 `disconnect`。
 
-显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，再退役其 `Scheduler` 调度器、撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。
+显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后先结束该连接的 `UiService` 界面会话，在同一限额内完成其[串行队列](./scheduled-tasks#有序后台任务)已接受的任务（自 v7.10.0 起），再退役其 `Scheduler` 调度器、撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`；重连会获得新的调度器和界面服务。自 v7.10.0 起，断开连接还会移除通过该连接的 [`RecipeService`](../essentials/items#注册配方) 注册的配方。
 
 自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。当前生效的命令绑定、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接注册前完成。断开不删除数据目录。
 
@@ -144,6 +144,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 | `UltiTools`（具体类） | 自 v7.2.0 起，框架插件不作为按类型查找的回退。没有匹配的本地组件时，可选依赖保持未注入，必需依赖使连接失败。 |
 | `Scheduler`、`UiService` | 自 v7.2.0 起，每个连接获得自己的[调度器](./scheduled-tasks#调度器-api)和[界面服务](./ui-service)。 |
 | `Cooldowns` | 自 v7.10.0 起，每个连接获得自己的[冷却服务](./player-cache#cooldowns-outside-commands)。 |
+| `RecipeService` | 自 v7.10.0 起，每个连接获得自己的[配方服务](../essentials/items#注册配方)。 |
 
 自 v7.2.0 起，按类型查找回退到框架插件时，如果连接的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。需要框架插件时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")` 取得。
 
@@ -171,7 +172,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
-外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。自 v7.10.0 起，控制台会在启动完成后列出这类执行器。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
+外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。自 v7.10.0 起，控制台会在启动完成后列出这类执行器。如果执行器使用自定义 `TypeParser`，自 v7.10.0 起，请在扫描包内把解析器声明为 `@Component`：`connect` 会自动发现它，只有你的插件的命令使用它，插件断开连接时随之释放。参见[自定义类型解析器](/zh/guide/essentials/cmd-executor#自定义类型解析器)。如果你的插件跳过了组件扫描、要与其他插件共用解析器，或使用 v7.9 及更早版本，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器（连接时会编译命令树），并在插件停用时注销它。自定义解析器只能替换 `Duration` 以及 `GameMode` 和 `Material` 以外的枚举类型的内置映射。
 
 自 v7.1.0 起，每条诊断分 `What happened:`、`How to fix:`、`Where to read:` 三行。下表列出首行。
 
@@ -184,7 +185,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 无效的映射可能导致连接失败。自 v7.1.0 起，注册失败诊断的首行是 `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`，其中 `<owner>` 是插件名，错误码取决于具体原因。格式被拒绝时，`<detail>` 的形式见[被拒绝的格式](/zh/guide/essentials/cmd-executor#被拒绝的格式)。仅命令名称冲突不代表 `connect` 失败。
 
-`/minecraft:reload` 重载数据包并再次触发命令事件，不会断开插件。自 v7.2.0 起，`/ul reload` 重载已连接外部插件的[类型化配置](#typed-configuration)和消息覆盖，但不会重新连接插件或绑定命令。安装或更换 JAR 后应停服重启。不支持 Bukkit `/reload` 或用插件管理器热重载。
+`/minecraft:reload` 重载数据包并再次触发命令事件，不会断开插件。它还会丢掉运行期间添加的配方，通过 [`RecipeService`](../essentials/items#注册配方) 注册的除外。自 v7.2.0 起，`/ul reload` 重载已连接外部插件的[类型化配置](#typed-configuration)和消息覆盖，但不会重新连接插件或绑定命令。安装或更换 JAR 后应停服重启。不支持 Bukkit `/reload` 或用插件管理器热重载。
 
 ## 数据存储与事务
 
@@ -236,6 +237,8 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 `UltiToolsAPI.reload(JavaPlugin)` 与按名称重载使用相同的步骤。在 `connect` 返回后于服务器线程调用。对已连接插件从其他线程调用时，返回说明拒绝原因的部分重载报告 `ReloadReport`，不改变运行状态；连接完成前或断开后调用则抛出 `IllegalStateException`。重载先读取类型化配置，再应用配置绑定，刷新消息和框架写入的注释，最后检查[条件注册结果是否变化](/zh/guide/advanced/conditional-registration)。如果某个文件重载失败，API 抛出 `ConfigurationException`，该插件剩余的步骤（包括消息刷新）不再执行。完整重载仍会处理其他插件。
 
+自 v7.10.0 起，插件自己的重载命令可以调用 `UltiToolsAPI.reloadAndReply(this, sender)`。它执行 `UltiToolsAPI.reload(this)`，并用 `/ul reload <name>` 的消息回复发送者。重载失败时记录日志并回复，不抛出异常；插件未连接时仍抛出 `IllegalStateException`。
+
 每个文件只由 Bukkit 或配置实体中的一方写入。实体保存时会重读文件；如果 Bukkit 的改动与本次保存冲突，框架会跳过有冲突的键并记录警告，仍会写入其他可以保存的改动。Bukkit 的 `saveConfig()` 会用内存中的副本重写整个文件；如果该副本已过时，就可能覆盖实体写入的值和框架注释。
 
 ### 配置绑定的时间与冷却 {#config-bound-timing}
@@ -247,6 +250,8 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 如果托管组件在 `connect` 执行期间对该插件自身的类型化配置调用 `save()`（例如在 `@PostConstruct` 中调用），变更会并入启动批次，绑定校验通过后才落盘。`connect` 成功返回后，`save()` 仍与以前一样立即写入。
 
 `/ul reload`、`/ul reload <名称>` 和 `UltiToolsAPI.reload(this)` 都会应用有效的改动。任务重新调度时保持原有的触发相位：UltiTools 先取消旧触发器，再通过插件的调度器安排新触发器。新的冷却值只用于后续调用，不会重置已开始的冷却。绑定更新被拒绝时保留原有的时间设置，并报告为部分重载。断开时，框架会退役该连接的调度器，并取消其中绑定到配置的任务。
+
+自 v7.10.0 起，同一次重载也会应用定时任务的 [`enabledKey`](./scheduled-tasks#on-off-setting)，以及命令和由框架发现的监听器上的 [`@EnabledBy`](./conditional-registration#enabled-by)。插件自行向 Bukkit 注册的监听器不受控制。UltiTools 不检查外部插件要求的框架版本，更早的版本会忽略这些设置；使用它们的插件应自行要求 7.10.0 或更高版本。
 
 ## 外部插件自己的消息目录 {#external-plugin-messages}
 
