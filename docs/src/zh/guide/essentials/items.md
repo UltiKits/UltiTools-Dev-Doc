@@ -142,7 +142,12 @@ public class PrizeService {
 
 `deliver` 的结果涵盖此模块或插件仍欠该玩家的全部物品。只要还有一次发放结果不明，就返回 `UNCLEAR`。
 
-无论得到哪种结果，都不要再发一次。如果返回的阶段以异常结束，说明物品没能存下来，服务器日志会列出这些物品，并附上序列化后的内容。阶段在框架线程上完成，不要在那里阻塞；需要操作服务器时使用 [`scheduler.global()`](../advanced/scheduled-tasks#调度器-api)。
+无论得到哪种结果，都不要再发一次。如果 `give` 返回的阶段以异常结束，要看异常的原因才知道物品是否存下来了：
+
+- [`CommitOutcomeUnknownException`](../advanced/transactions#commit-outcome-unknown)：数据库没有确认，物品可能已经存下。不要再用别的办法发一次，已存下的记录以后会自动发放。
+- 其他原因：物品没能存下来。
+
+阶段把原因包在 `CompletionException` 里，请检查 `getCause()`。服务器日志会写明是哪一种情况和记录的 id，列出这些物品，并附上序列化后的内容。阶段在框架线程上完成，不要在那里阻塞；需要操作服务器时使用 [`scheduler.global()`](../advanced/scheduled-tasks#调度器-api)。
 
 ### 崩溃与多台服务器 {#owed-items-crashes}
 

@@ -142,7 +142,12 @@ Both methods return a `CompletionStage<OwedItems.Outcome>`:
 
 `deliver` reports on everything this module or plugin still owes the player. As long as one delivery has an unknown result, it returns `UNCLEAR`.
 
-Do not give the items again after any of these outcomes. If the stage fails, the items could not be stored, and the server log lists them and contains them in serialized form. The stage completes on a framework thread. Do not block there, and use [`scheduler.global()`](../advanced/scheduled-tasks#scheduler-api) for work on the server.
+Do not give the items again after any of these outcomes. If the stage returned by `give` fails, the cause of the exception tells you whether the items were stored:
+
+- [`CommitOutcomeUnknownException`](../advanced/transactions#commit-outcome-unknown): they may have been stored, because the database did not confirm it. Do not give them again in any other way: a stored record is delivered later.
+- Any other cause: they could not be stored.
+
+The stage wraps the cause in a `CompletionException`, so check `getCause()`. The server log says which of the two it was, with the id of the record. It lists the items and contains them in serialized form. The stage completes on a framework thread. Do not block there, and use [`scheduler.global()`](../advanced/scheduled-tasks#scheduler-api) for work on the server.
 
 ### Crashes and several servers {#owed-items-crashes}
 
