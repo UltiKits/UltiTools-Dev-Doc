@@ -222,7 +222,7 @@ As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialo
 | `WORLD_CHANGE` | The player changed worlds. Only dialogs end this way |
 | `OTHER_SCREEN` | The game or another plugin opened another inventory |
 | `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
-| `OPEN_REFUSED` | The screen could not open, or a chest could not reopen to show a new title: another plugin cancelled the open event, opening failed, or the player was dead |
+| `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title: the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
 | `OTHER` | Anything else, including causes the server does not name |
 
 ```java
