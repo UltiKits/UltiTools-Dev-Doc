@@ -372,7 +372,9 @@ ui.container("bag:" + ownerId + ":" + page, () -> loadPageSpec(ownerId, page)) /
 ```
 
 - A live container is returned without calling the loader. It can be `COMMITTING` or `FAILED`, so check `state()` if that matters to you.
-- While the previous container is still saving, the stage waits for the store's answer and only then calls the loader.
+- While the previous container is still saving, the stage waits until that container has ended and only then calls the loader.
+- If that save timed out and the store has still not answered it, the stage fails with `CommitPendingException` and the loader is not called. The key opens again once the store answers. Tell the player to try again later.
+- If the store answered `unknown(cause)`, the loader is called. It must find out itself what was written.
 - Callers that ask during a load share its result. If the load fails, the stage fails and the next call loads again.
 - The loader runs on the server thread and can complete its stage on any thread. The framework sets no time limit on it.
 - `ui.findContainer(key)` returns the live container without loading one.
@@ -440,6 +442,7 @@ Keep the connections and thread pools your `ContainerStore` uses open until `onU
 - Chest inventories contain display copies. The backend cancels clicks and drags before it applies its own transfers. Another plugin must not clear that cancellation with `setCancelled(false)` or `setResult(ALLOW)`, or vanilla can move the display copies and duplicate items.
 - Number-key swaps and Shift moves depend on the `InventoryAction` Paper computes from the displayed copy. While a redraw is pending the input may be ignored; wait for the redraw and retry.
 - Paper gives no signal when another plugin replaces a dialog. If another plugin shows its own dialog after yours, the timeout dismissal of yours also closes that dialog.
-- Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again.
+- Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again. As of v7.10.0, [opening the container by key](#open-a-container-by-key) does this for you on one server.
+- As of v7.10.0, if a store never completes the stage of a timed-out write, the key of that container cannot be opened again until the module unloads or the external plugin disconnects. Give each write its own time limit so that its stage always completes.
 - When the framework rejects a click, the client first draws its own prediction and the server then corrects it, so the picture can flicker. This is part of the game protocol. Other viewers of the same container see a change one tick later than the player who made it.
 - During an actual module unload or reload, or when an external plugin disconnects on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. This warning does not mean the server crashed; check the store that did not answer. Paper prints no such warning while the server is stopping.
