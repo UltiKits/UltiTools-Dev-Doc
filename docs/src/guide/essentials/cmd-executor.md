@@ -158,10 +158,11 @@ If the redirect alias itself starts with `/` and completion parses from the firs
 
 As of v7.10.0, return plain values from a provider or the `suggest` hook, for example `my shop`. When the parameter is a single `String` or a type with a registered `TypeParser`, the framework adds the quotes: accepting the suggestion inserts `"my shop"`, and your method receives `my shop` as one argument. It also quotes a value that starts with a double quote, and escapes quotes and backslashes inside a quoted value. This applies to both modules and connected external plugins. In earlier versions the accepted value was split into two arguments.
 
-- The player can type `my` or `"my` to find the value. Inside an open quote, your provider receives the text without the quote as one argument, for example `my sh`. If nothing matches, the framework calls the provider again with the text exactly as typed.
-- A value you already quoted, such as `"my shop"`, is offered as you wrote it.
+- The player can type `my` or `"my` to find the value. Inside an open quote, your provider receives the text without the quote as one argument, for example `my sh`. If nothing matches, the framework calls the provider again with the same input as in earlier versions, split at whitespace with the quote kept. After `"my sh`, the current argument is then `sh`, and only `TabCompletionContext.getPartialArg()` holds the whole text.
+- A value you already quoted, such as `"my shop"`, is offered as you wrote it. If you also filter such values yourself, they stop matching once the player types a space, so return plain values instead.
 - Parameters with `raw = true`, `<name...>` parameters, other argument types and fixed hint text are not quoted. Use `<name...>` with `String` if a suggestion should fill the rest of the line.
 - In the `String[]` array your provider or hook receives, an earlier quoted argument that contains a space still takes up several entries, as in previous versions.
+- Paper's console dispatch and the panel collapse repeated whitespace inside the quotes before the command is parsed.
 
 ## Access and feedback
 
