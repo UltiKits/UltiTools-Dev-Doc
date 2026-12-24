@@ -74,7 +74,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ### 被拒绝的格式 {#被拒绝的格式}
 
-以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。
+以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点，但[可选参数](#可选的末尾参数)所在的位置除外。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。
 
 编译失败只回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因，`How to fix:` 行给出该错误码的修复建议。自 v7.1.0 起，首行会说明已注销该所有者的全部命令：
 
@@ -124,6 +124,7 @@ public void deposit(@CmdSender Player player, @CmdParam("amount") double amount,
 以下情况会在注册时被拒绝：
 
 - 可选参数不在末尾（因此每个格式最多一个），或类型是基本类型。请用 `Integer` 代替 `int`。两者都报告 `ULTI-4012`。
+- 名称在格式前面已经出现过，例如 `<amount> [amount]`（`ULTI-4012`）。
 - 写成 `[name...]`，同样报告 `ULTI-4012`。`<name...>` 本来就接受空的结尾。
 - 另一个映射占用了较短的路径，例如 `deposit <amount>`（`ULTI-4011`）。
 - 另一个映射在同一位置有字面量，例如 `deposit <amount> all`（`ULTI-4016`），此时输入有歧义。
@@ -230,7 +231,7 @@ public void visit(@CmdSender Player player,
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 16 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 17 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -247,6 +248,7 @@ public void visit(@CmdSender Player player,
 | `command.error.player_lookup_busy` (v7.8.0+) | `Too many player lookups. Try again shortly.` | `玩家查询繁忙，请稍后重试。` |
 | `command.error.player_lookup_failed` (v7.8.0+) | `Player lookup failed. Try again later.` | `玩家查询出错，请稍后重试。` |
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
+| `command.error.world_not_found` (v7.10.0+) | `World not found: <name>` | `没找到这个世界：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |

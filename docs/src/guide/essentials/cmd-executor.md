@@ -74,7 +74,7 @@ If another UltiTools owner already claims the same root or alias, the framework 
 
 ### Rejected formats {#rejected-formats}
 
-Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent. A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
+Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent, except at the position of an [optional parameter](#optional-last-parameter). A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
 
 A compilation failure rolls back only the failing module or external plugin connection. The framework logs the failure at `SEVERE`. The code depends on the cause, and `How to fix:` gives the advice for that code. In the first line, as of v7.1.0, it names the owner whose commands were unregistered:
 
@@ -124,6 +124,7 @@ Validators, cooldowns, usage limits and permissions apply to both inputs as one 
 The command is refused at registration in these cases:
 
 - The optional parameter is not last, so a format has at most one, or its type is primitive. Use `Integer` instead of `int`. Both report `ULTI-4012`.
+- Its name already appears earlier in the format, as in `<amount> [amount]` (`ULTI-4012`).
 - It is written as `[name...]`, which also reports `ULTI-4012`. `<name...>` already accepts an empty tail.
 - Another mapping claims the shorter path, such as `deposit <amount>` (`ULTI-4011`).
 - Another mapping has a literal at the same position, such as `deposit <amount> all` (`ULTI-4016`). The input would be ambiguous.
@@ -230,7 +231,7 @@ The `<label>` in framework replies is the primary root. The help literal default
 
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the sixteen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the seventeen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|
@@ -247,6 +248,7 @@ With `language: auto`, framework feedback uses the player's client language; non
 | `command.error.player_lookup_busy` (v7.8.0+) | `Too many player lookups. Try again shortly.` | `玩家查询繁忙，请稍后重试。` |
 | `command.error.player_lookup_failed` (v7.8.0+) | `Player lookup failed. Try again later.` | `玩家查询出错，请稍后重试。` |
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
+| `command.error.world_not_found` (v7.10.0+) | `World not found: <name>` | `没找到这个世界：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
