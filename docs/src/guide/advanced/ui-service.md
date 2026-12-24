@@ -328,7 +328,9 @@ A click is applied to the snapshot the backend had when the click was reported. 
 
 ### Paged lists {#paged-lists}
 
-As of v7.10.0, `PagedGrid` spreads a list over several pages of one chest screen. Modules and connected external plugins can both use it. Give it a frame, which is a `Grid` with the title, the row count and everything that is the same on every page, and the list to show:
+As of v7.10.0, `PagedGrid` spreads a list over several pages of one chest screen. Modules and connected external plugins can both use it. Module authors must declare `api-version` of at least `71000`, not `710`. Connected external plugins need UltiTools 7.10.0 or later installed on the server.
+
+Give `PagedGrid` a frame, which is a `Grid` with the title, the row count and everything that is the same on every page, and the list to show:
 
 ```java
 package com.example.mymodule.ui;
@@ -374,13 +376,16 @@ public final class WarpListExample {
 
 Pages are numbered from 1, and a number outside the list is moved to the first or last page. An empty list has one page. A slot that a page does not need keeps what the frame has there: area slots after the last entry, the previous button on the first page and the next button on the last page. The area, the buttons and the indicator must not share slots or cover a slot that the frame binds to a container; `build()` then throws `IllegalArgumentException`.
 
-The list is copied. When the data changes, build a new `PagedGrid` and use `pageOf` to keep the viewer on the same page:
+The list is copied. When the data changes, build a new `PagedGrid` and use `pageOf` to keep the viewer on the same page. Read the current page, draw the new one and update in one task of the viewer's entity context:
 
 ```java
-session.update(menu(newWarps).page(PagedGrid.pageOf(session.current())));
+scheduler.entity(player).run(() ->
+        session.update(menu(newWarps).page(PagedGrid.pageOf(session.current()))));
 ```
 
-The buttons turn from the page the session currently shows, so a click made just before a refresh pages through the new list. They skip the 250 ms check, so quick clicks turn one page each. The `item` and `indicator` functions run each time a page is drawn; prepare slow data before you build the list. As with any redraw, a click on the old page can run the action of the entry that is now in that slot, so show a `Confirm` before an entry does something that cannot be undone.
+The buttons run in that context too, so a page turn cannot fall between these steps. If you refresh from another thread, such as the callback of an asynchronous load, a page turn at the same moment can bring the old list back or return the viewer to the previous page. A click action already runs in the right context and can call `session.update` directly.
+
+The buttons turn from the page the session currently shows, so with this refresh a click made just before it pages through the new list. They skip the 250 ms check, so quick clicks turn one page each. The `item` and `indicator` functions run each time a page is drawn; prepare slow data before you build the list. As with any redraw, a click on the old page can run the action of the entry that is now in that slot, so show a `Confirm` before an entry does something that cannot be undone.
 
 ### Cursor before opening and on close {#cursor-on-close}
 
