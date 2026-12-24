@@ -63,12 +63,23 @@ How to fix: Register the command during module startup or, for an external plugi
 Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API JAR
 ```
 
-如果另一 UltiTools 所有者已占用同一根标签或别名，框架记录一条 `SEVERE` 日志，只拒绝冲突的绑定，不阻止该所有者的其他命令注册。如果 Paper 注册器未注册请求的标签，框架记录一条 `WARNING` 日志：
+自 v7.10.0 起，UltiTools 命令之间的标签冲突按以下规则处理：
+
+- **根标签已被占用。** 框架记录一条 `SEVERE` 日志，只拒绝这个命令，不影响该所有者的其他命令。同一模块或插件中两个命令类使用同一根标签时也是如此；v7.10.0 之前，后注册的类会替换先注册的类，且没有任何日志。先注册的命令保留根标签：模块在 `registerSelf()` 中注册的类在前，扫描到的执行器随后按 Bean 名称顺序注册。要在一个根标签下放多个子命令，请把 `@CmdMapping` 方法写在同一个执行器类中。
+- **只有别名被占用。** 框架去掉该别名，记录一条 `WARNING` 日志，并注册命令的其余部分。v7.10.0 之前，别名被其他所有者占用时会拒绝整个命令。先注册的命令保留别名，因此结果可能取决于加载顺序。在同一模块或插件内，根标签优先于别名。
+
+如果 Paper 注册器未注册请求的标签，框架也会记录一条 `WARNING` 日志：
 
 ```text
 [ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.
+[ULTI-4017] What happened: Alias /<alias> of /<label> from <owner> (<executor class>) is already used by <holding owner> (<holding class>); the alias was dropped and /<label> still works.
 [ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).
 ```
+
+自 v7.10.0 起，框架用两种 `INFO` 日志说明命令缺失或行为改变的原因：
+
+- 启动完成后，用一行列出设置了 `manualRegister = true` 但始终没有注册的执行器。
+- 根标签或别名与原版命令同名时，用一行说明是哪个命令替换了它。原版命令仍可加 `minecraft:` 前缀使用，例如 `/minecraft:clear`。
 
 `/minecraft:reload` 重载数据包并重新触发命令事件。`/ul reload` 不重建执行器、不重新绑定命令树，也不应用条件注册配置的变动；这类变动需要重启。框架不会自行重载数据包。安装或更新模块 JAR 仍需重启：Paper 会保留参数类型实例，包括其中持有的自定义解析器。Bukkit 的插件 `/reload` 与热重载不受支持。
 

@@ -170,14 +170,15 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
-外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
+外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。自 v7.10.0 起，控制台会在启动完成后列出这类执行器。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
 
 自 v7.1.0 起，每条诊断分 `What happened:`、`How to fix:`、`Where to read:` 三行。下表列出首行。
 
 | 情况 | 控制台诊断 |
 |---|---|
 | 首次事件后才连接，新注册命令根或更改命令树 | `[ULTI-4020] What happened: Command /<label> from <owner> (<executor class>) was registered after start-up and will stay inactive until the next Paper command lifecycle.` |
-| 名称与 UltiTools 已为另一所有者绑定的命令冲突 | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
+| 根标签已被另一个 UltiTools 命令占用；自 v7.10.0 起也包括本插件的另一个类 | `[ULTI-4017] What happened: Command /<label> from <owner> (<executor class>) conflicts with <previous owner> (<previous class>); rejected.` |
+| 只有别名已被另一个 UltiTools 命令占用（自 v7.10.0 起） | `[ULTI-4017] What happened: Alias /<alias> of /<label> from <owner> (<executor class>) is already used by <holding owner> (<holding class>); the alias was dropped and /<label> still works.` |
 | Paper 注册器未返回请求的名称 | `[ULTI-4019] What happened: Command label /<label> from <owner> (<executor class>) was not registered by Paper (label occupied).` |
 
 无效的映射可能导致连接失败。自 v7.1.0 起，注册失败诊断的首行是 `[ULTI-<code>] What happened: Cannot register command for <owner>; every command of <owner> was unregistered: <detail>`，其中 `<owner>` 是插件名，错误码取决于具体原因。格式被拒绝时，`<detail>` 的形式见[被拒绝的格式](/zh/guide/essentials/cmd-executor#被拒绝的格式)。仅命令名称冲突不代表 `connect` 失败。
