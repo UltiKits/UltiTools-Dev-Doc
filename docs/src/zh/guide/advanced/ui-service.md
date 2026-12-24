@@ -175,7 +175,7 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 | `Closed(PLAYER)` | 玩家关闭了界面：表单或选择的取消按钮，或关闭箱子物品栏。框架判定为无效而拒绝的对话框答案也是这个结果，并记录一条带所有者的 WARNING |
 | `Closed(INTERRUPTED)` | 结束界面的是游戏或其他插件，而不是玩家，或者框架无法打开它。见[各关闭原因何时出现](#close-reasons)（自 v7.0.0 起） |
 | `Closed(DISCONNECTED)` | 玩家离开服务器，或调用 `show` 时玩家已离线 |
-| `Closed(REPLACED)` | 同一玩家被显示了另一个意图；每个玩家最多有一个打开的会话 |
+| `Closed(REPLACED)` | 同一玩家被显示了另一个意图；每个玩家最多有一个打开的会话，正在等待[自己的提问](#ask-from-grid)结束的网格除外 |
 | `Closed(TIMED_OUT)` | 超时 |
 | `Closed(CLOSED_BY_CODE)` | 代码调用了 `session.close()` |
 | `Closed(OWNER_UNLOADED)` | 模块被卸载，或自 v7.2.0 起外部插件断开 |
@@ -343,7 +343,7 @@ public final class ArenaMenuExample {
 | `ContainerSpec.storage(size)` | 真实物品。需要 `Disposition` 与 `UndeliveredHandler` |
 | `ContainerSpec.template(size)` | 编辑定义（例如礼包）用的副本；没有处置方式、存储或处理器 |
 
-存储容器结束时执行其处置方式：`COMMIT` 通过 `ContainerStore` 写入内容（`COMMIT` 必须提供），`RETURN_TO_CONTRIBUTORS` 把每件物品还给放入它的玩家。默认情况下，没有任何界面再显示容器时它就结束（`endWhenUnviewed(true)`）。
+存储容器结束时执行其处置方式：`COMMIT` 通过 `ContainerStore` 写入内容（`COMMIT` 必须提供），`RETURN_TO_CONTRIBUTORS` 把每件物品还给放入它的玩家。默认情况下，没有任何界面再显示容器时它就结束（`endWhenUnviewed(true)`）。自 v7.10.0 起，正在等待[自己的提问](#ask-from-grid)结束的网格仍算作显示着它的容器。
 
 ```java
 SlotContainer bag = ui.container(ContainerSpec.storage(27)
@@ -387,6 +387,38 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 自 v7.6.0 起，如果 `onChange` 监听器在手势提交后、延迟的 `end()` 执行前清空了容器，原先的 `end()` 将返回 `EndOutcome.DRAINED`。取出的物品归 `drain()` 的调用方，框架不再执行结束处理。
 
 在传输策略中，请通过 `GridSession.close()` 请求关闭界面。策略内不支持调用 Bukkit 的 `Player.closeInventory()`：Bukkit 会立即关闭界面。如果 Bukkit 仍在策略执行期间关闭或替换了界面，框架会先回滚当前手势，再清理容器，不会覆盖光标或 Paper 从光标归还的物品。
+
+### 从打开的网格提问 {#ask-from-grid}
+
+自 v7.10.0 起，`GridSession.ask(question)` 可以从打开的网格弹出 `Form`、`Choice`、`Confirm` 或 `Notice`，提问结束后网格会自动回来。模块作者和外部插件开发者都可以使用。如果用 `ui.show(...)` 弹出提问，网格会以 `REPLACED` 结束，你必须在每种结束方式里自己重新打开它。
+
+```java
+private void askPrice(GridClick click) {
+    GridSession sale = click.session();
+    TextInput price = TextInput.builder("price", Text.of(messages.key("sale.price"))).build();
+    Form form = Form.builder(Text.of(messages.key("sale.price-title"))).input(price).build();
+    sale.ask(form).result().thenAccept(result -> {
+        if (result instanceof UiResult.Completed<FormResponse> answer) {
+            sale.update(saleGrid(answer.value().get(price)));
+        }
+    });
+}
+```
+
+`ask(question, options)` 还可以为提问传入 `ShowOptions`。提问显示期间，网格自己的会话保持打开：它的结果不会完成，你为它设置的超时继续计时，`update(next)` 仍然有效。提问的结果完成之后，网格才带着最新的快照回来。因此上面这样的后续处理可以先更新网格、关闭网格或再次提问，玩家不会先看到旧画面。
+
+| 提问期间发生了什么 | 提问的结果 | 网格 |
+| --- | --- | --- |
+| 玩家作答 | `Completed` | 回来 |
+| 玩家点取消、提问超时，或代码关闭了提问 | `PLAYER`、`TIMED_OUT`、`CLOSED_BY_CODE` | 回来 |
+| 同一个网格又提了一个问题 | `REPLACED` | 第二个问题结束后回来 |
+| 没有后端支持这个提问 | `UNSUPPORTED` | 留在屏幕上 |
+| 玩家死亡、换了世界，或打开了另一个物品栏 | `INTERRUPTED` | 以 `INTERRUPTED` 结束 |
+| 网格结束：`close()`、网格自己的超时、玩家退出、`ui.show(...)` 或卸载 | 与网格的原因相同 | 结束 |
+
+**真实物品留在容器里。** 网格仍算作正在显示它绑定的容器，所以 `isViewed()` 保持 `true`，`endWhenUnviewed(true)` 不会结束容器，其他观看者可以继续编辑。如果网格在提问期间结束，每个容器照常释放，处置方式只执行一次。提问打开时，玩家光标上的物品会回到其物品栏，放不下的掉在脚下。
+
+玩家输入期间，余额、物品和其他玩家的状态都可能改变，收到回答后请重新检查。
 
 ## 卸载与停服 {#unload-and-server-stop}
 
