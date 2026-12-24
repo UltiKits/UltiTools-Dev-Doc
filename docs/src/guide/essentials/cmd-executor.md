@@ -154,6 +154,15 @@ If the redirect alias itself starts with `/` and completion parses from the firs
 - Method lookup starts on the executor. Modules can share providers by listing module container beans in class-level `@CmdSuggest({PointSuggest.class})`. For external executors, keep method providers on the executor itself; the shared-provider bean lookup is module-only.
 - If no method matches, a module can use a [module message path](/guide/essentials/messages#module-annotation-text) as the hint; a missing or invalid path uses the literal value. For an external executor, this missing-method branch supplies no hint, even if the plugin has its own catalogue.
 
+### Values that contain spaces
+
+As of v7.10.0, return plain values from a provider or the `suggest` hook, for example `my shop`. When the parameter is a single `String` or a type with a registered `TypeParser`, the framework adds the quotes: accepting the suggestion inserts `"my shop"`, and your method receives `my shop` as one argument. It also quotes a value that starts with a double quote, and escapes quotes and backslashes inside a quoted value. This applies to both modules and connected external plugins. In earlier versions the accepted value was split into two arguments.
+
+- The player can type `my` or `"my` to find the value. Inside an open quote, your provider receives the text without the quote as one argument, for example `my sh`. If nothing matches, the framework calls the provider again with the text exactly as typed.
+- A value you already quoted, such as `"my shop"`, is offered as you wrote it.
+- Parameters with `raw = true`, `<name...>` parameters, other argument types and fixed hint text are not quoted. Use `<name...>` with `String` if a suggestion should fill the rest of the line.
+- In the `String[]` array your provider or hook receives, an earlier quoted argument that contains a space still takes up several entries, as in previous versions.
+
 ## Access and feedback
 
 Class and mapping permissions are both required when set; `requireOp = true` at either level also requires OP. Method `@CmdTarget` can repeat or narrow the class target, never widen it or switch between `PLAYER` and `CONSOLE`. This applies to inherited mappings too. If a scanned executor violates this rule, UltiTools rejects the entire executor class before registering it as a bean and logs one `SEVERE` message per violation. As of v7.1.0, its first line is `[ULTI-4018] What happened: Refused to register command class due to ambiguous @CmdTarget composition: <violation>`.
