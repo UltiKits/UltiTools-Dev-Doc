@@ -2,7 +2,7 @@
 
 本页介绍 UltiTools-API 7.x 的条件注册。7.0 的变更概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
 
-`@ConditionalOnConfig` 根据 YAML 设置决定启动时注册哪些组件。
+`@ConditionalOnConfig` 根据 YAML 设置决定启动时注册哪些组件。自 v7.10.0 起，`@ConditionalOnPlugin` 只在[其他插件已安装](#依赖其他插件)时注册组件。
 
 ## 基本用法
 
@@ -22,6 +22,50 @@ enableWarp: true
 如果无法取得所属模块或插件，或无法确定其配置目录，框架会记录警告，并按条件满足继续扫描。中英文环境下，警告均以 `@ConditionalOnConfig on <class> could not be evaluated:` 开头，以 `Registering by default (fail-open).` 结尾。这和 YAML 文件缺失不同：文件缺失时，先按 `false` 处理，再应用 `negate`。
 
 自 v7.7.2 起，继承组件身份的子类也会继承声明组件的类上的 `@ConditionalOnConfig`，除非子类声明自己的条件。如果子类应当独立注册，请在子类上显式声明组件注解。重载会报告这些条件的变化；请重启服务器以应用变化。
+
+## 依赖其他插件 <Badge type="tip" text="v7.10.0+" />
+
+自 v7.10.0 起，可以将 `com.ultikits.ultitools.annotations.ConditionalOnPlugin` 加在使用其他服务器插件类型的类上。如果该插件没有安装，框架会跳过这个类，并且不加载它。因此这个类可以继承该插件的类型，也可以在字段和方法签名中使用这些类型。
+
+```java
+public interface PriceFormatter {
+    String format(double amount);
+}
+
+@Service
+@ConditionalOnPlugin("Vault")
+public class VaultPriceFormatter implements PriceFormatter {
+    private Economy economy; // net.milkbowl.vault.economy.Economy
+
+    // ...
+}
+
+@Service
+public class ShopService {
+    @Autowired(required = false)
+    private PriceFormatter formatter; // 没有安装 Vault 时为 null
+}
+```
+
+请通过你自己的类型（如上面的 `PriceFormatter`）注入条件组件，并设置 `required = false`。如果字段类型写成 `VaultPriceFormatter`，JVM 会加载这个类；当它的父类属于缺失的插件时，加载会失败。
+
+此注解在模块和已连接的外部插件中都有效。它不会让[其他插件的类](./startup-phases#其他插件的类)变得可见，因此还要在 `plugin.yml` 的 `softdepend` 中列出该插件。使用 `paper-plugin.yml` 的外部插件则在 `dependencies.server` 中声明，并设置 `load: BEFORE`、`required: false` 和 `join-classpath: true`。如果缺少某个插件时应当拒绝整个模块，请改用 `depend`。
+
+- 写多个名称时，例如 `@ConditionalOnPlugin({"Vault", "WorldGuard"})`，必须全部安装。
+- 条件同样适用于 `@Configuration`、`@ConfigEntity`、`@ConfigConverterFor` 和 `@Table` 类。框架不会按被跳过的配置实体的默认值生成文件，但仍会释放模块 JAR 自带的 YAML 文件。
+- 被注解类的嵌套类和子类需要同样的插件。如果它们有自己的注解，则两处列出的插件都需要。
+- 条件不会沿接口传递。实现了带注解接口的类需要加上自己的注解。
+- 不要把注解加在主类上。它不会阻止模块或插件加载，但嵌套在主类中的组件会被跳过。
+- 加在自行注册或创建的类、其他注解上时不起作用。
+- 如果类上还有 `@ConditionalOnConfig`，两个条件必须同时满足。
+
+条件检查的是插件是否已安装，不检查是否已启用。Vault 与 PlaceholderAPI 会先于 UltiTools 启用。其他插件可能在模块加载之后才启用，因此模块不能在它们启用前调用其 API。外部插件用同一份依赖声明决定这一顺序。
+
+框架只在模块加载或外部插件连接时判定一次。每个模块或外部插件用一行 `INFO` 日志列出组件扫描包内被跳过的类，中英文环境下均为英文。外围类已列出时，不再单独列出其嵌套类。扫描包外的 `@Table` 类被跳过时没有日志。
+
+```text
+Module 'Shop': skipped classes whose @ConditionalOnPlugin plugins are not installed: com.example.shop.VaultPriceFormatter (Vault).
+```
 
 ## 重载漂移报告 <Badge type="tip" text="v6.3.0+" />
 
