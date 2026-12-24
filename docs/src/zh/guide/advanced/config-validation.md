@@ -148,6 +148,54 @@ private Map<String, OutputItem> recipes = new HashMap<>();
 private String displayName = "Default Name";
 ```
 
+## 改用默认值而不是拒绝
+
+自 v7.10.0 起，`@Range`、`@Size` 和 `@Pattern` 支持 `onViolation`。默认值 `OnViolation.REFUSE` 就是上文所述的行为。设为 `OnViolation.USE_DEFAULT` 后，文件中违反约束的值会在内存中换成字段声明的默认值，模块或插件照常加载：
+
+```java
+@Range(min = 0, max = 1, onViolation = OnViolation.USE_DEFAULT)
+@ConfigEntry(path = "volume")
+private double volume = 0.5;
+```
+
+文件中写有 `volume: 300` 时，服务器日志会输出一条包含以下内容的警告，重载时重载报告也会列出它：
+
+```text
+File 'config/config.yml', key 'volume': value 300.0 is out of range [0.0, 1.0]; using the declared default 0.5 in memory (the file is not changed)
+```
+
+请按设置逐个选择。涉及金钱或权限时，带着另一个值继续运行可能比拒绝加载更有害。
+
+- 文件不会被修改。之后的 `save()` 会跳过该设置，并输出一条写明键名的警告。
+- 默认值顶替文件中的值期间，对该设置调用 `saveOperatorChange` 和 `saveOperatorMapEntry` 会抛出 `ConfigWriteRefusedException`，因为写入会丢掉服主写的内容。请在命令中显示拒绝原因。服主可以改正文件后重载，也可以在面板中把整个设置改成有效值。
+- 回退只针对文件中的内容。如果文件中的映射有效，而代码在内存中添加的条目使它超出 `@Size`，重载会被拒绝。
+- 面板编辑如果违反约束，仍会被拒绝。
+- 声明的默认值必须存在，并满足该字段的全部约束；否则无论文件中写的是什么，该类都会在加载时被拒绝。
+- 如果该值同时违反了同一字段上另一个会拒绝的约束，则按拒绝处理。
+- `@NotEmpty` 没有 `onViolation`。文本为空时想改用默认值，请使用 `@Size(min = 1, onViolation = OnViolation.USE_DEFAULT)`。
+
+## 检查设置之间的关系
+
+自 v7.10.0 起，可以在配置类中重写 `check` 来比较多个设置。它在加载、重载和面板编辑之后运行，前提是所有注解约束都已满足：
+
+```java
+@Override
+protected void check(ConfigProblems problems) {
+    if (!channels.contains(defaultChannel)) {
+        problems.refuse("default-channel '" + defaultChannel + "' is not one of channels");
+    }
+    if (!quietChannel.isEmpty() && !channels.contains(quietChannel)) {
+        problems.warn("quiet-channel '" + quietChannel + "' is not one of channels; no channel is quiet");
+    }
+}
+```
+
+`refuse` 的结果与违反 `@Range` 相同。`warn` 接受这些值，输出一条警告，并列入重载报告。框架会为两者加上文件名。不要在文字中写入密钥。
+
+在 `check` 中只读取本配置自己的设置。在其中修改的字段会算作代码所做的改动，之后的 `save()` 可能把它写入文件。`save()` 和 `saveOperatorChange` 不会运行 `check`。一次面板编辑修改多个设置时，它们会与当前运行值一起判断。如果文件在上次读取之后有改动，对重写了 `check` 的类所做的面板编辑会被拒绝，直到重载该配置。
+
+模块和已连接的外部插件都可以使用这两项功能。
+
 ## 完整示例
 
 <<< @/../examples/src/main/java/com/ultikits/docs/validation/PluginConfig.java
@@ -158,6 +206,7 @@ private String displayName = "Default Name";
 
 - **启动失败**：只拒绝所属模块，文件不变。改正配置后重启；模块未加载，不能用 `/ul reload` 把它加载回来。
 - **重载失败**：失败的配置实体保留调用前的运行值，文件不变。改正后再次重载。此前已成功重载的其他文件不回滚；见[配置文件重载](/zh/guide/essentials/config-file#重载配置文件)。
+- **重载时被替换的值**：自 v7.10.0 起，如果重载跳过了某个值或改用了默认值，这次重载会报告为部分完成。`/ul reload` 和 `ReloadReport` 会写明文件、键和原因，每个文件最多列出十条。这包括无法读取的值、为空的 `@NotEmpty` 容器、`USE_DEFAULT` 以及 `check` 的警告。v7.10.0 之前只有服务器日志会写明。
 - **编辑被拒绝**：`validateProposedProperties` 和 `updateProperties` 的校验错误报告声明键（如 `allowed-commands`），不是 Java 字段名。修正拟写入的值后重试，不用重启。普通拒绝不会改变文件或运行值。
 
 启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值（形似密钥时隐藏）。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。
