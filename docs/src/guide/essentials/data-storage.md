@@ -446,11 +446,42 @@ Only read and edit the row inside the function. Send messages, give items and wr
 | `MISSING` | No row has this ID. Nothing was written. |
 | `CONTENDED` | Other writers kept changing the row. Nothing was written. Tell the player to try again. |
 
-- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On `CONTENDED` in a transaction, let the transaction end and run all of it again. On SQLite, that result can also mean that another connection wrote a different row since the transaction's first read, and SQLite then refuses every later write in that transaction.
+- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On SQLite, `CONTENDED` in a transaction can also mean that another connection has written a different row since the transaction's first read, or is writing one now. Later writes in that transaction can then fail too.
 - **MySQL `FLOAT` columns.** A `FLOAT` value does not reliably equal the value read from it, so `modify` throws `DataAccessException` before it runs your function if the entity maps a `FLOAT` column. Use `DOUBLE` or `DECIMAL`.
 - **Other values that cannot be compared.** If a stored value does not equal what was read from it, `modify` throws `DataAccessException` and names the column instead of retrying. Nothing was written.
 - **Hooks.** `onLoad()` runs after each read and `onUpdate()` before each write.
 - A `DataOperator` implementation outside the framework that does not implement it throws `UnsupportedOperationException`.
+
+#### Inside a transaction {#modify-in-transaction}
+
+`CONTENDED` is a result, not an exception. If the transaction then returns normally, everything it wrote before is committed. To start over, throw an exception so that the transaction rolls back, and then run all of it again:
+
+```java
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        accounts.transaction(() -> {
+            requireWritten(accounts.modify(buyerId, account -> {
+                account.setBalance(account.getBalance() - price);
+                return true;
+            }));
+            requireWritten(accounts.modify(sellerId, account -> {
+                account.setBalance(account.getBalance() + price);
+                return true;
+            }));
+        });
+        return true;
+    } catch (StartOverException again) {
+        // nothing was stored, so running all of it again is safe
+    }
+}
+return false;
+
+private static void requireWritten(ModifyResult result) {
+    if (result != ModifyResult.WRITTEN) {
+        throw new StartOverException(); // your own unchecked exception: rolls back the first change too
+    }
+}
+```
 
 ### Conditional Update
 

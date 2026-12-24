@@ -446,11 +446,42 @@ if (result == ModifyResult.WRITTEN) {
 | `MISSING` | 没有这个 ID 的行，没有写入任何内容。 |
 | `CONTENDED` | 其他写入方一直在修改这一行，没有写入任何内容。提示玩家重试。 |
 
-- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在事务中得到 `CONTENDED` 时，应让事务结束，再把整个事务重新执行。在 SQLite 上，这个结果也可能表示：事务第一次读取之后，另一个连接写入了别的行；此后 SQLite 会拒绝该事务中的所有写入。
+- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在 SQLite 上，事务中的 `CONTENDED` 也可能表示：事务第一次读取之后，另一个连接写入了别的行，或正在写入。此后该事务中的写入也可能失败。
 - **MySQL 的 `FLOAT` 列。** `FLOAT` 的存储值不一定等于从中读到的值。因此，如果实体映射了 `FLOAT` 列，`modify` 会在运行你的函数之前抛出 `DataAccessException`。请改用 `DOUBLE` 或 `DECIMAL`。
 - **其他无法比较的值。** 如果某个存储值不等于从中读到的值，`modify` 会抛出 `DataAccessException` 并指出列名，不会重试，也没有写入任何内容。
 - **钩子。** 每次读取后调用 `onLoad()`，每次写入前调用 `onUpdate()`。
 - 框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
+
+#### 在事务中使用 {#modify-in-transaction}
+
+`CONTENDED` 是返回值，不是异常。如果事务随后正常返回，它之前写入的内容都会提交。需要重来时，抛出异常让事务回滚，再把整个事务重新执行：
+
+```java
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        accounts.transaction(() -> {
+            requireWritten(accounts.modify(buyerId, account -> {
+                account.setBalance(account.getBalance() - price);
+                return true;
+            }));
+            requireWritten(accounts.modify(sellerId, account -> {
+                account.setBalance(account.getBalance() + price);
+                return true;
+            }));
+        });
+        return true;
+    } catch (StartOverException again) {
+        // 没有写入任何内容，可以安全地整个重来
+    }
+}
+return false;
+
+private static void requireWritten(ModifyResult result) {
+    if (result != ModifyResult.WRITTEN) {
+        throw new StartOverException(); // 你自己的非受检异常：第一处修改也会回滚
+    }
+}
+```
 
 ### 条件更新
 
