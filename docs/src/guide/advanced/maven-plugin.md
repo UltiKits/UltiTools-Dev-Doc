@@ -103,7 +103,7 @@ UltiTools-API 7.0.0 and earlier have no embedded documentation bundle or migrati
 
 The next Maven plugin release after 2.1.0 will add `check-api-version`. It has not been published yet, and 2.1.0 does not have this goal. It needs Maven 3.1 or later.
 
-The goal compares your compiled classes with the published UltiTools-API version that your declared level stands for. The build fails if that version lacks a method, constructor, field, type, annotation or annotation attribute you use, or a framework method you override. The message names the lowest version that has them all:
+The goal compares your compiled classes with the published UltiTools-API version that your declared level stands for. The build fails if that version lacks a method, constructor, field, type, annotation or annotation attribute you use, or a framework method you override. It also fails if that version does not implement a method you leave to the framework: `UltiToolsPlugin` implements `registerSelf()` only since 7.3.0. The message names the lowest version that has them all:
 
 ```text
 [ERROR] Not in UltiTools-API 7.0.0: com.example.Api#added(): void | used by example.App.run(App.java:6)
@@ -127,4 +127,4 @@ mvn compile ultitools:check-api-version
 
 Use `ignoredMembers` for code that runs only after your own version check, and for an overridden hook that may stay unused on older servers. Calls inside a `try` block that catches `NoSuchMethodError` or a related linkage error are not reported.
 
-A pass means every member exists in the declared version. It does not show that the older version behaves the same, and it does not cover reflection or shaded classes from other modules. The first run downloads the older framework JAR. If Maven cannot resolve it, for example offline, the build fails.
+A pass means every member exists in the declared version, and every method you leave to the framework is implemented there. It does not show that the older version behaves the same, and it does not cover reflection or shaded classes from other modules. The first run downloads the older framework JAR. If Maven cannot resolve it, for example offline, the build fails.
