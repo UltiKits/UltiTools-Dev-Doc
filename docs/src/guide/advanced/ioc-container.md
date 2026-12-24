@@ -237,11 +237,11 @@ The scanner discovers component definitions before calling the factories. Give t
 
 The name defaults to the method name. In `@Bean(name = {"client", "httpClient"})`, `client` is the registered name and `httpClient` is an alias for the same instance. `value` is an alias for `name`; if you set both, their arrays must agree.
 
-As of v7.9.0, two `@Bean` methods with the same primary name in one module or connected external plugin are refused with `ULTI-2004`, as for scanned components. The module does not start, or `UltiToolsAPI.connect(this)` throws. The message names the bean and both methods. Beans already created for that host are destroyed, and other modules load normally. v7.8.0 logged a warning and used the later registration.
+As of v7.9.0, two `@Bean` methods with the same primary name in one module or connected external plugin are refused with `ULTI-2004`, as for scanned components. The module does not start, or `UltiToolsAPI.connect(this)` throws. The message names the bean and both methods. Beans already registered for that host are destroyed, and other modules load normally. Both factories run before the refusal, and the second product is not destroyed, so do not open resources in a factory with a duplicate name. v7.8.0 logged a warning and used the later registration.
 
 Remove the method you do not use. If you need both, give them distinct primary names and update named lookups. If both match the same type, give the preferred implementation a higher `@Service(priority = ...)` or look up the beans by name. Otherwise injection by type can be ambiguous.
 
-An alias that matches another method's name is not a duplicate. Neither is a factory that throws or returns `null`, a factory replaced by a test stand-in, or the compiler-generated bridge of a generic or covariant factory.
+An alias that matches another method's name is not a duplicate. Neither is a factory that throws or returns `null`, a factory replaced by a test stand-in, or the compiler-generated bridge of a generic or covariant factory. If several scanned configuration classes share one inherited `@Bean` method, the host still starts with a warning and the later registration wins, as in v7.8.0.
 
 As of v7.5.0, when a module or an external plugin using `UltiToolsAPI.connect(this)` returns an injected ancestor-owned singleton from `@Bean`, its container only adds local names. The names resolve to the instance the ancestor published, including a replacement for the original object. The child does not rerun bean post-processors, field injection, or `@PostConstruct`. Return a new instance if your bean needs a lifecycle owned by the child container.
 
