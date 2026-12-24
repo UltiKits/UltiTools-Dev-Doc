@@ -34,6 +34,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 | `@CmdSuggest` | 必填 `value`，即提供者类的数组。写在执行器类上：补全查找读取类上的标注，不读取映射方法上的标注。 |
 | `@CmdCD`（类或方法） | `value` 默认为 `0` 秒，`key` 默认为 `""`，`config` 默认为 `AbstractConfigEntity.class`。 |
 | `@UsageLimit`（类或方法） | 必填 `value`：`SENDER`、`ALL` 或 `NONE`。`ContainConsole` 默认为 `true`。 |
+| `@CmdConfirm`（方法，v7.10.0+） | `seconds` 默认为 `30`（1 到 43200），`message` 默认为 `""`。见[执行前确认](#confirmation)。 |
 | `@RunAsync`（方法） | 无属性。 |
 | `@AsyncCommand`（方法） | 默认 `showProcessing = true`、`processingMessageKey = ""`、`timeout = 30` 秒。 |
 
@@ -190,7 +191,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 16 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 21 个 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
@@ -210,6 +211,11 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
+| `command.confirm.title` (v7.10.0+) | `Confirm command` | `确认命令` |
+| `command.confirm.question` (v7.10.0+) | `Run <command>?` | `要执行 <command> 吗？` |
+| `command.confirm.repeat` (v7.10.0+) | `Not run yet. Repeat the same command within <seconds> seconds to confirm.` | `尚未执行。请在 <seconds> 秒内再次输入同一条命令来确认。` |
+| `command.confirm.not_run` (v7.10.0+) | `<command> was not run.` | `<command> 没有执行。` |
+| `command.confirm.unsupported` (v7.10.0+) | `This command needs confirmation. Only players, the console and the panel can run it.` | `这条命令需要确认，只能由玩家、控制台或面板执行。` |
 
 默认的未知指令与参数错误回复是红色。用法前缀是黄色，命令格式是灰色。命令树可能先于校验器拒绝分派，此时不会发出校验器的拒绝提示。
 
@@ -242,6 +248,37 @@ public WorldCheckCommand() {
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
 自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。玩家退出时，框架会清除该玩家的锁，但不会停止仍在运行的异步方法体，因此玩家重连后可以在第一个方法体运行期间再次执行该命令。在更早的版本中，第一个方法体结束时会释放第二次调用的锁，使第三次调用得以进入。如果两个方法体在玩家重连后也绝不能重叠，请自行加一个在方法体运行期间始终有效的保护。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
+
+### 执行前确认 {#confirmation}
+
+自 v7.10.0 起，映射标注 `@CmdConfirm` 后，发送者确认了才会执行。适合会删除或覆盖内容的命令。模块和已连接的外部插件都能用，`BrigadierCommand` 不能用。
+
+```java
+@CmdConfirm(seconds = 30, message = "my-module:world.delete.confirm")
+@CmdMapping(format = "delete <world>")
+public void delete(@CmdSender CommandSender sender, @CmdParam("world") String name) {
+    World world = Bukkit.getWorld(name);
+    if (world == null) {
+        sender.sendMessage("No such world: " + name);
+        return;
+    }
+    // Delete it.
+}
+```
+
+| 发送者 | 怎样确认 |
+|---|---|
+| 玩家 | 在对话框里选「是」 |
+| 服务器控制台、远程控制台、面板 | 在 `seconds` 秒内用相同的参数再次输入同一条命令 |
+| 命令方块和其他发送者 | 不能确认，命令被拒绝 |
+
+`message` 是你的消息目录中的 `<namespace>:<path>` 键，文案里可以用 `<command>` 表示输入的命令。留空时框架询问「要执行 `<command>` 吗？」。键的格式不对或 `seconds` 超出范围时，注册失败。
+
+::: warning 仍要自己再检查一次
+确认只说明发送者想执行这条命令。方法运行时，世界可能已经不在，玩家可能已经离线，所以请在方法里重新读取当前状态。
+:::
+
+所有校验器在提问前运行一次，确认后执行前再运行一次。等待回答期间不占用 `@UsageLimit` 锁，也不开始冷却。控制台、远程控制台和面板各自为每个执行器保留一条待确认的命令，使用同一个入口的人共用这一条。以控制台身份执行命令的程序（例如数据包函数）重复执行也算确认。
 
 ### 命令失败处理 {#command-failure-handling}
 
