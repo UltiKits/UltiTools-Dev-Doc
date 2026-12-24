@@ -278,6 +278,10 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 确认只说明发送者想执行这条命令。方法运行时，世界可能已经不在，玩家可能已经离线，所以请在方法里重新读取当前状态。
 :::
 
+::: warning 必须要求 7.10.0
+更早的版本会忽略 `@CmdConfirm`，不询问就直接执行命令。模块必须声明 `api-version: 71000`；外部插件不能在更早的 UltiTools 上注册这条命令。
+:::
+
 所有校验器在提问前运行一次，确认后执行前再运行一次。等待回答期间不占用 `@UsageLimit` 锁，也不开始冷却。控制台、远程控制台和面板各自为每个执行器保留一条待确认的命令，使用同一个入口的人共用这一条。以控制台身份执行命令的程序（例如数据包函数）重复执行也算确认。
 
 ### 命令失败处理 {#command-failure-handling}

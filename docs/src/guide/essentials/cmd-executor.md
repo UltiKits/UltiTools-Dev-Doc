@@ -278,6 +278,10 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 The confirmation only says that the sender wants the command. The world may be gone or the player offline by the time the method runs, so look up the current state inside it.
 :::
 
+::: warning Require 7.10.0
+Earlier versions ignore `@CmdConfirm` and run the command without asking. Modules must declare `api-version: 71000`. An external plugin must not register the command on an older UltiTools.
+:::
+
 All validators run before the question and again before the confirmed call. Waiting for an answer holds no `@UsageLimit` lock and starts no cooldown. The console, the remote console and the panel each keep one waiting command per executor, shared by everyone who uses them. Anything that runs commands as the console, such as a data pack function, can also confirm by repeating.
 
 ### Command failure handling {#command-failure-handling}
