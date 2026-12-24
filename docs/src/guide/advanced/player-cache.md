@@ -28,7 +28,7 @@ public class MentionLimiter {
         if (cooldowns.tryStart(player, "mention", Duration.ofSeconds(30))) {
             return true;
         }
-        long seconds = cooldowns.remaining(player, "mention").plusMillis(999).toSeconds();
+        long seconds = cooldowns.remaining(player, "mention").toSeconds() + 1;
         player.sendMessage(Component.text("Wait " + seconds + " seconds."));
         return false;
     }
