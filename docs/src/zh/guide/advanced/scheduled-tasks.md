@@ -267,7 +267,7 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 | 结果 | 含义 |
 |------|------|
 | `MOVED` | 服务器已移动玩家。 |
-| `REFUSED` | 尝试了传送但没有成功，例如其他插件取消了传送事件，或目标世界已卸载。 |
+| `REFUSED` | 玩家没有被移动，例如其他插件取消了传送事件，或目标世界没有加载。 |
 | `CANCELLED` | 预热在传送之前结束：玩家移动过远或切换了世界、你取消了预热、新的倒计时替换了它、你的倒计时文案出错，或 UltiTools 被停用。 |
 | `PLAYER_LEFT` | 玩家在传送之前离开了服务器。 |
 
@@ -288,9 +288,10 @@ public void warp(Player player, Location target) {
 - **容差。** 距离从预热开始时玩家所在的位置算起，包含高度。转动视角不算移动，切换世界总会取消。`0` 表示任何移动都会取消。
 - **标题。** 每剩一整秒调用一次你的函数，它返回的标题替换框架的倒计时标题。传入 `null` 则使用框架的文案。成功和失败标题仍会显示。`cancel()` 不显示标题。
 - **线程。** 请在服务器主线程调用 `startWarmup`。`result()` 上的后续操作通常也在主线程运行。如果在加载目标位置时玩家离开或 UltiTools 被停用，它们可能在其他线程运行。
+- **世界卸载。** 如果服务器已在加载目标位置时目标世界被卸载，服务器可能丢弃这次传送，`result()` 就可能一直不完成。
 - **卸载。** 框架不知道预热由谁启动。如果你的代码可能在服务器运行期间被卸载，请在卸载时取消尚未结束的预热。
 
-模块通过[构造函数注入](./ioc-container)获得 `TeleportService`。已连接的外部插件调用 `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`。`teleport` 和 `delayTeleport` 的行为不变。
+模块通过[构造函数注入](./ioc-container)获得 `TeleportService`。已连接的外部插件调用 `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`。使用这些方法的模块至少要声明 `api-version: 71000`；外部插件则要求服务器安装 UltiTools 7.10.0 或更高版本。`teleport` 和 `delayTeleport` 的行为不变。
 
 ## 自动生命周期管理
 

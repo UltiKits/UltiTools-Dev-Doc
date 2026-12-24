@@ -267,11 +267,11 @@ As of v7.10.0, `TeleportService` can tell you how a teleport ended. Charge a pri
 | Result | Meaning |
 |--------|---------|
 | `MOVED` | The server moved the player. |
-| `REFUSED` | The move was attempted and did not happen, for example because another plugin cancelled the teleport event, or the destination world was unloaded. |
+| `REFUSED` | The player was not moved, for example because another plugin cancelled the teleport event, or the destination world is not loaded. |
 | `CANCELLED` | The warm-up ended before the move: the player moved too far or changed worlds, you cancelled it, a newer countdown replaced it, your countdown text failed, or UltiTools was disabled. |
 | `PLAYER_LEFT` | The player left the server first. |
 
-`teleportNow(player, target)` teleports immediately and returns the result. `startWarmup(player, target, seconds)` runs the same countdown as `delayTeleport` and returns a `TeleportWarmup`. Its `result()` completes exactly once, and `cancel()` ends the countdown, for example when the player takes damage. The longer overload also takes a movement tolerance in blocks and your own countdown title:
+`teleportNow(player, target)` teleports immediately and returns the result. `startWarmup(player, target, seconds)` runs the same countdown as `delayTeleport` and returns a `TeleportWarmup`. Its `result()` completes once, and `cancel()` ends the countdown, for example when the player takes damage. The longer overload also takes a movement tolerance in blocks and your own countdown title:
 
 ```java
 public void warp(Player player, Location target) {
@@ -288,9 +288,10 @@ public void warp(Player player, Location target) {
 - **Tolerance.** The distance is measured from where the player stood when the warm-up started, height included. Turning the head does not count, and changing worlds always cancels. `0` cancels on any movement.
 - **Titles.** Your function is called once for each full second left and replaces the framework's countdown title. Pass `null` to keep the framework's text. Success and failure titles stay. `cancel()` shows no title.
 - **Threads.** Call `startWarmup` on the server thread. Actions on `result()` normally run there too. If the player leaves or UltiTools is disabled while the destination is loading, they can run on another thread.
+- **World unloads.** If the destination world is unloaded while the server is already loading the destination, the server may drop the move, and `result()` may then never complete.
 - **Unloading.** The framework does not know who started a warm-up. If your code can be unloaded while the server runs, cancel its pending warm-ups then.
 
-Modules get `TeleportService` by [constructor injection](./ioc-container). A connected external plugin calls `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`. `teleport` and `delayTeleport` behave as before.
+Modules get `TeleportService` by [constructor injection](./ioc-container). A connected external plugin calls `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`. To use these methods, a module must declare at least `api-version: 71000`; for an external plugin, the server needs UltiTools 7.10.0 or later. `teleport` and `delayTeleport` behave as before.
 
 ## Automatic Lifecycle
 
