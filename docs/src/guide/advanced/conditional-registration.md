@@ -49,17 +49,19 @@ public class ShopService {
 
 Inject the conditional component through a type of your own, such as `PriceFormatter` above, and set `required = false`. A field declared as `VaultPriceFormatter` makes the JVM load that class, which fails if its superclass belongs to the missing plugin.
 
-The annotation works in modules and in connected external plugins. List the plugin under `softdepend` in your `plugin.yml` as well, because the annotation does not make [other plugins' classes](./startup-phases#other-plugins-classes) visible. To refuse a whole module when a plugin is missing, use `depend` instead.
+The annotation works in modules and in connected external plugins. List the plugin under `softdepend` in your `plugin.yml` as well, because the annotation does not make [other plugins' classes](./startup-phases#other-plugins-classes) visible. An external plugin with a `paper-plugin.yml` declares it under `dependencies.server` instead, with `load: BEFORE`, `required: false` and `join-classpath: true`. To refuse a whole module when a plugin is missing, use `depend` instead.
 
 - With several names, such as `@ConditionalOnPlugin({"Vault", "WorldGuard"})`, all of them must be installed.
-- The condition also applies to `@Configuration`, `@ConfigEntity`, `@ConfigConverterFor` and `@Table` classes. A skipped configuration entity does not create its file.
+- The condition also applies to `@Configuration`, `@ConfigEntity`, `@ConfigConverterFor` and `@Table` classes. The framework does not create a file from the defaults of a skipped configuration entity, but it still extracts a YAML file that the module JAR bundles.
 - Classes nested in the annotated class and its subclasses need the same plugins. If they have their own annotation, they need the plugins of both.
-- The annotation has no effect on the main class, on classes you register or create yourself, or on another annotation.
+- The condition does not pass through interfaces. A class that implements an annotated interface needs its own annotation.
+- Do not put the annotation on the main class. It does not stop the module or plugin from loading, but components nested in the main class are skipped.
+- The annotation has no effect on classes you register or create yourself, or on another annotation.
 - If the class also has `@ConditionalOnConfig`, both conditions must hold.
 
-The condition checks that the plugin is installed, not that it is enabled. Vault and PlaceholderAPI enable before UltiTools. Other plugins can enable after the modules load, so a module must not call their API before they are enabled. An external plugin sets this order with its own `depend` or `softdepend`.
+The condition checks that the plugin is installed, not that it is enabled. Vault and PlaceholderAPI enable before UltiTools. Other plugins can enable after the modules load, so a module must not call their API before they are enabled. An external plugin sets this order with the same dependency declaration.
 
-The framework decides once, at module load or external plugin connection. One `INFO` line for each module or external plugin lists the skipped classes, in English in both locales:
+The framework decides once, at module load or external plugin connection. One `INFO` line for each module or external plugin lists the classes skipped in its component scan packages, in English in both locales. A nested class is not listed when its enclosing class is. A `@Table` class outside those packages is skipped without a log line.
 
 ```text
 Module 'Shop': skipped classes whose @ConditionalOnPlugin plugins are not installed: com.example.shop.VaultPriceFormatter (Vault).

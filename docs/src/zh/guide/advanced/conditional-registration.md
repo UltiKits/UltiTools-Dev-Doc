@@ -49,17 +49,19 @@ public class ShopService {
 
 请通过你自己的类型（如上面的 `PriceFormatter`）注入条件组件，并设置 `required = false`。如果字段类型写成 `VaultPriceFormatter`，JVM 会加载这个类；当它的父类属于缺失的插件时，加载会失败。
 
-此注解在模块和已连接的外部插件中都有效。它不会让[其他插件的类](./startup-phases#其他插件的类)变得可见，因此还要在 `plugin.yml` 的 `softdepend` 中列出该插件。如果缺少某个插件时应当拒绝整个模块，请改用 `depend`。
+此注解在模块和已连接的外部插件中都有效。它不会让[其他插件的类](./startup-phases#其他插件的类)变得可见，因此还要在 `plugin.yml` 的 `softdepend` 中列出该插件。使用 `paper-plugin.yml` 的外部插件则在 `dependencies.server` 中声明，并设置 `load: BEFORE`、`required: false` 和 `join-classpath: true`。如果缺少某个插件时应当拒绝整个模块，请改用 `depend`。
 
 - 写多个名称时，例如 `@ConditionalOnPlugin({"Vault", "WorldGuard"})`，必须全部安装。
-- 条件同样适用于 `@Configuration`、`@ConfigEntity`、`@ConfigConverterFor` 和 `@Table` 类。被跳过的配置实体不会创建配置文件。
+- 条件同样适用于 `@Configuration`、`@ConfigEntity`、`@ConfigConverterFor` 和 `@Table` 类。框架不会按被跳过的配置实体的默认值生成文件，但仍会释放模块 JAR 自带的 YAML 文件。
 - 被注解类的嵌套类和子类需要同样的插件。如果它们有自己的注解，则两处列出的插件都需要。
-- 加在主类、自行注册或创建的类、其他注解上时不起作用。
+- 条件不会沿接口传递。实现了带注解接口的类需要加上自己的注解。
+- 不要把注解加在主类上。它不会阻止模块或插件加载，但嵌套在主类中的组件会被跳过。
+- 加在自行注册或创建的类、其他注解上时不起作用。
 - 如果类上还有 `@ConditionalOnConfig`，两个条件必须同时满足。
 
-条件检查的是插件是否已安装，不检查是否已启用。Vault 与 PlaceholderAPI 会先于 UltiTools 启用。其他插件可能在模块加载之后才启用，因此模块不能在它们启用前调用其 API。外部插件用自己的 `depend` 或 `softdepend` 决定这一顺序。
+条件检查的是插件是否已安装，不检查是否已启用。Vault 与 PlaceholderAPI 会先于 UltiTools 启用。其他插件可能在模块加载之后才启用，因此模块不能在它们启用前调用其 API。外部插件用同一份依赖声明决定这一顺序。
 
-框架只在模块加载或外部插件连接时判定一次。每个模块或外部插件用一行 `INFO` 日志列出被跳过的类，中英文环境下均为英文：
+框架只在模块加载或外部插件连接时判定一次。每个模块或外部插件用一行 `INFO` 日志列出组件扫描包内被跳过的类，中英文环境下均为英文。外围类已列出时，不再单独列出其嵌套类。扫描包外的 `@Table` 类被跳过时没有日志。
 
 ```text
 Module 'Shop': skipped classes whose @ConditionalOnPlugin plugins are not installed: com.example.shop.VaultPriceFormatter (Vault).
