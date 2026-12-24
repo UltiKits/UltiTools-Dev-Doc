@@ -421,14 +421,14 @@ if (dataOperator.updateCounted(entity) == 0) {
 自 v7.10.0 起，`modify(id, change)` 读取一行，交给你的函数修改，并且只在期间没有其他写入方改过这一行时才写入。如果有人改过，它会重新读取，再运行一次你的函数。模块作者和外部插件开发者都在同一个 `DataOperator` 上调用它。
 
 ```java
-DataOperator.ModifyResult result = accounts.modify(accountId, account -> {
+ModifyResult result = accounts.modify(accountId, account -> {
     if (account.getBalance() < price) {
         return false; // 不需要写入
     }
     account.setBalance(account.getBalance() - price);
     return true;
 });
-if (result == DataOperator.ModifyResult.WRITTEN) {
+if (result == ModifyResult.WRITTEN) {
     // 钱已扣除：在这里发放物品
 }
 ```

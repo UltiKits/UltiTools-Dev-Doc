@@ -421,14 +421,14 @@ As of v7.7.2, if startup reports that a legacy SQLite row without a usable store
 As of v7.10.0, `modify(id, change)` reads a row, lets your function edit it, and writes it only if no other writer changed the row in between. If one did, it reads the row again and runs your function again. Module authors and external plugin developers call it on the same `DataOperator`.
 
 ```java
-DataOperator.ModifyResult result = accounts.modify(accountId, account -> {
+ModifyResult result = accounts.modify(accountId, account -> {
     if (account.getBalance() < price) {
         return false; // nothing to write
     }
     account.setBalance(account.getBalance() - price);
     return true;
 });
-if (result == DataOperator.ModifyResult.WRITTEN) {
+if (result == ModifyResult.WRITTEN) {
     // the money is taken: give the item here
 }
 ```

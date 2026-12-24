@@ -62,7 +62,7 @@ public boolean addCoins(UUID playerId, int amount) {
     return stats.modify(playerId.toString(), row -> { // 已存储的行，不是缓存
         row.setCoins(row.getCoins() + amount); // 只应用这一项修改
         return true;
-    }) == DataOperator.ModifyResult.WRITTEN; // 否则该行不存在或争用过多：提示玩家
+    }) == ModifyResult.WRITTEN; // 否则该行不存在或争用过多：提示玩家
 }
 ```
 

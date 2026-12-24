@@ -62,7 +62,7 @@ public boolean addCoins(UUID playerId, int amount) {
     return stats.modify(playerId.toString(), row -> { // the stored row, never the cache
         row.setCoins(row.getCoins() + amount); // apply this one change
         return true;
-    }) == DataOperator.ModifyResult.WRITTEN; // otherwise the row is gone or contended: tell the player
+    }) == ModifyResult.WRITTEN; // otherwise the row is gone or contended: tell the player
 }
 ```
 
