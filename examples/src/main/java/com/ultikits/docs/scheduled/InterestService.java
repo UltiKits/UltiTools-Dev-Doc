@@ -30,10 +30,10 @@ public class InterestService {
                 return;
             }
 
-            double balance = current.getBalance();
-            current.setBalance(balance * 1.01);
+            long balance = current.getBalanceCents();
+            current.setBalanceCents(balance + balance / 100); // 1% interest; a fraction of a cent is dropped
             if (dataOperator.updateIf(current,
-                    WhereCondition.builder().column("balance").value(balance).build())) {
+                    WhereCondition.builder().column("balance_cents").value(balance).build())) {
                 return;
             }
         }

@@ -50,8 +50,8 @@ Create a class that extends `BaseDataEntity<String>`, and use the `@Table` and `
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
-::: warning Existing MySQL tables
-Changing an existing `balance` column from `FLOAT` to `DOUBLE` can change the values you read. Review the [MySQL migration steps](#mysql-balance) before changing the table.
+::: warning Tables created from earlier versions of this example
+Earlier versions stored a decimal `balance`. With the entity above, those rows read as a balance of `0` until you [fill the new column](#mysql-balance).
 :::
 
 The `UserData` example uses [Lombok](../quick-start#lombok) to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
@@ -195,6 +195,32 @@ As of v7.7.2, JSON, SQLite and MySQL preserve explicitly stored nulls in referen
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
 
+### Money Columns {#money-columns}
+
+Store money as a `long` in the smallest unit you use, such as cents, and declare the column as `BIGINT`. `UserData` above does this. Values read back unchanged on MySQL, SQLite and JSON, and adding or subtracting them is exact.
+
+Do not store money as a `double`. Most decimal fractions have no exact `double` value: `0.1 + 0.7` gives `0.7999999999999999`. A player is then shown `0.80` but cannot spend `0.80`.
+
+Convert only when you show or parse an amount:
+
+```java
+String shown = BigDecimal.valueOf(cents, 2).toPlainString();                // 1234 -> "12.34"
+long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();   // throws on a fraction of a cent
+```
+
+Choose a rounding rule wherever you multiply or divide. `cents / 100`, for example, is 1% with the fraction of a cent dropped. Vault and [`EconomyUtils`](/guide/advanced/economy) use `double` amounts, so convert at that call and keep your own stored value in cents.
+
+A `BigDecimal` field also works, but not the same way on every backend. These results were measured with UltiTools-API 7.9.0, MySQL 9.1.0 and SQLite 3.49.1:
+
+| Backend and column | Value read back | `eq` and `gt` on the column |
+|---|---|---|
+| MySQL or SQLite, default `VARCHAR(255)` | Unchanged, including trailing zeros | `WhereCondition` and `Query` `eq` compare text: `gt` `9.75` does not find `10.00`, and `eq` `10` does not find `10.00` |
+| MySQL, `DECIMAL(38,2)` | Rounded to two decimals; `100` reads back as `100.00` | Compares numbers |
+| SQLite, `DECIMAL(38,2)` | Stored as floating point: `99999999999999.99` reads back as `99999999999999.98`, and `12.30` as `12.3` | Compares numbers, after the same loss |
+| JSON, any declared type | Unchanged, including trailing zeros | Compares numbers as `double` |
+
+If you need `BigDecimal`, keep the default text column and compare the values in Java with `compareTo`.
+
 ### @Index (experimental) {#declared-indexes}
 
 As of v7.8.0, module authors and connected Paper plugins can declare non-unique indexes on an entity for SQLite and MySQL. JSON ignores the declarations. Modules that rely on this feature should set `api-version: 780`.
@@ -223,11 +249,24 @@ If you add columns yourself, for example when the server account lacks permissio
 
 As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables retain their collation. Check index limits (the default `VARCHAR(255)` primary key can take 1,020 bytes) and the 65,535-byte row limit when choosing column widths. Use a type such as `MEDIUMTEXT` for 20,000 four-byte characters. Before converting an existing table, back it up, check for unique key collisions under the new collation, and schedule downtime for a possible rebuild. For a planned conversion, substitute the table name in `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;`.
 
-#### Existing MySQL balance columns {#mysql-balance}
+#### Existing Balance Columns {#mysql-balance}
 
-The earlier `UserData` example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. The updated example uses `DOUBLE` for new tables. Updating the annotation leaves existing columns unchanged.
+The `UserData` example first mapped `balance` to `FLOAT` and later to `DOUBLE`. It now maps `balance_cents` to `BIGINT`. UltiTools adds the new column when it opens the table but does not fill it. Existing rows then read as `0`, and `updateIf` with that `0` as the expected value does not match them.
 
-Changing a column to `DOUBLE` can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
+To keep the balances, stop the server, back up the database and run these statements on a copy before you install the new version. They work on MySQL and SQLite:
+
+```sql
+ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
+UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
+```
+
+Check the results against trusted records, then repeat the steps on the live database. Do this before the new version runs, because any row it saves first gets a balance that started from `0`. The old `balance` column can stay; the entity ignores it. On JSON there is no SQL step: keep the old `balance` field mapped next to the new one until your module has converted every record.
+
+A `FLOAT` column on MySQL has already lost digits, and converting it does not restore them. In a test on MySQL 9.1.0, a stored `1234567.89` became `123456788` cents.
+
+The first version of the example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. Updating the annotation leaves existing columns unchanged.
+
+If you keep a decimal column instead of moving to cents, change `FLOAT` to `DOUBLE`. Doing so can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
 
 Module authors and external plugin developers who shipped the earlier mapping should include the affected table name and balance precision rules in their release notes. Each server operator manages the table in their own MySQL database. Before migrating it, pause writes, back up the database and test on a copy. For the original `user_data` table, run the first statement on the copy. If balances use two decimal places, use the second statement to preview rounding.
 
@@ -309,12 +348,43 @@ Check that the class can load, has `@Table`, and is packaged or explicitly regis
 ```java
 UserData entity = UserData.builder()
     .playerName("test")
-    .balance(42.0)
+    .balanceCents(4200) // 42.00
     .build();
 dataOperator.insert(entity);
 ```
 
 `insert` is not an upsert: a duplicate ID fails the SQL insert, whereas JSON keeps the existing entry. Use `update` to change an existing entry.
+
+#### Choosing the ID to Keep Rows Unique {#business-key-id}
+
+The ID is the only column that is unique on every backend. If your code searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. Build the ID from whatever makes the record unique instead:
+
+| One row per | ID |
+|---|---|
+| Player | `playerId.toString()` |
+| Player and target player | `playerId + "_" + targetId` |
+| Player and home name | `playerId + "_" + homeName.toLowerCase(Locale.ROOT)` |
+
+Set it with `setId` before `insert`. A second insert with the same ID never creates a second row, but the backends report it differently:
+
+| Backend | `insert` when the ID exists |
+|---|---|
+| MySQL, SQLite | Throws `DataAccessException` (`ULTI-3008`); the stored row is unchanged |
+| JSON | Returns normally; the stored row is unchanged and your values are not saved |
+
+After an insert, do not assume that your values are the stored ones. [`PlayerSettingsService`](/guide/advanced/player-cache#caching-stored-data) handles both cases: it looks the row up again after a `DataAccessException`, then writes the changed column by ID.
+
+Choose IDs that behave the same everywhere:
+
+- Join the parts with `_`, not `:`. JSON uses the ID as a file name, and Windows does not allow `:` there. JSON refuses `/` and `\` on every system. See [JSON Entity Ids](/guide/advanced/transactions#json-entity-ids).
+- Lowercase any name in the ID and check it before use; ASCII letters, digits, `-` and `_` are safe on every backend. With the default MySQL collation, `Base`, `base` and `báse` are the same ID; SQLite and JSON on Linux keep them apart.
+- Leave out anything that can change, such as a player's name. An ID cannot be updated.
+
+#### Moving Existing Rows to Chosen IDs {#moving-to-chosen-ids}
+
+Choosing the ID protects only the rows you insert that way. Rows that already have random IDs keep them, `getById` with the new ID does not find them, and existing duplicates stay. UltiTools does not merge or rename them.
+
+To move a table, stop all servers that write to it and back it up. For each player or other key, decide which duplicate to keep, copy its values to a new entity instance with the chosen ID, and insert that. Delete the old rows only after you have checked the new ones. Use a new instance because SQLite and MySQL [refuse to insert a loaded one under another ID](#update).
 
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 
@@ -418,14 +488,14 @@ As of v7.7.2, if startup reports that a legacy SQLite row without a usable store
 
 ### Conditional Update
 
-`updateIf(entity, expected...)` writes only if the stored record matches every expected condition and reports whether it wrote. It writes back the whole mapped entity, not just the fields in the conditions. The example assumes the account maps only `balance` besides its ID; if it maps other mutable columns, check their previous values too to avoid overwriting concurrent changes from a stale snapshot.
+`updateIf(entity, expected...)` writes only if the stored record matches every expected condition and reports whether it wrote. It writes back the whole mapped entity, not just the fields in the conditions. The example assumes the account maps only `balance_cents` besides its ID; if it maps other mutable columns, check their previous values too to avoid overwriting concurrent changes from a stale snapshot.
 
 ```java
 Account read = dataOperator.getById(accountId);
-double seen = read.getBalance();
-read.setBalance(seen + amount);
+long seen = read.getBalanceCents();
+read.setBalanceCents(seen + amountCents);
 boolean written = dataOperator.updateIf(read,
-    WhereCondition.builder().column("balance").value(seen).build());
+    WhereCondition.builder().column("balance_cents").value(seen).build());
 if (!written) {
     // Another writer changed the row first: read it again and decide again.
 }

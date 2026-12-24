@@ -23,8 +23,8 @@ dataOperator.transaction(() -> {
     AccountEntity to = dataOperator.query()
         .where("player_id").eq(toPlayer).first();
 
-    from.setBalance(from.getBalance() - amount);
-    to.setBalance(to.getBalance() + amount);
+    from.setBalanceCents(from.getBalanceCents() - amountCents);
+    to.setBalanceCents(to.getBalanceCents() + amountCents);
 
     try {
         dataOperator.update(from);
@@ -45,14 +45,14 @@ Use `transaction(Callable<R>)` when you need to return a result:
 DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
 
 try {
-    double newBalance = dataOperator.transaction(() -> {
+    long newBalance = dataOperator.transaction(() -> {
         AccountEntity account = dataOperator.query()
             .where("player_id").eq(playerUuid).first();
-        account.setBalance(account.getBalance() + depositAmount);
+        account.setBalanceCents(account.getBalanceCents() + depositCents);
         dataOperator.update(account);
-        return account.getBalance();
+        return account.getBalanceCents();
     });
-    player.sendMessage("New balance: " + newBalance);
+    player.sendMessage("New balance: " + BigDecimal.valueOf(newBalance, 2));
 } catch (Exception e) {
     player.sendMessage("Transaction failed: " + e.getMessage());
 }
@@ -87,7 +87,8 @@ Update multiple entities atomically:
 ```java
 List<AccountEntity> accounts = dataOperator.getAll();
 for (AccountEntity account : accounts) {
-    account.setBalance(account.getBalance() * 1.05); // 5% interest
+    long cents = account.getBalanceCents();
+    account.setBalanceCents(cents + cents * 5 / 100); // 5% interest; a fraction of a cent is dropped
 }
 
 dataOperator.updateAll(accounts); // All updated or none
@@ -151,21 +152,21 @@ public class EconomyService {
     @Autowired
     private UltiToolsPlugin plugin;
 
-    public void transfer(String fromUuid, String toUuid, double amount) throws Exception {
+    public void transfer(String fromUuid, String toUuid, long amountCents) throws Exception {
         DataOperator<AccountEntity> dataOperator =
             plugin.getDataOperator(AccountEntity.class);
 
-        if (fromUuid.equals(toUuid) || !Double.isFinite(amount) || amount <= 0) {
+        if (fromUuid.equals(toUuid) || amountCents <= 0) {
             throw new IllegalArgumentException("Invalid transfer");
         }
         dataOperator.transaction(() -> {
             AccountEntity from = dataOperator.query().where("player_id").eq(fromUuid).first();
             AccountEntity to = dataOperator.query().where("player_id").eq(toUuid).first();
-            if (from == null || to == null || from.getBalance() < amount) {
+            if (from == null || to == null || from.getBalanceCents() < amountCents) {
                 throw new IllegalStateException("Missing account or insufficient balance");
             }
-            from.setBalance(from.getBalance() - amount);
-            to.setBalance(to.getBalance() + amount);
+            from.setBalanceCents(from.getBalanceCents() - amountCents);
+            to.setBalanceCents(to.getBalanceCents() + amountCents);
             dataOperator.update(from);
             dataOperator.update(to);
             return null;

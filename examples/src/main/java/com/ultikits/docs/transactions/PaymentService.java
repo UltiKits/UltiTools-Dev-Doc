@@ -6,7 +6,7 @@ import com.ultikits.ultitools.annotations.Transactional;
 @Service
 public class PaymentService {
     @Transactional
-    public void processPayment(String playerId, double amount) {
+    public void processPayment(String playerId, long amountCents) {
         // This method will be wrapped in a transaction automatically
     }
 }
