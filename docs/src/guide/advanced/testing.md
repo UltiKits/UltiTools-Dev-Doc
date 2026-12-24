@@ -11,6 +11,7 @@ As of v7.1.0, `com.ultikits:ultitools-testkit` offers two optional ways to test 
 | Override startup configuration | Yes, for one listed module | No, `ConfigOverride.module` selects an `UltiToolsPlugin`, not a plugin data folder |
 | Assert log lines (v7.10.0+) | Yes | Yes, including `JavaPlugin.getLogger()` |
 | Exercise SQLite storage | `module.getDataOperator(…)` | `UltiToolsAPI.getDataOperator(plugin, …)` after connection |
+| Test one class with stand-ins, without starting UltiTools (v7.10.0+) | Yes | Yes |
 | Check a packaged JAR and install dependencies on Paper | `MODULE` (default) | `EXTERNAL_PLUGIN` |
 
 ## Dependencies
@@ -441,6 +442,72 @@ The kit stages new YAML for the listed module before loading it, so startup cond
 ```
 
 A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. A packaged module is scanned for `@Table` entities across the entire JAR. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages, selected by `scanBasePackages` or other scan settings. The default is the main class's package and subpackages. For an unregistered `@Table` entity with no known owner in the main class's output directory but outside all scanned packages and their subpackages, `ULTI-3010` lists the scan packages and says that a module JAR is scanned in full. Move your entity under one of the listed packages or add it to `@UltiToolsModule(additionalEntities = {MyEntity.class})`, keeping existing entries. If the entity is in a different output directory, such as `target/test-classes`, and has no known owner, the refusal recommends the owning module's exposed service or the EventBus, without package advice. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
+
+## Unit tests without UltiTools
+
+As of v7.10.0, the package `com.ultikits.ultitools.testkit.doubles` has stand-ins for a test that constructs a service itself. Your code still receives the ordinary UltiTools and Vault types, so it needs no change. Module authors and external plugin developers use them the same way.
+
+```java
+// ...
+    @Test
+    void buysAHome() {
+        var server = MockBukkit.mock();
+        try (var database = new TestDatabase(); var texts = TestMessages.of(MyModule.class)) {
+            var economy = new TestEconomy().install(server);
+            var player = server.addPlayer();
+            economy.setBalance(player, 100);
+            var service = new HomeService(database.operator(Home.class), texts.messages());
+
+            assertTrue(service.buy(player, "base"));
+
+            assertEquals(75, economy.balanceOf(player));
+            assertEquals(1, database.operator(Home.class).getAll().size());
+        } finally {
+            MockBukkit.unmock();
+        }
+    }
+// ...
+```
+
+| Stand-in | What it is | What it does not show |
+| --- | --- | --- |
+| `TestEconomy` | An economy plugin with balances in memory | How a particular economy plugin rounds, or which accounts it creates |
+| `TestDatabase` | The framework’s SQLite store on a temporary file, which `close()` deletes | JSON or MySQL behavior |
+| `TestMessages` | The project’s real `messages/<locale>.yml` files, found next to the compiled main class | Files edited by a server owner, and UltiTools’ own messages |
+| `TestScheduler` | The framework’s scheduler on a clock that moves only when the test advances it | Races: async tasks run on another thread, but one at a time. Code that reads the system clock, which `advance` does not change |
+
+Dependency injection, `@Transactional`, `@Scheduled`, commands and events need the running framework. Use `@UltiToolsTest` for them.
+
+### Payments
+
+Pass a `TestEconomy` to code that takes Vault’s `Economy`. For code that uses `EconomyUtils` or Bukkit’s services manager, call `install(server)`, which also works in an `@UltiToolsTest` class. Add `com.github.MilkBowl:VaultAPI:1.7.1` from `https://jitpack.io` in `test` or `provided` scope, because the kit does not bring it. The other stand-ins do not need Vault.
+
+`rule` refuses chosen calls with a reason. A rule that throws makes the call throw. For example, this one checks that a buyer gets the money back when the seller’s account refuses it:
+
+```java
+// ...
+        economy.rule((operation, player, amount) ->
+                operation == Operation.DEPOSIT && player.equals(seller.getUniqueId()) ? "Account frozen" : null);
+// ...
+```
+
+Some economy plugins return `null` from `format`. Use `economy.format(amount -> null)` to test that case.
+
+### Scheduled work
+
+```java
+// ...
+        var time = new TestScheduler();
+        var reminder = new Reminder(time.scheduler());
+        reminder.start();
+
+        time.advance(Duration.ofMinutes(5));
+// ...
+```
+
+`TestScheduler` needs no server. One `advance` runs everything that becomes due, in order, including tasks submitted along the way. Within a tick, global and region tasks run before entity tasks, as on Paper, and otherwise in the order they were submitted. An entity task that a global task submits runs on the next tick here; Paper can run it in the same tick. Nothing runs before the clock moves, not even `async().run(…)`; `advanceTicks(0)` runs async work that has no delay. `removeEntity(player)` ends the player’s tasks as a quit does, and `unload()` ends all of them as unloading the module or disconnecting the plugin does.
+
+The clock waits for each async task. An async task that blocks on later work, such as `global().supply(…).join()`, fails the test after ten seconds. An async task that keeps resubmitting itself needs a delay; without one, `advance` never returns. Use `TestTime` for modules and plugins started by `@UltiToolsTest`.
 
 ## Differences from a real server
 
