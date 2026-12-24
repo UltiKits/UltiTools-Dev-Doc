@@ -579,6 +579,7 @@ As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep 
 If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set. Check it before creating a row because none was found:
 
 ```java
+// id is a String
 Account account = accounts.getById(id);
 if (account == null) {
     if (accounts.unreadableIds().contains(id)) {
@@ -588,7 +589,7 @@ if (account == null) {
 }
 ```
 
-This check works when you look rows up by id. If you look them up by another column, such as a player UUID stored in its own field, the ids do not tell you which player a file belongs to. In that case, do not create a row while `unreadableIds()` is not empty.
+This check works when you look rows up by id. The set holds string ids, so if your id is another type, such as a `UUID`, compare with `id.toString()`; `contains(uuid)` compiles but is always `false`. If you look them up by another column, such as a player UUID stored in its own field, the ids do not tell you which player a file belongs to. In that case, do not create a row while `unreadableIds()` is not empty.
 
 UltiTools reads a table once, when its operator is first obtained. An id stays in the set until the server owner stops the server, repairs or moves the file, and restarts. Until then, inserting under that id throws `DataAccessException`, and deleting it leaves the file in place. SQLite, MySQL and custom operators that do not override the method always return an empty set, which does not mean that every row was readable.
 

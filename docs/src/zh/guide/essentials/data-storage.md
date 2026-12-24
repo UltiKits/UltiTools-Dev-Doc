@@ -579,6 +579,7 @@ dataOperator.transaction(() -> {
 如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。因查不到记录而新建之前，请先检查它：
 
 ```java
+// id 的类型为 String
 Account account = accounts.getById(id);
 if (account == null) {
     if (accounts.unreadableIds().contains(id)) {
@@ -588,7 +589,7 @@ if (account == null) {
 }
 ```
 
-按 ID 查找时可以使用上面的检查。如果按其他列查找，例如单独保存在一个字段中的玩家 UUID，仅凭 ID 无法判断文件属于哪个玩家。此时只要 `unreadableIds()` 不为空，就不要新建记录。
+按 ID 查找时可以使用上面的检查。集合中是字符串 ID，如果你的 ID 是 `UUID` 等其他类型，请用 `id.toString()` 比较；`contains(uuid)` 可以编译，但始终返回 `false`。如果按其他列查找，例如单独保存在一个字段中的玩家 UUID，仅凭 ID 无法判断文件属于哪个玩家。此时只要 `unreadableIds()` 不为空，就不要新建记录。
 
 UltiTools 只在首次获取数据操作器时读取一次数据表。服主停服、修复或移走文件并重启之前，该 ID 会一直保留在集合中。在此期间，以该 ID 插入会抛出 `DataAccessException`，删除该 ID 也不会移除文件。SQLite、MySQL 以及未覆盖此方法的自定义数据操作器始终返回空集合，这不表示所有行都能读取。
 
