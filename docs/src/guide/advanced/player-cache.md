@@ -95,7 +95,7 @@ A failed read logs one warning and is repeated after 5 seconds, then less often,
 `change` runs on an async thread and uses [`modify`](/guide/essentials/data-storage#modify), so it starts from the stored row and never writes an old copy back. If the player has no row, your function receives a new entity. It also works for offline players.
 
 - Only read and edit the row in the function. It can run more than once, and it is not on the server thread. Send messages or give items after the future completes with `WRITTEN`, on the player's scheduler: `thenAcceptAsync(..., scheduler.entity(player))`.
-- If the player has quit by then, that scheduler takes no more tasks, and the stage that `thenAcceptAsync` returns fails with `RejectedExecutionException`. If the change took something from the player, handle this, for example with a second `change` that gives it back.
+- If the player has quit by then, that scheduler takes no more tasks, and the stage that `thenAcceptAsync` returns fails with `RejectedExecutionException`. If the change took something from the player, handle this, for example with a second `change` that gives it back. An unload can also cancel work that the scheduler already accepted, and then that stage never completes. If the change took something, submit the work with [`runOrElse`](./scheduled-tasks#run-or-else) instead, which reports both cases.
 - Calls for one player run in the order you made them. Do not wait for a second call for the same player inside the function.
 - A change that fails, or ends `CONTENDED`, is logged as a warning and is not repeated. The future reports it too. `CONTENDED` means that other writers kept changing the row. That can be another server, or a write through a `DataOperator`.
 - `change` does not join a transaction that you have open.
@@ -106,7 +106,7 @@ The copy does not see writes from another server, or writes you make with a `Dat
 
 ### Unload and Server Stop {#player-data-unload}
 
-Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`.
+Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`. It also includes a [`runOrElse`](./scheduled-tasks#run-or-else) callback that receives `OWNER_UNLOADED`, and code that depends on an [`EconomyUtils.purchase`](./economy#purchases-with-refund) that the unload ends. To give something back there, call `DataOperator#modify` on an operator you got before the unload. It writes the row directly, and player data does not overwrite it.
 
 Tasks that a [serial queue](./scheduled-tasks#ordered-background-work) accepted before the unload run first, so the changes they make are stored too. The queues are closed by then: work that you submit to one when such a change completes is refused. Do that work in the queued task itself, which can wait for its change.
 

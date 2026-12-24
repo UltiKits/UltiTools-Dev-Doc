@@ -347,7 +347,7 @@ scheduler.entity(player).runOrElse(
 
 Unlike `run`, `runOrElse` does not throw `RejectedExecutionException` after an unload. A task that starts and then throws has run, so `otherwise` is not called. On a [serial queue](#ordered-background-work), a task that the queue has accepted still runs while the unload waits for the queue. `otherwise` is called only if that wait ends first.
 
-`otherwise` runs on the thread that found out, possibly before `runOrElse` returns. Do not block in it, and do not assume it is the entity's thread. For `OWNER_UNLOADED`, do the work directly, because the scheduler refuses new tasks. If the server crashes, neither callback runs. Later versions may add reasons, so give a `switch` a default branch.
+`otherwise` runs on the thread that found out, possibly before `runOrElse` returns. Do not block in it, and do not assume it is the entity's thread. For `OWNER_UNLOADED`, do the work directly, because the scheduler refuses new tasks. [`PlayerData#change`](./player-cache#player-data-unload) is refused then too. To give back something taken from a stored row, call `DataOperator#modify` on an operator you got before the unload. If the server crashes, neither callback runs. Later versions may add reasons, so give a `switch` a default branch.
 
 The methods in these three sections work for modules and for external plugins connected through `UltiToolsAPI.connect(this)`. Module authors must declare an `api-version` of at least `71000`; external plugins need UltiTools 7.10.0 or later on the server.
 

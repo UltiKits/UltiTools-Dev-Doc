@@ -347,7 +347,7 @@ scheduler.entity(player).runOrElse(
 
 与 `run` 不同，所有者卸载后调用 `runOrElse` 不会抛出 `RejectedExecutionException`。任务开始后抛出异常也算已经执行，因此不会调用 `otherwise`。在[串行队列](#有序后台任务)上，卸载等待队列期间，已被接受的任务仍会执行；只有等待先结束时才会调用 `otherwise`。
 
-`otherwise` 在发现任务不会执行的那个线程上运行，可能早于 `runOrElse` 返回。不要在其中阻塞，也不要假定它在实体所属的线程上。原因为 `OWNER_UNLOADED` 时，调度器会拒绝新任务，请直接完成补救。服务器崩溃时，两个回调都不会执行。后续版本可能增加新的原因，`switch` 请保留默认分支。
+`otherwise` 在发现任务不会执行的那个线程上运行，可能早于 `runOrElse` 返回。不要在其中阻塞，也不要假定它在实体所属的线程上。原因为 `OWNER_UNLOADED` 时，调度器会拒绝新任务，请直接完成补救。此时 [`PlayerData#change`](./player-cache#player-data-unload) 也会被拒绝。要退还从已存储的行里扣除的内容，请用卸载前取得的 `DataOperator` 调用 `modify`。服务器崩溃时，两个回调都不会执行。后续版本可能增加新的原因，`switch` 请保留默认分支。
 
 这三节的方法同时适用于模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件。模块作者须声明至少为 `71000` 的 `api-version`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
