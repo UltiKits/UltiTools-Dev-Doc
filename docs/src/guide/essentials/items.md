@@ -138,9 +138,11 @@ Both methods return a `CompletionStage<OwedItems.Outcome>`:
 |---|---|
 | `DELIVERED` | The player has all of the items |
 | `WAITING` | Some or all of them are stored and will be delivered later |
-| `UNCLEAR` | A delivery started and did not finish cleanly. The player may have some or all of the items |
+| `UNCLEAR` | A delivery started and did not finish cleanly, or is still running. The player may have some or all of the items |
 
-Do not give the items again after any of these outcomes. If the stage fails, the items could not be stored, and the server log lists them. The stage completes on a framework thread. Do not block there, and use [`scheduler.global()`](../advanced/scheduled-tasks#scheduler-api) for work on the server.
+`deliver` reports on everything this module or plugin still owes the player. As long as one delivery has an unknown result, it returns `UNCLEAR`.
+
+Do not give the items again after any of these outcomes. If the stage fails, the items could not be stored, and the server log lists them and contains them in serialized form. The stage completes on a framework thread. Do not block there, and use [`scheduler.global()`](../advanced/scheduled-tasks#scheduler-api) for work on the server.
 
 ### Crashes and several servers {#owed-items-crashes}
 
@@ -154,13 +156,13 @@ A record is marked as being delivered before the first item is handed over. It i
 
 The last two commands first show the record and a command with a confirmation code. Before you confirm, check whether the player has the items, and that the named server is not still delivering them. The commands require operator status. When they run from the panel or RCON, the server console shows the result.
 
-Servers that share one MySQL database also share these records. Only one of them can deliver a record.
+Servers that share one MySQL database also share these records. Only one of them can deliver a record. The next server that the player joins hands over the items, which is not necessarily the server that owes them. Do not share the database between servers whose inventories are separate.
 
 Items can be lost if another plugin replaces the inventory after the player joined. Plugins that synchronise inventories between servers, or hide the inventory until the player has logged in, do this. `OwedItems` cannot detect it.
 
 ### Where the records are {#owed-items-storage}
 
-All records are in one framework table, `ultitools_owed_items`. It is created when the first module or plugin injects `OwedItems`. Finished records are deleted after 30 days, when a server starts.
+All records are in one framework table, `ultitools_owed_items`. It is created when the first module or plugin injects `OwedItems`, or when an administrator first runs `/ul owed`. Finished records are deleted after 30 days, when a server starts.
 
 A record belongs to the module or plugin that created it, by name. `deliver` hands over only the caller's own records. A join or respawn hands over the records of every owner, so players still receive their items after the owner was renamed or removed. At least one loaded module or plugin must inject `OwedItems` for that.
 
