@@ -361,6 +361,8 @@ As of v7.7.2, two modules with different known identifiers keep separate pending
 
 As of v7.9.0, `/upm uninstall` also refuses when a name selects a loaded module and matches another module that is waiting to install or still downloading. It changes nothing, lists both modules and gives a command for each, such as `/upm uninstall blue` for the loaded module and `/upm revoke twin` for the pending install. If no other name selects only the loaded module, revoke the listed installs first, then repeat the uninstall. The loaded module’s own pending update does not count as a second match.
 
+If the loaded module has no `identify-string` of its own, a waiting or downloading install with the same name may be the same module or a different one. This can happen when an old JAR lacks the identifier its catalogue entry has. As of v7.9.0, the uninstall refuses whichever of the module’s names you use and keeps the install. Revoke the install first, then uninstall the loaded module. If both are the same module, this takes one extra `/upm revoke`.
+
 As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
 
 As of v7.7.2, RCON receives an immediate acknowledgement for `/upm list`, `install`, `versions`, `uninstall`, `update` and `pending`. Read the full result in the server console. If a player disconnects before an asynchronous result arrives, it goes to the server console instead.
