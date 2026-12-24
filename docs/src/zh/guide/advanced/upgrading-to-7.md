@@ -120,7 +120,7 @@ api-version: 700
 | 接收 `Class<? extends CommandExecutor>` 的 `CommandManager.register`；`registerCoreCommand(CommandExecutor)` | `Class<? extends BaseCommandExecutor>`；`registerCoreCommand(BaseCommandExecutor)`。 |
 | `unregister(String)`；`getPluginByCommand(Command)` | 随模块或外部插件注销命令；`getPluginByLabel(String)` 通过主标签、别名或带命名空间的标签查询所属模块。 |
 | `CommandTabCompletionDispatch`；`TabCompletionManager.suggest(Player, Command, String[])`、`createContext(Player, Command, String[])`、`suggestFirstArgs` | Brigadier 补全字面量；使用基于上下文的提供者入口。`TabCompletionContext.getCommand()` 改为 `getCommandName()`。无候选即返回空结果，控制台与 RCON 也一样。 |
-| `WorldParser`、`GameModeParser`、`LocationParser`、`EnchantmentParser` 与隐式内置注册项 | 原生参数映射；只对未映射的类型显式注册自定义 `TypeParser`。 |
+| `WorldParser`、`GameModeParser`、`LocationParser`、`EnchantmentParser` 与隐式内置注册项 | 原生参数映射；只对未映射的类型显式注册自定义 `TypeParser`。自 v7.10.0 起，声明为 `@Component` 的解析器无需注册，枚举类型无需解析器。 |
 
 `getMappings`、`handleHelp`、`getHelpCommand`、`createDefaultValidatorChain`、`executeCommand` 与 `buildMethodParams` 保留。详见框架的[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#command-engine-as-of-700)。
 

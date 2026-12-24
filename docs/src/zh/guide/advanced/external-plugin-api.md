@@ -170,7 +170,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 外部插件的 `description` 使用原文，即使插件有自己的消息目录也不查键。插件自行编写的回复可显式使用 `Messages`。参数解析与补全见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
-外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器，因为连接时会编译命令树。自定义解析器不会替换内置参数映射。
+外部插件的注解执行器应保留 `manualRegister` 的默认值 `false`。`connect` 跳过设置了 `manualRegister = true` 的执行器，外部插件 API 不提供事后注册这些执行器的方法。如果执行器使用自定义 `TypeParser`，自 v7.10.0 起，请在扫描包内把解析器声明为 `@Component`：`connect` 会自动发现它，只有你的插件的命令使用它，插件断开连接时随之释放。参见[自定义类型解析器](/zh/guide/essentials/cmd-executor#自定义类型解析器)。如果你的插件跳过了组件扫描、要与其他插件共用解析器，或使用 v7.9 及更早版本，请在调用 `connect` 前通过 `TypeParserRegistry.getInstance().register(...)` 注册解析器（连接时会编译命令树），并在插件停用时注销它。自定义解析器不会替换内置参数映射。
 
 自 v7.1.0 起，每条诊断分 `What happened:`、`How to fix:`、`Where to read:` 三行。下表列出首行。
 

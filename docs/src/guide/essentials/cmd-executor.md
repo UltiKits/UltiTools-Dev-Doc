@@ -195,7 +195,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 `parse` and `suggestions` run on the server thread, before cooldowns, usage limits and custom validators, and possibly more than once for one input. Do not query a database, read files or call a web service in them.
 :::
 
-To share a parser with the commands of every module and plugin, or on v7.9 and earlier, call `TypeParserRegistry.getInstance().register(new ColorParser())` before compiling commands that use it (for automatic module registration, `registerSelf()` runs first), and unregister it when your module or plugin stops. Your own parser components come before the registry.
+To share a parser with the commands of every module and plugin, or on v7.9 and earlier, call `TypeParserRegistry.getInstance().register(new ColorParser())` before compiling commands that use it (for automatic module registration, `registerSelf()` runs first), and unregister it when your module or plugin stops. For the same declared type, your own parser component comes before the registry. A parser registered for the exact parameter type comes before your component for a supertype.
 
 In both cases, use `@CmdParam("color") Color color` with a `<color>` placeholder. Use `<colors...>` with `Color[]` to parse a tail element by element; the tree does not call your `parseArray` override.
 

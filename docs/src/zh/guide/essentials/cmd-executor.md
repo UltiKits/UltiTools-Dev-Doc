@@ -195,7 +195,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 `parse` 和 `suggestions` 在服务器主线程运行，早于冷却、使用限制和自定义校验器，同一次输入可能调用多次。不要在其中查询数据库、读取文件或访问网络服务。
 :::
 
-如果要让所有模块和插件的命令共用一个解析器，或者使用 v7.9 及更早版本，请在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`），并在模块或插件停止时注销它。你自己的解析器组件优先于注册表。
+如果要让所有模块和插件的命令共用一个解析器，或者使用 v7.9 及更早版本，请在编译使用它的命令前调用 `TypeParserRegistry.getInstance().register(new ColorParser())`（模块自动注册前会先执行 `registerSelf()`），并在模块或插件停止时注销它。对同一个声明类型，你自己的解析器组件优先于注册表。注册表中与参数类型完全相同的解析器，优先于你为其父类型提供的组件。
 
 两种方式都用 `<color>` 占位符和 `@CmdParam("color") Color color` 声明参数。用 `<colors...>` 搭配 `Color[]` 可逐个解析剩余参数；命令树不会调用你重写的 `parseArray`。
 
