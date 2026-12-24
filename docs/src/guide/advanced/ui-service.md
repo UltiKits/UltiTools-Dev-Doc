@@ -217,7 +217,7 @@ On Paper 26.3 build 258, teleporting does not by itself close a chest screen. Pa
 
 A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
-As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread.
+As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread. As of v7.10.0, sessions that show a container with `returnDuringQuit(true)` already end at `LOWEST` priority; see [Return items while the player is quitting](#return-items-while-the-player-is-quitting).
 
 As of v7.7.0, the dialog backend also checks the viewer immediately before preparing the inventory for display. An offline viewer closes the dialog session with `DISCONNECTED`; a dead viewer closes it with `INTERRUPTED`. Neither case prepares the inventory or presents the dialog.
 
@@ -510,6 +510,35 @@ ui.deliver(player, goods);
 
 The answer counts deliveries your service has already accepted for this player but not yet made. It is not a reservation: another plugin or the player can change the inventory before the items arrive, so still handle `Delivery.dropped()` and `Delivery.undelivered()`.
 
+#### Open a container by key
+
+As of v7.10.0, module authors and connected external plugins can open a container by key. The call returns the live container for that key, or loads one if there is none, so two viewers never edit separate copies of the same items:
+
+```java
+ui.container("bag:" + ownerId + ":" + page, () -> loadPageSpec(ownerId, page)) // returns CompletionStage<ContainerSpec>
+        .thenAccept(bag -> ui.show(player, bagGrid(bag)).result().thenRun(() -> {
+            if (!bag.isViewed()) { bag.end(); } // the player left before the page was shown
+        }));
+```
+
+- A live container is returned without calling the loader. It can be `COMMITTING` or `FAILED`, so check `state()` if that matters to you.
+- While the previous container is still saving, the stage waits until that container has ended and only then calls the loader.
+- If that save timed out and the store has still not answered it, the stage fails with `CommitPendingException` and the loader is not called. The key opens again once the store answers. Tell the player to try again later.
+- If the store answered `unknown(cause)`, the loader is called. It must find out itself what was written.
+- Callers that ask during a load share its result. If the load fails, the stage fails and the next call loads again.
+- The loader runs on the server thread and can complete its stage on any thread. The framework sets no time limit on it.
+- `ui.findContainer(key)` returns the live container without loading one.
+
+Keys are private to one module or one external plugin connection. They only cover one server: servers that share a database still need a store that refuses outdated writes.
+
+#### Return items while the player is quitting
+
+By default, items owed to a player who quits go to the `UndeliveredHandler`. As of v7.10.0, `returnDuringQuit(true)` on a `RETURN_TO_CONTRIBUTORS` container puts them into the player's inventory inside `PlayerQuitEvent`, before the server saves the player. This works for module authors and connected external plugins.
+
+The framework closes the player's screens on that container at `LOWEST` priority and completes their results there. A container that ends at that point returns the items at once. The option does not end a container that another player still views or that uses `endWhenUnviewed(false)`; for those, call `end()` from the session's result or from your own `PlayerQuitEvent` listener below `MONITOR` priority.
+
+Keep the `UndeliveredHandler` working. It still receives what does not fit in the quitting player's storage slots, everything owed to a player who quits while dead, and items owed to other contributors who are offline. Nothing is dropped on the ground for the quitting player.
+
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too.
 
 As of v7.8.0, a container gesture reads stacks as needed and writes back only the player slots and cursor it changes. Template gestures leave the player’s items untouched. Keep the inventory and cursor unchanged in transfer policies and refusal callbacks. Your edits can affect a later read or be overwritten when the gesture commits.
@@ -563,6 +592,7 @@ Keep the connections and thread pools your `ContainerStore` uses open until `onU
 - Chest inventories contain display copies. The backend cancels clicks and drags before it applies its own transfers. Another plugin must not clear that cancellation with `setCancelled(false)` or `setResult(ALLOW)`, or vanilla can move the display copies and duplicate items.
 - Number-key swaps and Shift moves depend on the `InventoryAction` Paper computes from the displayed copy. While a redraw is pending the input may be ignored; wait for the redraw and retry.
 - Paper gives no signal when another plugin replaces a dialog. If another plugin shows its own dialog after yours, the timeout dismissal of yours also closes that dialog.
-- Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again.
+- Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again. As of v7.10.0, [opening the container by key](#open-a-container-by-key) does this for you on one server.
+- As of v7.10.0, if a store never completes the stage of a timed-out write, the key of that container cannot be opened again until the module unloads or the external plugin disconnects. Give each write its own time limit so that its stage always completes.
 - When the framework rejects a click, the client first draws its own prediction and the server then corrects it, so the picture can flicker. This is part of the game protocol. Other viewers of the same container see a change one tick later than the player who made it.
 - During an actual module unload or reload, or when an external plugin disconnects on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. This warning does not mean the server crashed; check the store that did not answer. Paper prints no such warning while the server is stopping.
