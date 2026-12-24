@@ -7,6 +7,7 @@
 | 进程内启动与注解命令 | 在 `value` 中列出模块入口类 | 在 `externalPlugins` 中列出插件入口类，由插件自行连接 |
 | 向测试字段注入 Bean | 可以，来自列出的模块 | 不可以，扩展只查询模块容器 |
 | 比较聊天消息、推进 tick | 可以 | 可以，使用已连接插件自己的消息目录 |
+| 核对语言文件是否一致（v7.10.0+） | 可以 | 可以 |
 | 注入前替换 Bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
 | 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
 | 断言日志（v7.10.0+） | 可以 | 可以，包括 `JavaPlugin.getLogger()` |
@@ -345,6 +346,28 @@ class SessionExpiryTest {
 如果模块或插件声明了自己的 `Clock` Bean，注入的就是它，`TestTime` 不会推进它。直接调用 `System.currentTimeMillis()` 或不带时钟的 `Instant.now()` 也不受影响。`BeanOverrides` 只能替换模块自己声明的 Bean，不能替换框架的 `Clock`。测试需要固定时刻时，请声明自己的 `Clock` Bean。
 
 测试字段通过列出的模块取得 `Clock`。列出多个模块时，字段得到其中某个模块自己声明的 `Clock`；都没有声明时得到框架的。如果两个模块声明了不同的 `Clock`，该字段报 `ULTI-TEST-INPROC-006`，请改为注入目标模块的服务。只列出外部插件的测试类，请通过插件实例读取时间。
+
+## 语言文件核对
+
+自 v7.10.0 起，`CatalogueAssertions` 可以核对模块或外部插件随包的各个 `messages/<locale>.yml` 是否一致。它不启动服务器，在普通的 JUnit 测试里调用即可，不需要 `@UltiToolsTest`：
+
+```java
+// ...
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
+// ...
+```
+
+参数传模块主类，或外部插件的 `JavaPlugin` 主类。类与资源不在同一目录时，读取 `main` 为该类的 `plugin.yml`（外部插件也可以是 `paper-plugin.yml`）旁边的语言文件。工程没有任何消息，或者 UltiTools 加载某个文件时会记录警告（例如 YAML 格式错误，或只有 `zh_TW.yml` 而没有 `zh.yml`），`of` 就会失败。每项检查一次列出发现的全部问题。
+
+| 检查 | 失败条件 |
+| --- | --- |
+| `requireLocales` | 缺少指定的某个语言文件。其他检查只比较已有的文件，只有一个文件时，键和参数的检查总会通过 |
+| `sameKeysInEveryLocale` | 某种语言缺少某个键。地区文件可以省略其基础语言已定义的键 |
+| `sameArgumentsInEveryLocale` | 同一条消息在两个文件中使用的参数名不同，包括悬停文本和 `choice` 格式各分支中的参数。格式可以不同 |
+| `everyValueParses` | 文本含有 `§a` 这类旧式代码，内置标签的值无效（例如 `<color:nope>`），或参数格式既不适用于数字，也不适用于日期时间 |
+
+在框架会替换参数的位置，MiniMessage 不认识的标签按参数处理，因此这些位置的字面文本要转义为 `\<name>`。`click` 和 `insert` 标签内的命令、文本或网址不同：框架不替换其中的参数，核对也会忽略它们。因此直接写 `<click:suggest_command:'/msg <player> '>`，不要加反斜杠，否则玩家会看到反斜杠。参数与可单独使用的内置标签同名时（例如 `<gold>`、`<newline>`），无法与该标签区分，不参与比较。MiniMessage 接受未闭合的标签，因此不报告这种情况。核对不读取源代码，代码用到但所有文件都未定义的键不会报告。
 
 ## 模块 Bean 替换
 
