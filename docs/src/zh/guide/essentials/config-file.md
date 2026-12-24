@@ -301,6 +301,34 @@ try {
 以下限制适用于逐条写入的 `saveOperatorMapEntry`（抛出 `ConfigWriteRefusedException`）和 `save()`（只记录警告，不抛异常）。如果服主要求替换整个映射，可直接调用 `saveOperatorChange("rules")`，这会覆盖上次读取后手动修改的内容。
 如果旧文件里已有 `rules: {first: hello}`，添加第二条时就要改写 `first` 所在的行，框架会拒绝这次写入。请先备份文件，保留各条目的原值，在 `rules:` 下把每个条目分别写在单独的缩进行上，执行 `/ul reload` 后再试。
 
+### 先写文件，再改内存
+
+自 v7.10.0 起，模块和已连接的外部插件可以直接传入新值，不必先改字段。文件写好以后，配置才换成新值。无论抛出什么异常，配置里仍是调用前的那些对象，不需要撤回：
+
+```java
+// /setspawn
+try {
+    config.changeAndSave("spawn.location", player.getLocation());
+} catch (IOException failure) {
+    sender.sendMessage("出生点没有修改。");
+}
+
+// /autoreply add <名称>, setkeyword <名称>, remove <名称>
+config.putOperatorEntry("autoreply.rules", name, rule, EntryPresence.MUST_BE_ABSENT);
+config.putOperatorEntry("autoreply.rules", name, changedRule, EntryPresence.MUST_BE_PRESENT);
+config.removeOperatorEntry("autoreply.rules", name);
+```
+
+`changeAndSave` 也可以传入 `Map`，一次修改多个设置：要么全部写入并生效，要么都不变。`putOperatorEntry` 也可以不带条件。这些方法写文件的方式与 `saveOperatorChange`、`saveOperatorMapEntry` 相同，上文关于拒绝写入和服主手加条目的说明同样适用，也都在服务器线程执行。
+
+- 值必须符合声明的类型，否则抛 `IllegalArgumentException`；还必须满足校验注解，否则抛 `ConfigurationException`。两种情况都不写入。
+- 请传入新的对象。要修改列表或映射，先复制一份（要改动其中的元素时，元素也要复制），改好后传入副本。如果直接改动配置正在使用的对象再传进来，会抛 `IllegalArgumentException`，因为原来的内容已经无法恢复。
+- `putOperatorEntry` 和 `removeOperatorEntry` 会用改好的副本替换原映射，正在遍历原映射的线程不受影响。请每次都从配置读取映射，不要长期保留引用。
+- 字段没有同步。检查新值期间，其他线程可能短暂看到它，即使它随后被拒绝。
+- 不会通知配置变更监听器。
+
+如果要写入映射里的映射的某个条目，请使用 `saveOperatorMapEntry` 并传入多个键。
+
 ### 存在性条件
 
 映射条目的写入还可以取决于该条目是否已在文件中。把 `EntryPresence` 作为 `saveOperatorMapEntry` 的第一个参数传入：新建条目的命令用 `MUST_BE_ABSENT`，这样不会替换服主在上次重载之后手动添加的同名条目；修改已有条目的命令用 `MUST_BE_PRESENT`，这样不会把服主删掉的条目写回去。模块不必自己读取文件：
@@ -375,6 +403,23 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 自 v7.7.2 起，`OperatorFiles.write` 和 `CrashSafeYamlFiles.write` 支持 `List.of(...)` 构造的不可变键路径。在 v7.7.1 及更早版本中，这两个方法收到这类路径时都会抛出 `NullPointerException`（[#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)）；如果仍需支持这些版本，请像上面的示例一样使用 `Arrays.asList(...)`。
 
+自 v7.10.0 起，`OperatorFiles.writeAndReport` 以同样的方式写入，并返回下一次写入要用的快照，不必重新读取文件：
+
+```java
+OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, edit);
+snapshot = report.getSnapshot().orElse(snapshot);
+```
+
+`getSnapshot()` 保存的是刚写入的文本，不是重新读取的结果。如果服主之后改了文件，下一次写入会返回 `FILE_CHANGED`，不会把服主的改动当成你自己的。结果为 `FILE_CHANGED` 或 `REFUSED` 时它为空。结果为 `REFUSED` 时，`getRefusal()` 说明是哪一类原因：
+
+| 拒绝类别 | 含义 | 处理方式 |
+|---|---|---|
+| `UNSUPPORTED_FILE_SYSTEM` | 仅来自 `CrashSafeYamlFiles`：不支持该文件系统 | 如果较弱的保证已经够用，可以改用 `OperatorFiles.write` |
+| `UNSUPPORTED_TARGET` | 仅来自 `CrashSafeYamlFiles`：文件只读、是符号链接或不是普通文件 | 告诉服主。这可能是有意设置的，不要换别的方式写入 |
+| `UNEDITABLE_CONTENT` | 文件无法读取或解析，或者写入会改动其他内容 | 需要服主编辑文件 |
+
+后续版本可能增加新的类别，遇到不认识的类别时请当作“不要写入”。
+
 #### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
 
 在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，先用 `OperatorFiles.write` 把 `ItemStackUtils` 生成的 Base64 字符串写入服主管理的 YAML 文件，再重启服务器读回。用 `ItemStack.equals()` 比较时，钻石剑和由 3 个金锭组成的物品栈均与原值相等；钻石剑保留了名称、说明行和持久数据。数组保留 4 个位置，原来的 `null` 和空的 `AIR` 位置都读为 `null`。在 Base64 字符串中插入一个 LF 不影响解码后的数组。
@@ -399,6 +444,8 @@ OperatorFiles.WriteResult edited = CrashSafeYamlFiles.write(snapshot,
 OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
         Collections.singletonMap("items", serializedItems));
 ```
+
+自 v7.10.0 起，`CrashSafeYamlFiles.writeAndReport` 和 `createAndReport` 也会返回新快照和拒绝类别，说明见 [`OperatorFiles.writeAndReport`](#模块代管的服主文件)。
 
 仅在 `WRITTEN` 后更新运行状态，编辑时 `UNCHANGED` 也可以。`FILE_CHANGED` 表示快照已不再允许该编辑，或创建目标已存在；`REFUSED` 表示闸门无法安全执行操作。编辑复用普通数据、指纹以及解析、渲染、重新解析检查，未拥有的每个字节（包括注释、未知键、BOM、行尾）必须保持相同。无法解析、使用锚点或无法保留排版的 YAML 会被拒绝，不会被修复。空编辑和语义无变化的编辑返回 `UNCHANGED`，不暂存、不改变元数据。
 

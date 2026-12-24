@@ -302,6 +302,34 @@ As of v7.8.0, modules and connected plugins can also save a nested key directly 
 The following restriction applies to single-entry writes with `saveOperatorMapEntry` (throws `ConfigWriteRefusedException`) and `save()` (logs a warning without throwing). If the operator wants to replace the entire map, `saveOperatorChange("rules")` can write it directly, overwriting any hand edits since the last read.
 If an older file already contains `rules: {first: hello}`, adding a second entry would also rewrite the line holding `first`. The framework refuses that edit. Back up the file, put each entry on a separate line under `rules:` with its original value, run `/ul reload` and retry.
 
+### Write the file first, then change memory
+
+As of v7.10.0, modules and connected plugins can pass the new value instead of setting it first. The configuration takes it only after the file was written. After any exception it holds the same objects as before, so there is nothing to roll back:
+
+```java
+// /setspawn
+try {
+    config.changeAndSave("spawn.location", player.getLocation());
+} catch (IOException failure) {
+    sender.sendMessage("Spawn was not changed.");
+}
+
+// /autoreply add <name>, setkeyword <name>, remove <name>
+config.putOperatorEntry("autoreply.rules", name, rule, EntryPresence.MUST_BE_ABSENT);
+config.putOperatorEntry("autoreply.rules", name, changedRule, EntryPresence.MUST_BE_PRESENT);
+config.removeOperatorEntry("autoreply.rules", name);
+```
+
+`changeAndSave` also takes a `Map` of several settings: either all of them are written and changed, or none is. `putOperatorEntry` works without a condition too. These methods write the file exactly as `saveOperatorChange` and `saveOperatorMapEntry` do, so everything above about refusals and hand-added entries applies, and they also run on the server thread.
+
+- The value must fit the declared type (`IllegalArgumentException` otherwise) and the validation annotations (`ConfigurationException` otherwise). Nothing is written in either case.
+- Pass a new object. To change a list or a map, change a copy, including any element you change, and pass the copy. If you change the object the configuration already holds and pass that, the call throws `IllegalArgumentException`, because the earlier content could not be restored.
+- `putOperatorEntry` and `removeOperatorEntry` replace the map with a changed copy, so a thread that is iterating over it is not disturbed. Read the map from the configuration each time instead of keeping a reference to it.
+- Fields are not synchronized. Another thread can briefly see the new value while it is being checked, even if it is then refused.
+- Change listeners are not called.
+
+To write one entry of a map inside a map, use `saveOperatorMapEntry` with several keys.
+
 ### Presence conditions
 
 A map-entry write can also depend on whether the entry is already in the file. Pass an `EntryPresence` as the first argument of `saveOperatorMapEntry`. Use `MUST_BE_ABSENT` for a command that creates an entry, so it never replaces one the operator added by hand since the last reload. Use `MUST_BE_PRESENT` for a command that changes an existing entry, so it never writes back one the operator deleted. The module does not need to read the file itself:
@@ -376,6 +404,23 @@ The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `re
 
 As of v7.7.2, `OperatorFiles.write` and `CrashSafeYamlFiles.write` accept immutable key paths created with `List.of(...)`. In v7.7.1 and earlier, both methods throw `NullPointerException` for such a path ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support those versions.
 
+As of v7.10.0, `OperatorFiles.writeAndReport` writes in the same way and also returns the snapshot for the next write, so you do not have to read the file again:
+
+```java
+OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, edit);
+snapshot = report.getSnapshot().orElse(snapshot);
+```
+
+`getSnapshot()` holds the text that was just written, not a new read of the file. If the operator edits the file afterwards, your next write returns `FILE_CHANGED` instead of treating that edit as your own. It is empty after `FILE_CHANGED` and `REFUSED`. After `REFUSED`, `getRefusal()` says what kind of obstacle there was:
+
+| Refusal | Meaning | What to do |
+|---|---|---|
+| `UNSUPPORTED_FILE_SYSTEM` | Only from `CrashSafeYamlFiles`: the file system is not supported | You can use `OperatorFiles.write` if its weaker guarantees are enough |
+| `UNSUPPORTED_TARGET` | Only from `CrashSafeYamlFiles`: the file is read-only, a symbolic link or not a regular file | Tell the operator. Do not write it another way, because this can be intended |
+| `UNEDITABLE_CONTENT` | The file cannot be read or parsed, or the edit would change something else in it | The operator has to edit the file |
+
+Later versions may add values, so treat one you do not know as "do not write".
+
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 
 On UltiTools 7.7.0 and Paper 26.3 build 258, a test wrote the Base64 strings from `ItemStackUtils` to an operator-managed YAML file with `OperatorFiles.write` and read them back after restarting the server. The diamond sword and the stack of three gold ingots each matched their input by `ItemStack.equals()`; the sword kept its name, lore and persistent data. The array kept its four positions, with both the original `null` and the empty AIR slot read back as `null`. Inserting one LF in the Base64 string did not change the decoded array.
@@ -400,6 +445,8 @@ OperatorFiles.WriteResult edited = CrashSafeYamlFiles.write(snapshot,
 OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
         Collections.singletonMap("items", serializedItems));
 ```
+
+As of v7.10.0, `CrashSafeYamlFiles.writeAndReport` and `createAndReport` also return the new snapshot and the kind of refusal, as described for [`OperatorFiles.writeAndReport`](#operator-files-a-module-manages).
 
 Update live state only after `WRITTEN` (or `UNCHANGED` for an edit). `FILE_CHANGED` means the snapshot no longer authorizes the edit, or a creation target exists; `REFUSED` means the gate cannot safely perform the operation. An edit reuses the plain-data, fingerprint and parse/render/reparse checks: every unowned byte, including comments, unknown keys, BOM and line endings, must remain identical. Malformed, anchored or unpreservable YAML is refused, never repaired. Empty edits and semantic no-ops return `UNCHANGED` without staging or metadata changes.
 
