@@ -96,12 +96,12 @@ The built-in operators call the hooks on these paths:
 
 | Hook | Called by |
 |------|-----------|
-| `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written |
-| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written |
-| `onDelete()` | `delById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
-| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
+| `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written. As of v7.10.0 also `insertIfAbsent`, whether or not the row is then stored |
+| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted(entity)` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written; as of v7.10.0 also `modify`, on the row your function edited, before each attempt to write it |
+| `onDelete()` | `delById`, `deleteById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
+| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads, `insertIfAbsent` for a row that already existed, and as of v7.10.0 also `modify`, before each run of your function. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
 
-`update(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
+`update(column, value, id)`, `updateCounted(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
 
 ### AuditableDataEntity
 
@@ -394,6 +394,39 @@ As of v7.9.0, SQLite and MySQL bind a `Character` as text, both for mapped `char
 
 MySQL drops trailing spaces from `CHAR` columns. As of v7.9.0, the framework reads such an empty value back into a character field as a space. If the column uses a NO PAD collation such as `utf8mb4_0900_ai_ci`, `eq`, `exist`, `del` and `updateIf` do not match that space. Use `VARCHAR(1)` or the framework's default collation if you compare spaces. Conditions on MySQL follow the column's collation, so `'a'` can also match `A`.
 
+### Insert if Absent
+
+As of v7.10.0, `insertIfAbsent(entity)` stores a row unless its ID is already stored, and reports what happened. It works on JSON, SQLite and MySQL. When several callers insert the same new ID at once, only one of them gets `CREATED`, also across servers that share a MySQL database.
+
+```java
+InsertResult<Account> result = accounts.insertIfAbsent(account);
+switch (result.outcome()) {
+    case CREATED -> giveStarterBalance(result.row());
+    case EXISTED -> useAccount(result.row());
+    case UNKNOWN -> logger.warning("Read the account again: " + result.failure());
+}
+```
+
+| Outcome | Meaning | `row()` |
+|---------|---------|---------|
+| `CREATED` | This call stored the row. `created()` is `true` only here. | The entity you passed |
+| `EXISTED` | A row with this ID was already stored. Nothing was written. | A copy read from storage |
+| `UNKNOWN` | The MySQL connection was lost before the answer arrived. The row may be stored now or shortly afterwards. | Throws `DataAccessException` |
+
+After `UNKNOWN`, read the row again before you act on it. A row that you find then does not tell you which caller stored it. Any other failure throws `DataAccessException`, and the call stored nothing.
+
+Only the ID decides whether a row exists. A conflict in another unique column throws. To keep one row per player, use the player's UUID as the ID.
+
+On MySQL, the ID column's collation compares IDs. By default it ignores letter case and accents, so `steve` and `Steve` are the same ID. The returned row keeps the ID that was stored, which can differ from the one you passed.
+
+Inside a transaction, a lost connection throws instead of returning `UNKNOWN`, so that the transaction rolls back. `CREATED` becomes final when the transaction commits.
+
+On MySQL, a transaction that gets `EXISTED` locks that row until it ends. If two transactions do this and then both write the row, one of them fails with a deadlock and throws `DataAccessException`. Let the exception leave the transaction, and then run the whole transaction again.
+
+A `DataOperator` implementation outside the framework that does not implement this method throws `UnsupportedOperationException`.
+
+Modules that call `insertIfAbsent`, `modify`, `deleteById` or `updateCounted(column, value, id)` must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
+
 ### Query
 
 Using `WhereCondition`:
@@ -484,7 +517,80 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 A `DataOperator` implementation outside the framework that does not override `updateCounted` is counted by whether a row with the id exists before its `update`.
 
+`updateCounted(entity)` writes every mapped column, so it can put back an old value of a column that another writer has just changed. As of v7.10.0, `updateCounted(column, value, id)` writes one column and returns the count. A row that already holds the value counts as written.
+
+```java
+int changed = friends.updateCounted("favorite", true, friendId);
+```
+
 As of v7.7.2, if startup reports that a legacy SQLite row without a usable stored key has a derived ID already held by another row, back up the database before cleanup. Verify on the backup that a direct condition matches only the intended row. Use that condition with `del(WhereCondition...)`, not a deletion addressed by the conflicting derived ID.
+
+### Modify a Row Safely {#modify}
+
+As of v7.10.0, `modify(id, change)` reads a row, lets your function edit it, and writes it only if no other writer changed the row in between. If one did, it reads the row again and runs your function again. Module authors and external plugin developers call it on the same `DataOperator`.
+
+```java
+ModifyResult result = accounts.modify(accountId, account -> {
+    if (account.getBalance() < price) {
+        return false; // nothing to write
+    }
+    account.setBalance(account.getBalance() - price);
+    return true;
+});
+if (result == ModifyResult.WRITTEN) {
+    // the money is taken: give the item here
+}
+```
+
+Unlike [`updateIf`](#conditional-update), there are no conditions to list. Every column mapped with `@Column` is compared with the value that was read, and text is compared by its exact characters. On SQLite and MySQL the comparison and the write are one statement, so this also holds between servers that share a MySQL database.
+
+:::warning The function can run more than once
+Only read and edit the row inside the function. Send messages, give items and write other rows after `modify` returns.
+:::
+
+| Result | Meaning |
+|--------|---------|
+| `WRITTEN` | The changed row was written. |
+| `UNCHANGED` | Your function returned `false`. Nothing was written. |
+| `MISSING` | No row has this ID. Nothing was written. |
+| `CONTENDED` | Other writers kept changing the row. Nothing was written. Tell the player to try again. |
+
+- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On SQLite, `CONTENDED` in a transaction can also mean that another connection has written a different row since the transaction's first read, or is writing one now. Later writes in that transaction can then fail too.
+- **MySQL `FLOAT` columns.** A `FLOAT` value does not reliably equal the value read from it, so `modify` throws `DataAccessException` before it runs your function if the entity maps a `FLOAT` column. Use `DOUBLE` or `DECIMAL`.
+- **Other values that cannot be compared.** If a stored value does not equal what was read from it, `modify` throws `DataAccessException` and names the column instead of retrying. Nothing was written.
+- **Hooks.** `onLoad()` runs after each read and `onUpdate()` before each write.
+- A `DataOperator` implementation outside the framework that does not implement it throws `UnsupportedOperationException`.
+
+#### Inside a transaction {#modify-in-transaction}
+
+`CONTENDED` is a result, not an exception. If the transaction then returns normally, everything it wrote before is committed. To start over, throw an exception so that the transaction rolls back, and then run all of it again:
+
+```java
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        accounts.transaction(() -> {
+            requireWritten(accounts.modify(buyerId, account -> {
+                account.setBalance(account.getBalance() - price);
+                return true;
+            }));
+            requireWritten(accounts.modify(sellerId, account -> {
+                account.setBalance(account.getBalance() + price);
+                return true;
+            }));
+        });
+        return true;
+    } catch (StartOverException again) {
+        // nothing was stored, so running all of it again is safe
+    }
+}
+return false;
+
+private static void requireWritten(ModifyResult result) {
+    if (result != ModifyResult.WRITTEN) {
+        throw new StartOverException(); // your own unchecked exception: rolls back the first change too
+    }
+}
+```
 
 ### Conditional Update
 
@@ -513,6 +619,14 @@ Delete by ID:
 
 ```java
 dataOperator.delById(entityId);
+```
+
+As of v7.10.0, `deleteById(id)` also reports whether this call removed a row. When several callers delete the same row, only one gets `true`:
+
+```java
+if (!homes.deleteById(homeId)) {
+    // No row had this ID, or another caller removed it first.
+}
 ```
 
 Delete by condition:
