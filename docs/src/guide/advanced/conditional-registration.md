@@ -2,7 +2,7 @@
 
 This guide describes conditional component registration in UltiTools-API 7.x. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview of the 7.0 changes.
 
-`@ConditionalOnConfig` uses a YAML setting to control which components are registered at startup.
+`@ConditionalOnConfig` uses a YAML setting to control which components are registered at startup. As of v7.10.0, `@ConditionalOnPlugin` registers a component only when [another plugin is installed](#requiring-another-plugin).
 
 ## Basic Usage
 
@@ -22,6 +22,48 @@ As of v7.2.0, the condition also evaluates when an [external plugin connects](./
 If the evaluator cannot resolve the owning module or plugin or its configuration directory, it logs a warning and lets scanning proceed as though the condition passed. In either locale the warning begins `@ConditionalOnConfig on <class> could not be evaluated:` and ends `Registering by default (fail-open).` This differs from a missing YAML file, which is treated as `false` before applying `negate`.
 
 As of v7.7.2, a subclass that inherits component status also inherits the declaring component's `@ConditionalOnConfig` unless it declares its own condition. Give the subclass its own component annotation if it should register independently. Reload reports changes to these conditions; restart to apply them.
+
+## Requiring Another Plugin <Badge type="tip" text="v7.10.0+" />
+
+As of v7.10.0, add `com.ultikits.ultitools.annotations.ConditionalOnPlugin` to a class that uses the types of another server plugin. If the plugin is not installed, the framework skips the class without loading it. The class can therefore extend a type of that plugin or use one in its fields and method signatures.
+
+```java
+public interface PriceFormatter {
+    String format(double amount);
+}
+
+@Service
+@ConditionalOnPlugin("Vault")
+public class VaultPriceFormatter implements PriceFormatter {
+    private Economy economy; // net.milkbowl.vault.economy.Economy
+
+    // ...
+}
+
+@Service
+public class ShopService {
+    @Autowired(required = false)
+    private PriceFormatter formatter; // null when Vault is not installed
+}
+```
+
+Inject the conditional component through a type of your own, such as `PriceFormatter` above, and set `required = false`. A field declared as `VaultPriceFormatter` makes the JVM load that class, which fails if its superclass belongs to the missing plugin.
+
+The annotation works in modules and in connected external plugins. List the plugin under `softdepend` in your `plugin.yml` as well, because the annotation does not make [other plugins' classes](./startup-phases#other-plugins-classes) visible. To refuse a whole module when a plugin is missing, use `depend` instead.
+
+- With several names, such as `@ConditionalOnPlugin({"Vault", "WorldGuard"})`, all of them must be installed.
+- The condition also applies to `@Configuration`, `@ConfigEntity`, `@ConfigConverterFor` and `@Table` classes. A skipped configuration entity does not create its file.
+- Classes nested in the annotated class and its subclasses need the same plugins. If they have their own annotation, they need the plugins of both.
+- The annotation has no effect on the main class, on classes you register or create yourself, or on another annotation.
+- If the class also has `@ConditionalOnConfig`, both conditions must hold.
+
+The condition checks that the plugin is installed, not that it is enabled. Vault and PlaceholderAPI enable before UltiTools. Other plugins can enable after the modules load, so a module must not call their API before they are enabled. An external plugin sets this order with its own `depend` or `softdepend`.
+
+The framework decides once, at module load or external plugin connection. One `INFO` line for each module or external plugin lists the skipped classes, in English in both locales:
+
+```text
+Module 'Shop': skipped classes whose @ConditionalOnPlugin plugins are not installed: com.example.shop.VaultPriceFormatter (Vault).
+```
 
 ## Reload Drift Reporting <Badge type="tip" text="v6.3.0+" />
 

@@ -299,7 +299,7 @@ Both collection lookups consider named beans in the current container only, not 
 
 ## Conditional Registration <Badge type="tip" text="v6.2.0+" />
 
-Use `@ConditionalOnConfig` to control whether the scanner registers a component based on a YAML setting in a module or connected plugin.
+Use `@ConditionalOnConfig` to control whether the scanner registers a component based on a YAML setting in a module or connected plugin. As of v7.10.0, use `@ConditionalOnPlugin` for a component that needs [another server plugin](./conditional-registration#requiring-another-plugin).
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/EconomyService.java
 
