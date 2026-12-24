@@ -187,7 +187,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 ```
 
 - `TypeParseException.localized` 按发送者的语言显示文本。用普通字符串构造的异常，对所有人都显示同一段文字。
-- `suggestions` 为所有该类型的参数提供 Tab 补全。`@CmdParam(suggest = ...)` 和执行器的 `suggest` 钩子优先于它。
+- `suggestions` 为所有该类型的参数提供 Tab 补全。`@CmdParam(suggest = ...)` 和执行器的 `suggest` 钩子优先于它。直接返回原值即可：含空格或以双引号开头的值，补全时会自动加上引号，作为一个参数。单个 `String`、枚举、按名称读取的 `World`，以及由 `TypeParser`（组件或已注册的）解析的参数，其补全提供者和 `suggest` 钩子返回的值也按此处理。
 - 两个模块可以各自为同一个 Java 类型提供解析器，互不影响。同一个模块有多个时，`getPriority()` 最高的生效，请设为不同的值。
 - 外部插件的解析器和其他组件一样，需要位于扫描包内才能被发现。
 

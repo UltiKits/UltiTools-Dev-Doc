@@ -187,7 +187,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 ```
 
 - `TypeParseException.localized` sends the text in the sender's language. An exception with a plain string shows that string to everyone.
-- `suggestions` supplies Tab completion for every parameter of the type. `@CmdParam(suggest = ...)` and the executor's `suggest` hook take precedence.
+- `suggestions` supplies Tab completion for every parameter of the type. `@CmdParam(suggest = ...)` and the executor's `suggest` hook take precedence. Return plain values: a value that contains a space or starts with a double quote is offered in quotes, as one argument. This also applies to a provider or `suggest` hook for a single `String`, an enum, a `World` read by name, or a type with a `TypeParser`, whether a component or registered.
 - Two modules can each have a parser for the same Java type without affecting each other. If one module has several, the highest `getPriority()` wins, so give them different values.
 - An external plugin's parser must be inside the scanned packages, like its other components.
 
