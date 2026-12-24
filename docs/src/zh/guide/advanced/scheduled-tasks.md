@@ -168,6 +168,7 @@ public class RewardService {
 | `region(Location)` / `region(World, chunkX, chunkZ)` | 主线程，按 tick 计时 | 方块与区块；`region(Location)` 在位置没有世界时抛出 `IllegalArgumentException` |
 | `entity(Entity)` | 主线程，按 tick 计时 | 跟随某个实体或玩家的工作 |
 | `async()` | 异步线程池，按实际时间计时 | I/O、网络、计算；不要做 Bukkit API 相关工作 |
+| `serial(String)`，自 v7.10.0 起 | 每个队列一个后台线程，按实际时间计时 | 必须保持顺序、并在卸载前完成的写入；见[有序后台任务](#有序后台任务) |
 
 在 Paper 上，三种 tick 上下文都运行在主线程；该契约不声明支持 Folia。
 
@@ -181,7 +182,7 @@ public class RewardService {
 | `runLater(Duration, Runnable)` | 延迟后执行一次；延迟为零等同于 `run`；负延迟抛出 `IllegalArgumentException` |
 | `runRepeating(Duration, Duration, Consumer<? super TaskHandle>)` | 初始延迟后按周期重复，直到被取消、退役或卸载。回调会收到自己的句柄，可以自行取消 |
 | `supply(Supplier<? extends T>)` | 执行一次，并用结果或抛出的异常完成返回的 `CompletableFuture` |
-| `isCurrentThread()` | 调用线程当前是否拥有该上下文。异步上下文始终返回 `false` |
+| `isCurrentThread()` | 调用线程当前是否拥有该上下文。异步上下文始终返回 `false`；串行上下文在自己的任务中返回 `true` |
 
 tick 上下文使用 `Ticks.ceil(Duration)` 将时长向上取整为整数 tick，例如 51 毫秒向上取整为两个 tick。一个 tick 名义上是 50 毫秒，服务器卡顿时，按 tick 计算的延迟可能变长。tick 上下文的周期至少为一个 tick，异步上下文的周期必须为正。`Ticks.of(long)` 按每 tick 50 毫秒将 tick 数转换为 `Duration`。
 
@@ -204,6 +205,41 @@ tick 数不能为负，按 tick 传入的周期至少为一个 tick。在 tick �
 自 v7.0.0 起，通过 `run`、`runLater` 或 `execute` 提交的一次性任务抛出异常时，还会恰好记录一条 WARNING（`[UltiTools-API] Error executing scheduled task of <owner>`），附带原始异常及其堆栈；其 `completion()` 仍以该异常失败。`supply` 失败只交给返回的 future，不记录日志；只有 future 在任务开始后被取消、异常已无法被观察时，才记录一次。
 
 v7.3.0 明确了任务体抛出 `Error` 时也按上述规则处理，不会向投递任务的回调外抛出。在提交首次执行时抛出的 `Error` 则交给提交方。
+
+### 有序后台任务 {#有序后台任务}
+
+`async()` 上的任务完成顺序不定，卸载时还会取消尚未开始的任务。自 v7.10.0 起，`scheduler.serial(name)` 为不能这样处理的工作（例如保存文件）提供上下文：
+
+```java
+@Service
+public class BackupService {
+    @Autowired
+    private Scheduler scheduler;
+
+    public void save(Player player, Backup backup) {
+        scheduler.serial("backup-writes")
+                .supply(() -> write(backup))
+                .thenAcceptAsync(file -> player.sendMessage("Saved " + file), scheduler.global());
+    }
+}
+```
+
+- 名称相同就是同一个队列。不同名称、不同模块或插件的队列互相独立，可以同时运行。请使用固定的几个名称。
+- 队列在主线程之外按提交顺序执行，每次只执行一个任务。某个任务抛出异常，不影响后面的任务。
+- 延迟任务在延迟结束时排到队尾，重复任务的每次执行也是如此。
+- 队列没有长度上限。不要在任务里等待同一队列的另一个任务，因为它无法开始。
+
+模块卸载、外部插件断开或服务器停止时，队列拒绝新任务并抛出 `RejectedExecutionException`。框架等待队列中已有的任务完成，然后才调用 `onUnregister()` 和 `@PreDestroy`。卸载期间界面关闭时提交的写入仍会被接受。
+
+::: warning 尽早提交最后的写入
+`onUnregister()`、`@PreDestroy` 和外部插件的 `onDisable()` 都在队列关闭之后运行。请在这些回调中直接写入。
+:::
+
+这段等待与同一次卸载中的[异步命令](../essentials/cmd-executor)共用十秒。停服时所有模块共用一份，先于 UltiTools 停用的外部插件各有自己的一份。时间用完后，尚未开始的任务会被取消并丢失，框架也不再等待正在运行的任务。每个队列会记录一条 WARNING，写明队列名称和丢弃的任务数。重复任务和延迟尚未结束的任务会直接取消，不等待。
+
+等待期间主线程不执行其他任务。因此，队列中的任务不能等待 `global()`、`region(...)` 或 `entity(...)` 上的工作；卸载期间提交到这些上下文的后续任务也不会运行。
+
+模块作者须声明至少为 `71000` 的 `api-version` 才能使用 `serial`。外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 ### 句柄与取消
 
@@ -286,9 +322,9 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 ### 卸载与关服
 
-卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
+卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。自 v7.10.0 起，框架会先在限定时间内完成[串行队列](#有序后台任务)已接受的任务。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。
 
-自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
+自 v7.2.0 起，外部插件的 `@Scheduled` 方法与通过注入的 `Scheduler` 提交的任务共用该连接的调度器。断开时，框架在 `@PreDestroy` 之前取消两种来源的排队任务和重复任务；已经开始执行的任务体可以完成。自 v7.10.0 起，断开时也会像模块卸载一样，先完成[串行队列](#有序后台任务)已接受的任务。断开后向旧调度器提交任务会抛出 `RejectedExecutionException`。重连会获得新的调度器。断开时的清理顺序见[外部插件 API](./external-plugin-api)。
 
 ### 框架调度的工作 {#框架调度的工作}
 

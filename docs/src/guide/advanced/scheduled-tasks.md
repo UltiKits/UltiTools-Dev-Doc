@@ -168,6 +168,7 @@ A `Scheduler` hands out a `TaskContext` per thread affinity. Pick the one that m
 | `region(Location)` / `region(World, chunkX, chunkZ)` | Server main thread, tick based | Blocks and chunks; `region(Location)` throws `IllegalArgumentException` if the location has no world |
 | `entity(Entity)` | Server main thread, tick based | Work that follows one entity or player |
 | `async()` | Async pool, wall-clock based | I/O, networking, computation; never Bukkit API work |
+| `serial(String)`, as of v7.10.0 | One background thread per queue, wall-clock based | Writes that must keep their order and finish before an unload; see [Ordered background work](#ordered-background-work) |
 
 On Paper all three tick contexts run on the main thread; the contract does not declare Folia support.
 
@@ -181,7 +182,7 @@ A `TaskContext` offers these methods, which also make it a `java.util.concurrent
 | `runLater(Duration, Runnable)` | Runs once after a delay; a zero delay behaves as `run`; a negative delay throws `IllegalArgumentException` |
 | `runRepeating(Duration, Duration, Consumer<? super TaskHandle>)` | Runs after the initial delay, then at the period, until cancelled, retired or unloaded. The consumer receives its own handle and may cancel itself |
 | `supply(Supplier<? extends T>)` | Runs once and completes the returned `CompletableFuture` with the result or the exception |
-| `isCurrentThread()` | Whether the calling thread owns this context. The async context always answers `false` |
+| `isCurrentThread()` | Whether the calling thread owns this context. The async context always answers `false`; a serial context answers `true` inside its own tasks |
 
 Tick contexts round durations up to whole ticks with `Ticks.ceil(Duration)`; for example, 51 ms rounds up to two ticks. One tick is nominally 50 ms, so a tick-based delay can take longer when the server lags. A period must be at least one tick on a tick context and positive on the async context. `Ticks.of(long)` converts a tick count to a `Duration` at 50 ms per tick.
 
@@ -204,6 +205,41 @@ A failure thrown by one execution of a repeating task is logged with the owner's
 As of v7.0.0, a one-shot task submitted through `run`, `runLater` or `execute` that throws also logs exactly one WARNING, `[UltiTools-API] Error executing scheduled task of <owner>`, with the original exception and its stack trace. Its `completion()` still fails with that exception. A failing `supply` is reported only through its future and logs nothing, unless the future was cancelled after the task started; that otherwise unobservable failure is logged once.
 
 As documented in v7.3.0, those body-failure rules also apply to an `Error` thrown by the task: it does not escape the delivery callback. An `Error` submitting the initial delivery instead propagates to the submitting caller.
+
+### Ordered background work {#ordered-background-work}
+
+Tasks on `async()` can finish in any order, and an unload cancels those that have not started. As of v7.10.0, `scheduler.serial(name)` returns a context for work that must not behave that way, such as saving files:
+
+```java
+@Service
+public class BackupService {
+    @Autowired
+    private Scheduler scheduler;
+
+    public void save(Player player, Backup backup) {
+        scheduler.serial("backup-writes")
+                .supply(() -> write(backup))
+                .thenAcceptAsync(file -> player.sendMessage("Saved " + file), scheduler.global());
+    }
+}
+```
+
+- The same name always means the same queue. Other names, and other modules or plugins, have separate queues that run side by side. Use a fixed set of names.
+- A queue runs one task at a time off the main thread, in the order you submitted them. A task that throws does not stop the next one.
+- A delayed task joins the end of the queue when its delay ends, and so does each run of a repeating task.
+- The queue has no size limit. Do not wait inside a task for another task of the same queue, because it cannot start.
+
+When the module unloads, the external plugin disconnects or the server stops, the queues refuse new work with `RejectedExecutionException`. The framework then waits for the tasks already in them before it calls `onUnregister()` and `@PreDestroy`. A write submitted while a screen closes during the unload is still accepted.
+
+::: warning Submit final writes early
+`onUnregister()`, `@PreDestroy` and an external plugin's `onDisable()` run after the queues have closed. Write directly in those callbacks.
+:::
+
+The wait uses the same ten seconds as [asynchronous commands](../essentials/cmd-executor) of that unload. At server stop all modules share one such allowance, while an external plugin that is disabled before UltiTools has its own. When it is used up, tasks that have not started are cancelled and lost. A running task is no longer waited for. The framework logs one WARNING per queue with its name and the number of dropped tasks. Repeating tasks, and delayed tasks whose delay has not ended, are cancelled without waiting.
+
+The main thread runs nothing else while it waits. A queued task must therefore not wait for `global()`, `region(...)` or `entity(...)` work, and a continuation sent to one of them during the unload does not run.
+
+Module authors must declare an `api-version` of at least `71000` to use `serial`. External plugins need UltiTools 7.10.0 or later on the server.
 
 ### Handles and cancellation
 
@@ -286,9 +322,9 @@ Module authors must declare an `api-version` of at least `71000` to use these he
 
 ### Unload and shutdown
 
-Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. Submission to a retired owner throws `RejectedExecutionException`, so perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
+Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. As of v7.10.0, work already accepted by a [serial queue](#ordered-background-work) is finished first, within a time limit. Submission to a retired owner throws `RejectedExecutionException`, so perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
 
-As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`. Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
+As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. As of v7.10.0, disconnect also finishes accepted [serial queue](#ordered-background-work) work first, as for a module. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`. Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
 
 ### Framework-scheduled work {#framework-scheduled-work}
 
