@@ -85,7 +85,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 
 格式被拒绝时，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。对于 `ULTI-4016`，若参数异名，原因为 `competing parameter '<name>' with '<sibling>' in <sibling method>`。自 v7.1.0 起，若同名参数的类型或是否为 `<name...>` 形式不同，原因会列出双方的类型，例如 `competing parameter 'n' (java.lang.String) with 'n' (int) in count`；若某个参数是 `<name...>` 形式的贪婪参数，其类型后会加上 `, greedy`。其他格式错误的原因包括 `duplicate path with <other method>` 和 `greedy parameter must be last: <part>`。
 
-自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。构建手写命令树时抛出的其他异常不按这种方式报告。对于 `ULTI-4022`，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
+自 v7.1.0 起，不带具体诊断码的编译失败使用 `ULTI-4022`（`Command registration failed`）。框架自身的编译检查都会给出具体的错误码，所以普通的命令声明不会走到这个回退。唯一的例外是自 v7.10.0 起，无效的 [`@CmdConfirm`](#confirmation) 使用 `ULTI-4022`，`<detail>` 为 `<class>#<method> [<format>]: <reason>`。构建手写命令树时抛出的其他异常不按这种方式报告。对于手写命令树，`<detail>` 为 `executor <class>: <cause message>`，抛出的注册异常以原异常作为 cause。修复建议为：
 
 `How to fix: Fix the command tree that the named executor declares, using the cause below; every command of this owner has been unregistered.`
 
@@ -272,7 +272,7 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 | 服务器控制台、远程控制台、面板 | 在 `seconds` 秒内用相同的参数再次输入同一条命令 |
 | 命令方块和其他发送者 | 不能确认，命令被拒绝 |
 
-`message` 是你的消息目录中的 `<namespace>:<path>` 键，文案里可以用 `<command>` 表示输入的命令。留空时框架询问「要执行 `<command>` 吗？」。键的格式不对或 `seconds` 超出范围时，注册失败。
+`message` 是你的消息目录中的 `<namespace>:<path>` 键，文案里可以用 `<command>` 表示输入的命令。留空时框架询问「要执行 `<command>` 吗？」。键的格式不对或 `seconds` 超出范围时，注册失败，错误码为 `ULTI-4022`。
 
 ::: warning 仍要自己再检查一次
 确认只说明发送者想执行这条命令。方法运行时，世界可能已经不在，玩家可能已经离线，所以请在方法里重新读取当前状态。
@@ -282,7 +282,7 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 更早的版本会忽略 `@CmdConfirm`，不询问就直接执行命令。模块必须声明 `api-version: 71000`；外部插件不能在更早的 UltiTools 上注册这条命令。
 :::
 
-所有校验器在提问前运行一次，确认后执行前再运行一次。等待回答期间不占用 `@UsageLimit` 锁，也不开始冷却。控制台、远程控制台和面板各自为每个执行器保留一条待确认的命令，使用同一个入口的人共用这一条。以控制台身份执行命令的程序（例如数据包函数）重复执行也算确认。
+所有校验器在提问前运行一次，确认后执行前再运行一次。等待回答期间不占用 `@UsageLimit` 锁，也不开始冷却。控制台、远程控制台和面板各自为每个执行器保留一条待确认的命令，使用同一个入口的人共用这一条。同一服务器刻内的重复不算确认，所以一次 `execute as` 选中多个目标，或数据包函数执行一次，都只会提问。程序在之后的刻里再次以控制台身份执行同一条命令，则算确认。
 
 ### 命令失败处理 {#command-failure-handling}
 
