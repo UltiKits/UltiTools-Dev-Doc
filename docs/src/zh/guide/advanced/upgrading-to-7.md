@@ -68,7 +68,7 @@ api-version: 700
 | `@I18n`、`@UltiToolsModule(i18n = …)` 和 `supported()` | 删除声明、覆盖和调用，随模块打包 `messages/<语言>.yml`。 |
 | `XVersionUtils`、`Sounds`、`Colors#getCode()` | 改用 Paper 与 Adventure API；用 `Colors#getGlassPaneMaterial()` 取玻璃板 `Material`。见[原生物品与音效](#items-and-sounds)。 |
 | `ItemStackBuilder` | 构建 `ItemSpec` 后调用 `ItemRenderer#render(ItemSpec, Audience)`，或直接创建并编辑原生 `ItemStack`。 |
-| `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`。界面服务渲染网格快照。 |
+| `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`，自 v7.10.0 起也可用 [`PagedGrid`](/zh/guide/advanced/ui-service#paged-lists)。界面服务渲染网格快照。 |
 | `BaseConfirmationPage`、`widgets.Confirm`、`InventoryConfirm`、`ChatConfirm`、`Buttons`、`ViewType`、`DependenceManagers#initInventoryAPI` | 确认界面改用 `ui.Confirm`，聊天确认由模块发送可点击的提示，带文字的按钮用 `TextButton`。无需替换旧物品栏初始化方法或 `ViewType`。 |
 | `Toast`、`NotificationService#sendToastNotification` | 没有可直接替换的进度弹窗工具。改用标题、动作栏或聊天通知。 |
 | `Hologram` | 生成并管理 Paper 的 `TextDisplay`。 |
@@ -305,7 +305,7 @@ ItemStack item = itemRenderer.render(spec, player);
 | 6.x | 7.x |
 | --- | --- |
 | 继承 `BaseInventoryPage`，实现 `setupContent`，使用 `createActionButton` / `addToBottomRow` | 继承 `DeclarativeGui`，用 `Container`、`TextButton` 和 `ItemDisplay` 构建组件树，在 `build(BuildContext)` 中返回，再调用 `open()` |
-| 继承 `BasePaginationPage`，实现 `provideItems`，调用 `goToPage(n)` | 在 `StatefulWidget` 的 `State` 中保存页码，用 `GridView` 构建当前页切片，用 `setState` 翻页 |
+| 继承 `BasePaginationPage`，实现 `provideItems`，调用 `goToPage(n)` | 在 `StatefulWidget` 的 `State` 中保存页码，用 `GridView` 构建当前页切片，用 `setState` 翻页。自 v7.10.0 起，声明式 GUI 之外的列表界面可用 [`PagedGrid`](/zh/guide/advanced/ui-service#paged-lists) |
 | `BaseConfirmationPage`、`InventoryConfirm`、`Confirm.gui(...)` | 界面服务的 `Confirm`（`com.ultikits.ultitools.ui.Confirm`），通过 `UiService#show` 显示；见 [UI：意图与会话](./ui-service#notice-and-confirm) |
 | `ChatConfirm`、`Confirm.chat(...)` | 由模块自行发送可点击的聊天提示，见 [UI：意图与会话](./ui-service#chat-confirmation) |
 | `Buttons`、`ViewType` | 没有替代类型；使用 `TextButton` 的标签或框架标签键 |

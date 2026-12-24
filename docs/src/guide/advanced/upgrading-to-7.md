@@ -68,7 +68,7 @@ Use this table to find 6.x calls and types to replace before you rebuild. The le
 | `@I18n`, `@UltiToolsModule(i18n = …)` and `supported()` | Remove declarations, overrides and calls; ship `messages/<locale>.yml`. |
 | `XVersionUtils`, `Sounds`, `Colors#getCode()` | Use Paper and Adventure APIs; `Colors#getGlassPaneMaterial()` supplies the pane `Material`. See [Native items and sounds](#items-and-sounds). |
 | `ItemStackBuilder` | Build an `ItemSpec`, then call `ItemRenderer#render(ItemSpec, Audience)` or build and edit a native `ItemStack` directly. |
-| `BaseInventoryPage`, `BasePaginationPage`, `IconWrapper`, `RenderNodeDiffer`, `DiffResult` | Use `DeclarativeGui` with `ItemSpec`; for paging use `State` and `GridView`. The UI service renders the grid snapshots. |
+| `BaseInventoryPage`, `BasePaginationPage`, `IconWrapper`, `RenderNodeDiffer`, `DiffResult` | Use `DeclarativeGui` with `ItemSpec`; for paging use `State` and `GridView`, or, as of v7.10.0, [`PagedGrid`](/guide/advanced/ui-service#paged-lists). The UI service renders the grid snapshots. |
 | `BaseConfirmationPage`, `widgets.Confirm`, `InventoryConfirm`, `ChatConfirm`, `Buttons`, `ViewType`, `DependenceManagers#initInventoryAPI` | Use `ui.Confirm` for a confirmation screen, a module-owned clickable prompt for chat confirmation and `TextButton` for a labelled button. No inventory API initializer or `ViewType` replacement is needed. |
 | `Toast`, `NotificationService#sendToastNotification` | No drop-in toast helper. Use a title, action-bar or chat notification. |
 | `Hologram` | Spawn and manage a Paper `TextDisplay`. |
@@ -304,7 +304,7 @@ As of v7.0.0, there is no compatibility bridge for the old chest pages or confir
 | 6.x | 7.x |
 | --- | --- |
 | Extend `BaseInventoryPage`, implement `setupContent`, use `createActionButton` / `addToBottomRow` | Extend `DeclarativeGui`, return a tree of `Container`, `TextButton` and `ItemDisplay` from `build(BuildContext)`, then call `open()` |
-| Extend `BasePaginationPage`, implement `provideItems`, call `goToPage(n)` | Keep the current page in a `StatefulWidget`'s `State`, build its data slice with `GridView` and rebuild through `setState` |
+| Extend `BasePaginationPage`, implement `provideItems`, call `goToPage(n)` | Keep the current page in a `StatefulWidget`'s `State`, build its data slice with `GridView` and rebuild through `setState`. As of v7.10.0, a list screen outside a declarative GUI can use [`PagedGrid`](/guide/advanced/ui-service#paged-lists) |
 | `BaseConfirmationPage`, `InventoryConfirm`, `Confirm.gui(...)` | The UI service's `Confirm` (`com.ultikits.ultitools.ui.Confirm`), shown through `UiService#show`; see [UI: Intents and Sessions](./ui-service#notice-and-confirm) |
 | `ChatConfirm`, `Confirm.chat(...)` | The module sends its own clickable chat prompt; see [UI: Intents and Sessions](./ui-service#chat-confirmation) |
 | `Buttons`, `ViewType` | No replacement type; use a `TextButton` label or the framework label keys |
