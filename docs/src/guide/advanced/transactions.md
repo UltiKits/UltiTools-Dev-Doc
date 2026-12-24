@@ -78,7 +78,7 @@ boolean paid = dataOperator.writeTransaction(() -> {
 });
 ```
 
-On SQLite, an ordinary `transaction(...)` that has read something fails at its first write, without waiting, if another connection wrote in between or holds the write lock. `writeTransaction(...)` takes the write lock before the callback starts.
+On SQLite, an ordinary `transaction(...)` that has read something fails at its first write, without waiting, if another connection wrote in between or holds the write lock. If that write is a `modify`, it returns `CONTENDED` instead of throwing. `writeTransaction(...)` takes the write lock before the callback starts.
 
 | Backend | Lock | Can another writer change what the callback has read? |
 |---------|------|------|
@@ -86,13 +86,15 @@ On SQLite, an ordinary `transaction(...)` that has read something fails at its f
 | JSON | Each table at its first read or write, as in `transaction(...)` | No |
 | MySQL | None at the start. The call is an ordinary `transaction(...)` | Yes, another thread or server can |
 
-If the module can run on MySQL, also make the write conditional with `updateIf` and check its result. Otherwise the write can replace a change made after the read. If `updateIf` returns `false`, leave the callback and run all of it again in a new `writeTransaction(...)`, because reading the row again in the same transaction can return the old value. Leave by throwing an exception if the callback has already written something, so that it is rolled back.
+If the module can run on MySQL, also make the write conditional with `updateIf` or [`modify`](../essentials/data-storage#modify-in-transaction) and check its result. Otherwise the write can replace a change made after the read. If the result is `false` or `CONTENDED`, leave the callback and run all of it again in a new `writeTransaction(...)`, because reading the row again in the same transaction can return the old value. Leave by throwing an exception if the callback has already written something, so that it is rolled back.
 
 On SQLite, writes outside a transaction and other `writeTransaction(...)` calls on the same database file wait until the callback ends. After three seconds they fail. An ordinary `transaction(...)` or `@Transactional` method that has already read something does not wait. Its first write fails immediately, so use `writeTransaction(...)` there too.
 
 Keep the callback short and do not wait in it for another thread, a player or the network. `writeTransaction(...)` can wait for the lock itself, so call it from a worker thread. If the lock is still held after three seconds, it throws `DataAccessException` (`ULTI-3006`, `TRANSACTION_FAILED`) and the callback has not run.
 
 Inside another `writeTransaction(...)` the call joins it. Inside a transaction started by `transaction(...)` or `@Transactional` it throws `IllegalStateException` on every backend, because the lock can no longer be taken at the start. Start the outermost transaction with `writeTransaction(...)`. `@Transactional` has no equivalent setting.
+
+Modules that call `writeTransaction` must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ## Batch Operations
 
