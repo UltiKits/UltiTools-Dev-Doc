@@ -300,7 +300,20 @@ Which versions a server is offered and installs depends on the framework it runs
 | UltiTools-API 6.3.0 through 6.x | `api-version` from 630 up to the framework's own API level (630 for 6.3.0) |
 | UltiTools-API before 6.3.0 | `api-version` below 630 only |
 
-Set `api-version` to the API level of the oldest framework release your module requires. Joining single-digit version parts preserves version order. With multi-digit parts, joining can reverse the order (`7.7.10` yields `7710`, but comes before `7.8.0`, which yields `780`) or give two versions the same level (`7.1.10` and `7.11.0` both yield `7110`). These numbers illustrate the limitation of joining digits. If the release notes omit the API level, call [`UltiTools.getPluginVersion()`](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.7.1/src/main/java/com/ultikits/ultitools/UltiTools.java#L297-L315) from module or external plugin code after the target framework loads to read its level.
+Set `api-version` to the API level of the oldest framework release your module requires. Before 7.10.0 the level is the version without its dots. As of v7.9.0, releases from 7.10.0 on use major × 10000 + minor × 100 + patch, because joined digits would put 7.10.0 (`7100`) above 8.0.0 (`800`):
+
+| UltiTools-API | API level |
+|---|---|
+| 7.0.0 | `700` |
+| 7.9.0 | `790` |
+| 7.10.0 | `71000` |
+| 7.10.1 | `71001` |
+| 7.11.0 | `71100` |
+| 8.0.0 | `80000` |
+
+A later release always has a higher level, so a module that declares `790` still loads on 7.10.0, and one that declares `71000` is refused by 7.9.x. Do not write `710` for 7.10.0: it is the level of 7.1.0, so 7.1.0 through 7.9.x would load the module and it could fail later. Do not write `800` for 8.0.0: 7.10.0 is at `71000` and would load that module. Minor and patch numbers go up to 99; before 7.10.0 there are no two-digit ones, so there is no 7.9.10.
+
+`UltiTools.getPluginVersion()` returns the level of the running framework. External plugins do not declare a level, but can compare this value with the numbers above, for example `>= 71000` for 7.10.0 or later.
 
 A server on 6.3.0 through 6.x sends its level (`apiLevel`, and `minApiLevel=630`) when it looks up a module's versions: in 6.3.0 with every catalogue request, as of v6.3.1 only on the module versions route. A framework before 6.3.0 sends none, and UltiCloud treats such a request as coming from a framework before 6.3.0, so released 6.2.x servers are not offered a 6.3.0 build. This applies to `/upm install`, `/upm install <module> <version>`, `/upm versions`, `/upm update` and the update check at start-up. The update check reports only a version this server can install and never mentions one that needs a newer UltiTools-API. `/upm list` still lists every module in the catalogue; Install on a module with no compatible version replies with the reason.
 
