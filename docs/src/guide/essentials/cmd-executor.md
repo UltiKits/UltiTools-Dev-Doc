@@ -231,7 +231,9 @@ As of v7.10.0, modules and external plugins can read a limit that a server owner
 int homes = PermissionLimits.highest(player, "home.max").orElse(3);
 ```
 
-`com.ultikits.ultitools.utils.PermissionLimits.highest` returns the highest granted number, or an empty `OptionalInt` if none is granted. A denied number is skipped. Operator status and `home.max.*` grant no number, so check a separate permission for "no limit". Call it on the server thread.
+`com.ultikits.ultitools.utils.PermissionLimits.highest` returns the highest granted number, or an empty `OptionalInt` if none is granted. A denied number is skipped. Operator status alone and `home.max.*` name no number, so check a separate permission for "no limit". Call it on the server thread.
+
+Ask server owners to grant the number itself to a player or group, and do not declare numbered permissions in `plugin.yml`. With the server's own permissions, a declared `home.max.1` counts for every player its `default` covers, which is operators if it has none, so an operator would get 1 instead of your fallback. A child of a granted permission counts too. A permission plugin may leave both out: LuckPerms does, although `hasPermission` returns `true` for them.
 
 ### Visibility
 

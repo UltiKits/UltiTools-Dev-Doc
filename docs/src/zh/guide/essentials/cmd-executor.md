@@ -231,7 +231,9 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 int homes = PermissionLimits.highest(player, "home.max").orElse(3);
 ```
 
-`com.ultikits.ultitools.utils.PermissionLimits.highest` 返回已授予的最大数字；没有授予任何数字时返回空的 `OptionalInt`。被否定的数字会跳过。OP 身份和 `home.max.*` 都不代表数字，因此「无上限」需要检查另一个权限。请在服务器线程上调用。
+`com.ultikits.ultitools.utils.PermissionLimits.highest` 返回已授予的最大数字；没有授予任何数字时返回空的 `OptionalInt`。被否定的数字会跳过。仅有 OP 身份或 `home.max.*` 都不代表数字，因此「无上限」需要检查另一个权限。请在服务器线程上调用。
+
+请让服主把带数字的权限直接授予玩家或权限组，不要在 `plugin.yml` 中声明这类权限。使用服务器自带的权限系统时，已声明的 `home.max.1` 对其 `default` 覆盖的所有玩家生效，不写 `default` 时即 OP，因此 OP 得到的是 1，而不是你的默认值。已授予权限的子权限也会计入。权限插件可能不列出这两种权限：LuckPerms 就不列出，但 `hasPermission` 对它们返回 `true`。
 
 ### 可见性
 
