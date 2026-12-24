@@ -96,12 +96,12 @@ public class PlayerNote extends BaseDataEntity<String> {
 
 | 钩子 | 调用方 |
 |------|--------|
-| `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前 |
-| `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行 |
-| `onDelete()` | `delById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
-| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
+| `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前。自 v7.10.0 起也包括 `insertIfAbsent`，无论随后是否写入了行 |
+| `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted(entity)` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行；自 v7.10.0 起还有 `modify`，对函数修改过的行，在每次尝试写入之前 |
+| `onDelete()` | `delById`、`deleteById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
+| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。`insertIfAbsent` 对已存在的行也会调用。自 v7.10.0 起还有 `modify`，在每次运行你的函数之前调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
 
-`update(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
+`update(column, value, id)`、`updateCounted(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
 
 ### AuditableDataEntity
 
@@ -394,6 +394,39 @@ ID 是唯一在所有后端上都保证不重复的列。如果代码按其他�
 
 MySQL 会去掉 `CHAR` 列的尾部空格。自 v7.9.0 起，框架将由此得到的空文本读入字符字段时，会还原为一个空格。如果列使用 `utf8mb4_0900_ai_ci` 这类 NO PAD 排序规则，`eq`、`exist`、`del` 和 `updateIf` 匹配不到这个空格。需要比较空格时，请使用 `VARCHAR(1)` 或框架默认的排序规则。MySQL 上的条件遵循列的排序规则，因此 `'a'` 也可能匹配 `A`。
 
+### 不存在时插入
+
+自 v7.10.0 起，`insertIfAbsent(entity)` 只在 ID 尚未存储时写入，并返回实际结果。它支持 JSON、SQLite 和 MySQL。多个调用方同时插入同一个新 ID 时，只有一个得到 `CREATED`，共用 MySQL 数据库的多台服务器之间也是如此。
+
+```java
+InsertResult<Account> result = accounts.insertIfAbsent(account);
+switch (result.outcome()) {
+    case CREATED -> giveStarterBalance(result.row());
+    case EXISTED -> useAccount(result.row());
+    case UNKNOWN -> logger.warning("Read the account again: " + result.failure());
+}
+```
+
+| 结果 | 含义 | `row()` |
+|------|------|---------|
+| `CREATED` | 本次调用写入了该行。只有这时 `created()` 为 `true`。 | 传入的实体 |
+| `EXISTED` | 已存储相同 ID 的行，没有写入任何内容。 | 从存储中读取的副本 |
+| `UNKNOWN` | 收到答复之前 MySQL 连接已断开。该行可能已经写入，也可能稍后才写入。 | 抛出 `DataAccessException` |
+
+得到 `UNKNOWN` 后，请重新读取该行再决定下一步。此时读到的行无法说明是哪个调用方写入的。其他失败都会抛出 `DataAccessException`，并且本次调用没有写入任何内容。
+
+是否存在只由 ID 决定，与其他唯一列冲突时会抛出异常。如果每名玩家只应有一行，请用玩家的 UUID 作为 ID。
+
+在 MySQL 上，ID 按 ID 列的排序规则比较。默认不区分大小写和重音，因此 `steve` 与 `Steve` 是同一个 ID。返回的行保留已存储的 ID，可能与你传入的不同。
+
+在事务中，连接断开会抛出异常而不返回 `UNKNOWN`，使事务回滚。`CREATED` 在事务提交后才最终生效。
+
+在 MySQL 上，得到 `EXISTED` 的事务会锁住这一行，直到事务结束。如果两个事务都这样做，随后又都写入这一行，其中一个会因死锁失败并抛出 `DataAccessException`。请让异常离开事务，再把整个事务重新执行。
+
+框架之外的 `DataOperator` 实现如果没有实现此方法，会抛出 `UnsupportedOperationException`。
+
+调用 `insertIfAbsent`、`modify`、`deleteById` 或 `updateCounted(column, value, id)` 的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
+
 ### 查询
 
 使用 `WhereCondition`：
@@ -484,7 +517,80 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 框架之外的 `DataOperator` 实现如果没有覆写 `updateCounted`，按更新之前是否存在具有该 id 的行计数。
 
+`updateCounted(entity)` 会写入全部映射列，因此可能把其他写入方刚修改的列改回旧值。自 v7.10.0 起，`updateCounted(column, value, id)` 只写入一列并返回更新数。已经是该值的行也计为已写入。
+
+```java
+int changed = friends.updateCounted("favorite", true, friendId);
+```
+
 自 v7.7.2 起，如果启动时报告某条旧 SQLite 数据行没有可用的存储键，且其派生 ID 已由另一行占用，请先备份数据库。先在备份上验证某个直接条件只匹配目标行，再将该条件传给 `del(WhereCondition...)`，不要按冲突的派生 ID 删除。
+
+### 安全地修改一行 {#modify}
+
+自 v7.10.0 起，`modify(id, change)` 读取一行，交给你的函数修改，并且只在期间没有其他写入方改过这一行时才写入。如果有人改过，它会重新读取，再运行一次你的函数。模块作者和外部插件开发者都在同一个 `DataOperator` 上调用它。
+
+```java
+ModifyResult result = accounts.modify(accountId, account -> {
+    if (account.getBalance() < price) {
+        return false; // 不需要写入
+    }
+    account.setBalance(account.getBalance() - price);
+    return true;
+});
+if (result == ModifyResult.WRITTEN) {
+    // 钱已扣除：在这里发放物品
+}
+```
+
+与 [`updateIf`](#条件更新) 不同，你不需要列出条件。每个用 `@Column` 映射的列都会与读到的值比较，文本按字符精确比较。在 SQLite 和 MySQL 上，比较与写入是同一条语句，因此在共用 MySQL 数据库的多台服务器之间同样有效。
+
+:::warning 函数可能运行多次
+在函数里只读取和修改这一行。发送消息、发放物品、写入其他行，都放到 `modify` 返回之后。
+:::
+
+| 结果 | 含义 |
+|------|------|
+| `WRITTEN` | 修改后的行已写入。 |
+| `UNCHANGED` | 你的函数返回了 `false`，没有写入任何内容。 |
+| `MISSING` | 没有这个 ID 的行，没有写入任何内容。 |
+| `CONTENDED` | 其他写入方一直在修改这一行，没有写入任何内容。提示玩家重试。 |
+
+- **尝试次数。** 在事务之外，`modify` 最多尝试 10 次，中间不等待。在事务之内只尝试一次，因为再次读取可能仍返回同样的旧值。在 SQLite 上，事务中的 `CONTENDED` 也可能表示：事务第一次读取之后，另一个连接写入了别的行，或正在写入。此后该事务中的写入也可能失败。
+- **MySQL 的 `FLOAT` 列。** `FLOAT` 的存储值不一定等于从中读到的值。因此，如果实体映射了 `FLOAT` 列，`modify` 会在运行你的函数之前抛出 `DataAccessException`。请改用 `DOUBLE` 或 `DECIMAL`。
+- **其他无法比较的值。** 如果某个存储值不等于从中读到的值，`modify` 会抛出 `DataAccessException` 并指出列名，不会重试，也没有写入任何内容。
+- **钩子。** 每次读取后调用 `onLoad()`，每次写入前调用 `onUpdate()`。
+- 框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
+
+#### 在事务中使用 {#modify-in-transaction}
+
+`CONTENDED` 是返回值，不是异常。如果事务随后正常返回，它之前写入的内容都会提交。需要重来时，抛出异常让事务回滚，再把整个事务重新执行：
+
+```java
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        accounts.transaction(() -> {
+            requireWritten(accounts.modify(buyerId, account -> {
+                account.setBalance(account.getBalance() - price);
+                return true;
+            }));
+            requireWritten(accounts.modify(sellerId, account -> {
+                account.setBalance(account.getBalance() + price);
+                return true;
+            }));
+        });
+        return true;
+    } catch (StartOverException again) {
+        // 没有写入任何内容，可以安全地整个重来
+    }
+}
+return false;
+
+private static void requireWritten(ModifyResult result) {
+    if (result != ModifyResult.WRITTEN) {
+        throw new StartOverException(); // 你自己的非受检异常：第一处修改也会回滚
+    }
+}
+```
 
 ### 条件更新
 
@@ -513,6 +619,14 @@ MySQL 默认文本列和 JSON 的数值 `EQUAL` 可能同时匹配超出 ±9,007
 
 ```java
 dataOperator.delById(entityId);
+```
+
+自 v7.10.0 起，`deleteById(id)` 还会返回本次调用是否删除了行。多个调用方删除同一行时，只有一个得到 `true`：
+
+```java
+if (!homes.deleteById(homeId)) {
+    // 没有该 ID 的行，或已被其他调用方删除。
+}
 ```
 
 按条件删除：
