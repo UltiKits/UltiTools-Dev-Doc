@@ -18,7 +18,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlayerSettingsService.java
 
-`setShowScoreboard` 读取已存储的行，只更新发生变化的一列（没有该行时则插入），再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
+行的 ID 就是玩家的 UUID，因此每名玩家只能有一行。`setShowScoreboard` 在该行不存在时插入它，只写入发生变化的一列，再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
 
 请将带 `@Table` 的实体随所属模块打包。下文的 `PlaySessionEntity` 和 `TeleportPrefsEntity` 也一样。实体所有权与独立 Paper 插件的 API 见[实体注册](../essentials/data-storage#entity-registration)。
 
@@ -52,39 +52,25 @@ Failed to remove the entry of @PlayerCache field '<field>' on <bean class> for p
 1. 只在玩家处于本服务器期间保留缓存。你可以在加入处理器中或首次读取时载入，退出时由 `@PlayerCache` 移除；其他服务器写入不会使本地缓存失效。
 2. 永远不要把缓存中的副本写回：数值变化时不写，退出时不写（`saveBeforeRemove`），关服时也不写。
 3. 不依赖旧值的修改可按 ID 只写一列；依赖旧值的修改先读取当前存储的行，再计算新值。
-4. 修改依赖旧值时，把读到的值作为 `updateIf` 的预期条件。返回 `false` 表示没有行同时匹配 ID 和全部条件。重新读取并判断是否重试，同时限制尝试次数。
-5. 增量也按这种比较并设置的循环来写，不要写成缓存值加增量。
+4. 修改依赖旧值时（例如增量），使用 `modify`（自 v7.10.0 起）。不要写入缓存值加增量。
 
-`DataOperator#updateIf` 在同一次操作中检查存储值并写入。它会写入每个映射字段；若要避免覆盖并发修改，条件应检查每个写入字段的旧值。见[条件更新](/zh/guide/essentials/data-storage#条件更新)。本例假定 `PlayerStats` 使用玩家 UUID 字符串作为 ID，除 ID 外只映射 `coins` 和 `kills`：
+`DataOperator#modify` 读取已存储的行，对它运行你的函数，并且只在期间没有其他服务器改过这一行时才写入。否则它会重新读取并再次运行函数，次数有上限。函数可能运行多次，所以在里面只修改这一行。见[安全地修改一行](/zh/guide/essentials/data-storage#modify)。在 v7.10.0 之前，需要用 [`updateIf`](/zh/guide/essentials/data-storage#条件更新) 自己写这个循环。本例假定 `PlayerStats` 使用玩家 UUID 字符串作为 ID：
 
 ```java
-private static final int MAX_ATTEMPTS = 3;
-
 public boolean addCoins(UUID playerId, int amount) {
     DataOperator<PlayerStats> stats = plugin.getDataOperator(PlayerStats.class);
-    for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        PlayerStats row = stats.getById(playerId.toString()); // 已存储的行，不是缓存
-        if (row == null) {
-            return false;
-        }
-        int coins = row.getCoins();
-        int kills = row.getKills();
-        row.setCoins(coins + amount); // 只应用这一项修改
-        boolean written = stats.updateIf(row,
-            WhereCondition.builder().column("coins").value(coins).build(),
-            WhereCondition.builder().column("kills").value(kills).build());
-        if (written) {
-            return true;
-        }
-        // 该行已不存在或不再满足预期条件；重新读取。
-    }
-    return false; // 争用过多：提示玩家重试，而不是写入
+    return stats.modify(playerId.toString(), row -> { // 已存储的行，不是缓存
+        row.setCoins(row.getCoins() + amount); // 只应用这一项修改
+        return true;
+    }) == ModifyResult.WRITTEN; // 否则该行不存在或争用过多：提示玩家
 }
 ```
 
 不依赖旧值的修改，可用 `update(column, value, id)` 只写现有行的一列，`PlayerSettingsService` 即采用此做法。SQLite 与 JSON 后端也支持该调用。
 
-设置示例先读后插入缺失的行，不是原子操作。多服共用 MySQL 时，应为 `player_id` 加唯一约束；遇到重复键错误时，重读已有行再应用修改。示例未实现这一处理。
+设置示例按 ID 查找行，不存在时插入。如果两台服务器同时为同一名玩家执行这一步，数据库会拒绝第二次插入。该服务器随后查到已有的行，并把自己的修改写入对应的列。见[选择 ID 以保证行唯一](/zh/guide/essentials/data-storage#business-key-id)。
+
+这些示例的旧版本使用随机 ID，把玩家 UUID 存在 `player_id` 列中，可能为一名玩家留下两行。现在的代码查不到这些行。如果你发布过旧代码，请先[迁移已有的行](/zh/guide/essentials/data-storage#moving-to-chosen-ids)再切换。
 
 ## 注解属性
 

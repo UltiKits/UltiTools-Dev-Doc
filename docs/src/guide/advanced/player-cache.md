@@ -18,7 +18,7 @@ A `@PlayerCache` map works best as a read cache for data that is stored elsewher
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlayerSettingsService.java
 
-`setShowScoreboard` reads the stored row, updates just the changed column (or inserts a row if none exists), and invalidates the cache so the next read loads from storage. Quit does not write the cached copy back. See [Caching on a Shared MySQL Database](#caching-on-a-shared-mysql-database).
+The row's ID is the player's UUID, so a player can have only one row. `setShowScoreboard` inserts that row if it does not exist, writes just the changed column, and invalidates the cache so the next read loads from storage. Quit does not write the cached copy back. See [Caching on a Shared MySQL Database](#caching-on-a-shared-mysql-database).
 
 Package the `@Table` entity in the owning module’s JAR. This also applies to `PlaySessionEntity` and `TeleportPrefsEntity` below. See [Entity Registration](../essentials/data-storage#entity-registration) for entity ownership and the standalone Paper plugin API.
 
@@ -52,39 +52,25 @@ For data that is stored in a database, follow these rules:
 1. Scope the cache to the player’s time on this server. Load it in your join handler or on first read and let `@PlayerCache` drop the entry on quit. It does not invalidate entries when another server writes.
 2. Never write a cached copy back: not when a value changes, not on quit (`saveBeforeRemove`), and not at shutdown.
 3. Use a single-column write by ID for an independent change, or read the current stored row before computing a change that depends on the old value.
-4. For a change that depends on the old value, use `updateIf` with the values you read as expectations. If it returns `false`, no row matched the ID and all expectations. Read again and decide whether to retry; cap the number of attempts.
-5. Write an increment as a compare-and-set loop of this kind, never as the cached value plus the amount.
+4. For a change that depends on the old value, such as an increment, use `modify` (as of v7.10.0). Never write the cached value plus the amount.
 
-`DataOperator#updateIf` tests the stored values and writes in one operation. It writes every mapped field, so condition the write on the prior value of every field being written if you need to prevent a concurrent change from being overwritten. See [Conditional Update](/guide/essentials/data-storage#conditional-update). This example assumes `PlayerStats` uses the player UUID string as its ID and maps only `coins` and `kills` besides the ID:
+`DataOperator#modify` reads the stored row, runs your function on it, and writes it only if no other server changed it in between. Otherwise it reads the row again and runs the function again, up to a limit. The function can run more than once, so only edit the row in it. See [Modify a Row Safely](/guide/essentials/data-storage#modify). Before v7.10.0, write that loop yourself with [`updateIf`](/guide/essentials/data-storage#conditional-update). This example assumes `PlayerStats` uses the player UUID string as its ID:
 
 ```java
-private static final int MAX_ATTEMPTS = 3;
-
 public boolean addCoins(UUID playerId, int amount) {
     DataOperator<PlayerStats> stats = plugin.getDataOperator(PlayerStats.class);
-    for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        PlayerStats row = stats.getById(playerId.toString()); // the stored row, never the cache
-        if (row == null) {
-            return false;
-        }
-        int coins = row.getCoins();
-        int kills = row.getKills();
-        row.setCoins(coins + amount); // apply this one change
-        boolean written = stats.updateIf(row,
-            WhereCondition.builder().column("coins").value(coins).build(),
-            WhereCondition.builder().column("kills").value(kills).build());
-        if (written) {
-            return true;
-        }
-        // The row is gone or no longer matches; read again.
-    }
-    return false; // contended: tell the player to try again instead of writing
+    return stats.modify(playerId.toString(), row -> { // the stored row, never the cache
+        row.setCoins(row.getCoins() + amount); // apply this one change
+        return true;
+    }) == ModifyResult.WRITTEN; // otherwise the row is gone or contended: tell the player
 }
 ```
 
 If a change does not depend on the old value, use `update(column, value, id)` to write just that column of an existing row, as `PlayerSettingsService` does. This also works on SQLite and JSON.
 
-The settings examples use a read followed by an insert for a missing row, not an atomic upsert. In a shared MySQL deployment, enforce uniqueness on `player_id` and handle a duplicate-key failure by re-reading the row and applying the change to it. The examples do not implement that handling.
+The settings examples look up a row by ID and insert it if it is missing. If two servers do this for the same player at the same time, the database refuses the second insert. That server then finds the row and writes its own column to it. See [Choosing the ID to Keep Rows Unique](/guide/essentials/data-storage#business-key-id).
+
+Earlier versions of these examples generated a random ID and stored the player's UUID in a `player_id` column, which could leave two rows for one player. The current code does not find those rows. If you shipped the earlier code, [move the existing rows](/guide/essentials/data-storage#moving-to-chosen-ids) before you switch.
 
 ## Annotation Reference
 

@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 @EqualsAndHashCode(callSuper = true)
 @Table("account_data")
 public class AccountEntity extends BaseDataEntity<String> {
-    @Column(value = "balance", type = "DOUBLE")
-    private double balance;
+    // Whole cents: 1234 is 12.34.
+    @Column(value = "balance_cents", type = "BIGINT")
+    private long balanceCents;
 }

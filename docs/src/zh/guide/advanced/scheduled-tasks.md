@@ -50,6 +50,8 @@
 
 批量读取账户后、写入利息前，购买操作可能改变余额。任务通过批量读取取得账户 ID，再逐个读取当前余额，并用[条件更新](/zh/guide/essentials/data-storage#条件更新)仅在余额仍匹配时写入。任务跳过已删除的账户，每个账户最多尝试三次，三次写入都冲突时记录警告。如果你给实体增加了其他可变字段，也要把这些字段的旧值加入条件，因为更新会写回整个实体。
 
+如果你使用过以 `balance` 存储余额的旧版示例，请先[填充 `account_data` 的 `balance_cents`](/zh/guide/essentials/data-storage#mysql-balance) 再切换。否则，任务在 MySQL 和 SQLite 上会跳过旧账户，在 JSON 上会把它们的余额保存为 `0`。
+
 需要用结果访问 Bukkit 时，把这部分提交到对应的[调度上下文](#调度器-api)，例如对单个玩家用 `scheduler.entity(player).run(...)`。
 
 ## 绑定到配置项的时间 {#绑定到配置项的时间}
@@ -229,6 +231,58 @@ v7.3.0 明确了 `TaskContext.runRepeating` 的所有重载都使用固定频率
 Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结束。对已被永久移除的实体，`run`、`runLater`、`runRepeating` 返回已处于 `RETIRED` 的句柄，`supply` 返回以 `TaskRetiredException` 失败的 future，`execute` 抛出 `RejectedExecutionException`。
 
 异步延迟不是开始期限，实际何时开始由服务器的异步线程池决定。不要在其中调用非线程安全的 Bukkit API。
+
+### 分批、倒计时与重试 {#scheduling-helpers}
+
+自 v7.10.0 起，框架提供三个辅助类，省去为这类工作手写状态。模块和已连接的外部插件把注入的 `Scheduler` 或它的某个上下文传进去即可。模块卸载或插件断开时，三者都会结束；重载配置不影响它们。
+
+**`BatchRun`** 每个 tick 只处理列表中的几项，避免长列表卡住服务器：
+
+```java
+BatchRun<UUID> removal = BatchRun.start(scheduler.global(), entityIds, 50, id -> {
+    Entity entity = Bukkit.getEntity(id);
+    if (entity != null && mayRemove(entity)) {
+        entity.remove();
+    }
+});
+removal.completion().thenRun(() -> announce(removal.processed()));
+```
+
+- 列表在开始时复制，等待期间条件可能改变。请传入 ID，在处理方法里重新查找对象，并把所有条件再检查一遍。例如，玩家可能在列表生成之后给实体命了名。
+- `isRunning()` 回答「是否已有一次在进行」；`total()`、`processed()` 和 `failed()` 报告进度；`cancel()` 在处理下一项之前停止。
+- 某一项失败不会影响其他项。只有第一次失败会连同堆栈写入日志，其余只计入 `failed()`。
+
+**`Countdown`** 重复执行一个任务，并在每次执行前按你选定的剩余时间提醒：
+
+```java
+Countdown cleanup = Countdown.start(scheduler.global(), Duration.ofMinutes(10),
+        List.of(Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)),
+        left -> warn(left.toSeconds()), this::cleanUp);
+
+cleanup.remaining(); // 距离下次执行的时间
+cleanup.restart();   // 重新开始完整的间隔，例如手动执行之后
+```
+
+- 所有时间都是整秒。不短于间隔的提醒会被跳过，所以默认的提醒列表也能配合较短的间隔使用。
+- 要应用配置中改过的间隔，先 `cancel()` 旧的倒计时，再启动一个新的。
+
+**`RetryingTask`** 在 `scheduler.async()` 上执行后台工作，失败后重试，间隔逐次加长：
+
+```java
+RetryingTask.untilSuccess(scheduler, "Stake recovery",
+        Duration.ofSeconds(5), Duration.ofMinutes(5), this::recoverStakes);
+RetryingTask.repeating(scheduler, "Balance sync",
+        Duration.ofMinutes(1), Duration.ofMinutes(30), this::syncBalances);
+```
+
+- `untilSuccess` 在第一次成功后结束。`repeating` 会一直执行，每次成功后等待给定的周期。两者在连续失败时，每多失败一次，间隔就加倍，直到上限。
+- 连续失败中的第一次带堆栈写入日志，之后每次只写一行，恢复时再写一行。每行都包含任务名和所有者。
+
+::: warning 只重试可以重复执行的工作
+失败的那次可能已经做了一部分，下一次会从头开始。付款等只能执行一次的步骤不要重试，除非任务先检查哪些已经完成。
+:::
+
+模块作者使用这些辅助类时，须声明至少为 `71000` 的 `api-version`。外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ### 卸载与关服
 
