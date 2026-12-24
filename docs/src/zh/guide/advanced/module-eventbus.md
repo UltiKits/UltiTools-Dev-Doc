@@ -59,7 +59,7 @@ EventBus eventBus = UltiToolsAPI.getEventBus();
 
 // 简单订阅
 Subscription sub = eventBus.subscribe(BalanceChangeEvent.class, event -> {
-    player.sendMessage("余额变动: " + event.getAmount());
+    player.sendMessage("余额变动: " + BigDecimal.valueOf(event.getAmountCents(), 2));
 });
 
 // 稍后不再需要时取消订阅
@@ -91,7 +91,7 @@ Subscription sub = eventBus.subscribe(
 ```java
 EventBus eventBus = UltiToolsAPI.getEventBus();
 
-BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 100.0);
+BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 10_000); // 100.00
 event.setSourceModule("ExampleBank");
 eventBus.publish(event);
 ```
@@ -173,13 +173,13 @@ v7.7.3 的文档明确了处理器的恢复条件。如果新实例在 `register
 // 在 ExampleBank 模块中
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
-    @Getter private final double oldBalance;
-    @Getter private final double newBalance;
+    @Getter private final long oldBalanceCents;
+    @Getter private final long newBalanceCents;
 
-    public BalanceChangeEvent(UUID player, double oldBalance, double newBalance) {
+    public BalanceChangeEvent(UUID player, long oldBalanceCents, long newBalanceCents) {
         this.player = player;
-        this.oldBalance = oldBalance;
-        this.newBalance = newBalance;
+        this.oldBalanceCents = oldBalanceCents;
+        this.newBalanceCents = newBalanceCents;
     }
 }
 
@@ -188,11 +188,11 @@ public class EconomyService {
     @Autowired
     private UltiToolsPlugin plugin;
 
-    public void setBalance(UUID player, double amount) {
-        double old = getBalance(player);
+    public void setBalanceCents(UUID player, long newBalanceCents) {
+        long oldBalanceCents = getBalanceCents(player);
         // ... 更新数据库 ...
 
-        BalanceChangeEvent event = new BalanceChangeEvent(player, old, amount);
+        BalanceChangeEvent event = new BalanceChangeEvent(player, oldBalanceCents, newBalanceCents);
         event.setSourceModule(plugin.getPluginName());
         UltiToolsAPI.getEventBus().publish(event);
     }

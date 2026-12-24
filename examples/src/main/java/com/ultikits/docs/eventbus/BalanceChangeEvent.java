@@ -7,10 +7,10 @@ import java.util.UUID;
 
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
-    @Getter private final double amount;
+    @Getter private final long amountCents;
 
-    public BalanceChangeEvent(UUID player, double amount) {
+    public BalanceChangeEvent(UUID player, long amountCents) {
         this.player = player;
-        this.amount = amount;
+        this.amountCents = amountCents;
     }
 }

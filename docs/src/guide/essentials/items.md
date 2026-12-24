@@ -56,12 +56,20 @@ Inject the renderer like any other bean:
 public class ShopItems {
     @Autowired
     private ItemRenderer itemRenderer;
+    @Autowired
+    private UiService ui;
 
     public void give(Player player, ItemSpec spec) {
-        player.getInventory().addItem(itemRenderer.render(spec, player));
+        ui.deliver(player, List.of(itemRenderer.render(spec, player))).thenAccept(delivery -> {
+            if (!delivery.undelivered().isEmpty()) {
+                keepForLater(player.getUniqueId(), delivery.undelivered()); // your own storage
+            }
+        });
     }
 }
 ```
+
+When the inventory is full, `deliver` drops the rest at the player's feet. `undelivered()` holds the items that were neither given nor dropped, for example because the player left first. If you call Paper's `Inventory#addItem` instead, handle the map it returns: it holds the items that did not fit, and they are lost if you ignore it.
 
 Modules and connected plugins can inject the same framework singleton, `ItemRenderer`. It has two methods:
 
