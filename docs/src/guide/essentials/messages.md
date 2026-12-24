@@ -134,14 +134,14 @@ Text that a player or operator typed, such as a home name, a chat line or a sign
 
 ### Text from PlaceholderAPI {#placeholderapi-text}
 
-As of v7.10.0, `PlaceholderApiText.resolve(viewer, text)` replaces PlaceholderAPI placeholders such as `%player_name%`. Modules and external plugins can both call it, and neither needs its own dependency on PlaceholderAPI. An external plugin needs `depend: [UltiTools]` but does not have to be connected.
+As of v7.10.0, `PlaceholderApiText.resolve(viewer, text)` replaces PlaceholderAPI placeholders such as `%player_name%`. Modules and external plugins can both call it, and neither needs its own dependency on PlaceholderAPI. An external plugin needs `depend: [UltiTools]` but does not have to be connected. Module authors must declare `api-version: 71000`, not `710` (see [Version selection by API level](/guide/advanced/module-versioning#version-selection-by-api-level)). External plugins need UltiTools 7.10.0 or later installed on the server.
 
 ```java
 String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
 messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
 ```
 
-- `viewer` can be an offline player or `null`. Many expansions leave their placeholder as written without an online player.
+- `viewer` can be an offline player or `null`. Without an online player, many expansions return empty text and others leave their placeholder as written. With `null`, both `%player_name%` and `%vault_rank%` become empty text. Do not compare the result with the original text to detect a missing value.
 - If PlaceholderAPI is missing or disabled, the text comes back unchanged. A placeholder that no expansion answers stays as written.
 - Call it on the server thread. Any other thread gets an `IllegalStateException`, even on a server without PlaceholderAPI, because expansions run on the calling thread and may read Bukkit state.
 - If an expansion throws, the whole text comes back unchanged. The framework logs a warning with the stack trace, at most once a minute for the server.

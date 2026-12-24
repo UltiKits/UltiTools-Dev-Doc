@@ -134,14 +134,14 @@ shop:
 
 ### 来自 PlaceholderAPI 的文本 {#placeholderapi-text}
 
-自 v7.10.0 起，`PlaceholderApiText.resolve(viewer, text)` 会替换 `%player_name%` 这类 PlaceholderAPI 占位符。模块和外部插件都可以调用，都不需要自己声明对 PlaceholderAPI 的依赖。外部插件需要声明 `depend: [UltiTools]`，但不必先连接框架。
+自 v7.10.0 起，`PlaceholderApiText.resolve(viewer, text)` 会替换 `%player_name%` 这类 PlaceholderAPI 占位符。模块和外部插件都可以调用，都不需要自己声明对 PlaceholderAPI 的依赖。外部插件需要声明 `depend: [UltiTools]`，但不必先连接框架。模块作者必须声明 `api-version: 71000`，不是 `710`（见[按 API 级别选择版本](/zh/guide/advanced/module-versioning#按-api-级别选择版本)）。外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 ```java
 String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
 messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
 ```
 
-- `viewer` 可以是离线玩家，也可以是 `null`。没有在线玩家时，许多扩展会让占位符保持原样。
+- `viewer` 可以是离线玩家，也可以是 `null`。没有在线玩家时，许多扩展返回空文本，另一些让占位符保持原样。传入 `null` 时，`%player_name%` 和 `%vault_rank%` 都会变成空文本。不要用「结果等于原文」判断是否缺少值。
 - 未安装或未启用 PlaceholderAPI 时，原样返回文本。没有扩展处理的占位符保持原样。
 - 在服务器线程调用。扩展在调用它的线程上运行，并且可能读取 Bukkit 状态，因此在其他线程调用会抛出 `IllegalStateException`，服务器没有安装 PlaceholderAPI 时也一样。
 - 扩展抛出异常时，整段文本原样返回。框架会记录一条带堆栈的警告，整个服务器每分钟最多一条。
