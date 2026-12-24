@@ -51,7 +51,8 @@ File 'config/menu.yml', key 'buttons.shop.position', declared as int: found Doub
 文件中存在无法读取的 record 时：
 
 - `save()` 不会覆盖它。
-- 对该设置调用 `saveOperatorChange` 会抛出 `ConfigWriteRefusedException`，因为写入整个设置会删掉服主写的内容。仍可用 `saveOperatorMapEntry` 写入映射中的其他条目；如果条目自身就含有这样的 record（例如在列表里），写入同样会被拒绝。
+- 对该设置调用 `saveOperatorChange` 和 `changeAndSave` 会抛出 `ConfigWriteRefusedException`，因为写入整个设置会删掉服主写的内容。
+- 仍可用 `saveOperatorMapEntry`、`putOperatorEntry` 和 `removeOperatorEntry` 写入映射中的其他条目。条目本身就是这样的 record 时，可以替换或删除；条目内部含有这样的 record（例如在列表里）时，写入会被拒绝。
 
 另请注意：
 

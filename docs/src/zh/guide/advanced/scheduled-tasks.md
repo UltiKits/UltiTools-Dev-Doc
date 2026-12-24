@@ -345,7 +345,7 @@ scheduler.entity(player).runOrElse(
 | `ENTITY_UNAVAILABLE` | 实体已被移除，或暂时不可用，例如玩家停在死亡界面 |
 | `SUBMISSION_FAILED` | 服务器拒绝了任务。框架还会记录一条带异常的 WARNING |
 
-与 `run` 不同，所有者卸载后调用 `runOrElse` 不会抛出 `RejectedExecutionException`。任务开始后抛出异常也算已经执行，因此不会调用 `otherwise`。
+与 `run` 不同，所有者卸载后调用 `runOrElse` 不会抛出 `RejectedExecutionException`。任务开始后抛出异常也算已经执行，因此不会调用 `otherwise`。在[串行队列](#有序后台任务)上，卸载等待队列期间，已被接受的任务仍会执行；只有等待先结束时才会调用 `otherwise`。
 
 `otherwise` 在发现任务不会执行的那个线程上运行，可能早于 `runOrElse` 返回。不要在其中阻塞，也不要假定它在实体所属的线程上。原因为 `OWNER_UNLOADED` 时，调度器会拒绝新任务，请直接完成补救。服务器崩溃时，两个回调都不会执行。后续版本可能增加新的原因，`switch` 请保留默认分支。
 

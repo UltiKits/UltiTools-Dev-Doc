@@ -51,7 +51,8 @@ File 'config/menu.yml', key 'buttons.shop.position', declared as int: found Doub
 While the file holds a record that cannot be read:
 
 - `save()` does not write over it.
-- `saveOperatorChange` on that setting throws `ConfigWriteRefusedException`, because writing the setting would delete what the operator wrote. `saveOperatorMapEntry` can still write the other entries of a map, but refuses an entry that itself holds such a record, for example in a list.
+- `saveOperatorChange` and `changeAndSave` on that setting throw `ConfigWriteRefusedException`, because writing the setting would delete what the operator wrote.
+- `saveOperatorMapEntry`, `putOperatorEntry` and `removeOperatorEntry` can still write the other entries of a map. They can also replace or remove an entry that is itself such a record, but refuse an entry that holds one inside, for example in a list.
 
 Also note:
 

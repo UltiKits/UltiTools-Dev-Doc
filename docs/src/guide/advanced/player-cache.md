@@ -108,6 +108,8 @@ The copy does not see writes from another server, or writes you make with a `Dat
 
 Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`.
 
+Tasks that a [serial queue](./scheduled-tasks#ordered-background-work) accepted before the unload run first, so the changes they make are stored too. The queues are closed by then: work that you submit to one when such a change completes is refused. Do that work in the queued task itself, which can wait for its change.
+
 :::warning Replacing a running module on JSON storage
 With the storage type `json`, do not replace a running module through `PluginManager#register` with a copy from another class loader: the old copy's last changes can be lost ([#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)). Restart the server instead. Updates installed through `/upm` take effect at a restart and are not affected.
 :::

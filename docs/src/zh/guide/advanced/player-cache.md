@@ -108,6 +108,8 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 
 调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。到时仍未开始的修改会被丢弃并记录日志。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。
 
+卸载前已被[串行队列](./scheduled-tasks#有序后台任务)接受的任务会先执行，所以它们所做的修改也会写入。这时队列已经关闭：在这样的修改完成后再向队列提交的工作会被拒绝。请在队列任务本身里做这些工作，它可以等待自己的修改完成。
+
 :::warning 在 JSON 存储上替换运行中的模块
 存储类型为 `json` 时，不要通过 `PluginManager#register` 用来自另一个类加载器的副本替换运行中的模块：旧副本最后的修改可能丢失（[#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)）。请改为重启服务器。通过 `/upm` 安装的更新在重启时生效，不受影响。
 :::

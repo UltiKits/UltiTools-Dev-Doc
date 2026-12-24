@@ -345,7 +345,7 @@ scheduler.entity(player).runOrElse(
 | `ENTITY_UNAVAILABLE` | The entity was removed, or was temporarily unavailable, as on the death screen |
 | `SUBMISSION_FAILED` | The server refused the task. The framework also logs a WARNING with the exception |
 
-Unlike `run`, `runOrElse` does not throw `RejectedExecutionException` after an unload. A task that starts and then throws has run, so `otherwise` is not called.
+Unlike `run`, `runOrElse` does not throw `RejectedExecutionException` after an unload. A task that starts and then throws has run, so `otherwise` is not called. On a [serial queue](#ordered-background-work), a task that the queue has accepted still runs while the unload waits for the queue. `otherwise` is called only if that wait ends first.
 
 `otherwise` runs on the thread that found out, possibly before `runOrElse` returns. Do not block in it, and do not assume it is the entity's thread. For `OWNER_UNLOADED`, do the work directly, because the scheduler refuses new tasks. If the server crashes, neither callback runs. Later versions may add reasons, so give a `switch` a default branch.
 
