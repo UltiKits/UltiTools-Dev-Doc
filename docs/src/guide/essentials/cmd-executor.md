@@ -263,7 +263,7 @@ The units are `w`, `d`, `h`, `m` (minutes) and `s`, in lower case. Use each unit
 - anything else, such as `1m1h`, `1.5h`, `-1h` or `1M`;
 - a length above half of `Long.MAX_VALUE` milliseconds. `System.currentTimeMillis() + time.toMillis()` therefore cannot overflow.
 
-`0s` is accepted, so check for zero if your command needs a positive length. There is no word for "permanent"; declare a separate mapping such as `tempban <player> permanent`. If a `TypeParser` is registered for `Duration`, it replaces this syntax. The parser registry is shared by all modules and connected plugins. To show a length of time in a message, use [`Arg.duration`](./messages.md#arguments).
+`0s` is accepted, so check for zero if your command needs a positive length. There is no word for "permanent"; declare a separate mapping such as `tempban <player> permanent`. A `TypeParser` for `Duration` replaces this syntax: your own [parser component](#custom-type-parsers) for your commands only, a parser in `TypeParserRegistry` for every module and connected plugin. To show a length of time in a message, use [`Arg.duration`](./messages.md#arguments).
 
 ### Verbatim arguments
 
@@ -371,7 +371,7 @@ If the redirect alias itself starts with `/` and completion parses from the firs
 
 ### Values that contain spaces
 
-As of v7.10.0, return plain values from a provider or the `suggest` hook, for example `my shop`. When the parameter is a single `String` or a type with a registered `TypeParser`, the framework adds the quotes: accepting the suggestion inserts `"my shop"`, and your method receives `my shop` as one argument. It also quotes a value that starts with a double quote, and escapes quotes and backslashes inside a quoted value. This applies to both modules and connected external plugins. In earlier versions the accepted value was split into two arguments.
+As of v7.10.0, return plain values from a provider or the `suggest` hook, for example `my shop`. When the parameter is a single `String`, an enum, a `World` read by name, or a type with a `TypeParser`, the framework adds the quotes: accepting the suggestion inserts `"my shop"`, and your method receives `my shop` as one argument. It also quotes a value that starts with a double quote, and escapes quotes and backslashes inside a quoted value. This applies to both modules and connected external plugins. In earlier versions the accepted value was split into two arguments.
 
 - The player can type `my` or `"my` to find the value. Inside an open quote, your provider receives the text without the quote as one argument, for example `my sh`. If nothing matches, the framework calls the provider again with the same input as in earlier versions, split at whitespace with the quote kept. After `"my sh`, the current argument is then `sh`, and only `TabCompletionContext.getPartialArg()` holds the whole text.
 - A value you already quoted, such as `"my shop"`, is offered as you wrote it. If you also filter such values yourself, they stop matching once the player types a space, so return plain values instead.
@@ -427,7 +427,7 @@ The `<label>` in framework replies is the primary root. The help literal default
 
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of most `ultitools:` command keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|

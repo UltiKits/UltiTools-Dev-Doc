@@ -263,7 +263,7 @@ public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String 
 - 其他写法，例如 `1m1h`、`1.5h`、`-1h` 或 `1M`；
 - 超过 `Long.MAX_VALUE` 毫秒一半的时长。因此 `System.currentTimeMillis() + time.toMillis()` 不会溢出。
 
-`0s` 可以通过，如果命令要求时长大于零，请自行检查。框架没有表示「永久」的写法，请另外声明映射，例如 `tempban <player> permanent`。如果有为 `Duration` 注册的 `TypeParser`，则由它代替上述语法；解析器注册表由所有模块和已连接插件共用。在消息中显示时长，请使用 [`Arg.duration`](./messages.md#参数)。
+`0s` 可以通过，如果命令要求时长大于零，请自行检查。框架没有表示「永久」的写法，请另外声明映射，例如 `tempban <player> permanent`。用于 `Duration` 的 `TypeParser` 会代替上述语法：你自己的[解析器组件](#自定义类型解析器)只影响你的命令，`TypeParserRegistry` 中的解析器影响所有模块和已连接插件。在消息中显示时长，请使用 [`Arg.duration`](./messages.md#参数)。
 
 ### 原样参数
 
@@ -371,7 +371,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 
 ### 含空格的候选值
 
-自 v7.10.0 起，补全提供者和 `suggest` 钩子直接返回原值即可，例如 `my shop`。参数是单个 `String`，或是已注册 `TypeParser` 的类型时，框架会自动加引号：玩家选中后输入框中是 `"my shop"`，方法收到的是一个参数 `my shop`。以双引号开头的值也会加引号，引号内的双引号和反斜杠会自动转义。模块和已连接的外部插件都适用。在更早的版本中，选中的值会被拆成两个参数。
+自 v7.10.0 起，补全提供者和 `suggest` 钩子直接返回原值即可，例如 `my shop`。参数是单个 `String`、枚举、按名称读取的 `World`，或有 `TypeParser` 的类型时，框架会自动加引号：玩家选中后输入框中是 `"my shop"`，方法收到的是一个参数 `my shop`。以双引号开头的值也会加引号，引号内的双引号和反斜杠会自动转义。模块和已连接的外部插件都适用。在更早的版本中，选中的值会被拆成两个参数。
 
 - 玩家输入 `my` 或 `"my` 都能找到这个值。在未闭合的引号内补全时，提供者收到的是去掉引号的一个参数，例如 `my sh`。如果没有匹配的候选，框架会再调用一次提供者，这次的输入与以前的版本相同：保留引号并按空白拆分。例如输入 `"my sh` 时，当前参数是 `sh`，只有 `TabCompletionContext.getPartialArg()` 是完整的原文。
 - 你已经加好引号的值（如 `"my shop"`）会原样提供。如果你还自行过滤这些值，玩家输入空格后就不再匹配，建议改为返回原值。
@@ -427,7 +427,7 @@ int homes = PermissionLimits.highest(player, "home.max").orElse(3);
 
 ### 回复语言与消息键
 
-`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的 `ultitools:` 键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
+`language: auto` 时，框架提示使用玩家的客户端语言；控制台、命令方块和面板发送者等非玩家使用 `fallback-language`。下表列出随框架发布的大部分 `ultitools:` 命令键的文字。可在 `plugins/UltiTools/messages/<语言>.yml` 用点分或嵌套 YAML 键和 MiniMessage 值覆盖。完整的 `/ul reload` 会重读框架消息覆盖。插入的文本（如格式中的 `<words...>`）不会被当作 MiniMessage 解析；冷却秒数是不分组的整数。模块帮助和处理器自行发送的回复仍由你负责。
 
 | 键 | 英文 | 中文 |
 |---|---|---|
