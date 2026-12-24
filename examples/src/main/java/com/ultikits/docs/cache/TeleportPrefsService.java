@@ -13,30 +13,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
-public class TeleportRequestService {
+public class TeleportPrefsService {
 
     @Autowired
     private UltiToolsPlugin plugin;
 
-    // Pending teleport requests: requester -> target. Held in memory only.
-    @PlayerCache
-    private final Map<UUID, UUID> pendingRequests = new ConcurrentHashMap<>();
-
     // Player's teleport settings: a read cache of the stored row, dropped on quit and never written back.
     @PlayerCache
     private final Map<UUID, TeleportPrefs> preferences = new ConcurrentHashMap<>();
-
-    public void sendRequest(UUID from, UUID to) {
-        pendingRequests.put(from, to);
-    }
-
-    public UUID getRequest(UUID from) {
-        return pendingRequests.get(from);
-    }
-
-    public void acceptRequest(UUID from) {
-        pendingRequests.remove(from);
-    }
 
     public TeleportPrefs getPreferences(UUID playerId) {
         return preferences.computeIfAbsent(playerId, id -> {
