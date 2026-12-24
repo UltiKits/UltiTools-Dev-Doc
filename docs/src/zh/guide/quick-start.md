@@ -162,7 +162,7 @@ public class HelloModule extends UltiToolsPlugin {
 
 ## 第一个命令
 
-自 v7.0.0 起，UltiTools 将 `@CmdExecutor` 和 `@CmdMapping` 编译成 Brigadier 命令树，通过 Paper 注册。在扫描包中添加 `src/main/java/com/example/hellomodule/HelloCommand.java`。`@CmdSender` 注入命令发送者，支持玩家或控制台；继承 `BaseCommandExecutor` 需要重写 `handleHelp`。命令参数和权限见[命令执行器](/zh/guide/essentials/cmd-executor)。
+自 v7.0.0 起，UltiTools 将 `@CmdExecutor` 和 `@CmdMapping` 编译成 Brigadier 命令树，通过 Paper 注册。在扫描包中添加 `src/main/java/com/example/hellomodule/HelloCommand.java`。`@CmdSender` 注入命令发送者，支持玩家或控制台；继承 `BaseCommandExecutor` 需要重写 `handleHelp`（自 v7.10.0 起可省略，见[自动生成的帮助](/zh/guide/essentials/cmd-executor#generated-help)）。命令参数和权限见[命令执行器](/zh/guide/essentials/cmd-executor)。
 
 ```java
 package com.example.hellomodule;

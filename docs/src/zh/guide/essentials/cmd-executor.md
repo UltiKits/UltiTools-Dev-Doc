@@ -4,7 +4,7 @@
 
 ## 基本用法
 
-继承 `BaseCommandExecutor`，用 `@CmdExecutor` 声明命令，并实现 `handleHelp(CommandSender)`。`@CmdMapping` 方法接收已转换为声明类型的参数，不需要实现 Bukkit 的 `onCommand`。
+继承 `BaseCommandExecutor`，用 `@CmdExecutor` 声明命令，并实现 `handleHelp(CommandSender)`。自 v7.10.0 起可以不写 `handleHelp`，由框架[生成帮助](#generated-help)。`@CmdMapping` 方法接收已转换为声明类型的参数，不需要实现 Bukkit 的 `onCommand`。
 
 自 v7.5.0 起，扫描到标有 `@CmdExecutor` 的类时，如果它既不继承 `BaseCommandExecutor` 也不实现 `BrigadierCommand`，框架会记录一条 `WARNING`，标明类名和所属模块或已连接的外部插件。该类仍注册为 Bean，不会注册为命令。要使用注解声明命令，请继承 `BaseCommandExecutor`。
 
@@ -27,7 +27,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 | 注解 | 属性与默认值 |
 |---|---|
 | `@CmdExecutor`（类） | 必填 `alias`，至少含一个标签。首个是主标签，其余是别名。`permission` 和 `description` 默认为 `""`，`requireOp` 和 `manualRegister` 默认为 `false`。 |
-| `@CmdMapping`（方法） | 必填 `format`；`""` 映射只有根标签的调用。`permission` 默认为 `""`，`requireOp` 默认为 `false`。 |
+| `@CmdMapping`（方法） | 必填 `format`；`""` 映射只有根标签的调用。`permission` 默认为 `""`，`requireOp` 默认为 `false`。`description`（v7.10.0+）默认为 `""`，见[自动生成的帮助](#generated-help)。 |
 | `@CmdParam`（参数） | 必填 `value`，对应 `format` 中的参数名。`suggest` 默认为 `""`。 |
 | `@CmdSender`（参数） | 无属性。类型匹配时注入发送者，否则注入 `null`。未标注的 `CommandSender` 子类型参数也可接收发送者；参数类型本身不限制谁能调用。 |
 | `@CmdTarget`（类或方法） | 必填 `value`：`PLAYER`、`CONSOLE`（所有非玩家发送者）或 `BOTH`。类未标注时默认 `BOTH`；方法未另设限制时使用类级目标。 |
@@ -187,6 +187,38 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4020.md in the UltiTools-API 
 - 恢复逻辑可规范化连续或末尾空白，并保留引号内容与贪婪参数的内容。原生字面量末尾恰好有一个空格（例如 `ul reload `）时，可能在回调前失败。控制台或面板分派前应去除末尾空白。
 
 框架回复中的 `<label>` 是主标签。帮助字面量默认为 `help`（`getHelpCommand()`）。默认帮助路径（包括没有对应映射时只输入根命令）受根节点条件约束，在调用 `handleHelp` 前运行链中适用的发送者类型与权限校验器，不运行冷却或执行锁校验器。
+
+### 自动生成的帮助 {#generated-help}
+
+自 v7.10.0 起，模块或已连接的外部插件里的执行器如果没有重写 `handleHelp`，框架会根据它的映射生成帮助：
+
+```java
+@CmdExecutor(alias = {"mail"})
+public class MailCommand extends BaseCommandExecutor {
+    @CmdMapping(format = "send <player>", description = "my-module:help.send")
+    public void send(@CmdSender CommandSender sender, @CmdParam("player") Player player) { /* ... */ }
+
+    @CmdMapping(format = "clear", permission = "mail.clear", description = "my-module:help.clear")
+    public void clear(@CmdSender CommandSender sender) { /* ... */ }
+}
+```
+
+没有 `mail.clear` 权限的发送者执行 `/mail help` 会看到：
+
+```text
+/mail 的命令：
+/mail send <player> - 发送一封邮件
+```
+
+- `description` 填你的消息目录里的 `<命名空间>:<路径>` 键，每位玩家看到自己语言的说明。不接受普通文字：键的格式不对时，注册时会记录一条警告，帮助里仍列出该命令，但不带说明。
+- 发送者缺少映射的 `permission`、不是要求的管理员，或被 `@CmdTarget` 排除时，不列出该映射。不检查自定义校验器、冷却和执行锁。
+- 各行按格式排序，不分页。需要分组或分页时请重写 `handleHelp`。已有的重写照旧生效，框架不会往里面加说明。
+
+::: warning 需要 7.10.0
+在更早的版本上，对没有 `handleHelp` 的执行器请求帮助会抛出 `AbstractMethodError`。模块必须声明 `api-version: 71000`。外部插件必须要求 UltiTools 7.10.0，或保留自己的重写。
+:::
+
+这些文字使用框架的 `command.help.title`、`command.help.entry`、`command.help.entry_described` 和 `command.help.empty` 键，覆盖方法与下文的键相同。
 
 ### 回复语言与消息键
 
