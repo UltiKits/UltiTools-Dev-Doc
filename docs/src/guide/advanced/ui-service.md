@@ -111,19 +111,6 @@ A `Form` collects several inputs and submits them at once. It needs at least one
 
 There is no password (masked) input, because Paper's dialog text input has no such option.
 
-#### Long text {#long-text}
-
-As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
-
-```java
-TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
-```
-
-- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
-- When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
-- The box of an input above 256 characters is at most 16 lines high and scrolls.
-- `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`.
-
 Supply a `CreateHome` callback to handle a submission; it is not called if the form closes without a submission. The example uses `Text.plain`, so it does not need a message catalogue.
 
 ```java
@@ -171,6 +158,20 @@ public final class HomeFormExample {
 ```
 
 Read values with the input handles of the form you showed. `FormResponse.get` matches handles by identity, so an equal handle from another form throws `IllegalArgumentException`.
+
+#### Long text {#long-text}
+
+As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
+
+```java
+TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
+```
+
+- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
+- When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
+- The box of an input above 256 characters is at most 16 lines high and scrolls.
+- `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`. Also write a number when the form has other text inputs: `MAX_LENGTH` plus another input is over the combined limit, so `build()` throws after you rebuild.
+- A form closes after 10 minutes by default, and the typed text is lost. Give long inputs more time with `ShowOptions`; see [Timeouts](#timeouts).
 
 ### Slider values and precision
 

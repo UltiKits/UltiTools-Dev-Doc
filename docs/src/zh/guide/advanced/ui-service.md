@@ -111,19 +111,6 @@ Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
 
 没有密码（遮蔽）输入，因为 Paper 对话框的文本输入没有这个选项。
 
-#### 长文本 {#long-text}
-
-自 v7.10.0 起，`TextInput` 最多可容纳 8192 个字符，足够写一封邮件或一份举报：
-
-```java
-TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
-```
-
-- `maxLines` 按客户端显示的行数计算，自动换行产生的行也算在内。行数用满后，即使还没到 `maxLength`，客户端也不再接受输入。如果 `initial` 文本需要的行数超过它，客户端会显示空的输入框。大约每 20 个字符留一行。
-- 表单中只要有一个输入超过 256 个字符，全部文本输入的上限加起来就不能超过 8192，否则 `Form.Builder.build()` 抛出 `IllegalArgumentException`。玩家提交过大的表单会被服务器断开连接，这个上限就是为了避开它。
-- 超过 256 个字符的输入框最多显示 16 行高，内容在框内滚动。
-- `TextInput.MAX_LENGTH` 是编译期常量。用旧版本编译的代码在重新构建之前仍然使用 256。如果你的存储列只能放 256 个字符，请直接写 `maxLength(256)`。
-
 调用方提供 `CreateHome` 回调来处理表单提交；关闭而未提交时不会调用它。示例用 `Text.plain`，不需要消息目录。
 
 ```java
@@ -171,6 +158,20 @@ public final class HomeFormExample {
 ```
 
 读取值时使用所显示表单的输入句柄。`FormResponse.get` 按对象身份匹配句柄，另一个表单中相等的句柄会抛出 `IllegalArgumentException`。
+
+#### 长文本 {#long-text}
+
+自 v7.10.0 起，`TextInput` 最多可容纳 8192 个字符，足够写一封邮件或一份举报：
+
+```java
+TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
+```
+
+- `maxLines` 按客户端显示的行数计算，自动换行产生的行也算在内。行数用满后，即使还没到 `maxLength`，客户端也不再接受输入。如果 `initial` 文本需要的行数超过它，客户端会显示空的输入框。大约每 20 个字符留一行。
+- 表单中只要有一个输入超过 256 个字符，全部文本输入的上限加起来就不能超过 8192，否则 `Form.Builder.build()` 抛出 `IllegalArgumentException`。玩家提交过大的表单会被服务器断开连接，这个上限就是为了避开它。
+- 超过 256 个字符的输入框最多显示 16 行高，内容在框内滚动。
+- `TextInput.MAX_LENGTH` 是编译期常量。用旧版本编译的代码在重新构建之前仍然使用 256。如果你的存储列只能放 256 个字符，请直接写 `maxLength(256)`。表单还有其他文本输入时，也请写具体数字：`MAX_LENGTH` 加上另一个输入就超过合计上限，重新构建后 `build()` 会抛出异常。
+- 表单默认在 10 分钟后关闭，已输入的文字会丢失。需要输入长文本时，请用 `ShowOptions` 放长时间，见[超时](#timeouts)。
 
 ### 滑块的值与精度 {#slider-values-and-precision}
 
