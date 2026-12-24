@@ -134,6 +134,8 @@ private Map<String, OutputItem> recipes = new HashMap<>();
 
 A converter builds `OutputItem` from the file, and the framework validates only the setting `recipes` itself, never the fields of the values inside it. Validate such fields in your module's converter, where you can skip or refuse the one entry.
 
+As of v7.10.0, [records that need no converter](/guide/advanced/config-converters#records) are the exception. Their components are checked at any depth, for example `@Range` on `position` in a `Map<String, Button>`. The message names the component, such as `key 'buttons.shop.position': value 54 is out of range [0.0, 53.0]`. On a component, `USE_DEFAULT` replaces the whole setting, and `@NotEmpty` refuses an empty list or map as well as empty text. A `null` in a `@Nullable` component is not checked.
+
 ## Combining Annotations
 
 Constraints on an `Object` setting are checked together, not as alternatives selected by its runtime type. `@Range` with `@Pattern`, `@Size` or `@NotEmpty` refuses ordinary non-null built-in values whose kind cannot satisfy every annotation. Null still loads with `@Range + @Pattern` or `@Range + @Size`; `@NotEmpty` refuses null. An empty container held in an `Object` field under `@NotEmpty` is refused rather than replaced by its declared default: container-default substitution uses the declared container type, not the runtime value. Declare a list, set, map or array field when you need that substitution, and choose constraints appropriate to its value kind ([#635](https://github.com/UltiKits/UltiTools-Reborn/issues/635)).
