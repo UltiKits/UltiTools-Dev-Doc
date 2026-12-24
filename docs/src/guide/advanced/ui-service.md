@@ -20,7 +20,7 @@ public class ArenaScreens {
 
 The framework registers the service in the module's container before the component scan, so it is injected before any `@PostConstruct` method runs. The module's main class and its scanned beans receive the same instance.
 
-Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)`, which must be called on the server thread.
+Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)` and, as of v7.10.0, `canDeliver(...)` and `owns(...)`, which must be called on the server thread.
 
 ## Intents
 
@@ -104,7 +104,7 @@ A `Form` collects several inputs and submits them at once. It needs at least one
 
 | Input | Value | Created with |
 | --- | --- | --- |
-| `TextInput` | `String`, possibly empty | `TextInput.builder(key, label)`; `maxLength` 1 to 256 (default 32), `maxLines` (default 1), `initial` |
+| `TextInput` | `String`, possibly empty | `TextInput.builder(key, label)`; `maxLength` 1 to 8192 as of v7.10.0, 1 to 256 before (default 32), `maxLines` (default 1), `initial` |
 | `ToggleInput` | `Boolean` | `ToggleInput.of(key, label, initial)` |
 | `ChoiceInput<T>` | The picked option's value | `ChoiceInput.of(key, label, options)` or `ChoiceInput.of(key, label, options, initial)` |
 | `SliderInput` | `Double` | `SliderInput.builder(key, label, min, max)`; `step` (default 1), `initial` (default `min`) |
@@ -158,6 +158,20 @@ public final class HomeFormExample {
 ```
 
 Read values with the input handles of the form you showed. `FormResponse.get` matches handles by identity, so an equal handle from another form throws `IllegalArgumentException`.
+
+#### Long text {#long-text}
+
+As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
+
+```java
+TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
+```
+
+- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
+- When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
+- The box of an input above 256 characters is at most 16 lines high and scrolls.
+- `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`. Also write a number when the form has other text inputs: `MAX_LENGTH` plus another input is over the combined limit, so `build()` throws after you rebuild.
+- A form closes after 10 minutes by default, and the typed text is lost. Give long inputs more time with `ShowOptions`; see [Timeouts](#timeouts).
 
 ### Slider values and precision
 
@@ -439,6 +453,21 @@ As of v7.0.0, before it shows a chest screen or a dialog, the framework checks t
 
 Players can pick up items from their own inventory in any chest grid, even one with no bindings. When the grid closes with an item on the cursor, vanilla returns it to the player's inventory and drops any overflow at their feet. The items in the chest inventory are display copies, never real items.
 
+### Recognizing your own screens {#own-screens}
+
+As of v7.10.0, `ui.owns(inventory)` tells whether an inventory is a chest screen shown by your own service. The answer is already right during `InventoryOpenEvent`, so a login or freeze feature can block every other screen:
+
+```java
+@EventHandler
+public void onOpen(InventoryOpenEvent event) {
+    if (isFrozen(event.getPlayer()) && !ui.owns(event.getInventory())) {
+        event.setCancelled(true);
+    }
+}
+```
+
+It returns `false` for the screens of other modules and plugins. Dialogs have no inventory and do not fire this event.
+
 ### Bound containers and storage
 
 Real items live in a `SlotContainer`, created with `ui.container(ContainerSpec)` on the server thread. A grid binds slots to container indexes with `bind(slot, container, index, mode)` or `bindRange(...)`. `BindingMode.EDITABLE` lets the player move items in and out, subject to the container's `TransferPolicy` and state; `BindingMode.VIEW` refuses every gesture. A container outlives its screens and can be shown by several screens at once.
@@ -468,6 +497,18 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 As of v7.10.0, `owed` in this example is an injected [`OwedItems`](../essentials/items#owed-items). It stores the items that could not be returned and hands them to the player later. You can also write the handler yourself as `(playerId, items) -> …`.
 
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
+
+As of v7.10.0, `ui.canDeliver(player, items)` tells beforehand whether `deliver` would put everything into the inventory without dropping anything. Ask right before you take payment, then deliver in the same handler:
+
+```java
+if (!ui.canDeliver(player, goods)) {
+    return; // tell the player to make room; nothing was charged
+}
+charge(player, price);
+ui.deliver(player, goods);
+```
+
+The answer counts deliveries your service has already accepted for this player but not yet made. It is not a reservation: another plugin or the player can change the inventory before the items arrive, so still handle `Delivery.dropped()` and `Delivery.undelivered()`.
 
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too.
 
