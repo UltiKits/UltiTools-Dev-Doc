@@ -189,7 +189,7 @@ Paper's dialog carries slider numbers as `float`. The dialog backend accepts a f
 | `Closed(PLAYER)` | The player closed the screen: the cancel button of a form or choice, or closing a chest inventory. Also a dialog answer the framework rejects as invalid; it logs one WARNING with the owner |
 | `Closed(INTERRUPTED)` | The game or another plugin ended the screen rather than the player, or the framework could not open it. See [When each reason appears](#close-reasons) (as of v7.0.0) |
 | `Closed(DISCONNECTED)` | The player left the server, or was already offline when `show` was called |
-| `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session |
+| `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session, apart from a grid waiting behind [its own question](#ask-from-grid) |
 | `Closed(TIMED_OUT)` | The timeout elapsed |
 | `Closed(CLOSED_BY_CODE)` | Code called `session.close()` |
 | `Closed(OWNER_UNLOADED)` | The module was unloaded or, as of v7.2.0, the external plugin disconnected |
@@ -215,7 +215,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 On Paper 26.3 build 258, teleporting does not by itself close a chest screen. Paper does not emit the `TELEPORT` close reason, which was deprecated in Paper 1.21.10.
 
-A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
+A chest screen also ends at once with `INTERRUPTED` when its first open, its reopen after a title change, or its return after a [question](#ask-from-grid) is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
 As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread. As of v7.10.0, sessions that show a container with `returnDuringQuit(true)` already end at `LOWEST` priority; see [Return items while the player is quitting](#return-items-while-the-player-is-quitting).
 
@@ -479,7 +479,7 @@ As of v7.6.0, every bound-slot transfer checks that the player still has the sam
 | `ContainerSpec.storage(size)` | Real items. Requires a `Disposition` and an `UndeliveredHandler` |
 | `ContainerSpec.template(size)` | Copies for editing definitions, such as a kit; no disposition, store or handler |
 
-A storage container ends with its disposition: `COMMIT` writes the contents through a `ContainerStore` (required for `COMMIT`), and `RETURN_TO_CONTRIBUTORS` gives every item back to the player who put it in. By default a container ends when no screen shows it any more (`endWhenUnviewed(true)`).
+A storage container ends with its disposition: `COMMIT` writes the contents through a `ContainerStore` (required for `COMMIT`), and `RETURN_TO_CONTRIBUTORS` gives every item back to the player who put it in. By default a container ends when no screen shows it any more (`endWhenUnviewed(true)`). As of v7.10.0, a grid waiting behind a question [asked from it](#ask-from-grid) still shows its containers.
 
 ```java
 SlotContainer bag = ui.container(ContainerSpec.storage(27)
@@ -566,6 +566,44 @@ As of v7.5.0, a policy can request `GridSession.close()` or `SlotContainer.end()
 As of v7.6.0, if an `onChange` listener drains the container after the gesture commits but before a pending `end()` runs, that stage completes with `EndOutcome.DRAINED`. The caller of `drain()` owns the drained items; the disposition does not run.
 
 Use `GridSession.close()` to request a close from a transfer policy. Calling Bukkit's `Player.closeInventory()` there is not supported: Bukkit closes the view immediately. If Bukkit still closes or replaces the view during the policy, the framework rolls back the current gesture before cleaning up the container. It does not overwrite the cursor or items Paper returned from it.
+
+### Asking from an open grid {#ask-from-grid}
+
+As of v7.10.0, `GridSession.ask(question)` shows a `Form`, `Choice`, `Confirm` or `Notice` from an open grid and brings the grid back when the question ends. Module authors and external plugin developers can both use it. With `ui.show(...)` the question would end the grid with `REPLACED`, and you would have to reopen it on every way out.
+
+```java
+private void askPrice(GridClick click) {
+    GridSession sale = click.session();
+    TextInput price = TextInput.builder("price", Text.of(messages.key("sale.price"))).build();
+    Form form = Form.builder(Text.of(messages.key("sale.price-title"))).input(price).build();
+    sale.ask(form).result().thenAccept(result -> {
+        if (result instanceof UiResult.Completed<FormResponse> answer) {
+            sale.update(saleGrid(answer.value().get(price)));
+        }
+    });
+}
+```
+
+`ask(question, options)` also takes `ShowOptions` for the question. The grid's own session stays open while the question is on screen: its result does not complete, a timeout you set on it keeps running, and `update(next)` works. The grid returns with the latest snapshot, after the question's result has completed. A dependent like the one above can therefore update the grid, close it or ask again before the old picture appears.
+
+| What happens during the question | Question ends with | Grid |
+| --- | --- | --- |
+| The player answers | `Completed` | Comes back (see the exception below) |
+| The player presses Cancel, the question times out, or code closes the question | `PLAYER`, `TIMED_OUT`, `CLOSED_BY_CODE` | Comes back |
+| The same grid asks another question | `REPLACED` | Comes back after the second question |
+| No backend supports the question | `UNSUPPORTED` | Stays on screen |
+| The player dies, changes worlds, or another inventory opens | `INTERRUPTED` | Ends with `INTERRUPTED` |
+| The grid ends: `close()`, its timeout, a quit, `ui.show(...)` or an unload | The grid's reason | Ends |
+
+The return itself can be refused, for example because another plugin cancels the open event or the player is dead. The grid then ends with `INTERRUPTED`, even though the question may already have an answer.
+
+**Close the grid before you open another inventory.** The returning grid covers whatever is open at that moment. If a dependent of the question's result opens an inventory without the framework, such as another plugin's menu, call `sale.close()` first.
+
+**Give the question a short timeout.** If another plugin's dialog covers the question, the server reports nothing. The question then stays open until its own timeout, 10 minutes by default, and the real items wait in their containers for that long. Pass a shorter one, for example `sale.ask(form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build())`.
+
+**Real items stay in their container.** The grid still counts as showing its bound containers, so `isViewed()` stays `true` and `endWhenUnviewed(true)` does not end them. Other viewers can keep editing them. If the grid ends during the question, each container is released as usual and its disposition runs once. An item on the player's cursor goes back to their inventory when the question opens, and any overflow drops at their feet.
+
+Check balances, items and other players again when the answer arrives, because they can change while the player types.
 
 ## Unload and server stop
 
