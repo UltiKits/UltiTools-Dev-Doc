@@ -20,7 +20,7 @@ public class ArenaScreens {
 
 框架在组件扫描之前就把服务注册进模块的容器，因此它在任何 `@PostConstruct` 方法运行之前已经注入。模块主类与其扫描到的 bean 拿到的是同一个实例。
 
-每个已加载的模块实例都有自己的服务。自 v7.2.0 起，每次外部插件连接也拥有自己的 `UiService`，托管 Bean 在 `@PostConstruct` 之前就可以注入它。框架不按名称区分所有者：替换模块或重连插件会得到新的服务，卸载或断开只结束该所有者的界面。`owner()` 返回模块名或插件名，仅用于诊断。`UiService` 的方法都可以在任意线程调用，只有 `container(...)` 必须在服务器线程调用。
+每个已加载的模块实例都有自己的服务。自 v7.2.0 起，每次外部插件连接也拥有自己的 `UiService`，托管 Bean 在 `@PostConstruct` 之前就可以注入它。框架不按名称区分所有者：替换模块或重连插件会得到新的服务，卸载或断开只结束该所有者的界面。`owner()` 返回模块名或插件名，仅用于诊断。`UiService` 的方法都可以在任意线程调用，只有 `container(...)`，以及自 v7.10.0 起提供的 `canDeliver(...)` 和 `owns(...)`，必须在服务器线程调用。
 
 ## 意图 {#intents}
 
@@ -104,12 +104,25 @@ Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
 
 | 输入 | 值 | 创建方式 |
 | --- | --- | --- |
-| `TextInput` | `String`，可以为空 | `TextInput.builder(key, label)`；`maxLength` 为 1 到 256（默认 32），`maxLines`（默认 1），`initial` |
+| `TextInput` | `String`，可以为空 | `TextInput.builder(key, label)`；`maxLength` 自 v7.10.0 起为 1 到 8192，此前为 1 到 256（默认 32），`maxLines`（默认 1），`initial` |
 | `ToggleInput` | `Boolean` | `ToggleInput.of(key, label, initial)` |
 | `ChoiceInput<T>` | 所选选项的值 | `ChoiceInput.of(key, label, options)` 或 `ChoiceInput.of(key, label, options, initial)` |
 | `SliderInput` | `Double` | `SliderInput.builder(key, label, min, max)`；`step`（默认 1），`initial`（默认 `min`） |
 
 没有密码（遮蔽）输入，因为 Paper 对话框的文本输入没有这个选项。
+
+#### 长文本 {#long-text}
+
+自 v7.10.0 起，`TextInput` 最多可容纳 8192 个字符，足够写一封邮件或一份举报：
+
+```java
+TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
+```
+
+- `maxLines` 按客户端显示的行数计算，自动换行产生的行也算在内。行数用满后，即使还没到 `maxLength`，客户端也不再接受输入。如果 `initial` 文本需要的行数超过它，客户端会显示空的输入框。大约每 20 个字符留一行。
+- 表单中只要有一个输入超过 256 个字符，全部文本输入的上限加起来就不能超过 8192，否则 `Form.Builder.build()` 抛出 `IllegalArgumentException`。玩家提交过大的表单会被服务器断开连接，这个上限就是为了避开它。
+- 超过 256 个字符的输入框最多显示 16 行高，内容在框内滚动。
+- `TextInput.MAX_LENGTH` 是编译期常量。用旧版本编译的代码在重新构建之前仍然使用 256。如果你的存储列只能放 256 个字符，请直接写 `maxLength(256)`。
 
 调用方提供 `CreateHome` 回调来处理表单提交；关闭而未提交时不会调用它。示例用 `Text.plain`，不需要消息目录。
 
@@ -332,6 +345,21 @@ public final class ArenaMenuExample {
 
 任何箱子网格都允许玩家从自己的物品栏拾取物品，没有绑定的网格也一样。关闭网格时，如果光标上有物品，原版会把它放回玩家物品栏，放不下的掉在玩家脚下。箱子物品栏中的物品是展示副本，从来不是真实物品。
 
+### 识别自己的界面 {#own-screens}
+
+自 v7.10.0 起，`ui.owns(inventory)` 可以判断某个物品栏是不是由你自己的服务显示的箱子界面。在 `InventoryOpenEvent` 期间，它的结果已经准确，因此登录或冻结功能可以拦下其他所有界面：
+
+```java
+@EventHandler
+public void onOpen(InventoryOpenEvent event) {
+    if (isFrozen(event.getPlayer()) && !ui.owns(event.getInventory())) {
+        event.setCancelled(true);
+    }
+}
+```
+
+对其他模块和插件的界面，它返回 `false`。对话框没有物品栏，也不会触发这个事件。
+
 ### 绑定容器与存储 {#bound-containers-and-storage}
 
 真实物品存放在 `SlotContainer` 中，在服务器线程上用 `ui.container(ContainerSpec)` 创建。网格用 `bind(slot, container, index, mode)` 或 `bindRange(...)` 把槽位绑定到容器索引。`BindingMode.EDITABLE` 允许玩家放入和取出物品，受容器的传输策略（`TransferPolicy`） 与状态约束；`BindingMode.VIEW` 拒绝一切操作。容器比界面活得久，可以同时由多个界面显示。
@@ -359,6 +387,18 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 ```
 
 存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
+
+自 v7.10.0 起，`ui.canDeliver(player, items)` 可以事先判断 `deliver` 能否把全部物品放进物品栏而不掉落任何物品。请在扣款前一刻询问，并在同一个处理器里发放：
+
+```java
+if (!ui.canDeliver(player, goods)) {
+    return; // 提示玩家腾出空间；此时没有扣款
+}
+charge(player, price);
+ui.deliver(player, goods);
+```
+
+结果会计入你的服务已经为该玩家接受、但尚未完成的发放。它不预留空间：物品到达之前，其他插件或玩家自己仍可能改动物品栏，所以仍要处理 `Delivery.dropped()` 和 `Delivery.undelivered()`。
 
 自 v7.3.0 起，若保护插件拒绝生成掉落物，相应物品计入 `Delivery.undelivered()` 而非 `Delivery.dropped()`。归还存储物品时，`UndeliveredHandler` 也会收到这些物品。
 
