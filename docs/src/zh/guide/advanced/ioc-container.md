@@ -299,7 +299,7 @@ List<PaymentProcessor> processors = registry.getOrderedBeansOfType(PaymentProces
 
 ## 条件注册 <Badge type="tip" text="v6.2.0+" />
 
-用 `@ConditionalOnConfig` 根据模块或已连接外部插件的 YAML 设置决定扫描器是否注册组件。
+用 `@ConditionalOnConfig` 根据模块或已连接外部插件的 YAML 设置决定扫描器是否注册组件。自 v7.10.0 起，需要[其他服务器插件](./conditional-registration#依赖其他插件)的组件可以使用 `@ConditionalOnPlugin`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/EconomyService.java
 

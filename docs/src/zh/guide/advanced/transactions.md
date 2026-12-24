@@ -8,6 +8,8 @@ MySQL、SQLite 和 JSON 都支持 `DataOperator#transaction(...)` 与 `@Transact
 
 如果请求者的作用域未注册该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体注册](../essentials/data-storage#entity-registration)中列出的扫描包提示。
 
+`AccountEntity` 以分为单位存储余额。如果你使用过以 `balance` 存储余额的旧版示例，请先[填充 `balance_cents`](/zh/guide/essentials/data-storage#mysql-balance) 再切换。
+
 ## 基本用法
 
 ### 无返回值事务
@@ -23,8 +25,8 @@ dataOperator.transaction(() -> {
     AccountEntity to = dataOperator.query()
         .where("player_id").eq(toPlayer).first();
 
-    from.setBalance(from.getBalance() - amount);
-    to.setBalance(to.getBalance() + amount);
+    from.setBalanceCents(from.getBalanceCents() - amountCents);
+    to.setBalanceCents(to.getBalanceCents() + amountCents);
 
     try {
         dataOperator.update(from);
@@ -45,14 +47,14 @@ dataOperator.transaction(() -> {
 DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
 
 try {
-    double newBalance = dataOperator.transaction(() -> {
+    long newBalance = dataOperator.transaction(() -> {
         AccountEntity account = dataOperator.query()
             .where("player_id").eq(playerUuid).first();
-        account.setBalance(account.getBalance() + depositAmount);
+        account.setBalanceCents(account.getBalanceCents() + depositCents);
         dataOperator.update(account);
-        return account.getBalance();
+        return account.getBalanceCents();
     });
-    player.sendMessage("新余额: " + newBalance);
+    player.sendMessage("新余额: " + BigDecimal.valueOf(newBalance, 2));
 } catch (Exception e) {
     player.sendMessage("事务失败: " + e.getMessage());
 }
@@ -69,10 +71,10 @@ DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.
 
 boolean paid = dataOperator.writeTransaction(() -> {
     AccountEntity account = dataOperator.getById(accountId);
-    if (account == null || account.getBalance() < price) {
+    if (account == null || account.getBalanceCents() < priceCents) {
         return false;
     }
-    account.setBalance(account.getBalance() - price);
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
     dataOperator.update(account);
     return true;
 });
@@ -123,7 +125,8 @@ JSON 遇到已有 id 时不执行写入。原子性不等于每个输入都新�
 ```java
 List<AccountEntity> accounts = dataOperator.getAll();
 for (AccountEntity account : accounts) {
-    account.setBalance(account.getBalance() * 1.05); // 5% 利息
+    long cents = account.getBalanceCents();
+    account.setBalanceCents(cents + cents * 5 / 100); // 5% 利息，不足一分的部分舍去
 }
 
 dataOperator.updateAll(accounts); // 全部更新或全部不更新
@@ -187,21 +190,21 @@ public class EconomyService {
     @Autowired
     private UltiToolsPlugin plugin;
 
-    public void transfer(String fromUuid, String toUuid, double amount) throws Exception {
+    public void transfer(String fromUuid, String toUuid, long amountCents) throws Exception {
         DataOperator<AccountEntity> dataOperator =
             plugin.getDataOperator(AccountEntity.class);
 
-        if (fromUuid.equals(toUuid) || !Double.isFinite(amount) || amount <= 0) {
+        if (fromUuid.equals(toUuid) || amountCents <= 0) {
             throw new IllegalArgumentException("Invalid transfer");
         }
         dataOperator.transaction(() -> {
             AccountEntity from = dataOperator.query().where("player_id").eq(fromUuid).first();
             AccountEntity to = dataOperator.query().where("player_id").eq(toUuid).first();
-            if (from == null || to == null || from.getBalance() < amount) {
+            if (from == null || to == null || from.getBalanceCents() < amountCents) {
                 throw new IllegalStateException("Missing account or insufficient balance");
             }
-            from.setBalance(from.getBalance() - amount);
-            to.setBalance(to.getBalance() + amount);
+            from.setBalanceCents(from.getBalanceCents() - amountCents);
+            to.setBalanceCents(to.getBalanceCents() + amountCents);
             dataOperator.update(from);
             dataOperator.update(to);
             return null;

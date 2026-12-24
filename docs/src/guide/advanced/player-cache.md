@@ -18,7 +18,7 @@ A `@PlayerCache` map works best as a read cache for data that is stored elsewher
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlayerSettingsService.java
 
-`setShowScoreboard` reads the stored row, updates just the changed column (or inserts a row if none exists), and invalidates the cache so the next read loads from storage. Quit does not write the cached copy back. See [Caching on a Shared MySQL Database](#caching-on-a-shared-mysql-database).
+The row's ID is the player's UUID, so a player can have only one row. `setShowScoreboard` inserts that row if it does not exist, writes just the changed column, and invalidates the cache so the next read loads from storage. Quit does not write the cached copy back. See [Caching on a Shared MySQL Database](#caching-on-a-shared-mysql-database).
 
 Package the `@Table` entity in the owning module’s JAR. This also applies to `PlaySessionEntity` and `TeleportPrefsEntity` below. See [Entity Registration](../essentials/data-storage#entity-registration) for entity ownership and the standalone Paper plugin API.
 
@@ -68,7 +68,9 @@ public boolean addCoins(UUID playerId, int amount) {
 
 If a change does not depend on the old value, use `update(column, value, id)` to write just that column of an existing row, as `PlayerSettingsService` does. This also works on SQLite and JSON.
 
-The settings examples use a read followed by an insert for a missing row, not an atomic upsert. In a shared MySQL deployment, enforce uniqueness on `player_id` and handle a duplicate-key failure by re-reading the row and applying the change to it. The examples do not implement that handling.
+The settings examples look up a row by ID and insert it if it is missing. If two servers do this for the same player at the same time, the database refuses the second insert. That server then finds the row and writes its own column to it. See [Choosing the ID to Keep Rows Unique](/guide/essentials/data-storage#business-key-id).
+
+Earlier versions of these examples generated a random ID and stored the player's UUID in a `player_id` column, which could leave two rows for one player. The current code does not find those rows. If you shipped the earlier code, [move the existing rows](/guide/essentials/data-storage#moving-to-chosen-ids) before you switch.
 
 ## Annotation Reference
 

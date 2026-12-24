@@ -19,6 +19,7 @@ public class AccountEntity extends BaseDataEntity<String> {
     @Column("player_id")
     private String playerId;
 
-    @Column(value = "balance", type = "DOUBLE")
-    private double balance;
+    // Whole cents: 1234 is 12.34.
+    @Column(value = "balance_cents", type = "BIGINT")
+    private long balanceCents;
 }
