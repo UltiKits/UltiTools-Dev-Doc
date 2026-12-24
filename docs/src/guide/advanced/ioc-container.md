@@ -6,9 +6,11 @@ As of v7.0.0, the module container is assembled during plugin enable, not during
 
 ## Module container
 
-Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers.
+Every module and connected external plugin has its own container. Its parent is the framework's shared container. A single-bean lookup falls back to the parent only if the local container has no matching bean; a local ambiguity is an error, not a reason to try the parent. Beans registered only in one child container are not visible to sibling containers. To offer a bean to other modules or plugins, see [Sharing Services](./sharing-services).
 
 As of v7.0.0, obtain the framework `NotificationService` by its interface (`com.ultikits.ultitools.services.NotificationService`), through injection or `getBean(NotificationService.class)`. The old name aliases are gone. The framework creates and caches the service on first type lookup.
+
+As of v7.10.0, `CloudPlayerLinks` and `SensitiveCommandRegistry` (both in `com.ultikits.ultitools.websocket`) are also in the shared container. Modules and connected external plugins can inject them. These are the same objects that `UltiTools.getInstance()` returns. A class that receives them through its constructor can be unit-tested without a running framework.
 
 As of v7.2.0, by-type injection of Bukkit's `CommandExecutor`, `TabExecutor` and `TabCompleter` uses only matching components in the module's own container. It does not use the framework's plugin instance through the parent. If there is no match, optional dependencies stay absent and required injection fails. Inject the module's main class to obtain the running module instance.
 

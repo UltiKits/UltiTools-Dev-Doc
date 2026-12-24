@@ -135,6 +135,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/module-eventbus'
             },
             {
+                text: '共享服务',
+                link: 'advanced/sharing-services'
+            },
+            {
                 text: '面板集成',
                 link: 'advanced/panel-integration'
             },

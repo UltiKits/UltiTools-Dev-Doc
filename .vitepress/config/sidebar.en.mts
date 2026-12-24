@@ -137,6 +137,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/module-eventbus'
             },
             {
+                text: 'Sharing Services',
+                link: 'advanced/sharing-services'
+            },
+            {
                 text: 'Panel Integration',
                 link: 'advanced/panel-integration'
             },
