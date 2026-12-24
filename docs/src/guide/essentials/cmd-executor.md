@@ -133,7 +133,7 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 ### Rejected formats {#rejected-formats}
 
-Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent. A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
+Compilation refuses duplicate normalized paths (including duplicate formats in the same class), competing parameter names or types under one parent, a literal and argument with the same node name, unmatched `@CmdParam` names or placeholders, unsupported types, and non-terminal or invalid `<name...>` arguments. A literal and an argument with different node names may share a parent, except at the position of an [optional parameter](#optional-last-parameter). A subclass may replace an inherited mapping. A mapping cannot occupy the same executable path as an omitted greedy tail.
 
 A compilation failure rolls back only the failing module or external plugin connection. The framework logs the failure at `SEVERE`. The code depends on the cause, and `How to fix:` gives the advice for that code. In the first line, as of v7.1.0, it names the owner whose commands were unregistered:
 
@@ -158,12 +158,53 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 | `short`, `byte` and their boxed types | Integer argument constrained to the Java type's range. |
 | `Player` | Paper player selector resolved for the source. A missing player is refused. |
 | `OfflinePlayer` | Online or cached name for synchronous mappings. Async mappings can look up profiles. |
-| `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. |
+| `World`, `GameMode`, `UUID`, `Enchantment` | Paper world, game-mode, UUID and enchantment registry arguments. See [Worlds by name](#worlds-by-name) for names instead of keys. |
 | `Material` | Lowercase resource key such as `minecraft:diamond`. |
 | `Location` | Paper fine position `x y z` in the source's world, including relative coordinates. |
 | Other types with a registered `TypeParser` | One token, optionally double-quoted, parsed by that parser. |
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
+
+### Optional last parameter
+
+As of v7.10.0, in modules and connected external plugins, `[name]` at the end of a format marks an optional parameter. One method handles both inputs and receives `null` when the parameter is omitted:
+
+```java
+@CmdMapping(format = "deposit <amount> [currency]")
+public void deposit(@CmdSender Player player, @CmdParam("amount") double amount,
+                    @CmdParam("currency") String currency) {
+    String name = currency == null ? "coins" : currency;
+    player.sendMessage(amount + " " + name);
+}
+```
+
+Validators, cooldowns, usage limits and permissions apply to both inputs as one mapping. Usage replies show the declared format, `/<label> deposit <amount> [currency]`.
+
+The command is refused at registration in these cases:
+
+- The optional parameter is not last, so a format has at most one, or its type is primitive. Use `Integer` instead of `int`. Both report `ULTI-4012`.
+- Its name already appears earlier in the format, as in `<amount> [amount]` (`ULTI-4012`).
+- It is written as `[name...]`, which also reports `ULTI-4012`. `<name...>` already accepts an empty tail.
+- Another mapping claims the shorter path, such as `deposit <amount>` (`ULTI-4011`).
+- Another mapping has a literal at the same position, such as `deposit <amount> all` (`ULTI-4016`). The input would be ambiguous.
+
+An optional parameter can directly follow the label, as in `/balance [player]`. The help literal (`help` by default) keeps precedence there, so `/balance help` shows the help. A bracketed word without a matching `@CmdParam` remains a literal. UltiTools versions before 7.10.0 refuse this format with `ULTI-4012`.
+
+### Worlds by name
+
+A `World` parameter reads Paper's resource key, such as `minecraft:the_nether`. As of v7.10.0, set `byName = true` to accept the name players know:
+
+```java
+@CmdMapping(format = "visit <world>")
+public void visit(@CmdSender Player player,
+                  @CmdParam(value = "world", byName = true) World world) {
+    player.teleportAsync(world.getSpawnLocation());
+}
+```
+
+The argument accepts the name of a loaded world, ignoring case, or its key. A name wins over a key. Quote a name that contains whitespace. Default Tab completion lists the names of loaded worlds. For any other input the sender sees `World not found: <name>` in their own language and the method does not run.
+
+Only loaded worlds match, so a command that acts on unloaded worlds still needs a `String`. `byName = true` works on a single `World` parameter only; any other type, including `World[]`, is refused at registration with `ULTI-4015`. UltiTools versions before 7.10.0 ignore the option and read a resource key.
 
 ### Offline player names
 
@@ -259,7 +300,7 @@ The `<label>` in framework replies is the primary root. The help literal default
 
 ### Reply language and message keys
 
-With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the sixteen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
+With `language: auto`, framework feedback uses the player's client language; non-player senders such as the console, command blocks, and panel sender use `fallback-language`. The table gives the bundled text of the seventeen `ultitools:` keys. Override them in `plugins/UltiTools/messages/<locale>.yml` with dotted or nested YAML keys and MiniMessage values. A full `/ul reload` re-reads framework catalogue overrides. Inserted text, such as `<words...>` in a format, is not interpreted as MiniMessage; cooldown seconds are ungrouped integers. Module help and replies written by your handler remain yours.
 
 | Key | English | Chinese |
 |---|---|---|
@@ -276,6 +317,7 @@ With `language: auto`, framework feedback uses the player's client language; non
 | `command.error.player_lookup_busy` (v7.8.0+) | `Too many player lookups. Try again shortly.` | `玩家查询繁忙，请稍后重试。` |
 | `command.error.player_lookup_failed` (v7.8.0+) | `Player lookup failed. Try again later.` | `玩家查询出错，请稍后重试。` |
 | `command.error.player_not_found` (v7.8.0+) | `Player not found: <name>` | `没找到这个玩家：<name>` |
+| `command.error.world_not_found` (v7.10.0+) | `World not found: <name>` | `没找到这个世界：<name>` |
 | `command.error.execution_failed` | `Command execution failed: <error>` | `命令执行出错: <error>` |
 | `command.async.processing` | `Processing...` | `处理中...` |
 | `command.async.timeout` | `Command execution timed out; no longer waiting. The command continues running in the background.` | `命令执行超时，已停止等待，命令仍在后台继续执行` |
