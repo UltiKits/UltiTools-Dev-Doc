@@ -415,6 +415,32 @@ int homes = PermissionLimits.highest(player, "home.max").orElse(3);
 
 自 v7.7.2 起，Paper 不再仅因为普通命令要求由玩家执行，就弹出管理员（OP）操作确认。如果根路径或中间路径本身可执行仅管理员能用的操作，客户端在到达普通子命令前仍可能弹出确认。请把管理员操作放到独立的字面量路径下，使普通路径不受影响。
 
+### 权限默认值
+
+没有被任何一方注册的权限节点只授予 OP。如果希望所有玩家无需服主配置就能使用某个命令，需要声明该节点及其默认值。
+
+自 v7.10.0 起，模块可以在自己的 `plugin.yml` 中使用标准的 `permissions:` 段。它适用于模块检查的任何节点，不限于命令上的节点：
+
+```yaml
+permissions:
+  hello.use:
+    description: Use /hello
+    default: true
+  hello.admin:
+    description: Manage greetings
+    default: op
+    children:
+      hello.use: true
+```
+
+UltiTools 在模块的 `registerSelf()` 返回 `true` 之后注册这些节点。`default` 的取值与服务器插件相同：`true`、`false`、`op` 和 `not op`。未写 `default` 的节点只授予 OP。顶层的 `default-permission` 键不会被读取。
+
+如果节点已经注册（例如写在服务器的 `permissions.yml` 中，或由模块自己的代码注册），原有定义继续生效，控制台会显示一条指出该节点的 `ULTI-6000` 警告。模块停止时，UltiTools 只移除该模块注册的节点。新版本替换已加载的旧版本时，以新版本的声明为准。
+
+在 v7.10.0 之前，这一段在模块中不起作用。升级前请检查已有声明的默认值：`default: true` 现在会向所有人开放节点，`default: false` 现在会使 OP 也没有该权限。
+
+外部插件照常在自己的 `plugin.yml` 或 `paper-plugin.yml` 中声明 `permissions:`。这些节点由服务器注册，`UltiToolsAPI.connect(this)` 不会改变它们。
+
 ### 框架回复
 
 框架在非贪婪节点下增加贪婪兜底参数 `args`（重名时用 `args_`，需要时继续追加下划线），该参数不向服务器请求补全。这可能让错误输入在客户端看起来有效，但不代表它会匹配到业务方法。输入到达框架恢复逻辑时：
