@@ -84,7 +84,7 @@ Suppose the server owner lists menus in a file and each menu should open with a 
 
 If each entry must have its own label, such as `/shop`, a label that is new since the last commands event needs `/minecraft:reload` or a restart. The framework does not run `/minecraft:reload` itself, because it reloads every data pack of the server. The example keeps one bean per label. Use lower-case labels without spaces, and note that a label can replace a server command of the same name.
 
-Skip the labels and aliases of your own commands, as the example does with `menu`. Up to v7.9.0 a bean with the label `menu` replaces the `/menu` command without a message, and removing the entry does not bring the command back until a restart. As of v7.10.0 the command that was registered first keeps its main label. Here that is `/menu`, and the bean is refused with an `ULTI-4017` error that names both classes. An alias is not protected: the bean takes it over in every version, as of v7.10.0 with a warning.
+Skip the labels and aliases of your own commands, as the example does with `menu`. Up to v7.9.0 a bean with the label `menu` replaces the `/menu` command, no message names the conflict, and removing the entry does not bring the command back until a restart. As of v7.10.0 the command that was registered first keeps its main label. Here that is `/menu`, and the bean is refused with an `ULTI-4017` error that names both classes. An alias is not protected: the bean takes it over in every version, as of v7.10.0 with a warning.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/menus/MenuLabel.java
 
