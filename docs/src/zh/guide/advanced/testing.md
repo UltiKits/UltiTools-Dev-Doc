@@ -715,6 +715,53 @@ class UpgradeFromV1IT {
 
 直接放在 `plugins/`、`plugins/update/` 或 `plugins/UltiTools/plugins/` 中的 JAR 会与被测 JAR 一起加载，因此测试包会拒绝并报 `ULTI-TEST-SERVER-028`。请改用 `alsoInstall` 安装。如果目录中的 `bukkit.yml` 把 `settings.update-folder` 改成了别的名字，测试包不会检查那个目录里的 JAR。目录中 `server.properties` 的设置会生效，但 `server-ip` 和 `server-port` 始终由测试包设置。
 
+### 测试玩家
+
+自 v7.10.0 起，`RealServer.join` 可让一个玩家进入正在运行的测试服务器。模块和外部插件的用法相同，不需要额外依赖。假设某个模块的 `/shop` 命令会打开标题为 “Shop” 的界面：
+
+```java
+package org.example.shop;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.TestPlayer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest
+class ShopPlayerIT {
+    @Test
+    void survivesAPlayerWhoLeavesInTheTickOfTheClick(RealServer server) {
+        TestPlayer player = server.join("Alex");
+        assertTrue(player.offersCommand("shop"));
+        player.command("shop");
+        player.awaitScreen("Shop");
+        player.clickAndDisconnect(4);
+        server.assertNoErrors();
+    }
+}
+```
+
+| 方法 | 效果 |
+| --- | --- |
+| `command(line)` | 以该玩家身份执行命令，服务器执行完后返回 |
+| `awaitScreen(title)` | 等待纯文本标题完全一致的界面打开，最多 30 秒 |
+| `click(slot)` | 左键点击原始槽位，服务器处理完点击后返回 |
+| `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家；点击推迟执行的任务（包括用 `runTask` 推迟的）运行时，玩家已经离开 |
+| `disconnect()` | 断开连接，服务器移除该玩家后返回 |
+| `offersCommand(label)` | 检查客户端最近一次收到的命令树 |
+
+分别调用 `click` 和 `disconnect` 时，两者在不同的 tick 处理。权限变化后，服务器会异步发送新的命令树，请重复调用 `offersCommand`，直到出现预期的变化。
+
+非管理员玩家连续快速执行约十条命令后，会因刷屏被踢出；请先运行 `server.console("op Alex")`。需要签名聊天消息的命令（如 `/msg`）可能被服务器拒绝，此时服务器会记录错误，`assertNoErrors` 能发现。
+
+测试服务器启动时白名单是关闭的，玩家可以直接加入。要测试白名单拒绝，请先运行 `server.console("whitelist on")`。如果 `seed` 目录中的 `server.properties` 设置了 `white-list`，则以该值为准；设为 `true` 时，除非预置数据也把该玩家加入了白名单，否则 `join` 会被拒绝。
+
+测试玩家属于实验性功能，通过 Paper 的内存连接进入服务器。它不覆盖真实网络、加密、压缩、账号验证和客户端画面，也不会移动、确认传送或回应资源包请求；发给它的消息不会被记录。这些情况请用真实客户端测试。
+
+`join` 使用 Paper 的内部类。框架改用另一个 Paper 版本后，`join` 可能比测试包的其他部分晚一个版本恢复。在此之前，它会报 `ULTI-TEST-SERVER-025`，并指出 Paper 版本和所有缺失的服务器成员。不调用 `join` 的真服测试不受影响。
+
 ### Paper JVM 与缓存
 
 自 v7.7.0 起，`ultitools.test.paperJvmArgs` 默认不添加参数。用空白分隔参数，例如 `-Xms512m -Xmx1g`，只配置 Paper 服务器 JVM。测试包不通过 Shell 解析该值，不支持引号转义或包含空白的单个参数。该设置不影响测试 JVM 或 Paperclip 准备服务器包时使用的 JVM。
