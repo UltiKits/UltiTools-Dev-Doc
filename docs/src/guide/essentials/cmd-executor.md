@@ -531,6 +531,36 @@ A timeout watcher can still hold the command context after a module unload until
 
 Do not wait from the body for a global or entity callback while unload waits on the tick thread. Work still running after unload must not depend on resources that have been released; submitting work after scheduler retirement may be refused. The command allowance is independent of the UI storage allowance. See [live-unload waits and Paper watchdog warnings](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#live-unload-waits-and-paper-watchdog-warnings).
 
+## Running configured commands
+
+As of v7.10.0, `ConfiguredCommands` runs command lines from a configuration file and reports the lines that did not run. Module authors and external plugin developers pass their own injected `Scheduler`:
+
+```java
+ConfiguredCommands.of(config.getRewardCommands())
+        .with("player", player.getName())
+        .runAsConsole(scheduler)
+        .thenAccept(report -> report.notRun().forEach(entry ->
+                logger.warning("'" + entry.command() + "' did not run: " + entry.message())));
+```
+
+With `player` set, the server owner can write a line such as `give {player} diamond 3`. One leading `/` is optional, and blank entries are skipped. The lines run in order on the server thread on the next tick, so the call is safe inside a click event or a command body. A line that does not run does not stop the next one. `runAsPlayer(scheduler, player)` uses the player as the sender, with that player's permissions.
+
+| `Reason` | Cause |
+|---|---|
+| `NOT_ACCEPTED` | The command is unknown, or its sender has no permission for it |
+| `FAILED` | The command threw an exception, for example for an argument it cannot read. `cause()` returns it |
+| `UNKNOWN_PLACEHOLDER` | The line contains a `{name}` without a value |
+| `UNSAFE_PLACEHOLDER` | The value is not allowed, or the placeholder is part of the command name |
+| `PLAYER_LEFT` | The player who should run the line has left the server |
+
+An entry in `report.accepted()` shows only that the server accepted the command. A command that prints its usage, finds no matching player or finishes its work later is accepted too.
+
+A player name can be `@a` on a server without online mode, and other values can contain spaces that add arguments. A value must therefore be a number, or a word of letters, digits, `_`, `.` and `-` that does not start with `-`. Lines with any other value do not run. This check does not cover words with a special meaning in a command, such as `all`. If the command accepts a unique ID, use that instead of the name. Do not put a placeholder directly after `@` or in place of a nested command name, as in `execute run {name}`.
+
+Placeholders in another form, such as `%name%`, are passed on unchanged. Resolve them first and pass the result through `with(...)`.
+
+If the module is unloaded or the plugin disconnects before the next tick, no line runs and the future fails with a `CancellationException`.
+
 ## Command tests
 
 As of v7.1.0, module authors can load a module with the experimental [`com.ultikits:ultitools-testkit`](../advanced/testing) dependency and `@UltiToolsTest(MyModule.class)`, dispatch its registered annotated command through MockBukkit and check the reply without starting Paper.
