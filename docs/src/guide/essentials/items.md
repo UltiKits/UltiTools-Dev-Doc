@@ -108,7 +108,7 @@ Reading also accepts the legacy Bukkit object streams written by old `ItemStackU
 
 As of v7.10.0, each of the four conversion methods has a variant that throws a checked `ItemSerializationException` instead of logging and returning `null`: `serializeItemsOrThrow`, `deserializeItemsOrThrow`, `serializeItemOrThrow` and `deserializeItemOrThrow`. Both module authors and external plugin developers can call them. The older methods behave as before.
 
-Use them when you replace an inventory with stored items. Read first, and change the inventory only after the read succeeded:
+Use them when you replace an inventory with stored items. Read first, and change the inventory only after the read succeeded. This example is for an external plugin, a `JavaPlugin`:
 
 ```java
 try {
@@ -124,9 +124,15 @@ try {
 }
 ```
 
+In a module, `getLogger()` on the main class returns the framework's `PluginLogger`. Log the failure with that instead:
+
+```java
+getLogger().error(e, "Could not restore the kit of " + player.getName());
+```
+
 - A returned `null` does not mean a failure. The array methods return it only for a `null` array or a `null` or empty string. `deserializeItemOrThrow` also returns it when the first slot is empty or the array has no slots.
 - The exception message names the slot, and `getSlot()` returns its index, counted from 0. The index is empty when the failure is not tied to one slot, for example when the text is not valid Base64.
-- `deserializeItemsOrThrow` reads the same formats as `deserializeItems`, but also reports two kinds of damage that the older method accepts: characters that are neither Base64 nor whitespace, and data left over after the last slot.
+- `deserializeItemsOrThrow` reads the same formats as `deserializeItems`, but also reports damage that the older method can accept: characters that are neither Base64 nor whitespace, data left over after the last slot, and an item whose bytes no longer match their checksum or hold no item. Strings in the legacy object stream format have no checksum, so a change that still decodes is not noticed there.
 - Data written by a newer Minecraft version is reported as unreadable too.
 
 Module authors who call these methods must declare `api-version` of at least [`71000`](../advanced/module-versioning). External plugins need UltiTools 7.10.0 or later on the server.

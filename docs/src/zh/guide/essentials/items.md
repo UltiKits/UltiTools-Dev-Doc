@@ -108,7 +108,7 @@ public class ShopItems {
 
 自 v7.10.0 起，四个转换方法各有一个对应的方法，失败时抛出受检异常 `ItemSerializationException`，而不是记录日志并返回 `null`：`serializeItemsOrThrow`、`deserializeItemsOrThrow`、`serializeItemOrThrow` 和 `deserializeItemOrThrow`。模块作者和外部插件开发者都可以调用。原有方法的行为不变。
 
-用存储的物品替换背包时，请使用这些方法。先读取，读取成功后再改动背包：
+用存储的物品替换背包时，请使用这些方法。先读取，读取成功后再改动背包。以下示例用于外部插件（`JavaPlugin`）：
 
 ```java
 try {
@@ -124,9 +124,15 @@ try {
 }
 ```
 
+在模块中，主类的 `getLogger()` 返回框架的 `PluginLogger`，改用它记录失败：
+
+```java
+getLogger().error(e, "Could not restore the kit of " + player.getName());
+```
+
 - 返回 `null` 不表示失败。数组方法只在数组为 `null`、字符串为 `null` 或为空时返回 `null`。第一个槽位为空或数组没有槽位时，`deserializeItemOrThrow` 也返回 `null`。
 - 异常消息会写明槽位，`getSlot()` 返回它的下标，从 0 开始。失败与某个槽位无关时下标为空，例如字符串不是合法的 Base64。
-- `deserializeItemsOrThrow` 能读的格式与 `deserializeItems` 相同，但还会报告原有方法会接受的两种损坏：既不是 Base64 也不是空白的字符，以及最后一个槽位之后多出的数据。
+- `deserializeItemsOrThrow` 能读的格式与 `deserializeItems` 相同，但还会报告原有方法可能接受的损坏：既不是 Base64 也不是空白的字符、最后一个槽位之后多出的数据，以及字节与校验和不符或不含物品的槽位。旧版对象流格式没有校验和，因此其中仍能解码的改动不会被发现。
 - 由更高版本 Minecraft 写入的数据同样报告为无法读取。
 
 调用这些方法的模块必须把 `api-version` 声明为至少 [`71000`](../advanced/module-versioning)。外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
