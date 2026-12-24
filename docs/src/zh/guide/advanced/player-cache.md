@@ -145,7 +145,7 @@ public interface PlayerCacheSaver {
 
 - 每个方法都先移除过期的请求，再做其他事。过期的请求不会被返回，也不会挡住新的请求，因此不需要清理任务。
 - Bean 自己监听退出事件，并检查每个请求的双方。
-- 所有调用都必须在服务器线程上执行，这样方法读取 Map 时不会有其他代码修改它。`incoming` 返回的是副本。在 `@RunAsync` 命令或其他工作线程中，先切换到 [`scheduler.global()`](./scheduled-tasks#scheduler-api)。
+- 所有调用都必须在服务器线程上执行，这样方法读取 Map 时不会有其他代码修改它。`incoming` 返回的是副本。在 `@RunAsync` 命令或其他工作线程中，先切换到 [`scheduler.global()`](./scheduled-tasks#调度器-api)。
 
 这样，命令中的每个操作只需要一次调用。要拒绝或撤回请求，调用 `take` 后不执行该请求即可：
 
