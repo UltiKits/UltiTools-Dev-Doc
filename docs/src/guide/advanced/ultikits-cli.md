@@ -625,7 +625,7 @@ api-version: 700
 
 Server requests use `minApiLevel=700`, and `/upm install` and `/upm update` accept only integer declarations from 700 up to the framework's level.
 
-The scaffold generates a level from the selected version. Joining the version parts preserves their order when each part is one digit. If any part has multiple digits, verify the target release’s actual API level as described in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level). The framework refuses to load a module whose declared level exceeds the framework’s own level.
+The scaffold generates a level from the selected version. By joining the version parts, it gives the right level for releases before 7.10.0. For 7.10.0 or later, set the level from the table in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level) yourself. The framework refuses to load a module whose declared level exceeds the framework’s own level.
 
 A JAR whose root `plugin.yml` does not declare an integer `api-version` is refused when it is uploaded: the version is not published and stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
 
