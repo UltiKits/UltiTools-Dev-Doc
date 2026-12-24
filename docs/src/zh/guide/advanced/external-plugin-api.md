@@ -229,7 +229,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 在服务器线程调用 `UltiToolsAPI.disconnect(this)`。框架释放已注册的配置实体，对未保存的改动发出警告，但不会保存这些改动。面板配置编辑器不列出或编辑外部插件的配置文件。
 
-通过注入实体的 `addChangeListener(...)` 注册 `ConfigChangeListener`，即可在重载后处理变化。实体重载成功后调用 `onConfigReload`；重载被拒绝时，该实体的运行值保持不变，不通知它的监听器。
+通过注入实体的 `addChangeListener(...)` 注册 `ConfigChangeListener`，即可在重载后处理变化。实体重载成功后调用 `onConfigReload`；重载被拒绝时，该实体的运行值保持不变，不通知它的监听器。自 v7.10.0 起，标注 `@OnConfigChange` 或 `@OnReload` 的 Bean 方法不需要监听器也能响应重载，参阅 [Bean 上的重载钩子](/zh/guide/essentials/config-file#bean-reload-hooks)。
 
 `/ul reload` 先重载模块，再重载已连接的外部插件，分别报告两组结果。`/ul reload <名称>` 按名称重载一个已连接的插件，不区分大小写，补全也包含已连接插件。模块与插件同名时，命令优先选择模块；要重载同名的外部插件，可以执行完整重载或调用 `UltiToolsAPI.reload(this)`。
 
@@ -271,7 +271,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 | 功能 | 外部插件 |
 |---|---|
-| 模块生命周期 | 没有 `@UltiToolsModule` 生命周期、`registerSelf()` 或模块的 `onReload()` 钩子。使用 `JavaPlugin` 生命周期。 |
+| 模块生命周期 | 没有 `@UltiToolsModule` 生命周期、`registerSelf()` 或模块的 `onReload()` 钩子。使用 `JavaPlugin` 生命周期。自 v7.10.0 起，Bean 可以使用 `@OnReload`。 |
 | 模块引导期 | `connect` 是启用阶段 API，不是 UltiTools 模块提前注册附魔、标签和数据包的入口。外部插件无论使用哪种描述文件，都不会获得 `ModuleBootstrapContext`。 |
 | 模块准入与更新 | 模块的 `api-version` 级别和 `/upm` 不适用。将 JAR 作为服务器插件安装。 |
 

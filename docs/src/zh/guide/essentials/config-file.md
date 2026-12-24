@@ -448,7 +448,7 @@ OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-这个调用只重载文件，不会应用配置绑定、重读模块消息覆盖、刷新注释或调用 `onReload()`。`/ul reload` 会为模块执行上述全部步骤，模块自己的 `reloadSelf()` 和 `reloadWithReport()` 也一样。因此，模块可以在自己的命令里提供相同的重载：
+这个调用只重载文件，不会应用配置绑定、重读模块消息覆盖、刷新注释或调用 `onReload()`。自 v7.10.0 起，它会运行这些文件对应的 [`@OnConfigChange` 方法](#bean-reload-hooks)。`/ul reload` 会为模块执行上述全部步骤，模块自己的 `reloadSelf()` 和 `reloadWithReport()` 也一样。因此，模块可以在自己的命令里提供相同的重载：
 
 ```java
 @CmdMapping(format = "reload", permission = "mymodule.reload")
@@ -466,13 +466,54 @@ public void reload(@CmdSender CommandSender sender) {
 
 `reloadWithReport()` 返回未能重载的部分；`reloadSelf()` 执行相同的步骤，但没有返回值。两者失败时都会记录日志，再重新抛出异常。请在服务器线程上调用，不要给这个命令加 `@RunAsync`。在其他线程上调用时不会重载任何内容：框架记录一条拒绝日志，报告标记为部分重载。
 
-外部插件没有 `onReload()` 钩子，应调用 [`UltiToolsAPI.reload(this)`](/zh/guide/advanced/external-plugin-api#typed-configuration)，它同样返回 `ReloadReport`。
+外部插件没有 `onReload()` 钩子，应调用 [`UltiToolsAPI.reload(this)`](/zh/guide/advanced/external-plugin-api#typed-configuration)，它同样返回 `ReloadReport`。自 v7.10.0 起，它的 Bean 可以改用 [`@OnReload` 方法](#bean-reload-hooks)。
 
 重载时，框架将内存中的字段和磁盘文件分别与上次有效的配置比较。只有内存改过的值会保留并标记为未保存。只有磁盘改过时，框架采用磁盘值。两边都改过同一项时，以磁盘为准，并记录一条带位置、已脱敏的警告。映射按完整键递归，列表和标量原子处理。服主从文件中删掉的整个字段使用声明默认值，并警告一次列出该键；但模块自上次加载或保存后改过该字段时保留模块的值。两种情况都不写文件。单个配置实体的失败重载是全有或全无的：重载失败时（例如校验拒绝某个值），内存与调用前完全一致并重新抛出异常。被拒绝的值因此不会留在字段里，被下一次重载当作覆盖在已修正文件之上的未保存修改保留下来；修正文件后再次重载即可。文件无法读取或解析时同样如此：重载抛出列出该文件的 `ConfigurationException`。模块自己调用 `reload()` 且只捕获 `IOException` 的，应同时捕获 `ConfigurationException` 并在自己的回复里报告。磁盘该映射未变时保留内存独有顺序，重载不写入它；这不是并发映射插入顺序策略。
 
 模块重载不是跨文件事务。首个失败文件会停止该模块剩余的重载步骤：此前成功的文件保留新值，失败的文件保留旧运行值。此时不会重读模块消息覆盖、执行最后的令牌注释刷新或调用 `onReload()`。完整重载仍会处理其他模块。
 
-自 v7.0.0 起，完整 `/ul reload` 先重读框架配置、后备语言和框架消息覆盖，再重载各模块。自 v7.2.0 起，随后还会[重载已连接的外部插件](/zh/guide/advanced/external-plugin-api#typed-configuration)。`/ul reload <名称>` 不重读这些全局设置。成功重载模块配置后，框架应用配置绑定，重读该模块消息覆盖，按当前后备语言刷新框架拥有的令牌注释，再调用 `onReload()`。改 JAR 仍须重启；重载不重新注册命令。参阅[消息重载](/zh/guide/essentials/messages#reloading)。
+自 v7.0.0 起，完整 `/ul reload` 先重读框架配置、后备语言和框架消息覆盖，再重载各模块。自 v7.2.0 起，随后还会[重载已连接的外部插件](/zh/guide/advanced/external-plugin-api#typed-configuration)。`/ul reload <名称>` 不重读这些全局设置。成功重载模块配置后，框架应用配置绑定，重读该模块消息覆盖，按当前后备语言刷新框架拥有的令牌注释，再调用 `onReload()`。自 v7.10.0 起，[Bean 钩子](#bean-reload-hooks)在它之前运行。改 JAR 仍须重启；重载不重新注册命令。参阅[消息重载](/zh/guide/essentials/messages#reloading)。
+
+### Bean 上的重载钩子 {#bean-reload-hooks}
+
+自 v7.10.0 起，单例 Bean 可以自己响应重载，不再需要主类转发。模块和已连接的外部插件都能用。
+
+```java
+@Service
+public class SideBarService {
+    @Autowired
+    private SideBarConfig config;
+
+    @OnConfigChange(SideBarConfig.class)
+    void rebuild() {
+        // 重新读取文件后运行。
+    }
+
+    @OnReload
+    void restart(ReloadReport report) {
+        // 每次重载整个模块或插件时运行。
+    }
+}
+```
+
+| | `@OnConfigChange` | `@OnReload` |
+|---|---|---|
+| `/ul reload`、`/ul reload <名称>`、`UltiToolsAPI.reload(this)` | 每个方法运行一次，先运行 | 后运行 |
+| 在面板编辑该配置文件（仅模块） | 运行 | 不运行 |
+| 代码对该配置调用 `reload()` | 运行 | 不运行 |
+| 启动时首次加载、`save()` | 不运行 | 不运行 |
+| 参数 | 无 | 无，或一个 `ReloadReport` |
+
+- 重载整个模块或插件时，两者都在全部配置、配置绑定和消息重载完成后运行。模块主类的 `onReload()` 最后运行。
+- Bean 按创建顺序运行，因此被注入的 Bean 先于使用它的 Bean。
+- 每次重新读取文件都会运行 `@OnConfigChange`，即使没有值发生变化。不要在方法里重载它所监视的配置。
+- 方法抛出异常时，控制台显示一条带堆栈的警告，其余方法照常运行。这次重载报告为部分完成，并列出该方法。面板编辑则回复已保存但未完全生效。
+- 某个配置重载失败时，已经重载成功的文件对应的 `@OnConfigChange` 方法仍会运行，`@OnReload` 不运行。
+- 方法必须是非静态的，并返回 `void`，可见性不限。其他写法会使模块或插件在启动时被拒绝。原型 Bean 和主类上的方法不会被调用。
+
+用 `addChangeListener(...)` 添加的监听器会一直保留，直到你移除它。只添加一次，例如放在 `@PostConstruct` 方法里。如果放在每次重载都会运行的方法里，每次都会多出一个监听器。这两个注解不需要注册。
+
+### 旧副本与失败消息
 
 新版本副本替换旧副本时不保存旧副本的任何配置。新副本按文件现状读取；激活后警告一次，列出旧副本被丢弃的文件和键。卸载释放注册表所有者，不写入任何内容。
 
