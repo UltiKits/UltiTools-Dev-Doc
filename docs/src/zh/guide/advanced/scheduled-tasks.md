@@ -230,6 +230,58 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 
 异步延迟不是开始期限，实际何时开始由服务器的异步线程池决定。不要在其中调用非线程安全的 Bukkit API。
 
+### 分批、倒计时与重试 {#scheduling-helpers}
+
+自 v7.10.0 起，框架提供三个辅助类，省去为这类工作手写状态。模块和已连接的外部插件把注入的 `Scheduler` 或它的某个上下文传进去即可。模块卸载或插件断开时，三者都会结束；重载配置不影响它们。
+
+**`BatchRun`** 每个 tick 只处理列表中的几项，避免长列表卡住服务器：
+
+```java
+BatchRun<UUID> removal = BatchRun.start(scheduler.global(), entityIds, 50, id -> {
+    Entity entity = Bukkit.getEntity(id);
+    if (entity != null && mayRemove(entity)) {
+        entity.remove();
+    }
+});
+removal.completion().thenRun(() -> announce(removal.processed()));
+```
+
+- 列表在开始时复制，等待期间条件可能改变。请传入 ID，在处理方法里重新查找对象，并把所有条件再检查一遍。例如，玩家可能在列表生成之后给实体命了名。
+- `isRunning()` 回答「是否已有一次在进行」；`total()`、`processed()` 和 `failed()` 报告进度；`cancel()` 在处理下一项之前停止。
+- 某一项失败不会影响其他项。只有第一次失败会连同堆栈写入日志，其余只计入 `failed()`。
+
+**`Countdown`** 重复执行一个任务，并在每次执行前按你选定的剩余时间提醒：
+
+```java
+Countdown cleanup = Countdown.start(scheduler.global(), Duration.ofMinutes(10),
+        List.of(Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)),
+        left -> warn(left.toSeconds()), this::cleanUp);
+
+cleanup.remaining(); // 距离下次执行的时间
+cleanup.restart();   // 重新开始完整的间隔，例如手动执行之后
+```
+
+- 所有时间都是整秒。不短于间隔的提醒会被跳过，所以默认的提醒列表也能配合较短的间隔使用。
+- 要应用配置中改过的间隔，先 `cancel()` 旧的倒计时，再启动一个新的。
+
+**`RetryingTask`** 在 `scheduler.async()` 上执行后台工作，失败后重试，间隔逐次加长：
+
+```java
+RetryingTask.untilSuccess(scheduler, "Stake recovery",
+        Duration.ofSeconds(5), Duration.ofMinutes(5), this::recoverStakes);
+RetryingTask.repeating(scheduler, "Balance sync",
+        Duration.ofMinutes(1), Duration.ofMinutes(30), this::syncBalances);
+```
+
+- `untilSuccess` 在第一次成功后结束。`repeating` 会一直执行，每次成功后等待给定的周期。两者在连续失败时，每多失败一次，间隔就加倍，直到上限。
+- 连续失败中的第一次带堆栈写入日志，之后每次只写一行，恢复时再写一行。每行都包含任务名和所有者。
+
+::: warning 只重试可以重复执行的工作
+失败的那次可能已经做了一部分，下一次会从头开始。付款等只能执行一次的步骤不要重试，除非任务先检查哪些已经完成。
+:::
+
+模块作者使用这些辅助类时，须声明至少为 `71000` 的 `api-version`。外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
+
 ### 卸载与关服
 
 卸载模块时，框架在 `onUnregister()` 或 `@PreDestroy` 前退役其调度器：排队及重复任务会被取消，正在运行的一次性任务可以完成。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，请直接在这些回调中执行清理。加载失败也会退役该实例的调度器，包括在 Bean 构建、`@PostConstruct` 或 `registerSelf()` 中提交的工作。两种情况都不会取消其他模块实例的工作，也不会取消直接提交给 Bukkit 的任务。

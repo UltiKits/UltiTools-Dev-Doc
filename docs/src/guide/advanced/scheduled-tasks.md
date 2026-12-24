@@ -230,6 +230,58 @@ A one-shot delivery that Paper skips because the entity is unavailable ends `RET
 
 An async delay is not a deadline: the actual start depends on the server’s async pool. Do not call thread-unsafe Bukkit API from it.
 
+### Batches, countdowns and retries {#scheduling-helpers}
+
+As of v7.10.0, three helpers cover work that otherwise needs hand-written state. Modules and connected external plugins pass them their injected `Scheduler` or one of its contexts. All three end when the module unloads or the plugin disconnects, and none of them is changed by a configuration reload.
+
+**`BatchRun`** works through a long list, a few items per tick, so that the server does not freeze:
+
+```java
+BatchRun<UUID> removal = BatchRun.start(scheduler.global(), entityIds, 50, id -> {
+    Entity entity = Bukkit.getEntity(id);
+    if (entity != null && mayRemove(entity)) {
+        entity.remove();
+    }
+});
+removal.completion().thenRun(() -> announce(removal.processed()));
+```
+
+- The list is copied at the start, and conditions can change while an item waits. Pass ids, look the object up in the action and repeat every check there. For example, a player may have named the entity since the list was built.
+- `isRunning()` answers "is a run already going?". `total()`, `processed()` and `failed()` report progress. `cancel()` stops before the next item.
+- A failing item does not stop the others. Only the first failure is logged, with its stack trace; the rest are counted in `failed()`.
+
+**`Countdown`** repeats a task and reports the remaining times you choose before each run:
+
+```java
+Countdown cleanup = Countdown.start(scheduler.global(), Duration.ofMinutes(10),
+        List.of(Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)),
+        left -> warn(left.toSeconds()), this::cleanUp);
+
+cleanup.remaining(); // time left until the next run
+cleanup.restart();   // begin the full interval again, for example after a manual run
+```
+
+- All times are whole seconds. A reminder that is not shorter than the interval is skipped, so a default list of reminders also works with a short interval.
+- To apply an interval changed in the configuration, `cancel()` the countdown and start another.
+
+**`RetryingTask`** runs background work on `scheduler.async()` and tries again after a failure, with growing delays:
+
+```java
+RetryingTask.untilSuccess(scheduler, "Stake recovery",
+        Duration.ofSeconds(5), Duration.ofMinutes(5), this::recoverStakes);
+RetryingTask.repeating(scheduler, "Balance sync",
+        Duration.ofMinutes(1), Duration.ofMinutes(30), this::syncBalances);
+```
+
+- `untilSuccess` ends after the first success. `repeating` goes on and waits the given period after each successful run. In both, each further failure in a row doubles the delay up to the maximum.
+- The first failure in a row is logged with its stack trace, each following one as a single line, and the recovery as one line. Every line names the task and its owner.
+
+::: warning Retry only repeatable work
+A failed attempt may already have done part of its work, and the next one starts from the beginning. Do not retry a payment or another step that must happen once, unless the task first checks what was already done.
+:::
+
+Module authors must declare an `api-version` of at least `71000` to use these helpers. External plugins need UltiTools 7.10.0 or later on the server.
+
 ### Unload and shutdown
 
 Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. Submission to a retired owner throws `RejectedExecutionException`, so perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
