@@ -18,7 +18,7 @@ A `@PlayerCache` map works best as a read cache for data that is stored elsewher
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlayerSettingsService.java
 
-`setShowScoreboard` reads the stored row, updates just the changed column (or inserts a row if none exists), and invalidates the cache so the next read loads from storage. Quit does not write the cached copy back. See [Caching on a Shared MySQL Database](#caching-on-a-shared-mysql-database).
+The row's ID is the player's UUID, so a player can have only one row. `setShowScoreboard` inserts that row if it does not exist, writes just the changed column, and invalidates the cache so the next read loads from storage. Quit does not write the cached copy back. See [Caching on a Shared MySQL Database](#caching-on-a-shared-mysql-database).
 
 Package the `@Table` entity in the owning module’s JAR. This also applies to `PlaySessionEntity` and `TeleportPrefsEntity` below. See [Entity Registration](../essentials/data-storage#entity-registration) for entity ownership and the standalone Paper plugin API.
 
@@ -84,7 +84,9 @@ public boolean addCoins(UUID playerId, int amount) {
 
 If a change does not depend on the old value, use `update(column, value, id)` to write just that column of an existing row, as `PlayerSettingsService` does. This also works on SQLite and JSON.
 
-The settings examples use a read followed by an insert for a missing row, not an atomic upsert. In a shared MySQL deployment, enforce uniqueness on `player_id` and handle a duplicate-key failure by re-reading the row and applying the change to it. The examples do not implement that handling.
+The settings examples look up a row by ID and insert it if it is missing. If two servers do this for the same player at the same time, the database refuses the second insert. That server then finds the row and writes its own column to it. See [Choosing the ID to Keep Rows Unique](/guide/essentials/data-storage#business-key-id).
+
+Earlier versions of these examples generated a random ID and stored the player's UUID in a `player_id` column, which could leave two rows for one player. The current code does not find those rows. If you shipped the earlier code, [move the existing rows](/guide/essentials/data-storage#moving-to-chosen-ids) before you switch.
 
 ## Annotation Reference
 
@@ -131,8 +133,37 @@ For example, if the framework processes `scores` first, it has already removed t
 
 ## Complete Example
 
-<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportRequestService.java
+<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportPrefsService.java
 
-::: tip Quit cleanup
-A UUID-keyed map evicts entries by key. In the teleport example a departing requester’s entry is removed, but requests that name the departing player only as a target are not removed by the annotation.
-:::
+## Requests Between Two Players {#player-requests}
+
+`@PlayerCache` does not fit teleport, trade or friend requests. Such an entry belongs to two players and must go when either of them leaves, but the annotation removes an entry only for the one player it is stored under. It also has no time limit.
+
+Keep the requests in one bean of your own. This one works in a module and in a [connected plugin](./external-plugin-api); a module needs [listener auto-registration](./auto-register):
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequests.java
+
+The bean follows three rules:
+
+- Every method drops expired requests before it does anything else. An expired request is never returned and never blocks a new one, and no cleanup task is needed.
+- The bean listens for the quit event itself and checks both sides of each request.
+- All calls must run on the server thread, so that nothing changes the map while a method reads it. `incoming` returns a copy. From a `@RunAsync` command or another worker, go through [`scheduler.global()`](./scheduled-tasks#scheduler-api) first.
+
+A command then needs one call per action. To deny or withdraw a request, call `take` and ignore the request:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequestCommand.java
+
+Always pass the player who asked as `from` and the player who was asked as `to`. In `accept`, the player who runs the command is `to`, so nobody can accept a request that was sent to someone else.
+
+The rest depends on your feature:
+
+| Rule you want | Change |
+|---|---|
+| One open request per receiver | Refuse the new request if `incoming(to)` is not empty. |
+| Asking back accepts | Call `take(to, from)` first. If it returns `true`, act as if the request was accepted; otherwise call `offer(from, to)`. |
+| Keep the request if the action fails | Check `incoming(to).contains(from)`, act, and call `take` only after success. Do all of it in one handler call, without waiting for a future in between. |
+| Keep requests when a player leaves | Remove `onQuit`. The request still expires, so check that both players are online before you act. |
+| Tell players that a request expired | Call `dropExpired` from a `@Scheduled(period = 20)` method in this bean as well, and send the message in `dropExpired` for each request it removes. |
+| Keep requests across a restart | Store them in a [table](../essentials/data-storage) with a deadline from `System.currentTimeMillis()`. A `System.nanoTime()` value has no meaning after a restart. |
+
+Unloading the module or disconnecting the plugin discards the open requests.

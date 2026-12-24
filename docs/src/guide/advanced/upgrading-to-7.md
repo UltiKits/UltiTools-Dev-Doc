@@ -68,7 +68,7 @@ Use this table to find 6.x calls and types to replace before you rebuild. The le
 | `@I18n`, `@UltiToolsModule(i18n = …)` and `supported()` | Remove declarations, overrides and calls; ship `messages/<locale>.yml`. |
 | `XVersionUtils`, `Sounds`, `Colors#getCode()` | Use Paper and Adventure APIs; `Colors#getGlassPaneMaterial()` supplies the pane `Material`. See [Native items and sounds](#items-and-sounds). |
 | `ItemStackBuilder` | Build an `ItemSpec`, then call `ItemRenderer#render(ItemSpec, Audience)` or build and edit a native `ItemStack` directly. |
-| `BaseInventoryPage`, `BasePaginationPage`, `IconWrapper`, `RenderNodeDiffer`, `DiffResult` | Use `DeclarativeGui` with `ItemSpec`; for paging use `State` and `GridView`. The UI service renders the grid snapshots. |
+| `BaseInventoryPage`, `BasePaginationPage`, `IconWrapper`, `RenderNodeDiffer`, `DiffResult` | Use `DeclarativeGui` with `ItemSpec`; for paging use `State` and `GridView`, or, as of v7.10.0, [`PagedGrid`](/guide/advanced/ui-service#paged-lists). The UI service renders the grid snapshots. |
 | `BaseConfirmationPage`, `widgets.Confirm`, `InventoryConfirm`, `ChatConfirm`, `Buttons`, `ViewType`, `DependenceManagers#initInventoryAPI` | Use `ui.Confirm` for a confirmation screen, a module-owned clickable prompt for chat confirmation and `TextButton` for a labelled button. No inventory API initializer or `ViewType` replacement is needed. |
 | `Toast`, `NotificationService#sendToastNotification` | No drop-in toast helper. Use a title, action-bar or chat notification. |
 | `Hologram` | Spawn and manage a Paper `TextDisplay`. |
@@ -141,7 +141,7 @@ Argument input also differs from 6.x in these ways:
 
 As of v7.0.0, `Messages` is the only text system and `messages/<locale>.yml` is the only message catalogue. Ship new catalogues with the module and migrate operator edits by hand.
 
-- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files.
+- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files. For texts that stay in configuration files, see [Legacy color codes and placeholders](../essentials/messages#legacy-text) and [Texts in configuration files](../essentials/messages#configuration-texts).
 - Source language: declare `source-language` in the module's `plugin.yml` if the module's own texts are not English; it defaults to `en`.
 - Sending text: inject `com.ultikits.ultitools.text.Messages` with `@Autowired`, build keys with `messages.key(path)` and send with `messages.send(...)`, to resolve the recipient's language. This follows the client language by default, subject to the operator's language settings and the fallback rules. Pass player or operator input as `Arg.string`, never as part of a template. Use `messages.shared(Text)` for entity names, text displays and shared boss bars.
 - Defaults: new installations ship `language: auto` and `fallback-language: auto`; on a host whose time zone is not a China zone, the console and the fallback are English. See [Language selection](../essentials/messages#language-selection).
@@ -304,7 +304,7 @@ As of v7.0.0, there is no compatibility bridge for the old chest pages or confir
 | 6.x | 7.x |
 | --- | --- |
 | Extend `BaseInventoryPage`, implement `setupContent`, use `createActionButton` / `addToBottomRow` | Extend `DeclarativeGui`, return a tree of `Container`, `TextButton` and `ItemDisplay` from `build(BuildContext)`, then call `open()` |
-| Extend `BasePaginationPage`, implement `provideItems`, call `goToPage(n)` | Keep the current page in a `StatefulWidget`'s `State`, build its data slice with `GridView` and rebuild through `setState` |
+| Extend `BasePaginationPage`, implement `provideItems`, call `goToPage(n)` | Keep the current page in a `StatefulWidget`'s `State`, build its data slice with `GridView` and rebuild through `setState`. As of v7.10.0, a list screen outside a declarative GUI can use [`PagedGrid`](/guide/advanced/ui-service#paged-lists) |
 | `BaseConfirmationPage`, `InventoryConfirm`, `Confirm.gui(...)` | The UI service's `Confirm` (`com.ultikits.ultitools.ui.Confirm`), shown through `UiService#show`; see [UI: Intents and Sessions](./ui-service#notice-and-confirm) |
 | `ChatConfirm`, `Confirm.chat(...)` | The module sends its own clickable chat prompt; see [UI: Intents and Sessions](./ui-service#chat-confirmation) |
 | `Buttons`, `ViewType` | No replacement type; use a `TextButton` label or the framework label keys |

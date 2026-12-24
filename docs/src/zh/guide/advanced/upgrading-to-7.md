@@ -68,7 +68,7 @@ api-version: 700
 | `@I18n`、`@UltiToolsModule(i18n = …)` 和 `supported()` | 删除声明、覆盖和调用，随模块打包 `messages/<语言>.yml`。 |
 | `XVersionUtils`、`Sounds`、`Colors#getCode()` | 改用 Paper 与 Adventure API；用 `Colors#getGlassPaneMaterial()` 取玻璃板 `Material`。见[原生物品与音效](#items-and-sounds)。 |
 | `ItemStackBuilder` | 构建 `ItemSpec` 后调用 `ItemRenderer#render(ItemSpec, Audience)`，或直接创建并编辑原生 `ItemStack`。 |
-| `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`。界面服务渲染网格快照。 |
+| `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`，自 v7.10.0 起也可用 [`PagedGrid`](/zh/guide/advanced/ui-service#paged-lists)。界面服务渲染网格快照。 |
 | `BaseConfirmationPage`、`widgets.Confirm`、`InventoryConfirm`、`ChatConfirm`、`Buttons`、`ViewType`、`DependenceManagers#initInventoryAPI` | 确认界面改用 `ui.Confirm`，聊天确认由模块发送可点击的提示，带文字的按钮用 `TextButton`。无需替换旧物品栏初始化方法或 `ViewType`。 |
 | `Toast`、`NotificationService#sendToastNotification` | 没有可直接替换的进度弹窗工具。改用标题、动作栏或聊天通知。 |
 | `Hologram` | 生成并管理 Paper 的 `TextDisplay`。 |
@@ -141,7 +141,7 @@ api-version: 700
 
 自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。留在配置文件里的文字见[旧式颜色码和占位符](../essentials/messages#legacy-text)与[配置文件中的文字](../essentials/messages#configuration-texts)。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。
@@ -305,7 +305,7 @@ ItemStack item = itemRenderer.render(spec, player);
 | 6.x | 7.x |
 | --- | --- |
 | 继承 `BaseInventoryPage`，实现 `setupContent`，使用 `createActionButton` / `addToBottomRow` | 继承 `DeclarativeGui`，用 `Container`、`TextButton` 和 `ItemDisplay` 构建组件树，在 `build(BuildContext)` 中返回，再调用 `open()` |
-| 继承 `BasePaginationPage`，实现 `provideItems`，调用 `goToPage(n)` | 在 `StatefulWidget` 的 `State` 中保存页码，用 `GridView` 构建当前页切片，用 `setState` 翻页 |
+| 继承 `BasePaginationPage`，实现 `provideItems`，调用 `goToPage(n)` | 在 `StatefulWidget` 的 `State` 中保存页码，用 `GridView` 构建当前页切片，用 `setState` 翻页。自 v7.10.0 起，声明式 GUI 之外的列表界面可用 [`PagedGrid`](/zh/guide/advanced/ui-service#paged-lists) |
 | `BaseConfirmationPage`、`InventoryConfirm`、`Confirm.gui(...)` | 界面服务的 `Confirm`（`com.ultikits.ultitools.ui.Confirm`），通过 `UiService#show` 显示；见 [UI：意图与会话](./ui-service#notice-and-confirm) |
 | `ChatConfirm`、`Confirm.chat(...)` | 由模块自行发送可点击的聊天提示，见 [UI：意图与会话](./ui-service#chat-confirmation) |
 | `Buttons`、`ViewType` | 没有替代类型；使用 `TextButton` 的标签或框架标签键 |

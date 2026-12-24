@@ -17,7 +17,7 @@ List<HomeEntity> homes = dataOperator.query()
     .list();
 ```
 
-各代码片段独立使用，操作器须与实体类型对应。[完整示例](#完整示例)中的 `HomeEntity` 映射 `player_id` 和 `name`；使用 `world` 的片段假定你已添加该映射。`playerOperator` 是 `DataOperator<PlayerEntity>`，这些片段假定实体映射 `balance` 和 `level`。请使用 `@Column` 中的列名而不是 Java 字段名。自 v7.7.2 起，MySQL、SQLite 和 JSON 遇到未知列都会在调用 `where` 或 `and` 时立即抛出 `DataAccessException`（`ULTI-3007`）。读取和删除都会拒绝 `where("name").list()` 这样的不完整调用链。每次比较都要指定自己的列和非空操作数。
+各代码片段独立使用，操作器须与实体类型对应。[完整示例](#完整示例)中的 `HomeEntity` 映射 `player_id` 和 `name`；使用 `world` 的片段假定你已添加该映射。`playerOperator` 是 `DataOperator<PlayerEntity>`，这些片段假定实体映射 `balance_cents` 和 `level`。请使用 `@Column` 中的列名而不是 Java 字段名。自 v7.7.2 起，MySQL、SQLite 和 JSON 遇到未知列都会在调用 `where` 或 `and` 时立即抛出 `DataAccessException`（`ULTI-3007`）。读取和删除都会拒绝 `where("name").list()` 这样的不完整调用链。每次比较都要指定自己的列和非空操作数。
 
 ## 条件
 
@@ -42,9 +42,9 @@ HomeEntity home = dataOperator.query()
 | `eq(value)` | 交给后端的 `WhereCondition`，比较方式为 `EQUAL` | `.where("name").eq("base")` |
 | `ne(value)` | 字段值非空，按 Java 相等规则与操作数不相等 | `.where("name").ne("base")` |
 | `gt(value)` | 大于 | `.where("level").gt(10)` |
-| `lt(value)` | 小于 | `.where("balance").lt(1000.0)` |
+| `lt(value)` | 小于 | `.where("balance_cents").lt(100_000)` |
 | `gte(value)` | 大于等于 | `.where("level").gte(5)` |
-| `lte(value)` | 小于等于 | `.where("balance").lte(500.0)` |
+| `lte(value)` | 小于等于 | `.where("balance_cents").lte(50_000)` |
 | `like(pattern)` | 匹配整个非空值的字符串表示（见下文） | `.where("name").like("%base%")` |
 | `in(collection)` | 字段值非空，且与集合中的某项匹配（见下文） | `.where("world").in(worlds)` |
 
@@ -53,8 +53,8 @@ HomeEntity home = dataOperator.query()
 ```java
 // 查找余额在 100 到 1000 之间的玩家
 List<PlayerEntity> players = playerOperator.query()
-    .where("balance").gte(100.0)
-    .and("balance").lte(1000.0)
+    .where("balance_cents").gte(10_000)
+    .and("balance_cents").lte(100_000)
     .list();
 
 // 查找特定世界中的家
@@ -79,7 +79,7 @@ List<HomeEntity> homes = dataOperator.query()
 ```java
 // 按余额降序获取玩家
 List<PlayerEntity> richest = playerOperator.query()
-    .orderByDesc("balance")
+    .orderByDesc("balance_cents")
     .list();
 
 // 按等级升序排序

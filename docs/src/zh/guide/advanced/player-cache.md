@@ -18,7 +18,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlayerSettingsService.java
 
-`setShowScoreboard` 读取已存储的行，只更新发生变化的一列（没有该行时则插入），再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
+行的 ID 就是玩家的 UUID，因此每名玩家只能有一行。`setShowScoreboard` 在该行不存在时插入它，只写入发生变化的一列，再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
 
 请将带 `@Table` 的实体随所属模块打包。下文的 `PlaySessionEntity` 和 `TeleportPrefsEntity` 也一样。实体所有权与独立 Paper 插件的 API 见[实体注册](../essentials/data-storage#entity-registration)。
 
@@ -84,7 +84,9 @@ public boolean addCoins(UUID playerId, int amount) {
 
 不依赖旧值的修改，可用 `update(column, value, id)` 只写现有行的一列，`PlayerSettingsService` 即采用此做法。SQLite 与 JSON 后端也支持该调用。
 
-设置示例先读后插入缺失的行，不是原子操作。多服共用 MySQL 时，应为 `player_id` 加唯一约束；遇到重复键错误时，重读已有行再应用修改。示例未实现这一处理。
+设置示例按 ID 查找行，不存在时插入。如果两台服务器同时为同一名玩家执行这一步，数据库会拒绝第二次插入。该服务器随后查到已有的行，并把自己的修改写入对应的列。见[选择 ID 以保证行唯一](/zh/guide/essentials/data-storage#business-key-id)。
+
+这些示例的旧版本使用随机 ID，把玩家 UUID 存在 `player_id` 列中，可能为一名玩家留下两行。现在的代码查不到这些行。如果你发布过旧代码，请先[迁移已有的行](/zh/guide/essentials/data-storage#moving-to-chosen-ids)再切换。
 
 ## 注解属性
 
@@ -131,8 +133,37 @@ public interface PlayerCacheSaver {
 
 ## 完整示例
 
-<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportRequestService.java
+<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportPrefsService.java
 
-::: tip 退出清理
-以 UUID 为键的 Map 按键清理。传送示例会移除退出玩家发出的请求，但如果该玩家只是其他请求的目标，注解不会移除那些请求。
-:::
+## 两个玩家之间的请求 {#player-requests}
+
+`@PlayerCache` 不适合传送、交易或好友请求。这类条目属于两个玩家，任何一方离开都应当移除，而该注解只为条目所属的那一个玩家清理。它也没有时限。
+
+把请求放在你自己的一个 Bean 里。下面的写法在模块和[已连接的插件](./external-plugin-api)中都可用；模块需要启用[监听器自动注册](./auto-register)：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequests.java
+
+这个 Bean 遵循三条规则：
+
+- 每个方法都先移除过期的请求，再做其他事。过期的请求不会被返回，也不会挡住新的请求，因此不需要清理任务。
+- Bean 自己监听退出事件，并检查每个请求的双方。
+- 所有调用都必须在服务器线程上执行，这样方法读取 Map 时不会有其他代码修改它。`incoming` 返回的是副本。在 `@RunAsync` 命令或其他工作线程中，先切换到 [`scheduler.global()`](./scheduled-tasks#调度器-api)。
+
+这样，命令中的每个操作只需要一次调用。要拒绝或撤回请求，调用 `take` 后不执行该请求即可：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequestCommand.java
+
+始终把发出请求的玩家作为 `from`，把收到请求的玩家作为 `to`。在 `accept` 中，执行命令的玩家是 `to`，因此没有人能接受发给别人的请求。
+
+其余规则取决于你的功能：
+
+| 需要的规则 | 修改方式 |
+|---|---|
+| 每个接收者只能有一个未处理的请求 | `incoming(to)` 不为空时拒绝新请求。 |
+| 反向请求视为接受 | 先调用 `take(to, from)`。返回 `true` 时按已接受处理，否则调用 `offer(from, to)`。 |
+| 操作失败时保留请求 | 先检查 `incoming(to).contains(from)`，再执行操作，成功后才调用 `take`。这些步骤要在同一次处理方法调用中完成，中间不能等待 future。 |
+| 玩家离开后保留请求 | 去掉 `onQuit`。请求仍会过期，因此执行操作前要检查双方是否在线。 |
+| 请求过期时通知玩家 | 在这个 Bean 中再加一个 `@Scheduled(period = 20)` 方法调用 `dropExpired`，并在 `dropExpired` 中为每个被移除的请求发送消息。 |
+| 重启后保留请求 | 存入[数据表](../essentials/data-storage)，截止时间使用 `System.currentTimeMillis()`。`System.nanoTime()` 的值在重启后没有意义。 |
+
+卸载模块或断开插件连接时，未处理的请求会被丢弃。
