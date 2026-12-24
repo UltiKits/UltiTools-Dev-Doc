@@ -227,7 +227,7 @@ As of v7.8.0, module authors and connected Paper plugins can declare non-unique 
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
 
-Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For a unique column, keep using a definition such as `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`.
+Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For uniqueness, see [`@Unique`](#unique-constraints).
 
 For numeric lookups on MySQL, declare a numeric column first, for example `@Column(value = "lvl", type = "INT") int level`. Comparing the default `VARCHAR(255)` to a number converts each row, so `WhereCondition.eq("lvl", 77)` cannot use that index to locate rows. The framework warns and builds the index anyway. It never changes existing column types. SQLite casts numeric columns for `GREATER` and `LESS`, so a plain column index cannot locate the range. The query DSL evaluates `gt`, `lt`, `like`, `in` and `orderBy` in memory, where database indexes cannot help those operations.
 
@@ -238,6 +238,62 @@ The first operator open adds missing columns and builds missing indexes synchron
 SQLite has no fixed time limit for an index build. MySQL needs room for the full key, up to 1,020 bytes per default `VARCHAR(255)` under `utf8mb4`. For a large composite key, choose narrower columns when designing the table. Use a bounded scalar column for lookups on `TEXT` or `JSON` data.
 
 Ordinary creation failures log a warning naming the table and columns and leave the operator usable. If SQLite cannot roll back to a savepoint, the framework throws an exception. Abort the transaction. `mysql.socketTimeout` limits individual socket reads (30 seconds by default). The whole call can take longer. A connection timeout skips the remaining indexes for this open, but MySQL may still finish the current build. A build in progress may be absent from `SHOW INDEX`. Before retrying manually, confirm that the original statement has finished, then check `SHOW INDEX FROM travel_homes`. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
+
+### @Unique (experimental) {#unique-constraints}
+
+As of v7.10.0, `@Unique` allows one row for each combination of values in the listed columns. It works on SQLite, MySQL and JSON, for modules and connected external plugins:
+
+```java
+@Table("blocked_players")
+@Unique({"player_uuid", "blocked_uuid"})
+public class BlockedPlayer extends BaseDataEntity<String> {
+    @Column("player_uuid")
+    private String player;
+
+    @Column("blocked_uuid")
+    private String blocked;
+}
+```
+
+An insert or update that would store a second such row stores nothing and throws `UniqueConstraintException`. You do not need to look for the row first:
+
+```java
+try {
+    blocks.insert(block);
+} catch (UniqueConstraintException e) {
+    player.sendMessage("Already blocked.");
+}
+```
+
+`e.columns()` returns the columns of the constraint. The exception extends `DataAccessException`. Repeat the annotation to declare more than one constraint.
+
+SQLite and MySQL use a unique index. On MySQL the rule therefore also holds between servers that share the database. JSON checks each write under the table lock and compares it with every row, so large JSON tables take longer to write.
+
+#### Existing Rows {#unique-existing-rows}
+
+Adding `@Unique` to an entity can meet a table that already repeats a combination. The framework then does not open the table and never changes or deletes a row. The module that declares the entity does not load. For an external plugin, `UltiToolsAPI.connect(this)` throws. Other modules are not affected.
+
+The error lists the repeated values with the row IDs, up to 20 rows, and the total number. Tell your users what to do in your release notes: stop the server, back up the data, delete or change the rows they do not want to keep, and start the server again.
+
+The table also stays closed if the database cannot create the index for another reason, such as an index that is too long. This differs from `@Index`, which only logs a warning. The index is built when the module loads or the plugin connects, so a large table delays that start.
+
+#### Which Values Are the Same {#unique-comparison}
+
+| Values | SQLite, JSON | MySQL |
+|--------|--------------|-------|
+| `null` in one of the columns | Never compared, so any number of rows | Never compared, so any number of rows |
+| `Bob` and `BOB` | Different | The same under the default `utf8mb4_unicode_520_ci` |
+| `Bob` and `Bob` with a trailing space | Different | The same under the default collation |
+
+On MySQL the collation of the column decides. For the same result on every backend, store UUIDs, or normalize text before you store it.
+
+#### Limits {#unique-limits}
+
+A MySQL index holds up to 3,072 bytes. Three columns of the default type `VARCHAR(255)` fit and four do not. For more columns, declare shorter types such as `@Column(value = "player_uuid", type = "VARCHAR(36)")`. MySQL cannot use `TEXT`, `BLOB` or `JSON` columns in `@Unique`.
+
+Put `@Unique` directly on the `@Table` class. Subclasses do not inherit it. Removing the annotation leaves the index in the database. Drop the index yourself when the rule no longer applies.
+
+For one column you can also keep `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`. That applies only when the table is created or MySQL adds the column, and JSON ignores it. `@Unique("code")` also protects existing tables and JSON. If the column already has a unique index, `@Unique` uses it.
 
 ### SQL Schema Upgrades
 
@@ -415,7 +471,7 @@ switch (result.outcome()) {
 
 After `UNKNOWN`, read the row again before you act on it. A row that you find then does not tell you which caller stored it. Any other failure throws `DataAccessException`, and the call stored nothing.
 
-Only the ID decides whether a row exists. A conflict in another unique column throws. To keep one row per player, use the player's UUID as the ID.
+Only the ID decides whether a row exists. A conflict in [`@Unique`](#unique-constraints) columns throws `UniqueConstraintException`. To keep one row per player, use the player's UUID as the ID.
 
 On MySQL, the ID column's collation compares IDs. By default it ignores letter case and accents, so `steve` and `Steve` are the same ID. The returned row keeps the ID that was stored, which can differ from the one you passed.
 
@@ -425,7 +481,7 @@ On MySQL, a transaction that gets `EXISTED` locks that row until it ends. If two
 
 A `DataOperator` implementation outside the framework that does not implement this method throws `UnsupportedOperationException`.
 
-Modules that call `insertIfAbsent`, `modify`, `deleteById` or `updateCounted(column, value, id)` must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
+Modules that use `@Unique`, or call `insertIfAbsent`, `modify`, `deleteById` or `updateCounted(column, value, id)`, must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ### Query
 
