@@ -201,7 +201,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 On Paper 26.3 build 258, teleporting does not by itself close a chest screen. Paper does not emit the `TELEPORT` close reason, which was deprecated in Paper 1.21.10.
 
-A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
+A chest screen also ends at once with `INTERRUPTED` when its first open, its reopen after a title change, or its return after a [question](#ask-from-grid) is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
 As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread.
 
@@ -409,12 +409,18 @@ private void askPrice(GridClick click) {
 
 | What happens during the question | Question ends with | Grid |
 | --- | --- | --- |
-| The player answers | `Completed` | Comes back |
+| The player answers | `Completed` | Comes back (see the exception below) |
 | The player presses Cancel, the question times out, or code closes the question | `PLAYER`, `TIMED_OUT`, `CLOSED_BY_CODE` | Comes back |
 | The same grid asks another question | `REPLACED` | Comes back after the second question |
 | No backend supports the question | `UNSUPPORTED` | Stays on screen |
 | The player dies, changes worlds, or another inventory opens | `INTERRUPTED` | Ends with `INTERRUPTED` |
 | The grid ends: `close()`, its timeout, a quit, `ui.show(...)` or an unload | The grid's reason | Ends |
+
+The return itself can be refused, for example because another plugin cancels the open event or the player is dead. The grid then ends with `INTERRUPTED`, even though the question may already have an answer.
+
+**Close the grid before you open another inventory.** The returning grid covers whatever is open at that moment. If a dependent of the question's result opens an inventory without the framework, such as another plugin's menu, call `sale.close()` first.
+
+**Give the question a short timeout.** If another plugin's dialog covers the question, the server reports nothing. The question then stays open until its own timeout, 10 minutes by default, and the real items wait in their containers for that long. Pass a shorter one, for example `sale.ask(form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build())`.
 
 **Real items stay in their container.** The grid still counts as showing its bound containers, so `isViewed()` stays `true` and `endWhenUnviewed(true)` does not end them. Other viewers can keep editing them. If the grid ends during the question, each container is released as usual and its disposition runs once. An item on the player's cursor goes back to their inventory when the question opens, and any overflow drops at their feet.
 
