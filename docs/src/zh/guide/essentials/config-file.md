@@ -170,7 +170,7 @@ boolean something = someConfig.isSomething();
 
 服务器运行时，初始化、重载和 `ConfigManager` 注册表操作必须在服务器线程执行。自 v7.1.0 起，从其他线程调用会报告 `ULTI-5014`。框架会记录警告并跳过返回 `void` 的异步操作。注册表 getter 和 JSON 读写会记录警告并抛出 `IllegalStateException`。框架将面板更新、上传和重连的整个回调排到服务器线程，执行后才回复。实体监视器只保证持久化操作串行执行，无法保护模块异步修改的字段。请在服务器线程修改和重载配置。
 
-`UltiToolsPlugin#getConfig(Class<T>)` 返回配置实体；它不是 Bukkit 的可变 YAML 对象。`isPresentInFile("entry.path")` 查上次加载读到的键而非字段当前值，显式 `null` 和未声明的键也算存在。遇到无法读取或解析的文件时，不能用它认定键存在。修改声明字段后，用实体的 `save()` 或模块的 `saveConfig(String path, Class<T> type)` 显式保存；两者都声明 `throws IOException`。
+`UltiToolsPlugin#getConfig(Class<T>)` 返回配置实体；它不是 Bukkit 的可变 YAML 对象。`isPresentInFile("entry.path")` 查上次加载读到的键而非字段当前值，显式 `null` 和未声明的键也算存在。遇到无法读取或解析的文件时，不能用它认定键存在。自 v7.10.0 起，如果文件已正常读取，只是启动时无法写入缺少的键或注释，它仍会如实报告读到的键；此前的版本在成功重载之前对所有键都返回 `false`。修改声明字段后，用实体的 `save()` 或模块的 `saveConfig(String path, Class<T> type)` 显式保存；两者都声明 `throws IOException`。
 
 ::: tip 由谁写入配置
 配置是给服主读取和编辑的。只在服主要求某项改动时写入，优先使用 `saveOperatorChange` 或 `saveOperatorMapEntry`（见[保存配置文件](#保存配置文件)）。

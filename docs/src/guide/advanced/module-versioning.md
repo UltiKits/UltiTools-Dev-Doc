@@ -376,6 +376,8 @@ As of v7.9.0, `/upm uninstall` also refuses when a name selects a loaded module 
 
 If the loaded module has no `identify-string` of its own, a waiting or downloading install with the same name may be the same module or a different one. This can happen when an old JAR lacks the identifier its catalogue entry has. As of v7.9.0, the uninstall refuses whichever of the module’s names you use and keeps the install. Revoke the install first, then uninstall the loaded module. If both are the same module, this takes one extra `/upm revoke`.
 
+As of v7.10.0, `/upm uninstall` applies the same check to a module whose JAR is in the modules folder but which is not loaded, for example a JAR copied in while the server runs. The refusal names the module, its JARs and the matching installs. Such a module can only be selected by the `name` in its `plugin.yml`, so revoke the listed installs first, then repeat the uninstall. Earlier versions queued the JAR for deletion without mentioning the install, or cancelled the install if the JAR declared no `identify-string`.
+
 As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
 
 As of v7.7.2, RCON receives an immediate acknowledgement for `/upm list`, `install`, `versions`, `uninstall`, `update` and `pending`. Read the full result in the server console. If a player disconnects before an asynchronous result arrives, it goes to the server console instead.
