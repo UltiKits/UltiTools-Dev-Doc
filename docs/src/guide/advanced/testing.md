@@ -306,16 +306,16 @@ As of v7.10.0, `CatalogueAssertions` checks that the bundled `messages/<locale>.
 // ...
 ```
 
-Pass the module's main class or the plugin's `JavaPlugin` class. `of` fails if the project has no messages, or if UltiTools would log a warning when loading a file, for example for malformed YAML or for a `zh_TW.yml` without `zh.yml`. Each check reports every problem it found.
+Pass the module's main class or the plugin's `JavaPlugin` class. If classes and resources are in separate directories, the files are read from beside the `plugin.yml`, or an external plugin's `paper-plugin.yml`, that names this class as `main`. `of` fails if the project has no messages, or if UltiTools would log a warning when loading a file, for example for malformed YAML or for a `zh_TW.yml` without `zh.yml`. Each check reports every problem it found.
 
 | Check | Fails when |
 | --- | --- |
 | `requireLocales` | One of the named files is missing. The other checks compare only the files that exist, so a single file always passes the key and argument checks |
 | `sameKeysInEveryLocale` | A key is missing from a language. A regional file may omit keys that its base language defines |
 | `sameArgumentsInEveryLocale` | A message uses different argument names in two files, including names in hover text and in the branches of a `choice` format. Formats may differ |
-| `everyValueParses` | A value contains a legacy code such as `§a`, or an argument format that is valid neither for a number nor for a date and time |
+| `everyValueParses` | A value contains a legacy code such as `§a`, a built-in tag with a value it does not accept such as `<color:nope>`, or an argument format that is valid neither for a number nor for a date and time |
 
-A tag that MiniMessage does not know counts as an argument, so escape literal text as `\<name>`. An argument named after a built-in tag that works on its own, such as `<gold>` or `<newline>`, looks like that tag and is not compared. MiniMessage accepts unclosed tags, so they are not reported. The check does not read source code: a key that your code uses but no file defines is not reported.
+Where the framework replaces arguments, a tag that MiniMessage does not know counts as one, so escape literal text there as `\<name>`. The command, text or URL inside a `click` or `insert` tag is different: arguments are not replaced there and the check ignores them, so write `<click:suggest_command:'/msg <player> '>` without a backslash, which players would otherwise see. An argument named after a built-in tag that works on its own, such as `<gold>` or `<newline>`, looks like that tag and is not compared. MiniMessage accepts unclosed tags, so they are not reported. The check does not read source code: a key that your code uses but no file defines is not reported.
 
 ## Module bean replacements
 
