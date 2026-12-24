@@ -443,6 +443,39 @@ The kit stages new YAML for the listed module before loading it, so startup cond
 
 A module’s public `getDataOperator` uses a real SQLite file in the temporary server root, separate for each module. A connected external plugin uses `UltiToolsAPI.getDataOperator` with the same plugin instance and an entity it owns. A packaged module is scanned for `@Table` entities across the entire JAR. As of v7.1.0, a module loaded from a class directory discovers entities only in its component scan packages, selected by `scanBasePackages` or other scan settings. The default is the main class's package and subpackages. For an unregistered `@Table` entity with no known owner in the main class's output directory but outside all scanned packages and their subpackages, `ULTI-3010` lists the scan packages and says that a module JAR is scanned in full. Move your entity under one of the listed packages or add it to `@UltiToolsModule(additionalEntities = {MyEntity.class})`, keeping existing entries. If the entity is in a different output directory, such as `target/test-classes`, and has no known owner, the refusal recommends the owning module's exposed service or the EventBus, without package advice. Test methods in one class share data; use distinct records or clear them through the API. Another annotated class starts empty. This tests SQLite, not MySQL or JSON storage.
 
+### Storage failures
+
+As of v7.10.0, a test method can request `StorageFaults` as a parameter and make one write fail. Use it to check that a plugin keeps the player's money or item when a row was not stored. In this example, `register` catches the `DataAccessException` and returns `false`.
+
+```java
+// ...
+    @Test
+    void reportsAnEntryThatWasNotStored(StorageFaults faults) {
+        faults.on(WelcomeEntry.class).insert().failWith(StorageFaults.connectionLost());
+        assertFalse(welcome.register("Robin"));
+        assertTrue(module.getDataOperator(WelcomeEntry.class).getAll().stream()
+                .noneMatch(entry -> "Robin".equals(entry.getRecipient())));
+    }
+// ...
+```
+
+`insert()`, `update()`, `delete()` and `commit()` choose the write. Each one accepts two kinds of failure:
+
+| Method | Is the row written? | Matches |
+|---|---|---|
+| `failWith(exception)` | No | The next such write |
+| `applyThenFailWith(exception)` | Yes, but the call still fails | The next such write outside a transaction, or the next commit |
+
+`commit()` selects the commit of the next transaction that writes to that table: a `@Transactional` method, `DataOperator.transaction`, `insertAll`, `updateAll` or `Query.delete`. Plan the failure before the transaction starts. A single write outside a transaction has no separate commit.
+
+`StorageFaults.connectionLost()` simulates a lost database connection. An open transaction loses everything it wrote, and `insertIfAbsent` outside a transaction returns `UNKNOWN`. Pass your own `SQLException` for another cause, such as a full disk.
+
+Each call plans one failure. Unused plans are dropped when the test method ends, and the test fails with `ULTI-TEST-INPROC-024`, because the write it was meant to break never ran.
+
+`on` accepts the entities of listed modules and of connected external plugins. The entity also identifies the plugin, because only one of them can own it. An entity that none of them owns is refused with `ULTI-TEST-INPROC-023`.
+
+Only writes through a `DataOperator` to SQLite can fail. Reads and JSON storage are not covered.
+
 ## Unit tests without UltiTools
 
 As of v7.10.0, the package `com.ultikits.ultitools.testkit.doubles` has stand-ins for a test that constructs a service itself. Your code still receives the ordinary UltiTools and Vault types, so it needs no change. Module authors and external plugin developers use them the same way.
