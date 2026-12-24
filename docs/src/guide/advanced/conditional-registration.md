@@ -49,8 +49,8 @@ public class WarpCommands extends BaseCommandExecutor {
 
 | Component | While the setting is `false` |
 |-----------|------------------------------|
-| `BaseCommandExecutor` | Every use of the command gets one standard reply, `This feature is turned off.` in English. No command method, help method or completion provider runs, and no cooldown starts. A sender who fails the class-level sender-type or permission check gets that refusal instead. |
-| Listener registered by the framework | It receives no events. Turning it on registers its handlers again. |
+| `BaseCommandExecutor` | Every use of the command gets one standard reply, `This feature is turned off.` in English. No command method, help method or completion provider runs, and no cooldown starts. A sender who fails the class-level sender-type or permission check, or lacks the permission of the subcommand they typed, gets that refusal instead. |
+| Listener registered by the framework | It receives no events. Turning it on registers its handlers again. To remove the listener for good, call `ListenerManager.unregister`; after `HandlerList.unregisterAll`, turning the setting off and on registers it again. |
 
 The setting is read at load or connection and at each `/ul reload` or `UltiToolsAPI.reload(this)`. A panel edit takes effect at the next reload. Turning a feature off does not clean up: running code finishes, and open screens, submitted tasks and cached data stay. The annotation does not affect `@Scheduled` methods of the same class; give them an [`enabledKey`](./scheduled-tasks#on-off-setting).
 
