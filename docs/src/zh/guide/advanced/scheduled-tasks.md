@@ -6,7 +6,7 @@
 
 ## 基本用法
 
-在任意受容器管理的 Bean（如 `@Service`）中，给 `void`、无参方法添加 `@Scheduled`：
+在任意受容器管理的 Bean（如 `@Service`）中，给 `void`、无参方法添加 `@Scheduled`（自 v7.10.0 起，也可以接收一个[停止信号](#stop-signal)）：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/AutoSaveService.java
 
@@ -21,6 +21,7 @@
 | `delay` | `long` | `0` | 首次执行前的延迟 tick 数；自 v7.0.0 起，负数延迟字面量会导致模块加载被拒绝 |
 | `period` | `long` | `-1` | 重复间隔 tick 数；非正数表示只执行一次 |
 | `async` | `boolean` | `false` | 在异步工作线程而非主线程上运行方法体 |
+| `overlap` | `Overlap` | `Overlap.ALLOW` | 自 v7.10.0 起，`Overlap.SKIP` 会在上一次执行未结束时丢弃到期的执行，见[重叠执行](#overlapping-runs) |
 
 `period` 和 `delay` 也可以通过 `config`、`periodKey`、`delayKey` 从配置项读取，见[绑定到配置项的时间](#绑定到配置项的时间)。
 
@@ -51,6 +52,32 @@
 批量读取账户后、写入利息前，购买操作可能改变余额。任务通过批量读取取得账户 ID，再逐个读取当前余额，并用[条件更新](/zh/guide/essentials/data-storage#条件更新)仅在余额仍匹配时写入。任务跳过已删除的账户，每个账户最多尝试三次，三次写入都冲突时记录警告。如果你给实体增加了其他可变字段，也要把这些字段的旧值加入条件，因为更新会写回整个实体。
 
 需要用结果访问 Bukkit 时，把这部分提交到对应的[调度上下文](#调度器-api)，例如对单个玩家用 `scheduler.entity(player).run(...)`。
+
+## 重叠执行 {#overlapping-runs}
+
+耗时的异步方法在下一次执行到期时可能仍在运行。默认情况下，配置绑定的任务照常开始下一次执行；使用周期字面量的任务则在上一次结束后立即开始下一次。
+
+自 v7.10.0 起，设置 `overlap = Overlap.SKIP` 可以丢弃这次到期的执行。它不会排队，下一次尝试在一个周期之后。已交给工作线程但尚未开始的执行也算未结束。同步任务和一次性任务不会重叠，此设置对它们没有影响。
+
+## 停止信号 {#stop-signal}
+
+框架不会中断正在运行的方法。自 v7.10.0 起，定时方法可以接收一个 `com.ultikits.ultitools.scheduling.StopSignal` 参数，并在每处理完一部分工作后检查它：
+
+```java
+@Scheduled(config = BackupConfig.class, enabledKey = "backup.enabled",
+        periodKey = "backup.minutes", unit = TimeUnit.MINUTES,
+        async = true, overlap = Overlap.SKIP)
+public void backUp(StopSignal stop) {
+    for (Path file : pendingFiles()) {
+        if (stop.isCancelled()) {
+            return;
+        }
+        copy(file);
+    }
+}
+```
+
+模块卸载、外部插件断开、服务器停止，或重载关闭了任务的[开关设置](#on-off-setting)后，`isCancelled()` 返回 `true`。卸载时，它在 `@PreDestroy` 方法运行前改变。框架不会等待方法返回。在单元测试中，可以用 `() -> false` 直接调用该方法。
 
 ## 绑定到配置项的时间 {#绑定到配置项的时间}
 
@@ -106,12 +133,14 @@ public class BoundScheduleService {
 | `config` | `Class<? extends AbstractConfigEntity>` | `AbstractConfigEntity.class`（未绑定） | `periodKey` 与 `delayKey` 所指键所在的配置实体类 |
 | `periodKey` | `String` | `""`（未绑定） | 其值（秒）作为重复间隔的键，取代 `period` |
 | `delayKey` | `String` | `""`（未绑定） | 其值（秒）作为首次延迟的键，取代 `delay` |
+| `unit` | `TimeUnit` | `SECONDS` | 自 v7.10.0 起，两个键的单位：`SECONDS`、`MINUTES`、`HOURS` 或 `DAYS`。字面量 `period` 和 `delay` 仍以 tick 为单位 |
+| `enabledKey` | `String` | `""`（始终开启） | 自 v7.10.0 起，用于开关任务的布尔配置键，见[开关设置](#on-off-setting) |
 
 ### 加载时检查
 
 框架在模块加载时检查绑定；自 v7.2.0 起，也在[外部插件连接](./external-plugin-api#config-bound-timing)时检查。以下是会拒绝加载或连接的情况：
 
-- 未指定 `config` 或两个键均未设置，或者同一设置同时指定了键和非默认字面量；
+- 未指定 `config` 或没有设置任何键，或者同一设置同时指定了键和非默认字面量；
 - 该配置类没有为所属模块或外部插件恰好注册一次。指向目录的 `@ConfigEntity` 不能用于绑定；
 - 键没有匹配到任何 `@ConfigEntry` 路径；
 - 被绑定字段的类型不是 `int`、`long`、`Integer` 或 `Long`；
@@ -124,6 +153,16 @@ public class BoundScheduleService {
 
 值被拒绝时，框架保留运行中的设置，记录 WARNING，并在部分重载报告中写明键、被拒绝的值和保留的时间设置。框架自己的绑定原因会本地化。如果绑定更新中途失败，报告会说明此前已应用的更新继续生效，其余更新未完成。面板修改在下一次重载生效；绑定值超出范围时，面板在写入前拒绝。
 
+### 开关设置 {#on-off-setting}
+
+自 v7.10.0 起，`enabledKey` 指定一个 `@ConfigEntry` 路径，其字段必须是基本类型 `boolean`。它可以单独使用，也可以与时间键一起使用。框架在加载或连接时读取它，并在每次重载时重新读取。
+
+- 关闭任务会取消触发器和排队的方法体。正在运行的方法体会执行完，其[停止信号](#stop-signal)会被置位。
+- 开启任务时，延迟从重载时开始计算，但距离上次执行不会少于一个周期。一次性任务每次加载最多执行一次。
+- 即使周期是字面量，该任务也与其他配置绑定的任务一样按服务器 tick 计时。
+
+需要用同一个键开关命令或监听器时，使用 [`@EnabledBy`](./conditional-registration#enabled-by)。
+
 ### 绑定的限制
 
 - 避免给绑定字段加 `@Range`。自定义范围可能让配置重载失败，导致任务绑定来不及处理该值并保留运行中的设置。
@@ -132,11 +171,13 @@ public class BoundScheduleService {
 
 绑定方法可以设置 `async = true`。`global()` 触发器先记录服务器 tick，再把方法体提交到 `async()`，按实际时间延迟 50 毫秒。这不是等待下一次服务器 tick。周期与重载相位按触发器的 tick 计算，不按工作线程的开始或完成时间计算。
 
-重载不会影响已派发的方法体。不同触发派发的耗时方法体可能重叠。卸载会取消尚未触发的任务和排队的方法体，已经运行的方法体可以完成。
+重载不会影响已派发的方法体。不同触发派发的耗时方法体可能重叠，除非方法设置了 [`overlap = Overlap.SKIP`](#overlapping-runs)。卸载会取消尚未触发的任务和排队的方法体，已经运行的方法体可以完成。
 
 ### 必需的 `api-version`
 
 无论是否使用绑定，7.0 的模块描述文件都必须声明整数 `api-version`，不低于 `700` 且不高于运行中的框架 API 级别。
+
+使用 `enabledKey` 或 `unit` 的模块至少要声明 `71000`，否则框架拒绝加载。更早的版本会忽略这两个属性，导致设置为关闭的任务仍然运行。更早的版本同样忽略 `overlap`，但没有这项检查；使用了 `StopSignal` 的类则无法在这些版本上加载。
 
 ::: tip 绑定命令冷却
 `@CmdCD` 也支持同样的绑定方式，见[命令冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。
@@ -266,7 +307,7 @@ Paper 因实体不可用而跳过一次性任务时，该任务以 `RETIRED` 结
 
 ## 使用要求
 
-- 被注解的方法必须是 `void` 且**无参数**
+- 被注解的方法必须是 `void` 且**无参数**，或自 v7.10.0 起只接收一个 `StopSignal`
 - 方法必须在受容器管理的 Bean 中（如 `@Service`）
 - 让框架自动发现的 Bean 应放在扫描范围内。默认扫描模块主类所在的包；下面的主类用 `scanBasePackageClasses = BoundScheduleService.class` 选择示例服务所在的包。
 

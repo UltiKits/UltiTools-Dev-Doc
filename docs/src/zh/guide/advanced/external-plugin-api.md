@@ -246,6 +246,8 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 `/ul reload`、`/ul reload <名称>` 和 `UltiToolsAPI.reload(this)` 都会应用有效的改动。任务重新调度时保持原有的触发相位：UltiTools 先取消旧触发器，再通过插件的调度器安排新触发器。新的冷却值只用于后续调用，不会重置已开始的冷却。绑定更新被拒绝时保留原有的时间设置，并报告为部分重载。断开时，框架会退役该连接的调度器，并取消其中绑定到配置的任务。
 
+自 v7.10.0 起，同一次重载也会应用定时任务的 [`enabledKey`](./scheduled-tasks#on-off-setting)，以及命令和由框架发现的监听器上的 [`@EnabledBy`](./conditional-registration#enabled-by)。插件自行向 Bukkit 注册的监听器不受控制。UltiTools 不检查外部插件要求的框架版本，更早的版本会忽略这些设置；使用它们的插件应自行要求 7.10.0 或更高版本。
+
 ## 外部插件自己的消息目录 {#external-plugin-messages}
 
 自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。

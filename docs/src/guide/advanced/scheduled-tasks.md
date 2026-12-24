@@ -6,7 +6,7 @@ Use `@Scheduled` for tasks attached to managed beans. Use an injected `com.ultik
 
 ## Basic Usage
 
-Add `@Scheduled` to any `void`, no-argument method inside a managed bean (such as a `@Service`):
+Add `@Scheduled` to any `void`, no-argument method inside a managed bean (such as a `@Service`). As of v7.10.0, the method can also take one [stop signal](#stop-signal):
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/AutoSaveService.java
 
@@ -21,6 +21,7 @@ At 20 ticks per second, 20 server ticks take one second; a slow server takes lon
 | `delay` | `long` | `0` | Initial delay in ticks before first execution; a negative literal delay refuses module load as of v7.0.0 |
 | `period` | `long` | `-1` | Repeat interval in ticks; a non-positive period means run once |
 | `async` | `boolean` | `false` | Run the method body on an async worker rather than the main thread |
+| `overlap` | `Overlap` | `Overlap.ALLOW` | As of v7.10.0, `Overlap.SKIP` drops a due run while the previous one is unfinished; see [Overlapping Runs](#overlapping-runs) |
 
 `period` and `delay` can instead be read from a config key through `config`, `periodKey` and `delayKey`; see [Config-Bound Timing](#config-bound-timing).
 
@@ -51,6 +52,32 @@ Set `async = true` for work that does not access thread-unsafe Bukkit state, suc
 A purchase can change a balance between the bulk read and the interest write. The task uses the bulk read to find account IDs, then reads each current balance and uses a [conditional update](/guide/essentials/data-storage#conditional-update) to write only if that balance still matches. It skips deleted accounts, tries up to three times per account, and logs a warning if all three writes conflict. If you add other mutable fields to the entity, include their previous values in the conditions because the update writes the whole entity.
 
 If the result requires Bukkit access, submit that part to the matching [scheduler context](#scheduler-api), for example `scheduler.entity(player).run(...)` for one player.
+
+## Overlapping Runs {#overlapping-runs}
+
+A slow asynchronous method can still be running when its next run is due. By default, a config-bound task starts the next run anyway, and a task with a literal period starts it as soon as the previous one ends.
+
+As of v7.10.0, set `overlap = Overlap.SKIP` to drop the due run instead. It is not queued: the next attempt is one period later. A run that was handed to a worker but has not started counts as unfinished. The setting changes nothing for synchronous or one-time tasks, which cannot overlap.
+
+## Stop Signal {#stop-signal}
+
+The framework never interrupts a running method. As of v7.10.0, a scheduled method can take one `com.ultikits.ultitools.scheduling.StopSignal` parameter and check it between units of work:
+
+```java
+@Scheduled(config = BackupConfig.class, enabledKey = "backup.enabled",
+        periodKey = "backup.minutes", unit = TimeUnit.MINUTES,
+        async = true, overlap = Overlap.SKIP)
+public void backUp(StopSignal stop) {
+    for (Path file : pendingFiles()) {
+        if (stop.isCancelled()) {
+            return;
+        }
+        copy(file);
+    }
+}
+```
+
+`isCancelled()` returns `true` once the module unloads, the external plugin disconnects, the server stops, or a reload turns the task's [on/off setting](#on-off-setting) off. On unload it changes before `@PreDestroy` methods run. The framework does not wait for the method to return. In a unit test, call the method directly with `() -> false`.
 
 ## Config-Bound Timing {#config-bound-timing}
 
@@ -106,12 +133,14 @@ public class BoundScheduleService {
 | `config` | `Class<? extends AbstractConfigEntity>` | `AbstractConfigEntity.class` (unbound) | The config entity whose keys `periodKey` and `delayKey` name |
 | `periodKey` | `String` | `""` (unbound) | Key whose value, in seconds, is the repeat interval. Replaces `period` |
 | `delayKey` | `String` | `""` (unbound) | Key whose value, in seconds, is the initial delay. Replaces `delay` |
+| `unit` | `TimeUnit` | `SECONDS` | As of v7.10.0, the unit of both keys: `SECONDS`, `MINUTES`, `HOURS` or `DAYS`. Literal `period` and `delay` stay in ticks |
+| `enabledKey` | `String` | `""` (always on) | As of v7.10.0, key of a boolean that turns the task on and off; see [On/off setting](#on-off-setting) |
 
 ### Load-time checks
 
 The framework checks bindings at module load and, as of v7.2.0, at [external plugin connection](./external-plugin-api#config-bound-timing). It refuses the load or connection when, for example:
 
-- `config` is missing or neither key is set, or a key is paired with a non-default literal for the same setting;
+- `config` is missing or no key is set, or a key is paired with a non-default literal for the same setting;
 - the config class is not registered exactly once for the module or external plugin. A directory `@ConfigEntity` cannot be bound;
 - the key matches no `@ConfigEntry` path;
 - the bound field is not an `int`, `long`, `Integer` or `Long`;
@@ -124,6 +153,16 @@ A valid change takes effect on `/ul reload`. The next trigger is calculated from
 
 For a refused value, the running timing is kept, the framework logs a WARNING, and the reload report records a partial result with the key, refused value and timing kept. The framework localizes its own binding reasons. If an update fails partway through the binding step, the report says which outcome applies: changes already applied remain in effect, and the remaining updates did not complete. A panel edit takes effect at the next reload; an out-of-range bound value is refused before it can be written.
 
+### On/off setting {#on-off-setting}
+
+As of v7.10.0, `enabledKey` names a `@ConfigEntry` whose field is a primitive `boolean`. It can be used with or without the timing keys. The framework reads it at load or connection and at each reload.
+
+- Turning the task off cancels its trigger and queued bodies. A running body finishes, and its [stop signal](#stop-signal) is set.
+- Turning it on counts the delay from the reload, but the task never runs sooner than one period after its last run. A one-time task runs at most once per load.
+- The task counts server ticks like any other config-bound task, even when its period is a literal.
+
+To switch a command or a listener with the same key, use [`@EnabledBy`](./conditional-registration#enabled-by).
+
 ### Binding restrictions
 
 - Avoid adding `@Range` to a bound field. A custom range can make configuration reload fail before the task binding can handle the value and keep the running timing.
@@ -132,11 +171,13 @@ For a refused value, the running timing is kept, the framework logs a WARNING, a
 
 A bound method can set `async = true`. The `global()` trigger records its server tick and submits the method body to `async()` with a wall-clock delay of 50 ms. This is not a wait for the next server tick. The timing and reload phase are measured between trigger ticks, not worker starts or completions.
 
-Reload leaves already dispatched bodies alone. Slow bodies from separate triggers may overlap. Unload cancels pending triggers and queued bodies, but a body already running may finish.
+Reload leaves already dispatched bodies alone. Slow bodies from separate triggers may overlap unless the method sets [`overlap = Overlap.SKIP`](#overlapping-runs). Unload cancels pending triggers and queued bodies, but a body already running may finish.
 
 ### Required `api-version`
 
 The 7.0 module descriptor must declare an integer `api-version` of at least `700` and no higher than the running framework’s API level, whether or not the module uses bindings.
+
+A module that uses `enabledKey` or `unit` must declare at least `71000`, or the framework refuses it. Earlier releases ignore both elements, so the task would run while its setting says off. They also ignore `overlap`, without this check, and cannot load a class that uses `StopSignal`.
 
 ::: tip Binding a cooldown
 `@CmdCD` accepts the same kind of binding for command cooldowns, see [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key).
@@ -266,7 +307,7 @@ For a module, UltiTools schedules eligible bean methods after `registerSelf()` s
 
 ## Requirements
 
-- The annotated method must be `void` and take **no parameters**
+- The annotated method must be `void` and take **no parameters** or, as of v7.10.0, only a `StopSignal`
 - The method must be inside a bean managed by the container (e.g., `@Service`)
 - Put auto-discovered beans in a scanned package. The module’s own package is the default; the main class below selects the example services’ package with `scanBasePackageClasses = BoundScheduleService.class`.
 

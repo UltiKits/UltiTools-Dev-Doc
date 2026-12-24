@@ -35,6 +35,27 @@ enableWarp: true
 
 如果已有实例而条件变为禁用，重启以移除实例。如果没有实例而条件变为启用，重启以创建实例。如果实例状态已符合新的判定，无需操作。如果实例不存在且条件变为禁用，但你原先预期它已注册，请检查启动日志是否有注册失败。
 
+## 随重载生效的开关 {#enabled-by}
+
+自 v7.10.0 起，`com.ultikits.ultitools.annotations.EnabledBy` 可以开关命令执行器或监听器，无需重启。组件始终会被创建，只有它的入口受开关控制。`config` 指定为模块或外部插件注册了一次的配置实体，`key` 指定一个 `@ConfigEntry` 路径，其字段必须是基本类型 `boolean`。
+
+```java
+@CmdExecutor(alias = {"warp"})
+@EnabledBy(config = FeatureConfig.class, key = "features.warp.enabled")
+public class WarpCommands extends BaseCommandExecutor {
+    // Command methods
+}
+```
+
+| 组件 | 设置为 `false` 时 |
+|------|-------------------|
+| `BaseCommandExecutor` | 每次使用该命令都只得到一条标准回复，中文为 `该功能已关闭。`。命令方法、帮助方法和补全提供者都不会运行，也不会开始冷却。未通过类级别发送者类型或权限检查的发送者会收到相应的拒绝消息。 |
+| 由框架注册的监听器 | 不接收事件。重新开启时，框架会再次注册其处理方法。 |
+
+框架在加载或连接时读取该设置，并在每次 `/ul reload` 或 `UltiToolsAPI.reload(this)` 时重新读取。面板修改在下一次重载时生效。关闭功能不会执行清理：正在运行的代码会执行完，已打开的界面、已提交的任务和缓存的数据都会保留。此注解不影响同一个类中的 `@Scheduled` 方法，请为它们设置 [`enabledKey`](./scheduled-tasks#on-off-setting)。
+
+如果配置类或键不匹配、字段不是基本类型 `boolean`，或该类既不是 `BaseCommandExecutor` 也不是监听器，框架会拒绝模块加载或外部插件连接。使用 `@EnabledBy` 的模块至少要声明 `api-version: 71000`，因为更早的版本会忽略此注解，使功能保持开启。
+
 ## 注解属性
 
 | 属性 | 类型 | 默认值 | 说明 |
