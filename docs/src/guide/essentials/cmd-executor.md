@@ -167,6 +167,8 @@ Separate format parts with whitespace. Literal parts are case-insensitive, inclu
 
 Use `<name...>` only at the end, for `String` (the remaining text) or an array (`String[]` splits on whitespace; other arrays parse each element using its type mapping). Omission supplies `""` or an empty array. A plain `<name>` cannot represent an array.
 
+To put a literal or another argument after free text, use a plain `String` argument such as `<reason> silent` in a `/ban` command. The sender then quotes a reason with spaces: `/ban "too many alts" silent`.
+
 ### Optional last parameter
 
 As of v7.10.0, in modules and connected external plugins, `[name]` at the end of a format marks an optional parameter. One method handles both inputs and receives `null` when the parameter is omitted:
@@ -339,6 +341,18 @@ Class and mapping permissions are both required when set; `requireOp = true` at 
 As of v7.7.0, the startup check and default execution validators also honor class-level `@CmdExecutor` and `@CmdTarget` declarations inherited from a superclass or supplied by a runtime-retained custom annotation. This applies to commands in both modules and connected external plugins. On a mapping method, declare `@CmdTarget` directly; a custom annotation on the method does not set its sender target.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/PlayerOnlyCommand.java
+
+### Numbers in permissions {#permission-numbers}
+
+As of v7.10.0, modules and external plugins can read a limit that a server owner grants as the last part of a permission, such as `home.max.5`:
+
+```java
+int homes = PermissionLimits.highest(player, "home.max").orElse(3);
+```
+
+`com.ultikits.ultitools.utils.PermissionLimits.highest` returns the highest granted number, or an empty `OptionalInt` if none is granted. A denied number is skipped. Operator status alone and `home.max.*` name no number, so check a separate permission for "no limit". Call it on the server thread.
+
+Ask server owners to grant the number itself to a player or group, and do not declare numbered permissions in `plugin.yml`. With the server's own permissions, a declared `home.max.1` counts for every player its `default` covers, which is operators if it has none, so an operator would get 1 instead of your fallback. A child of a granted permission counts too. A permission plugin may leave both out: LuckPerms does, although `hasPermission` returns `true` for them.
 
 ### Visibility
 

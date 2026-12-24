@@ -12,6 +12,7 @@ Selections query Bukkit objects and let you filter, limit, or capture the result
 | --- | --- |
 | `Players.online()` | The players currently returned by `Bukkit.getOnlinePlayers()`, ordered by name (ignoring case), then UUID. |
 | `Players.near(location, radius)` | Online players in the same world within a three-dimensional radius, ordered by distance, then UUID. |
+| `Players.visibleTo(viewer)` | As of v7.10.0, the online players that the viewer can see, ordered like `online()`. A player viewer is included and does not see players hidden from them, for example by a vanish plugin. The console and other senders see everyone. The result is empty while the viewer is offline. |
 | `Entities.near(location, radius)` | Loaded entities, including players, in the same world within a three-dimensional radius, ordered by distance, then UUID. |
 | `Entities.type(type)` / `Entities.inWorld(world)` | Loaded entities of the given type or in the given world, ordered by UUID. |
 | `Chunks.inRadius(location, radius)` | Already loaded chunks in a square around the containing chunk, ordered by squared distance, then X and Z. The query does not load chunks. |

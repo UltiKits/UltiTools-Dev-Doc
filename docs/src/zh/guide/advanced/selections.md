@@ -12,6 +12,7 @@
 | --- | --- |
 | `Players.online()` | `Bukkit.getOnlinePlayers()` 当前返回的玩家，按名称（不区分大小写）及 UUID 排序。 |
 | `Players.near(location, radius)` | 同一世界内三维半径范围中的在线玩家，按距离及 UUID 排序。 |
+| `Players.visibleTo(viewer)` | 自 v7.10.0 起，返回观看者能看到的在线玩家，顺序与 `online()` 相同。观看者是玩家时，结果包含其本人，不包含对其隐藏的玩家（例如被隐身插件隐藏）。控制台和其他发送者能看到所有人。观看者离线时结果为空。 |
 | `Entities.near(location, radius)` | 同一世界内三维半径范围中的已加载实体，包含玩家，按距离及 UUID 排序。 |
 | `Entities.type(type)` / `Entities.inWorld(world)` | 指定类型或指定世界中的已加载实体，按 UUID 排序。 |
 | `Chunks.inRadius(location, radius)` | 包含该位置的区块周围方形范围内的已加载区块，按距离平方、X、Z 排序。查询不会加载区块。 |
