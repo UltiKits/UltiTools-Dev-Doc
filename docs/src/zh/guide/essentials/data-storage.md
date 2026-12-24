@@ -99,7 +99,7 @@ public class PlayerNote extends BaseDataEntity<String> {
 | `onCreate()` | `insert` 与 `insertAll`，对每个实体，在写入其字段之前。自 v7.10.0 起也包括 `insertIfAbsent`，无论随后是否写入了行 |
 | `onUpdate()` | `update(entity)`、`updateAll`、`updateCounted(entity)` 与 `updateIf`，对传入的实体，在写入其字段之前，无论随后是否写入了行；自 v7.10.0 起还有 `modify`，对函数修改过的行，在每次尝试写入之前 |
 | `onDelete()` | `delById`、`deleteById` 与查询 DSL 的 `delete()`，对已存储的实体，在删除之前；没有任何行具有该 id 时不调用 |
-| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。`insertIfAbsent` 对已存在的行也会调用。自 v7.10.0 起还有 `modify`，在每次运行你的函数之前调用。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
+| `onLoad()` | `getById`、`getAll`、`page`、`getLike`；对这些读取返回的每个实体调用。`insertIfAbsent` 对已存在的行也会调用。自 v7.10.0 起还有 `modify`，在每次运行你的函数之前调用；以及 `forEachBatch`，对读出的每一行调用一次。查询 DSL 可在加载后继续过滤或截取。 自 v7.8.0 起，SQLite 和 MySQL 的无排序查询在没有条件或仅含 `eq` 时，`first()` 只对返回的实体调用一次，`count()` 不调用。 |
 
 `update(column, value, id)`、`updateCounted(column, value, id)`、`del(conditions)` 与 `exist(...)` 不调用实体生命周期钩子。
 
@@ -244,6 +244,10 @@ SQLite 建索引没有固定的耗时上限。MySQL 需要容纳完整的索引�
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 只在表不存在时根据实体创建表。增加 `@Column("world") String world` 不会为现有表添加列。旧行仍可读取。缺失的列不会为对应字段提供值，字段的值取决于 Gson 如何构造实体。插入、整实体更新以及引用缺失列的查询会失败。
 
 自 v7.7.2 起，打开数据操作器时会检查并添加缺失的映射列。数据库账号需要有修改表结构的权限。添加失败时，操作器不会打开，并报告表名和列名。自 v7.9.0 起，添加失败后会重新读取表结构，如果共用数据库的另一台服务器已经添加了该列，操作器会照常打开。现有列不会被重命名、修改或删除。新增列应允许空值，或通过 `@Column(type = ...)` 为旧行指定 SQL `DEFAULT`；Java 字段初始值不是数据库默认值。SQLite 会在同一存储的活动事务中初始化表结构，并随该事务回滚。
+
+自 v7.10.0 起，在 MySQL 上打开数据操作器时还会比较已有列与实体的声明。如果某列比 `@Column` 声明的类型窄，例如列是 `TEXT` 而实体现在声明 `LONGTEXT`，日志中会出现一条警告，并给出准确的 `ALTER TABLE` 语句。框架不会执行这条语句，因为修改大表可能长时间锁表，而且无法撤销。请服主停服、备份该表后自行执行。这条语句会重设该列自己的字符集、排序规则、默认值和空值约束，执行前请用 `SHOW CREATE TABLE` 核对，把需要保留的设置补进语句。语句中不含 `UNIQUE`，因为已有索引会保留。如果你在模块或插件的更新中加宽了列，请在发布说明中写明。比较仅限同类的类型：文本、二进制、整数、定点数和浮点数。只有声明的类型能容纳该列的全部取值并且更宽时才会告警。`INT` 改为 `VARCHAR`、`INT` 改为 `INT UNSIGNED`、`VARBINARY` 改为 `BINARY` 这类改动不会告警。把 `FLOAT` 加宽为 `DOUBLE` 之前，请先阅读 [MySQL 现有余额列](#mysql-balance)。SQLite 不强制声明的长度，因此不会告警。
+
+自 v7.10.0 起，MySQL 因值过长或超出范围而拒绝写入时，`DataAccessException` 的消息会写明表名和列名。用同一个值重试不会成功。
 
 如果需要手工加列，例如服务器账号没有权限，请先停止写入并备份。使用数据库工具或 JDBC 在副本上添加缺失列、按需补填旧行，并验证旧数据和新写入后再对正式数据库执行。没有活动事务时，通过 `JdbcTransactionManager.getConnection()` 获取的连接用完后须关闭；事务中的连接由事务管理器负责。MySQL 的 `ALTER TABLE` 会隐式提交。
 
@@ -465,6 +469,29 @@ List<UserData> page = dataOperator.page(1, 10); // 第 1 页，每页 10 条
 ::: warning JSON 无条件分页
 JSON 的 `page(int, int)` 返回空列表，而 MySQL 和 SQLite 会用 `LIMIT ? OFFSET ?` 查询。需要跨后端分页时，请提供实际条件，或使用 `getAll()` 再切片；不要用 `WhereCondition.empty()` 代替无条件分页，因为 SQL 后端的 `page` 会拒绝它。
 :::
+
+### 分批遍历整张表 {#table-batches}
+
+`page` 不保证行的顺序，遍历期间表有变化时可能漏掉或重复某些行。`getAll()` 会一次加载整张表。自 v7.10.0 起，计算利息、生成排行榜、清理过期行等任务可以使用 `forEachBatch(size, action)`：
+
+```java
+accounts.forEachBatch(128, batch -> {
+    for (Account account : batch) {
+        if (account.isExpired()) {
+            accounts.delById(account.getId());
+        }
+    }
+    return true; // 返回 false 可提前结束
+});
+```
+
+每批最多 `size` 行，按主键排序。所有操作都在调用线程上执行，请在异步任务中调用。执行你的代码时，SQLite 和 MySQL 不占用数据库连接。如果在事务中调用 `forEachBatch`，事务会一直持续到整张表处理完，因此请改为在回调内开启短事务。
+
+遍历结果不是一致的快照。整个调用期间一直存在的行恰好访问一次。期间插入或删除的行可能访问到，也可能访问不到。读出一批之后，其他写入方仍可能修改其中的行，因此回写时请使用 `updateIf` 或只更新单个列，不要直接保存拿到的实体。
+
+在 SQLite 上，如果表中有缺少 ID 的行，`forEachBatch` 会在第一批之前抛出 `DataAccessException`。打开这样的表时，日志中会有一条警告说明这类行的数量。未覆盖此方法的自定义数据操作器会先用 `getAll()` 加载全部数据。
+
+模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ::: tip 查询 DSL
 使用[流式查询 DSL](./query-dsl)可串接查询条件：
