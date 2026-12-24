@@ -27,7 +27,7 @@ A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLi
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
-As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
+As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. As of v7.10.0, tables of entities that declare [`@Unique`](#unique-constraints) are opened while the module loads or the plugin connects. If the database cannot be opened, the module does not load, or `connect` throws. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
 
 With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
 
@@ -227,7 +227,7 @@ As of v7.8.0, module authors and connected Paper plugins can declare non-unique 
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
 
-Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For a unique column, keep using a definition such as `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`.
+Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For uniqueness, see [`@Unique`](#unique-constraints).
 
 For numeric lookups on MySQL, declare a numeric column first, for example `@Column(value = "lvl", type = "INT") int level`. Comparing the default `VARCHAR(255)` to a number converts each row, so `WhereCondition.eq("lvl", 77)` cannot use that index to locate rows. The framework warns and builds the index anyway. It never changes existing column types. SQLite casts numeric columns for `GREATER` and `LESS`, so a plain column index cannot locate the range. The query DSL evaluates `gt`, `lt`, `like`, `in` and `orderBy` in memory, where database indexes cannot help those operations.
 
@@ -238,6 +238,64 @@ The first operator open adds missing columns and builds missing indexes synchron
 SQLite has no fixed time limit for an index build. MySQL needs room for the full key, up to 1,020 bytes per default `VARCHAR(255)` under `utf8mb4`. For a large composite key, choose narrower columns when designing the table. Use a bounded scalar column for lookups on `TEXT` or `JSON` data.
 
 Ordinary creation failures log a warning naming the table and columns and leave the operator usable. If SQLite cannot roll back to a savepoint, the framework throws an exception. Abort the transaction. `mysql.socketTimeout` limits individual socket reads (30 seconds by default). The whole call can take longer. A connection timeout skips the remaining indexes for this open, but MySQL may still finish the current build. A build in progress may be absent from `SHOW INDEX`. Before retrying manually, confirm that the original statement has finished, then check `SHOW INDEX FROM travel_homes`. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
+
+### @Unique (experimental) {#unique-constraints}
+
+As of v7.10.0, `@Unique` allows one row for each combination of values in the listed columns. It works on SQLite, MySQL and JSON, for modules and connected external plugins:
+
+```java
+@Table("blocked_players")
+@Unique({"player_uuid", "blocked_uuid"})
+public class BlockedPlayer extends BaseDataEntity<String> {
+    @Column("player_uuid")
+    private String player;
+
+    @Column("blocked_uuid")
+    private String blocked;
+}
+```
+
+An insert or update that would store a second such row stores nothing and throws `UniqueConstraintException`. You do not need to look for the row first:
+
+```java
+try {
+    blocks.insert(block);
+} catch (UniqueConstraintException e) {
+    player.sendMessage("Already blocked.");
+}
+```
+
+`e.columns()` returns the columns of the constraint. The exception extends `DataAccessException`. Repeat the annotation to declare more than one constraint.
+
+SQLite and MySQL use a unique index. On MySQL the rule therefore also holds between servers that share the database. JSON checks each write under the table lock and compares it with every row, so large JSON tables take longer to write.
+
+#### Existing Rows {#unique-existing-rows}
+
+Adding `@Unique` to an entity can meet a table that already repeats a combination. The framework then does not open the table and never changes or deletes a row. The module that declares the entity does not load. For an external plugin, `UltiToolsAPI.connect(this)` throws. Other modules are not affected.
+
+The error lists the repeated values with the row IDs, up to 20 rows, and the total number. Tell your users what to do in your release notes: stop the server, back up the data, delete or change the rows they do not want to keep, and start the server again.
+
+The table also stays closed if the database cannot create the index for another reason, such as an index that is too long. This differs from `@Index`, which only logs a warning. The index is built when the module loads or the plugin connects, so a large table delays that start.
+
+#### Which Values Are the Same {#unique-comparison}
+
+| Values | SQLite, JSON | MySQL |
+|--------|--------------|-------|
+| `null` in one of the columns | Never compared, so any number of rows | Never compared, so any number of rows |
+| `Bob` and `BOB` | Different, except in a SQLite column declared `COLLATE NOCASE` | The same under the default `utf8mb4_unicode_520_ci` |
+| `Bob` and `Bob` with a trailing space | Different | The same under the default collation |
+
+On MySQL and SQLite the collation of the column decides. For the same result on every backend, store UUIDs, or normalize text before you store it.
+
+Declare `type = "DOUBLE"` for a `double` field in `@Unique`. A SQLite column of the default type keeps only 15 significant digits, so nearly equal numbers can count as the same.
+
+#### Limits {#unique-limits}
+
+A MySQL index holds up to 3,072 bytes. Three columns of the default type `VARCHAR(255)` fit and four do not. For more columns, declare shorter types such as `@Column(value = "player_uuid", type = "VARCHAR(36)")`. MySQL cannot use `TEXT`, `BLOB` or `JSON` columns in `@Unique`.
+
+Put `@Unique` directly on the `@Table` class. Subclasses do not inherit it. Removing the annotation leaves the index in the database. Drop the index yourself when the rule no longer applies.
+
+For one column you can also keep `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`. That applies only when the table is created or MySQL adds the column, and JSON ignores it. `@Unique("code")` also protects existing tables and JSON. If the column already has a unique index, `@Unique` uses it.
 
 ### SQL Schema Upgrades
 
@@ -361,7 +419,7 @@ dataOperator.insert(entity);
 
 #### Choosing the ID to Keep Rows Unique {#business-key-id}
 
-The ID is the only column that is unique on every backend. If your code searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. Build the ID from whatever makes the record unique instead:
+As of v7.10.0, [`@Unique`](#unique-constraints) keeps other columns unique on every backend, and rows that already have random IDs can keep them. Without `@Unique`, only the ID is unique on every backend. If your code then searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. To avoid that without `@Unique`, build the ID from whatever makes the record unique:
 
 | One row per | ID |
 |---|---|
@@ -419,7 +477,7 @@ switch (result.outcome()) {
 
 After `UNKNOWN`, read the row again before you act on it. A row that you find then does not tell you which caller stored it. Any other failure throws `DataAccessException`, and the call stored nothing.
 
-Only the ID decides whether a row exists. A conflict in another unique column throws. To keep one row per player, use the player's UUID as the ID.
+Only the ID decides whether a row exists. A conflict in [`@Unique`](#unique-constraints) columns throws `UniqueConstraintException`. To keep one row per player, use the player's UUID as the ID.
 
 On MySQL, the ID column's collation compares IDs. By default it ignores letter case and accents, so `steve` and `Steve` are the same ID. The returned row keeps the ID that was stored, which can differ from the one you passed.
 
@@ -429,7 +487,7 @@ On MySQL, a transaction that gets `EXISTED` locks that row until it ends. If two
 
 A `DataOperator` implementation outside the framework that does not implement this method throws `UnsupportedOperationException`.
 
-Modules that call `insertIfAbsent`, `modify`, `deleteById` or `updateCounted(column, value, id)` must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
+Modules that use `@Unique`, or call `insertIfAbsent`, `modify`, `deleteById` or `updateCounted(column, value, id)`, must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ### Query
 
@@ -874,7 +932,7 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 - Back up the `.ultitools-journal` folder together with the table folders, or back up with the server stopped. A copy such as `cp dir/*` skips folders whose name starts with a dot.
 - Never delete `.ultitools-journal`, not even after a crash: it holds commits that are not yet in the table files.
 - After a crash, start the server once before you edit any JSON data file by hand: the start replays the journal and would overwrite the edit.
-- A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart.
+- A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart. As of v7.10.0, a module or plugin with an `@Unique` entity opens its data while it loads or connects, so it is refused at that start.
 - One entity file that keeps failing to move (for example, a file another program keeps locked) stops every flush of that plugin from emptying the journal: records accumulate, start-up recovery takes longer, and each failed flush is reported in the server log.
 - On Windows, a journal file move that another program (an antivirus scanner, an indexer, a backup tool) briefly holds is retried for at most 150 ms before the commit fails.
 - A JSON data folder whose ids contain `<`, `>`, `:`, `"`, `|`, `?` or `*` cannot be copied from Linux to Windows: Windows cannot create those files. Data whose ids differ only in letter case cannot be moved to Windows or to a default macOS volume either: the files collide. If a journal record holding such an id reaches a Windows server, start-up keeps that plugin's JSON data closed and names the record: apply it on the Linux server that wrote it, or move it out of the journal folder and lose its changes.
