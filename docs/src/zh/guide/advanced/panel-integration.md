@@ -121,6 +121,8 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 
 自 v7.10.0 起，框架也会对这一行脱敏，适用于同一批已注册的命令：`Steve issued server command: /privateaction ***`。模块和外部插件注册的命令都有效，不需要额外调用。请在模块或插件启用时注册，早于玩家第一次使用该命令；注册之前写下的日志行保留原文。未注册的命令和其他日志行不变。
 
+只是在参数里提到已注册命令的命令也不变。`/msg Alex try /privateaction first` 在服务器日志中保持完整；面板日志流把整行当作普通文本处理，会显示为 `/msg Alex try /privateaction ***`。通过 `/execute ... run` 执行的已注册命令，两边都会脱敏。
+
 该功能默认开启。如需按原文记录，在 `plugins/UltiTools/config.yml` 中这样设置，再执行 `/ul reload`。发往面板的文本仍会脱敏。
 
 ```yaml
@@ -133,7 +135,7 @@ logging:
 - 命令抛出异常，或服务端因命令未签名而拒绝时，服务端写的错误日志；
 - 其他插件写的日志，例如在命令事件中记录的内容；
 - 服务器的 Log4j 配置被替换的那一瞬间写下的命令；
-- 以 Log4j 异步记录器启动的服务器上的所有日志行。Paper 默认不使用异步记录器；遇到这种情况，框架会输出一次警告。
+- 整个 Log4j 上下文都是异步的服务器上的所有日志行。这不是 Paper 的默认配置；遇到这种情况，框架会输出一次警告。
 
 如果想让敏感内容完全不经过命令，请用带 `TextInput` 的 [`Form`](./ui-service.md#form) 询问玩家。玩家的回答不是命令，服务端不会为它写命令日志。Paper 只在 `DEBUG` 级别记录对话框提交的内容，默认不开启。输入内容在玩家屏幕上不会被遮盖。
 

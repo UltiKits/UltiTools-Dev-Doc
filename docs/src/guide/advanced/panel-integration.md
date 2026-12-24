@@ -121,6 +121,8 @@ The server writes a `<player> issued server command: ...` line to its console an
 
 As of v7.10.0, the framework redacts that line too, for the same registered commands: `Steve issued server command: /privateaction ***`. This works for commands registered by modules and by external plugins, with no extra call. Register while your module or plugin enables, before a player can use the command. A line logged earlier keeps its text. Commands you did not register, and all other lines, are logged as before.
 
+This includes a command that only mentions a registered one. `/msg Alex try /privateaction first` stays whole in the server's log, while the panel's stream treats the line as free text and shows `/msg Alex try /privateaction ***`. A registered command run through `/execute ... run` is redacted in both.
+
 It is on by default. To log these commands as typed, set this in `plugins/UltiTools/config.yml` and run `/ul reload`. The text sent to the panel stays redacted.
 
 ```yaml
@@ -133,7 +135,7 @@ Some places can still hold the original text:
 - the server's error lines when a command throws or the server refuses it as unsigned;
 - lines that other plugins log, for example from a command event;
 - a command logged in the instant in which the server's Log4j configuration is being replaced;
-- every line on a server started with Log4j's asynchronous loggers. Paper does not use them by default, and the framework logs one warning.
+- every line on a server whose whole Log4j logger context is asynchronous. That is not Paper's default, and the framework logs one warning.
 
 To keep a secret out of commands altogether, ask for it in a [`Form`](./ui-service.md#form) with a `TextInput`. The answer is not a command, so the server logs no command line for it. Paper logs what a dialog submits only at level `DEBUG`, which is off by default. The input is not masked on the player's screen.
 
