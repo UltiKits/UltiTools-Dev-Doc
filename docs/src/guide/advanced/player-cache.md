@@ -14,7 +14,7 @@ On `PlayerQuitEvent`, the framework calls `cooldowns.remove(playerUuid)`. It doe
 
 ## One Stored Row per Player {#player-data}
 
-As of v7.10.0, `PlayerDataService` keeps one stored row per online player in memory. It reads the row off the server thread when the player joins and drops it when the player quits. Modules and external plugins inject it in the same way. Open the data in the constructor, so that rows load from the first join on:
+As of v7.10.0, `PlayerDataService` keeps one stored row per online player in memory. It reads the row off the server thread when the player joins and drops it when the player quits. A quit listener that needs the row must use a priority below `MONITOR`. Modules and external plugins inject it in the same way. Open the data in the constructor, so that rows load from the first join on:
 
 ```java
 @Service
@@ -61,8 +61,9 @@ A failed read logs one warning and is repeated after 5 seconds, then less often,
 `change` runs on an async thread and uses [`modify`](/guide/essentials/data-storage#modify), so it starts from the stored row and never writes an old copy back. If the player has no row, your function receives a new entity. It also works for offline players.
 
 - Only read and edit the row in the function. It can run more than once, and it is not on the server thread. Send messages or give items after the future completes with `WRITTEN`, on the player's scheduler: `thenAcceptAsync(..., scheduler.entity(player))`.
+- If the player has quit by then, that scheduler takes no more tasks, and the stage that `thenAcceptAsync` returns fails with `RejectedExecutionException`. If the change took something from the player, handle this, for example with a second `change` that gives it back.
 - Calls for one player run in the order you made them. Do not wait for a second call for the same player inside the function.
-- A change that fails, or ends `CONTENDED`, is logged as a warning and is not repeated. The future reports it too. `CONTENDED` means that other servers kept changing the row.
+- A change that fails, or ends `CONTENDED`, is logged as a warning and is not repeated. The future reports it too. `CONTENDED` means that other writers kept changing the row. That can be another server, or a write through a `DataOperator`.
 - `change` does not join a transaction that you have open.
 
 ### Several Servers on One Database {#player-data-servers}
@@ -71,7 +72,11 @@ The copy does not see writes from another server, or writes you make with a `Dat
 
 ### Unload and Server Stop {#player-data-unload}
 
-Changes are stored when you call `change`, so there is nothing to save at the end. Module unload, external plugin disconnect and server stop wait up to 10 seconds for changes that were already called. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`.
+Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`.
+
+:::warning Replacing a running module on JSON storage
+With the storage type `json`, do not replace a running module through `PluginManager#register` with a copy from another class loader: the old copy's last changes can be lost ([#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)). Restart the server instead. Updates installed through `/upm` take effect at a restart and are not affected.
+:::
 
 ## Caching Stored Data
 

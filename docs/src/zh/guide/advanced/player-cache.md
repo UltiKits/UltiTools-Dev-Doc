@@ -14,7 +14,7 @@
 
 ## 每名玩家一行已存储的数据 {#player-data}
 
-自 v7.10.0 起，`PlayerDataService` 在内存中为每名在线玩家保留一行已存储的数据。玩家加入时，它在服务器线程之外读取这一行；玩家退出时丢弃。模块和外部插件的注入方式相同。请在构造函数中打开数据，这样从第一名玩家加入起就会载入：
+自 v7.10.0 起，`PlayerDataService` 在内存中为每名在线玩家保留一行已存储的数据。玩家加入时，它在服务器线程之外读取这一行；玩家退出时丢弃。退出监听器如果要用这一行，优先级必须低于 `MONITOR`。模块和外部插件的注入方式相同。请在构造函数中打开数据，这样从第一名玩家加入起就会载入：
 
 ```java
 @Service
@@ -61,8 +61,9 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 `change` 在异步线程上运行，并使用 [`modify`](/zh/guide/essentials/data-storage#modify)，所以它从已存储的行开始修改，不会把旧副本写回。玩家没有行时，你的函数会收到一个新实体。它也可用于离线玩家。
 
 - 在函数里只读取和修改这一行。函数可能运行多次，而且不在服务器线程上。发送消息或给予物品，要等 future 以 `WRITTEN` 完成之后，在该玩家的调度器上执行：`thenAcceptAsync(..., scheduler.entity(player))`。
+- 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。如果这次修改从玩家那里扣除了什么，请处理这种情况，例如再调用一次 `change` 退还。
 - 同一名玩家的调用按你调用的顺序执行。不要在函数里等待同一名玩家的另一次调用。
-- 修改失败或以 `CONTENDED` 结束时，会记录一条警告，不会自动重试，future 也会给出这个结果。`CONTENDED` 表示其他服务器一直在修改这一行。
+- 修改失败或以 `CONTENDED` 结束时，会记录一条警告，不会自动重试，future 也会给出这个结果。`CONTENDED` 表示其他写入者一直在修改这一行，可能是另一台服务器，也可能是通过 `DataOperator` 的写入。
 - `change` 不会加入你已经打开的事务。
 
 ### 多台服务器共用一个数据库 {#player-data-servers}
@@ -71,7 +72,11 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 
 ### 卸载与停服 {#player-data-unload}
 
-调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块、断开外部插件和停服时，最多等待 10 秒，让已经调用的修改完成。到时仍未开始的修改会被丢弃并记录日志。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。
+调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。到时仍未开始的修改会被丢弃并记录日志。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。
+
+:::warning 在 JSON 存储上替换运行中的模块
+存储类型为 `json` 时，不要通过 `PluginManager#register` 用来自另一个类加载器的副本替换运行中的模块：旧副本最后的修改可能丢失（[#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)）。请改为重启服务器。通过 `/upm` 安装的更新在重启时生效，不受影响。
+:::
 
 ## 缓存已存储的数据
 
