@@ -12,6 +12,40 @@
 
 收到 `PlayerQuitEvent` 时，框架调用 `cooldowns.remove(playerUuid)`。框架不会在玩家加入时填充 Map，也不会从存储中载入数据；添加或读取条目的时机由 Bean 决定。
 
+自 v7.10.0 起，框架提供了冷却服务，无需再为冷却自行维护 Map，见[命令以外的冷却](#cooldowns-outside-commands)。
+
+## 命令以外的冷却 {#cooldowns-outside-commands}
+
+自 v7.10.0 起，模块和已连接的外部插件可以注入 `com.ultikits.ultitools.services.Cooldowns`，限制玩家点击、聊天或触发监听器的频率。命令的冷却仍使用 [`@CmdCD`](../essentials/cmd-executor#冷却与执行锁)。
+
+```java
+@Service
+public class MentionLimiter {
+    @Autowired
+    private Cooldowns cooldowns;
+
+    public boolean allow(Player player) {
+        if (cooldowns.tryStart(player, "mention", Duration.ofSeconds(30))) {
+            return true;
+        }
+        long seconds = cooldowns.remaining(player, "mention").plusMillis(999).toSeconds();
+        player.sendMessage(Component.text("请等待 " + seconds + " 秒。"));
+        return false;
+    }
+}
+```
+
+| 方法 | 行为 |
+|------|------|
+| `tryStart(player, key, duration)` | 该玩家的这个键没有正在进行的冷却时，开始冷却并返回 `true`；否则返回 `false`，原结束时间不变。时长为零时不开始冷却，为负时抛出 `IllegalArgumentException`。 |
+| `remaining(player, key)` | 以 `Duration` 返回剩余时间，没有冷却时返回 `Duration.ZERO`。 |
+
+框架不会自行开始冷却，也不会发送提示。要限制尝试次数，在动作之前调用 `tryStart`，如上例。只想统计成功的动作时，先检查 `remaining`，动作成功后再调用 `tryStart`。
+
+每个模块或外部插件都有自己的冷却，使用相同的键也互不影响。两个方法都可以在任意线程调用。多个线程同时为同一玩家的同一个键调用 `tryStart` 时，只有一次调用成功。
+
+冷却保存在内存中，清理规则与 `@CmdCD` 相同。玩家退出时框架会移除其冷却，因此重新连接会清除冷却。模块卸载、外部插件断开连接或服务器重启后冷却也会丢失，重载配置则会保留。如果限制需要在重新连接或重启后仍然有效，请自行[存储](../essentials/data-storage)结束时间。
+
 ## 缓存已存储的数据
 
 `@PlayerCache` 的 Map 最适合用作存放在别处（例如数据库表）的数据的读缓存。通过缓存读取，每次修改在发生时就写入，玩家退出时由框架移除条目：

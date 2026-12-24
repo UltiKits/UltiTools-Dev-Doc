@@ -12,6 +12,40 @@ Declare a mutable `Map<UUID, ?>` field in a managed singleton and annotate it wi
 
 On `PlayerQuitEvent`, the framework calls `cooldowns.remove(playerUuid)`. It does not populate the map on join or load it from storage; the bean decides when to add or load entries.
 
+For cooldowns, the framework provides a service, so you do not need a map of your own as of v7.10.0. See [Cooldowns Outside Commands](#cooldowns-outside-commands).
+
+## Cooldowns Outside Commands {#cooldowns-outside-commands}
+
+As of v7.10.0, modules and connected external plugins can inject `com.ultikits.ultitools.services.Cooldowns` to limit how often a player can click, chat or trigger a listener. For commands, keep using [`@CmdCD`](../essentials/cmd-executor#cooldown-and-execution-lock).
+
+```java
+@Service
+public class MentionLimiter {
+    @Autowired
+    private Cooldowns cooldowns;
+
+    public boolean allow(Player player) {
+        if (cooldowns.tryStart(player, "mention", Duration.ofSeconds(30))) {
+            return true;
+        }
+        long seconds = cooldowns.remaining(player, "mention").plusMillis(999).toSeconds();
+        player.sendMessage(Component.text("Wait " + seconds + " seconds."));
+        return false;
+    }
+}
+```
+
+| Method | Behavior |
+|--------|----------|
+| `tryStart(player, key, duration)` | Starts the cooldown and returns `true` if none is running for this player and key. Otherwise returns `false` and keeps the running end time. A zero duration starts nothing, and a negative one throws `IllegalArgumentException`. |
+| `remaining(player, key)` | Returns the time left as a `Duration`, or `Duration.ZERO`. |
+
+The framework starts no cooldown and sends no message on its own. To limit attempts, call `tryStart` before the action, as above. To count only successful actions, check `remaining` first and call `tryStart` after the action succeeds.
+
+Each module or external plugin has its own cooldowns, so two of them can use the same key. Both methods can be called from any thread. If several threads call `tryStart` for the same player and key at once, one call succeeds.
+
+Cooldowns are kept in memory and follow the same clean-up rules as `@CmdCD`. The framework removes them when the player quits, so reconnecting clears them. They are also lost when the module is unloaded, the external plugin disconnects or the server restarts, but a configuration reload keeps them. If a limit must survive a reconnect or a restart, [store](../essentials/data-storage) the end time yourself.
+
 ## Caching Stored Data
 
 A `@PlayerCache` map works best as a read cache for data that is stored elsewhere, such as a database table. Read through the cache, write each change when it is made, and let the framework drop the entry when the player quits:
