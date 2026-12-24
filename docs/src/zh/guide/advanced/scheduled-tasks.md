@@ -270,7 +270,7 @@ public class BackupService {
 - 延迟任务在延迟结束时排到队尾，重复任务的每次执行也是如此。
 - 队列没有长度上限。不要在任务里等待同一队列的另一个任务，因为它无法开始。
 
-模块卸载、外部插件断开或服务器停止时，队列拒绝新任务并抛出 `RejectedExecutionException`。框架等待队列中已有的任务完成，然后才调用 `onUnregister()` 和 `@PreDestroy`。卸载期间界面关闭时提交的写入仍会被接受。
+模块卸载、外部插件断开或服务器停止时，队列拒绝新任务并抛出 `RejectedExecutionException`，[`runOrElse`](#run-or-else) 除外，它会调用 `otherwise`。框架等待队列中已有的任务完成，然后才调用 `onUnregister()` 和 `@PreDestroy`。卸载期间界面关闭时提交的写入仍会被接受。
 
 ::: warning 尽早提交最后的写入
 `onUnregister()`、`@PreDestroy` 和外部插件的 `onDisable()` 都在队列关闭之后运行。请在这些回调中直接写入。
@@ -304,7 +304,7 @@ scheduler.entity(player).runLater(Ticks.of(10), WhenUnavailable.DEFER, () -> sho
 | `WhenUnavailable.RETIRE` | 与不带策略的 `runLater` 相同：Paper 无法执行时，任务以 `RETIRED` 结束 |
 | `WhenUnavailable.DEFER` | 实体死亡或暂时被移除期间，任务保持 `SCHEDULED`，重生后执行一次。死亡动画期间也不会执行 |
 
-玩家退出服务器时，任务仍以 `RETIRED` 结束。取消任务或卸载所有者会结束等待。在 `global()`、`region(...)` 和 `async()` 上，该策略不起作用。
+玩家退出服务器时，任务仍以 `RETIRED` 结束。取消任务或卸载所有者会结束等待。在 `global()`、`region(...)`、`async()` 和 `serial(...)` 上，该策略不起作用。
 
 ### 每个玩家只等一个任务 {#pending-tasks}
 

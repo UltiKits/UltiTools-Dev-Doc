@@ -270,7 +270,7 @@ public class BackupService {
 - A delayed task joins the end of the queue when its delay ends, and so does each run of a repeating task.
 - The queue has no size limit. Do not wait inside a task for another task of the same queue, because it cannot start.
 
-When the module unloads, the external plugin disconnects or the server stops, the queues refuse new work with `RejectedExecutionException`. The framework then waits for the tasks already in them before it calls `onUnregister()` and `@PreDestroy`. A write submitted while a screen closes during the unload is still accepted.
+When the module unloads, the external plugin disconnects or the server stops, the queues refuse new work with `RejectedExecutionException`, except [`runOrElse`](#run-or-else), which calls `otherwise`. The framework then waits for the tasks already in them before it calls `onUnregister()` and `@PreDestroy`. A write submitted while a screen closes during the unload is still accepted.
 
 ::: warning Submit final writes early
 `onUnregister()`, `@PreDestroy` and an external plugin's `onDisable()` run after the queues have closed. Write directly in those callbacks.
@@ -304,7 +304,7 @@ scheduler.entity(player).runLater(Ticks.of(10), WhenUnavailable.DEFER, () -> sho
 | `WhenUnavailable.RETIRE` | The same as `runLater` without a policy: the task ends `RETIRED` if Paper cannot deliver it |
 | `WhenUnavailable.DEFER` | The task stays `SCHEDULED` while the entity is dead or temporarily removed, then runs once, after the respawn. It does not run during the death animation either |
 
-A player who quits still ends the task `RETIRED`. Cancelling it or unloading its owner ends the wait. On `global()`, `region(...)` and `async()` the policy has no effect.
+A player who quits still ends the task `RETIRED`. Cancelling it or unloading its owner ends the wait. On `global()`, `region(...)`, `async()` and `serial(...)` the policy has no effect.
 
 ### One waiting task per player {#pending-tasks}
 

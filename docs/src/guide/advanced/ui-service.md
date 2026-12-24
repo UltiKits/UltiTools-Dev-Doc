@@ -20,7 +20,7 @@ public class ArenaScreens {
 
 The framework registers the service in the module's container before the component scan, so it is injected before any `@PostConstruct` method runs. The module's main class and its scanned beans receive the same instance.
 
-Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)` and, as of v7.10.0, `canDeliver(...)` and `owns(...)`, which must be called on the server thread.
+Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)` and, as of v7.10.0, `findContainer(...)`, `canDeliver(...)` and `owns(...)`, which must be called on the server thread.
 
 ## Intents
 
@@ -236,7 +236,7 @@ As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialo
 | `WORLD_CHANGE` | The player changed worlds. Only dialogs end this way |
 | `OTHER_SCREEN` | The game or another plugin opened another inventory |
 | `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
-| `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title: the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
+| `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title or to come back after a [question](#ask-from-grid): the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
 | `OTHER` | Anything else, including causes the server does not name |
 
 ```java

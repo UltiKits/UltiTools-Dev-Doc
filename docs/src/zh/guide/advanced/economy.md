@@ -33,7 +33,7 @@ UltiTools 启动时会安排输出一条 INFO 日志。无论选择哪种语言�
 | `getCurrencyName()`、`getCurrencyNamePlural()` | 分别返回提供者给出的单数、复数币名；不可用时都返回 `coins`。 |
 | `getEconomy()` | 返回 Vault 的原始 `Economy` 实例；不可用时返回 `null`。签名引用了 Vault 类型；代码不应依赖 Vault 类型时，请使用其他方法。 |
 
-除自 v7.10.0 起的 `format` 外，服务不可用时的默认值不适用于 Bukkit 或提供者抛出的异常。这些异常可能直接传给调用方；例如，收款方入账抛异常时，转账不会尝试退款。即使之前检查过服务可用，也要检查操作结果：
+除自 v7.10.0 起的 `format` 外，服务不可用时的默认值不适用于 Bukkit 或提供者抛出的异常。这些异常可能直接传给调用方；例如，收款方入账抛异常时，转账不会尝试退款。自 v7.10.0 起，[`purchase`](#带退款的购买) 会把提供者抛出的异常作为结果返回。即使之前检查过服务可用，也要检查操作结果：
 
 ```java
 import com.ultikits.ultitools.utils.EconomyUtils;

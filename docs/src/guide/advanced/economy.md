@@ -33,7 +33,7 @@ The player operations accept `OfflinePlayer` or `UUID` (`transfer` takes two pla
 | `getCurrencyName()`, `getCurrencyNamePlural()` | Provider's singular and plural names respectively; both fall back to `coins`. |
 | `getEconomy()` | Raw Vault `Economy`, or `null` when unavailable. Its signature uses a Vault type; prefer the other methods if your code must not depend on Vault classes. |
 
-Except for `format` as of v7.10.0, the unavailable-service defaults do not handle exceptions thrown by Bukkit or the provider. Those exceptions can propagate; in particular, an exception from the recipient deposit does not trigger the transfer refund. Check the operation's result even if an earlier availability check succeeded:
+Except for `format` as of v7.10.0, the unavailable-service defaults do not handle exceptions thrown by Bukkit or the provider. Those exceptions can propagate; in particular, an exception from the recipient deposit does not trigger the transfer refund. As of v7.10.0, [`purchase`](#purchases-with-refund) reports an exception from the provider as a result instead. Check the operation's result even if an earlier availability check succeeded:
 
 ```java
 import com.ultikits.ultitools.utils.EconomyUtils;
