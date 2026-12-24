@@ -196,9 +196,9 @@ permissions:
       hello.use: true
 ```
 
-UltiTools 在调用模块的 `registerSelf()` 之前注册这些节点。`default` 的取值与服务器插件相同：`true`、`false`、`op` 和 `not op`。未写 `default` 的节点只授予 OP。顶层的 `default-permission` 键不会被读取。
+UltiTools 在模块的 `registerSelf()` 返回 `true` 之后注册这些节点。`default` 的取值与服务器插件相同：`true`、`false`、`op` 和 `not op`。未写 `default` 的节点只授予 OP。顶层的 `default-permission` 键不会被读取。
 
-如果节点已经注册（例如写在服务器的 `permissions.yml` 中），原有定义继续生效，控制台会显示一条指出该节点的 `ULTI-6000` 警告。模块停止时，UltiTools 只移除该模块注册的节点。新版本替换已加载的旧版本时，以新版本的声明为准。
+如果节点已经注册（例如写在服务器的 `permissions.yml` 中，或由模块自己的代码注册），原有定义继续生效，控制台会显示一条指出该节点的 `ULTI-6000` 警告。模块停止时，UltiTools 只移除该模块注册的节点。新版本替换已加载的旧版本时，以新版本的声明为准。
 
 在 v7.10.0 之前，这一段在模块中不起作用。升级前请检查已有声明的默认值：`default: true` 现在会向所有人开放节点，`default: false` 现在会使 OP 也没有该权限。
 

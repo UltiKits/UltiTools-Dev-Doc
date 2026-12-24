@@ -196,9 +196,9 @@ permissions:
       hello.use: true
 ```
 
-UltiTools registers the nodes before the module's `registerSelf()` runs. `default` accepts the same values as in a server plugin: `true`, `false`, `op` and `not op`. A node without `default` is granted to operators only. The top-level `default-permission` key is not read.
+UltiTools registers the nodes after the module's `registerSelf()` returns `true`. `default` accepts the same values as in a server plugin: `true`, `false`, `op` and `not op`. A node without `default` is granted to operators only. The top-level `default-permission` key is not read.
 
-If a node is already registered, for example in the server's `permissions.yml`, that definition stays in effect and the console shows an `ULTI-6000` warning naming the node. When the module stops, UltiTools removes only the nodes the module registered. When a newer version replaces a loaded one, its declarations take over.
+If a node is already registered, for example in the server's `permissions.yml` or by the module's own code, that definition stays in effect and the console shows an `ULTI-6000` warning naming the node. When the module stops, UltiTools removes only the nodes the module registered. When a newer version replaces a loaded one, its declarations take over.
 
 Before v7.10.0 the section had no effect in a module, so check the defaults of an existing one before you upgrade: `default: true` now opens the node to everyone, and `default: false` now withholds it from operators.
 
