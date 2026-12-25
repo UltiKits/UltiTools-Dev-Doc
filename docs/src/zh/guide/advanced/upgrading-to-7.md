@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.9.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.9.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.10.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.10.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.9.0 的非实验性公开 API 保持二进制兼容。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.10.0 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.9 的行为变化 | [7.1 至 7.9 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.10 的行为变化 | [7.1 至 7.10 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -437,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.9 的行为变化 {#later-changes}
+## 7.1 至 7.10 的行为变化 {#later-changes}
 
-7.1.0 至 7.9.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.10.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -546,12 +546,25 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 先核对 [7.9.0 升级注意事项](../release-notes/7.9.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.9.0 的模块应设置 `api-version: 790`。外部插件应单独说明最低框架版本。
 
 - 两个 `@Bean` 方法的主名称相同时，模块不会启动，外部插件调用 `UltiToolsAPI.connect(this)` 会抛出 `ULTI-2004`。请删除或[重命名重复的方法](../release-notes/7.9.0#重名的-bean)，并更新按名称查找的代码。
-- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在 7.10.0 之前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。届时 `UltiTools.getPluginVersion() >= 800` 这类判断在 7.10.0 上也会成立，要求 8.0.0 时应与 `80000` 比较。只要模块还支持更早的版本，就保留现有的 `api-version`。
+- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在升级到 7.10.0 前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。`UltiTools.getPluginVersion() >= 800` 这类判断在 7.10.0 上也会成立，要求 8.0.0 时应与 `80000` 比较。只要模块还支持更早的版本，就保留现有的 `api-version`。
 - 执行 `/upm uninstall` 的脚本应使用模块的标识符。在停服日志中搜索 `could not be parsed` 的脚本需要更新，[新文本](../release-notes/7.9.0#依赖旧行为的脚本和代码)见发布说明。
 - `EmailService#getLastError()` 不再包含完整地址，请改用传给发送方法的地址。
 - 直接调用 `UsageLockValidator` 时，请为每次调用新建 `CommandContext`，并用该上下文或由它派生的上下文释放锁。
 - 如果旧版本曾在 MySQL 上将 `char` 或 `Character` 字段写入 `latin1` 表，请先备份，再[修正已存储的值](../release-notes/7.9.0#mysql-上-latin1-表中的字符)。升级不会修复它们。
 - 请在模块或插件启用期间注册[敏感命令](./panel-integration#敏感命令)。已绑定的服务器现在会把控制台日志保存到本机磁盘，如果注册得太晚，启动阶段的日志会保留这些命令的参数。
+
+### 7.10.0
+
+先核对 [7.10.0 升级注意事项](../release-notes/7.10.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.10.0 的模块应设置 `api-version: 71000`，不是 `710` 或 `7100`。外部插件应单独说明最低框架版本。
+
+- 如果服务器使用 MySQL，或者日志中有 `数据存储降级`（英文为 `Data store downgraded`），请先检查存储设置。`datasource.type` 指定的存储无法使用时，UltiTools [不再启动](../release-notes/7.10.0#无法使用的数据存储)，以前会改用 JSON。此时外部插件首次使用 `UltiToolsAPI` 会得到 `NoClassDefFoundError`。
+- 检查模块 `plugin.yml` 中的 `permissions:` 一节。以前它被忽略，[现在会生效](../release-notes/7.10.0#模块-plugin-yml-中的权限)：`default: true` 会把节点授予所有玩家，`default: false` 会让管理员（OP）也没有该节点。
+- 同一个模块或插件中有两个命令类声明了相同的根命令时，请合并两个类，或者更改其中一个根命令。后注册的类现在会被[拒绝并输出 `ULTI-4017`](../release-notes/7.10.0#重名的命令)。命令格式中有 `<name>` 参数时，也请更改其中的字面量 `[name]`。
+- 如果配置类声明了 `loadWarnings()`，或命令执行器声明了 `refuseWhileOff(CommandContext)`，请将你的方法改名并重新编译。[参数和返回类型](../release-notes/7.10.0#框架新占用的方法名)与框架的新方法相同时，这个类会加载失败。
+- 升级前请在日志中查找配置文件枚举值的警告。只有大小写不同的值，例如把 `BOTH` 写成 `both`，[现在会生效](../release-notes/7.10.0#以前被忽略的配置值)。以枚举为键的 Map 中有两个只有大小写不同的键时，请删除其中一个。
+- 如果代码从服务器日志中读取敏感命令的参数，请改为在命令中直接读取。日志中的这些内容[现在显示为 `***`](../release-notes/7.10.0#服务器日志中的敏感命令)。
+- 为每个针对 `Arg` 的 `switch` 添加 `default` 分支。重新编译后，`TextInput.MAX_LENGTH` 会从 256 变为 8192。使用它的表单如果有多个文本输入，或者你的存储放不下这么长的文本，请自行指定数值。
+- 如果代码比较 `DataAccessException` 的具体类或完整消息、把 `/ul reload` 的部分重载当作失败，或者逐字比较消息文本，请更新代码。[变化的文本和类型](../release-notes/7.10.0#依赖旧行为的脚本和代码)见发布说明。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 
