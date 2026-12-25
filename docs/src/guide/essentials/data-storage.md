@@ -16,14 +16,9 @@ The shipped MySQL pool settings under `mysql` are `connectionTimeout` (`3000`), 
 | JSON | `plugins/UltiTools/data/<module name>/<table>/<id>.json` | `data/<table>/<id>.json` in the plugin's data folder |
 | MySQL | Shared database selected by `mysql.database` | Same database; no automatic plugin prefix on the table name |
 
-An unavailable backend falls back to JSON. This can happen when MySQL is disabled, its pool could not be created, or the configured name is unknown. The startup backend line, downgrade warning and MySQL connection failure are rendered in the console language. In English, `Data Storage Method: <store>` reports the actual backend. If the configured backend differs from the one in use, the server logs the following `SEVERE` messages (angle brackets stand for the actual values):
+The startup log names the backend in use as `Data Storage Method: <store>`, in the console language. As of v7.10.0, UltiTools does not start if it cannot use the backend you configured. See [Unavailable Backend](#unavailable-backend).
 
-```text
-Data store downgraded: datasource.type in config.yml is '<configured>', but '<actual>' is actually in use. Reason: <reason>
-Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
-```
-
-A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. As of v7.10.0, [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) takes the write lock before the first read. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
+SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. As of v7.10.0, [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) takes the write lock before the first read. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
@@ -41,6 +36,43 @@ As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgr
 To allow more than the default three seconds to connect, raise both `mysql.connectTimeout` and `mysql.connectionTimeout`. For long silent queries, increase `mysql.socketTimeout` or set it to `0` for unlimited reads. This limit applies per read, so a query can run longer. Over TLS, the calling thread can wait up to about twice the configured value, about 60 seconds by default, because the driver waits for one more read when it closes the connection. The driver uses TLS whenever the server offers it. Framework table creation and column additions can time out on large tables or while waiting for a metadata lock. MySQL may still finish the operation. Wait for it to finish and check the schema before retrying operator creation or restarting. Check other timed-out writes before retrying too.
 
 SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
+
+### Unavailable Backend {#unavailable-backend}
+
+As of v7.10.0, UltiTools does not start if it cannot use the backend named by `datasource.type`. Earlier versions started on JSON instead, which does not contain the data of the configured backend. UltiTools refuses to start in these cases:
+
+- MySQL cannot be reached or rejects the login.
+- `datasource.type` is `mysql`, but `mysql.enable` is `false`.
+- The type is unknown or written in another letter case, such as `MySQL`.
+
+If the type is `mysql`, UltiTools tries to connect three times, about one second apart. Each failed attempt logs `MySQL connection failed: <error>`. An attempt ends after `mysql.connectionTimeout` plus two seconds at the latest, so the default settings give up within about 17 seconds. A higher `mysql.connectionTimeout` extends each attempt: with the `30000` that files generated before 7.7.2 can contain, one attempt takes up to about 32 seconds. `0` removes the limit.
+
+As of v7.10.0, a `mysql.*` value that the connection pool does not accept, such as a `connectionTimeout` of `100`, counts as a failed connection. If `mysql.enable` is `true` but another backend is selected, a failed connection is only logged, and UltiTools starts. SQLite files are opened on first use, so a file that cannot be opened does not stop UltiTools.
+
+If the backend cannot be used, UltiTools disables itself. The server keeps running, but modules are not loaded and plugins that depend on UltiTools are not active, so what they provide, such as login protection, does not work. The console says so in three `SEVERE` messages (angle brackets stand for the actual values):
+
+```text
+UltiTools did not start. datasource.type in config.yml is '<configured>', but this data store cannot be used. Reason: <reason>
+The server keeps running, but the modules and plugins that depend on UltiTools are not active. The protection they provide, such as login protection, is not in effect. Errors they report next about missing com.ultikits.ultitools classes have the same cause.
+Fix config.yml or the database, then restart the server. datasource.type must be exactly json, sqlite or mysql. To start on the json store instead, set datasource.allow-json-fallback to true: json does not contain the data of the configured store, and what is written to it is not merged back later.
+```
+
+Correct `config.yml` or the database, then restart the server. A module update or new install that was applied at the refused start is rolled back at the next start, so run `/upm update` or `/upm install` again. For the effect on external plugins, see [Connection and disconnection](/guide/advanced/external-plugin-api#_3-connection-and-disconnection).
+
+To start on JSON in this case, as earlier versions did, set `datasource.allow-json-fallback` to `true` in the UltiTools `config.yml`:
+
+```yaml
+datasource:
+  type: mysql
+  allow-json-fallback: true
+```
+
+The default is `false`. It also applies if an existing `config.yml` does not contain the key. Backends do not share data: records written to JSON are not copied to the configured backend later. Whenever UltiTools falls back to JSON, in earlier versions too, it logs two `SEVERE` messages (angle brackets stand for the actual values):
+
+```text
+Data store downgraded: datasource.type in config.yml is '<configured>', but '<actual>' is actually in use. Reason: <reason>
+Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
+```
 
 ## Create Entity Class
 
