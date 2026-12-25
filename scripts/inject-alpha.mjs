@@ -45,7 +45,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { compareVersions } from './version-compare.mjs';
-import { importFrameworkBundle } from './import-framework-bundle.mjs';
+import { curlRetryArgs, importFrameworkBundle } from './import-framework-bundle.mjs';
 
 // ALPHA_REPO / ALPHA_REF exist solely to let a fault-injection run point this
 // script at a ref/repo that cannot resolve, so D-44's fail-closed posture and
@@ -118,12 +118,21 @@ function resolveFrameworkSnapshot() {
     fail(`ref "${FRAMEWORK_REF}" not found in ${FRAMEWORK_REPO} (git ls-remote returned "${out.trim()}")`);
   }
   const pomUrl = `https://raw.githubusercontent.com/${FRAMEWORK_REPO}/${sha}/pom.xml`;
+  // Into a file, which curl empties before a retry; it cannot take back bytes
+  // already written to stdout.
+  const pomDir = mkdtempSync(path.join(tmpdir(), 'inject-alpha-pom-'));
+  const pomPath = path.join(pomDir, 'pom.xml');
   let pom;
+  let downloadError;
   try {
-    pom = execFileSync('curl', ['-sS', '--fail', '--location', '--connect-timeout', '10', '--max-time', '60', pomUrl], { encoding: 'utf-8' });
+    execFileSync('curl', ['-sS', '--fail', '--location', '--connect-timeout', '10', '--max-time', '60', ...curlRetryArgs, '--output', pomPath, pomUrl]);
+    pom = readFileSync(pomPath, 'utf-8');
   } catch (err) {
-    fail(`curl download of ${pomUrl} failed: ${err.message}`);
+    downloadError = err;
+  } finally {
+    rmSync(pomDir, { recursive: true, force: true });
   }
+  if (downloadError) fail(`curl download of ${pomUrl} failed: ${downloadError.message}`);
   const versions = topLevelProjectVersions(pom);
   if (versions.length !== 1) {
     fail(`expected exactly one top-level <version> in ${pomUrl}, found ${versions.length}: ${JSON.stringify(versions)}`);
@@ -214,6 +223,7 @@ try {
     '--location',
     '--connect-timeout', '10',
     '--max-time', '60',
+    ...curlRetryArgs,
     '-o', tarballPath,
     tarballUrl,
   ]);

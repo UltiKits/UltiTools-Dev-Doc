@@ -171,7 +171,9 @@ fetch_pkg_status() {
   # 相关参数——仓库公开，匿名读足够。
   local slug="$1" ref="$2" out="$3"
   local code
+  # 瞬时错误（429、5xx、超时）重试几次，仍失败就照下面的判定报红。
   code="$(curl -sS -o "$out" -w '%{http_code}' --connect-timeout 10 --max-time 30 \
+    --retry 3 --retry-max-time 40 \
     "https://raw.githubusercontent.com/${slug}/${ref}/package.json")" || code="000"
   printf '%s' "$code"
 }
