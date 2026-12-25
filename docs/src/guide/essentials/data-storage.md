@@ -47,7 +47,7 @@ As of v7.10.0, UltiTools does not start if it cannot use the backend named by `d
 
 If the type is `mysql`, UltiTools tries to connect three times, about one second apart. Each failed attempt logs `MySQL connection failed: <error>`. An attempt ends after `mysql.connectionTimeout` plus two seconds at the latest, so the default settings give up within about 17 seconds. A higher `mysql.connectionTimeout` extends each attempt: with the `30000` that files generated before 7.7.2 can contain, one attempt takes up to about 32 seconds. `0` removes the limit.
 
-As of v7.10.0, an invalid `mysql.*` value, such as a `connectionTimeout` of `100`, counts as a failed connection. If `mysql.enable` is `true` but another backend is selected, a failed connection is only logged, and UltiTools starts. SQLite files are opened on first use, so a file that cannot be opened does not stop UltiTools.
+As of v7.10.0, a `mysql.*` value that the connection pool does not accept, such as a `connectionTimeout` of `100`, counts as a failed connection. If `mysql.enable` is `true` but another backend is selected, a failed connection is only logged, and UltiTools starts. SQLite files are opened on first use, so a file that cannot be opened does not stop UltiTools.
 
 If the backend cannot be used, UltiTools disables itself. The server keeps running, but modules are not loaded and plugins that depend on UltiTools are not active, so what they provide, such as login protection, does not work. The console says so in three `SEVERE` messages (angle brackets stand for the actual values):
 

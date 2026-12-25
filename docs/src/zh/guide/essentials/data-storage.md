@@ -47,7 +47,7 @@ SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。
 
 类型是 `mysql` 时，UltiTools 会尝试连接三次，每次间隔约 1 秒。每次失败都会记录 `Mysql数据库连接失败：<error>`。每次尝试最长为 `mysql.connectionTimeout` 加 2 秒，因此使用默认设置时，约 17 秒内就会放弃。调高 `mysql.connectionTimeout` 会延长每次尝试：7.7.2 以前生成的文件中可能是 `30000`，这时一次尝试最长约 32 秒。设为 `0` 则不限时。
 
-自 v7.10.0 起，`mysql.*` 的值无效时（例如 `connectionTimeout` 为 `100`），按连接失败处理。如果 `mysql.enable` 为 `true`，但选用的是其他后端，连接失败只会记录日志，UltiTools 照常启动。SQLite 文件在首次使用时才打开，因此文件无法打开不会阻止 UltiTools 启动。
+自 v7.10.0 起，`mysql.*` 中有连接池不接受的值（例如 `connectionTimeout` 为 `100`）时，按连接失败处理。如果 `mysql.enable` 为 `true`，但选用的是其他后端，连接失败只会记录日志，UltiTools 照常启动。SQLite 文件在首次使用时才打开，因此文件无法打开不会阻止 UltiTools 启动。
 
 后端无法使用时，UltiTools 会停用自身。服务器继续运行，但模块不会加载，依赖 UltiTools 的插件也没有启用，它们提供的功能（例如登录保护）不生效。控制台会用三条 `SEVERE` 消息说明（尖括号为实际值的占位符）：
 
