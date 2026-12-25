@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,7 +25,13 @@ else
 fi
 `, { mode: 0o755 });
   writeFileSync(path.join(bin, 'curl'), `#!/bin/sh
-for url do :; done
+out=
+prev=
+for url do
+  if [ "$prev" = --output ]; then out=$url; fi
+  prev=$url
+done
+if [ -n "$out" ]; then exec > "$out"; fi
 case "$url" in
   */pom.xml) printf '<project><version>999.0.0-SNAPSHOT</version></project>' ;;
   *) printf 'download requested: %s\\n' "$url" >&2; exit 22 ;;
@@ -73,7 +80,13 @@ for (const [event, version, expected] of [
     writeFileSync(output, '');
     writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nprintf '${sha}\\trefs/heads/main\\n'\n`, { mode: 0o755 });
     writeFileSync(path.join(bin, 'curl'), `#!/bin/sh
-for url do :; done
+out=
+prev=
+for url do
+  if [ "$prev" = --output ]; then out=$url; fi
+  prev=$url
+done
+if [ -n "$out" ]; then exec > "$out"; fi
 case "$url" in
   */pom.xml) printf '<project><version>${version}</version></project>' ;;
   *) printf 'fixture codeload failure\\n' >&2; exit 22 ;;
@@ -98,3 +111,34 @@ esac
     }
   });
 }
+
+// The real curl runs against a local server, so retries and the pom that
+// reaches the version parser are curl's own behaviour.
+test('retries a transient failure of the framework pom and of the alpha tarball', async (t) => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'inject-alpha-retry-'));
+  const hits = { pom: 0, tarball: 0 };
+  const server = createServer((request, response) => {
+    const kind = request.url.endsWith('/pom.xml') ? 'pom' : 'tarball';
+    hits[kind] += 1;
+    if (hits[kind] === 1) return response.writeHead(503).end('<project><version>1.0.0</version></project>');
+    if (kind === 'pom') return response.end('<project><version>999.0.0-SNAPSHOT</version></project>');
+    return response.writeHead(404).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.close(); rmSync(bin, { recursive: true, force: true }); });
+  const curl = execFileSync('which', ['curl'], { encoding: 'utf8' }).trim();
+  writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nprintf '${sha}\\trefs/heads/main\\n'\n`, { mode: 0o755 });
+  writeFileSync(path.join(bin, 'curl'), `#!/bin/bash
+args=("\${@/#https:\\/\\//http://127.0.0.1:${server.address().port}/}")
+exec ${curl} "\${args[@]}"
+`, { mode: 0o755 });
+  const child = spawn(process.execPath, [script], {
+    env: { PATH: bin, ALPHA_COMMIT: sha, NO_PROXY: '127.0.0.1' },
+  });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const code = await new Promise((resolve) => child.on('close', resolve));
+  assert.equal(code, 1, stderr);
+  assert.deepEqual(hits, { pom: 2, tarball: 2 }, stderr);
+  assert.match(stderr, /event merge commit .* unavailable/);
+});

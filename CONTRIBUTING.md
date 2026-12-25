@@ -152,7 +152,7 @@ npm run dev
 
 ### 框架文档包缓存
 
-构建将验证通过的框架 JAR 缓存在 `.vitepress/cache/framework-bundles/`。正式版 JAR 不会过期；SNAPSHOT 每次构建都会解析 Maven 元数据，只复用时间戳版本匹配的 JAR。需要重新下载时，删除 `.vitepress/cache/framework-bundles/` 后重新构建。
+构建将验证通过的框架 JAR 缓存在 `.vitepress/cache/framework-bundles/`。正式版 JAR 不会过期；SNAPSHOT 每次构建都会解析 Maven 元数据，只复用时间戳版本匹配的 JAR。需要重新下载时，删除 `.vitepress/cache/framework-bundles/` 后重新构建。`docs-ci.yml` 用 `actions/cache` 按正式版本号缓存该目录，只有 `build` job 保存，其余 job 只恢复。
 
 ### 机器易读文档
 

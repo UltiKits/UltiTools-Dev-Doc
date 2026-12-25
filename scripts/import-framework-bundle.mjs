@@ -40,9 +40,16 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 
 class MissingToolError extends Error {}
 
-function run(command, args, context, maxBuffer = 8 * 1024 * 1024) {
+// Without --retry-delay curl backs off 1, 2, 4, ... 32 seconds (63s in all) and
+// honours Retry-After, which outlasts a short rate limit on a CI runner. A
+// Retry-After that would run past --retry-max-time fails at once, without a retry.
+export const curlRetryArgs = ['--retry', '6', '--retry-max-time', '150'];
+// Above the worst case of one download: --retry-max-time, a last backoff, one attempt.
+export const downloadTimeoutMs = 240_000;
+
+function run(command, args, context, maxBuffer = 8 * 1024 * 1024, timeout = 90_000) {
   try {
-    return execFileSync(command, args, { timeout: 90_000, maxBuffer, stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync(command, args, { timeout, maxBuffer, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     if (error.code === 'ENOENT') throw new MissingToolError(`missing required tool: ${command}`);
     const detail = error.stderr?.toString().trim() || error.code || error.message;
@@ -54,10 +61,10 @@ function download(address, dest, maxBytes) {
   // The file: override is for local fixture repositories. Public repository
   // requests and all remote redirects remain HTTPS-only.
   const protocols = address.startsWith('file:') ? '=file' : '=https';
-  const args = ['-fsSL', '--connect-timeout', '10', '--max-time', '25', '--retry', '2',
-    '--retry-max-time', '60', '--proto', protocols, '--proto-redir', '=https',
+  const args = ['-fsSL', '--connect-timeout', '10', '--max-time', '25', ...curlRetryArgs,
+    '--proto', protocols, '--proto-redir', '=https',
     '--max-filesize', String(maxBytes), '--output', dest, address];
-  run('curl', args, `curl download of ${address} failed`);
+  run('curl', args, `curl download of ${address} failed`, undefined, downloadTimeoutMs);
 }
 
 function downloadJar(version, numericVersion, snapshot, dir, cache) {

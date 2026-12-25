@@ -69,6 +69,9 @@ jobs:
       - name: Test framework JAR documentation import
         run: node --test scripts/test-import-framework-bundle.mjs
 
+      - name: Test download retries and the release cache key
+        run: node --test scripts/test-check-pages-build-command.mjs scripts/test-framework-release-version.mjs
+
       - name: Test snapshot verification, merge provenance, and metadata retries
         run: |
           node --test scripts/test-verify-snapshot.mjs scripts/test-inject-alpha.mjs
@@ -80,6 +83,20 @@ jobs:
 
       - name: Check current version is listed for packaging
         run: node scripts/package-docs.mjs --check-list
+
+      - name: Read the framework release version
+        id: framework
+        run: |
+          version=$(bash scripts/framework-release-version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # A release JAR never changes, so a hit skips the request to Maven Central.
+      # Only this job saves the cache; the others restore it.
+      - name: Cache the framework release JAR
+        uses: actions/cache@v6
+        with:
+          path: .vitepress/cache/framework-bundles
+          key: framework-bundles-${{ steps.framework.outputs.version }}
 
       - name: Build site with dead-link checking
         run: npm run build
@@ -471,11 +488,8 @@ jobs:
     # 注入构建还依赖 GitHub 和 Central 快照仓库，因此单独检查。
     # npm run build:with-alpha 会先注入 alpha，再构建一次站点。
     #
-    # 为什么不设为 required check：这个 job 依赖 GitHub codeload 与 alpha
-    # 分支的可达性——alpha 正在被强制推送、或 codeload 短暂故障时，这个 job
-    # 会红，但那不是当前这个 PR 自己的缺陷。与 examples-ci.yml 的
-    # version-consistency job 依赖 Maven Central 可用性、同样不设为
-    # required check 是同一类判断。
+    # 这个 job 是 alpha 分支的必需检查。它依赖 GitHub codeload 与 alpha 分支的
+    # 可达性，所以下载带重试，短暂故障不让当前 PR 变红；持续失败仍然报红。
     #
     # 这个 job 就是 ROADMAP 验收标准 4「六道既有门禁逐道核对」里唯一能在
     # CI 中直接跑出来的那一半（另一半是下面四道本地门禁在注入产物存在时
@@ -538,6 +552,18 @@ jobs:
           ALPHA_REPO: ${{ github.base_ref == 'alpha' && github.repository || '' }}
           ALPHA_COMMIT: ${{ github.base_ref == 'alpha' && github.sha || '' }}
         run: node scripts/inject-alpha-ci.mjs
+
+      - name: Read the framework release version
+        id: framework
+        run: |
+          version=$(bash scripts/framework-release-version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the framework release JAR
+        uses: actions/cache/restore@v6
+        with:
+          path: .vitepress/cache/framework-bundles
+          key: framework-bundles-${{ steps.framework.outputs.version }}
 
       - name: Build site
         run: npm run build
@@ -631,6 +657,27 @@ jobs:
             GIT_CONFIG_VALUE_0="https://github.com/$ALPHA_REPO.git" \
             node ../candidate/scripts/inject-alpha-ci.mjs
 
+      - name: Read master's framework release version
+        id: framework
+        run: |
+          version=$(bash ../candidate/scripts/framework-release-version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # GitHub versions a cache by its path string, so restore to the path the
+      # build job saved (at the workspace root) and copy it into master's tree.
+      - name: Restore the framework release JAR
+        uses: actions/cache/restore@v6
+        with:
+          path: .vitepress/cache/framework-bundles
+          key: framework-bundles-${{ steps.framework.outputs.version }}
+
+      - name: Copy the restored JAR into master's tree
+        run: |
+          if [ -d "$GITHUB_WORKSPACE/.vitepress/cache/framework-bundles" ]; then
+            mkdir -p .vitepress/cache
+            cp -R "$GITHUB_WORKSPACE/.vitepress/cache/framework-bundles" .vitepress/cache/
+          fi
+
       - name: Build with master's toolchain
         run: npm run build
 
@@ -652,10 +699,8 @@ jobs:
     # 用 `git fetch --depth=1`——那会在开发者的长期克隆里写下 .git/shallow，细节
     # 见脚本自己的文件头注释。
     #
-    # 为什么不设为 required check：这两次请求打的是第三方匿名端点
-    # （raw.githubusercontent.com），脚本自身无重试；端点短暂故障时这个作业会
-    # 红，但那不是当前 PR 自己的缺陷。与上面 build-with-alpha 依赖 GitHub
-    # codeload 可达性、同样不设为 required check 是同一类判断。
+    # 这个作业是 alpha 分支的必需检查。两次请求打的是第三方匿名端点
+    # （raw.githubusercontent.com），脚本对瞬时错误重试；持续失败仍然报红。
     steps:
       - name: Checkout
         uses: actions/checkout@v7

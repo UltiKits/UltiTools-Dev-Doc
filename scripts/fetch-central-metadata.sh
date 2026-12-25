@@ -11,13 +11,13 @@
 #
 # Environment (tests override these; CI uses the defaults):
 #   CENTRAL_METADATA_URL    the document to fetch
-#   CENTRAL_FETCH_ATTEMPTS  total attempts, default 4
+#   CENTRAL_FETCH_ATTEMPTS  total attempts, default 6
 #   CENTRAL_FETCH_DELAY     seconds before the second attempt, default 3;
 #                           exponential for consecutive 429s (up to 60s), linear otherwise
 set -u
 
 url=${CENTRAL_METADATA_URL:-https://repo1.maven.org/maven2/com/ultikits/UltiTools-API/maven-metadata.xml}
-attempts=${CENTRAL_FETCH_ATTEMPTS:-4}
+attempts=${CENTRAL_FETCH_ATTEMPTS:-6}
 delay=${CENTRAL_FETCH_DELAY:-3}
 
 # A local failure is not a Maven Central failure: stop at once and say so,
