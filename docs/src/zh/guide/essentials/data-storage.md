@@ -16,14 +16,9 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 | JSON | `plugins/UltiTools/data/<模块名>/<表名>/<id>.json` | 插件数据目录下的 `data/<表名>/<id>.json` |
 | MySQL | 共用 `mysql.database` 指定的数据库 | 同左，表名不自动添加插件前缀 |
 
-若请求的后端不可用（例如 MySQL 未启用或连接池创建失败，或后端名称写错），框架改用 JSON。启动时的存储方式、后端降级和 MySQL 连接失败消息均按控制台语言显示。中文日志中的 `数据存储方式：<store>` 显示实际使用的后端；配置与实际不符时，服务器会记录以下 `SEVERE` 消息（尖括号为实际值的占位符）：
+启动日志用 `数据存储方式：<store>` 显示实际使用的后端，按控制台语言输出。自 v7.10.0 起，如果配置的后端无法使用，UltiTools 不会启动，见[后端不可用](#unavailable-backend)。
 
-```text
-数据存储降级：config.yml 里 datasource.type 配置为 '<configured>'，实际使用的是 '<actual>'。原因：<reason>
-玩家数据将读写 '<store>' 存储；不同后端之间的数据并不互通，如果这不是你要的，请停服修正 config.yml 后重启
-```
-
-MySQL 连接池创建失败时还会记录 `Mysql数据库连接失败：<error>`。SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
+SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。修改这两个设置中的任意一个都需要重启服务器，因为 `/ul reload` 不会重建连接池。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
@@ -41,6 +36,35 @@ SQLite 启用预写日志（WAL）时，`sqlite.synchronous` 默认改为 `NORMA
 要把建连等待延长到 3 秒以上，请同时调高 `mysql.connectTimeout` 和 `mysql.connectionTimeout`。对于长时间没有响应的查询，可调高 `mysql.socketTimeout` 或设为 `0` 关闭读取超时。它只限制单次读取，整条查询可能运行更久。使用 TLS 时，驱动关闭连接会再等一次读取，调用线程最长约等设定值的两倍，默认约 60 秒。只要服务器支持 TLS，驱动就会使用它。框架建表、给大表加列或等待元数据锁时也可能超时。MySQL 仍可能完成操作，请等执行结束后核实表结构，再重试获取操作器或重启。其他写入超时后也应先核实结果。
 
 SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。请将多次相关写入放进同一事务，或使用 `insertAll`、`updateAll`。仅按非主键列查询可能会扫描全表。自 v7.8.0 起，你可以为常用查询[声明索引](#declared-indexes)。
+
+### 后端不可用 {#unavailable-backend}
+
+自 v7.10.0 起，如果 `datasource.type` 指定的后端无法使用，UltiTools 不会启动。更早的版本会改用 JSON 启动，而 JSON 中没有所配置后端的数据。以下情况都会拒绝启动：
+
+- MySQL 无法连接，或拒绝登录。
+- `datasource.type` 是 `mysql`，但 `mysql.enable` 是 `false`。
+- 类型未知，或者大小写不同，例如写成 `MySQL`。
+
+UltiTools 会尝试连接 MySQL 三次，每次间隔约 1 秒。使用默认超时设置时，最多约 17 秒后放弃；调高超时会延长这段时间。SQLite 文件在首次使用时才打开，因此不在这项检查的范围内。
+
+后端无法使用时，UltiTools 会停用自身，并在控制台写明所配置的后端、原因和处理办法。服务器继续运行，但模块不会加载，依赖 UltiTools 的插件也没有启用，它们提供的功能（例如登录保护）不生效。请修正 `config.yml` 或数据库，再重启服务器。
+
+如果要像更早的版本那样改用 JSON 启动，请在 UltiTools 的 `config.yml` 中将 `datasource.allow-json-fallback` 设为 `true`：
+
+```yaml
+datasource:
+  type: mysql
+  allow-json-fallback: true
+```
+
+默认值为 `false`，已有的 `config.yml` 中没有这一项时也按 `false` 处理。不同后端的数据互不相通，写入 JSON 的记录以后不会复制到所配置的后端。每次回退到 JSON 时，UltiTools 都会记录以下两条 `SEVERE` 消息（尖括号为实际值的占位符），更早的版本也是如此：
+
+```text
+数据存储降级：config.yml 里 datasource.type 配置为 '<configured>'，实际使用的是 '<actual>'。原因：<reason>
+玩家数据将读写 '<store>' 存储；不同后端之间的数据并不互通，如果这不是你要的，请停服修正 config.yml 后重启
+```
+
+MySQL 连接失败时还会记录 `Mysql数据库连接失败：<error>`。
 
 ## 创建实体类
 

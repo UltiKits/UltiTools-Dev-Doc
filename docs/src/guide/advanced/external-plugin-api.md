@@ -77,7 +77,7 @@ Call `connect` in `onEnable()`, after any plugin state needed by scanned bean in
 
 On success, the console includes `[UltiTools-API] External plugin connected: <name> v<version>`. Repeating `connect` on the same connected instance is ignored and logs `[UltiTools-API] Plugin <name> is already connected. Ignoring duplicate connect().` It does not rescan or add entities to that connection.
 
-If UltiTools has not loaded, `connect` throws `IllegalStateException`. If registration throws an `Exception`, the API wraps it in `IllegalStateException`. As of v7.2.0, `getMessage()` starts with `Failed to connect plugin <name> to UltiTools` and appends the first line of the cause's diagnostic, including its `ULTI-` code when available. Use `getCause()` for the original exception. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped.
+If UltiTools has not loaded, `connect` throws `IllegalStateException`. As of v7.10.0, this also happens if UltiTools disabled itself at startup because the configured [storage backend](/guide/essentials/data-storage#unavailable-backend) cannot be used. Let the exception stop your plugin instead of running it without its data. If registration throws an `Exception`, the API wraps it in `IllegalStateException`. As of v7.2.0, `getMessage()` starts with `Failed to connect plugin <name> to UltiTools` and appends the first line of the cause's diagnostic, including its `ULTI-` code when available. Use `getCause()` for the original exception. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped.
 
 On registration failure, UltiTools rolls back its registrations, including partially completed steps, then releases the container and data scope. Cleanup failures are suppressed on the original failure; inspect them before retrying. The framework does not roll back side effects in your plugin code. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
 
@@ -217,7 +217,7 @@ The server administrator selects the [storage backend](/guide/essentials/data-st
 |---|---|
 | SQLite | `plugins/<plugin name>/data.db` |
 | JSON | `plugins/<plugin name>/data/<table name>/`, where the table name is the value of `@Table`. |
-| MySQL | The shared database configured by the server administrator. UltiTools uses the value of `@Table` without a prefix; choose a table name that does not collide with another plugin's or module's table. If MySQL is unavailable at startup, the server falls back to JSON and the JSON location applies. |
+| MySQL | The shared database configured by the server administrator. UltiTools uses the value of `@Table` without a prefix; choose a table name that does not collide with another plugin's or module's table. As of v7.10.0, UltiTools does not start if MySQL is unavailable, unless the administrator allows the [fallback to JSON](/guide/essentials/data-storage#unavailable-backend). The JSON location then applies. |
 | Message overrides | `plugins/<plugin name>/messages/<locale>.yml`, if your plugin bundles a [message catalogue](#external-plugin-messages). Put only changed keys in these files. |
 | Plugin configuration | Both [typed configuration](#typed-configuration) and Bukkit `config.yml` live under `plugins/<plugin name>/`. For a file managed by Bukkit, use `JavaPlugin.getConfig()` and `reloadConfig()`; the UltiTools reload does not call `reloadConfig()`. |
 

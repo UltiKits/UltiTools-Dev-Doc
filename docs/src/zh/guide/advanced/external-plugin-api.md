@@ -77,7 +77,7 @@ dependencies:
 
 连接成功后，控制台会出现 `[UltiTools-API] External plugin connected: <name> v<version>`。对同一个已连接实例重复调用 `connect` 会被忽略，控制台记录 `[UltiTools-API] Plugin <name> is already connected. Ignoring duplicate connect().`，不会重新扫描或给本次连接追加实体。
 
-UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。注册抛出 `Exception` 时，API 将它包装成 `IllegalStateException`。自 v7.2.0 起，`getMessage()` 以 `Failed to connect plugin <name> to UltiTools` 开头，并附上异常原因的诊断首行；如果诊断首行含有 `ULTI-` 错误码，也会一并保留。用 `getCause()` 获取原异常。从注册过程中抛出的 `Error`（例如 `NoClassDefFoundError`）不会被包装。
+UltiTools 尚未加载时，`connect` 抛出 `IllegalStateException`。自 v7.10.0 起，如果 UltiTools 因所配置的[存储后端](/zh/guide/essentials/data-storage#unavailable-backend)无法使用而在启动时停用了自身，也会如此。请让这个异常终止插件的启用，不要在没有数据的情况下继续运行。注册抛出 `Exception` 时，API 将它包装成 `IllegalStateException`。自 v7.2.0 起，`getMessage()` 以 `Failed to connect plugin <name> to UltiTools` 开头，并附上异常原因的诊断首行；如果诊断首行含有 `ULTI-` 错误码，也会一并保留。用 `getCause()` 获取原异常。从注册过程中抛出的 `Error`（例如 `NoClassDefFoundError`）不会被包装。
 
 注册失败时，UltiTools 撤销框架已做的注册，包括只完成一部分的步骤，再释放容器与数据作用域。清理失败以被抑制的异常的形式保留在原始失败上，重试前请检查这些异常。框架不会回滚插件代码自身的副作用。只在连接调用之外用 `isConnected` 查询状态，不要在 Bean 初始化器中把它当作就绪信号。
 
@@ -217,7 +217,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 |---|---|
 | SQLite | `plugins/<插件名>/data.db` |
 | JSON | `plugins/<插件名>/data/<表名>/`，其中表名取自 `@Table` 的值。 |
-| MySQL | 服主配置的共享数据库。UltiTools 直接使用 `@Table` 的值作为表名，不加前缀。请选择不与其他插件或模块冲突的表名。如果启动时 MySQL 不可用，服务器会回退到 JSON，数据存放在 JSON 一行所列的位置。 |
+| MySQL | 服主配置的共享数据库。UltiTools 直接使用 `@Table` 的值作为表名，不加前缀。请选择不与其他插件或模块冲突的表名。自 v7.10.0 起，MySQL 不可用时 UltiTools 不会启动，除非服主允许[回退到 JSON](/zh/guide/essentials/data-storage#unavailable-backend)，此时数据存放在 JSON 一行所列的位置。 |
 | 消息覆盖 | 插件随 JAR 提供[消息目录](#external-plugin-messages)时，覆盖文件放在 `plugins/<插件名>/messages/<语言>.yml`，只写要改动的键。 |
 | 插件配置 | [类型化配置](#typed-configuration)与 Bukkit 的 `config.yml` 都位于 `plugins/<插件名>/` 下。由 Bukkit 管理的文件用 `JavaPlugin.getConfig()` 读取，用 `reloadConfig()` 重载；UltiTools 的重载不会调用 `reloadConfig()`。 |
 
