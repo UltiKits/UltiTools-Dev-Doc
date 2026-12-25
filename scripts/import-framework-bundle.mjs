@@ -41,7 +41,8 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 class MissingToolError extends Error {}
 
 // Without --retry-delay curl backs off 1, 2, 4, ... 32 seconds (63s in all) and
-// honours Retry-After, which is enough to outlast a rate limit on a CI runner.
+// honours Retry-After, which outlasts a short rate limit on a CI runner. A
+// Retry-After that would run past --retry-max-time fails at once, without a retry.
 export const curlRetryArgs = ['--retry', '6', '--retry-max-time', '150'];
 // Above the worst case of one download: --retry-max-time, a last backoff, one attempt.
 export const downloadTimeoutMs = 240_000;
