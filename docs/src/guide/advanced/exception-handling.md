@@ -58,6 +58,18 @@ For data failures, `DataAccessException` and `UnexpectedRollbackException` both 
 - `ULTI-3009` (`TRANSACTION_ROLLBACK_ONLY`): the outer commit encounters a rollback-only transaction and rolls it back instead. The exception text is `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.` See [Transactions](./transactions).
 - `ULTI-3006` (`TRANSACTION_FAILED`): a transaction could not begin, run, commit or roll back. This code alone does not show that the outcome is unknown. As of v7.10.0, recognize a failed SQLite or MySQL commit by its type, `CommitOutcomeUnknownException`, a subclass of `DataAccessException`. See [When a Commit Fails](./transactions#commit-outcome-unknown).
 
+### Failed SQL Statements {#failed-sql-statements}
+
+As of v7.10.1, the exception of a failed SQL statement does not contain the values of the statement. Its causes, the log and error reports do not contain them either. You see the SQL text with `?` placeholders, on MySQL with the SQLState and the error code, and on SQLite with the name of the result code. The key, column or table is named where the database gives it in a known form.
+
+For a repeated value, catch [`UniqueConstraintException`](../essentials/data-storage#unique-constraints). For other failures, take the first `SQLException` in the `getCause()` chain of the `DataAccessException` and check its `getErrorCode()`, not its message. `DataAccessException#getErrorCode()` is the framework's own code, not this number.
+
+- The numbers differ by database. A repeated unique value is 1062 on MySQL. On SQLite, every violated constraint is 19.
+- `getSQLState()` of the same exception works on MySQL. On SQLite it is `null`.
+- The type of that exception is often only `SQLException`. The more specific one, such as `SQLIntegrityConstraintViolationException` on MySQL or `org.sqlite.SQLiteException`, is then its `getNextException()`, or the `getCause()` of a `BatchUpdateException`.
+
+If you need the refused value to find a mistake, log it where you make the write.
+
 ## Default Return Values
 
 Control what value is returned when an exception is caught:

@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.10.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.10.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.10.1，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.10.1 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.10.0 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.10.1 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -439,7 +439,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ## 7.1 至 7.10 的行为变化 {#later-changes}
 
-7.1.0 至 7.10.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.10.1 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -565,6 +565,18 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果代码从服务器日志中读取敏感命令的参数，请改为在命令中直接读取。日志中的这些内容[现在显示为 `***`](../release-notes/7.10.0#服务器日志中的敏感命令)。
 - 为每个针对 `Arg` 的 `switch` 添加 `default` 分支。重新编译后，`TextInput.MAX_LENGTH` 会从 256 变为 8192。使用它的表单如果有多个文本输入，或者你的存储放不下这么长的文本，请自行指定数值。
 - 如果代码比较 `DataAccessException` 的具体类或完整消息、把 `/ul reload` 的部分重载当作失败，或者逐字比较消息文本，请更新代码。[变化的文本和类型](../release-notes/7.10.0#依赖旧行为的脚本和代码)见发布说明。
+
+### 7.10.1
+
+从 7.10.0 升级时，先检查以下各项，再停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。以下只列出常见的几项，需要改动的全部内容见 [7.10.1 发布说明](../release-notes/7.10.1#可能需要你调整的地方)。
+
+- 请检查 `plugins/UltiTools/config.yml` 是否有效。如果文件存在，但无法读出其中的设置，UltiTools [不再启动](../essentials/data-storage#unreadable-config)。请在服务器上编辑这个文件，面板[不能再写入它](./panel-integration#远程文件-api-边界)。
+- 如果 UltiTools 通过 SSL 或 STARTTLS 发送邮件，请把 `email.smtp.host` 设为邮件服务器证书覆盖的 DNS 名。
+- 存储计算得到的数之前，请用 `Double.isFinite` 检查。[各种存储都拒绝](../essentials/data-storage#non-finite-numbers) NaN 和无穷大。
+- 如果代码或测试读取 [SQL 语句失败](./exception-handling#failed-sql-statements)时的消息，请改为检查 `getCause()` 链中第一个 `SQLException` 的 `getErrorCode()`。SQLite 和 MySQL 的数字不同。
+- 请为 `@UsageLimit` 命令方法体中的每个外部调用设置时限。玩家退出后，[锁会继续保留](../essentials/cmd-executor#冷却与执行锁)，直到方法体结束。
+- 如果脚本匹配 [`/upm uninstall` 和 `/upm update`](./module-versioning#upm-names) 的回复，或 [`ULTI-6011` 和 `ULTI-6017`](./module-versioning#其它链接错误) 的日志文字，请更新脚本。
+- 如果 Tab 补全提供者会拼接 `String[]` 数组中带引号参数的片段，请[删除这些代码](../essentials/cmd-executor#含空格的候选值)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

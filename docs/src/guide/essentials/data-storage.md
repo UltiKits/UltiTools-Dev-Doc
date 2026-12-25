@@ -74,6 +74,22 @@ Data store downgraded: datasource.type in config.yml is '<configured>', but '<ac
 Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
 ```
 
+### Unreadable config.yml {#unreadable-config}
+
+As of v7.10.1, UltiTools does not start if `plugins/UltiTools/config.yml` exists but its settings cannot be read. Earlier versions started on the default settings, so a server configured for MySQL started on an empty SQLite store and wrote new data there. UltiTools refuses to start in these cases:
+
+- The file is not valid YAML.
+- It does not contain `key: value` settings saved as UTF-8, for example because it was saved as UTF-16.
+- It is empty (0 bytes), which a full disk or a power loss can cause.
+- It cannot be opened, for example because the server has no read permission.
+- It is a directory, or a link whose target does not exist.
+
+UltiTools disables itself before it loads modules, and the server keeps running, as with an [unavailable backend](#unavailable-backend). The console names the file and the reason in English and Chinese. For invalid YAML it also gives the line and column; the mistake is there or above it. UltiTools does not change the file.
+
+Fix the file or restore it from a backup, then restart the server. For the default settings, delete the file and restart. A missing file is created from the defaults, and a file with only comments or blank lines still starts on them.
+
+If the file cannot be read during `/ul reload`, UltiTools keeps the settings it is running with and reports the reason. Modules and external plugins are still reloaded. Fix the file, then run `/ul reload` again.
+
 ## Create Entity Class
 
 ### BaseDataEntity
@@ -729,6 +745,14 @@ On MySQL and SQLite the check and the write are one `UPDATE ... WHERE id = ? AND
 `updateIf` returns `false`, and writes nothing, when no row with the entity's id matches every condition. It throws `DataAccessException` when the id is `null`, when a condition is `null`, when a condition names a column the entity does not map with `@Column`, or when a condition's value is `null` under a comparison other than the default `EQUAL`, on every backend. A `null` expected value under the default comparison means `IS NULL` (JSON: the field is absent or JSON null), so a compare-and-set against a column that was still unset when you read it misses when another writer has filled it in the meantime; this meaning belongs to `updateIf` alone ([#640](https://github.com/UltiKits/UltiTools-Reborn/issues/640)). A `DataOperator` implementation outside the framework that does not implement it throws `UnsupportedOperationException`.
 
 Numeric `EQUAL` on a default MySQL text column and on JSON can match neighbouring integers beyond ±9,007,199,254,740,992 (2^53). An `updateIf` precondition can therefore match a value different from the one read. Do not use such numbers as exact compare-and-set (CAS) tokens. On MySQL declare `type = "BIGINT"` for exact integral equality; on JSON the condition-evaluation map has already converted numbers to `double`, so declaring a numeric column type does not restore exact matching.
+
+### Numbers That Cannot Be Stored {#non-finite-numbers}
+
+As of v7.10.1, every write refuses NaN and infinities on SQLite, MySQL and JSON. It throws `DataAccessException` with `DATA_ENTITY_INVALID` (`ULTI-3007`) before anything is stored, and the message names the table, the row and the field. If one entity of an `insertAll` or `updateAll` has such a number, no row is written. Check a computed number with `Double.isFinite` first.
+
+The rule also covers finite numbers that the field would read back as an infinity: `1e39` in a `float` field, or `new BigDecimal("1e400")` in a `Map<String, Object>` or `List<Object>`. Fields of the type `BigDecimal`, `BigInteger`, `Number` or `JsonElement` keep such a number.
+
+A row that already holds an infinity, for example from an earlier version, throws the same error when it is read. Replace the value with `update(column, value, id)`. If two fields of a JSON row hold one, write a complete entity with `update(entity)`.
 
 ### Delete
 

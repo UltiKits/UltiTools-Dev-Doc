@@ -479,7 +479,9 @@ public void onOpen(InventoryOpenEvent event) {
 | `ContainerSpec.storage(size)` | 真实物品。需要 `Disposition` 与 `UndeliveredHandler` |
 | `ContainerSpec.template(size)` | 编辑定义（例如礼包）用的副本；没有处置方式、存储或处理器 |
 
-存储容器结束时执行其处置方式：`COMMIT` 通过 `ContainerStore` 写入内容（`COMMIT` 必须提供），`RETURN_TO_CONTRIBUTORS` 把每件物品还给放入它的玩家。默认情况下，没有任何界面再显示容器时它就结束（`endWhenUnviewed(true)`）。自 v7.10.0 起，正在等待[自己的提问](#ask-from-grid)结束的网格仍算作显示着它的容器。
+存储容器结束时执行其处置方式：`COMMIT` 通过 `ContainerStore` 写入内容（`COMMIT` 必须提供），`RETURN_TO_CONTRIBUTORS` 把物品还给放入它们的玩家。默认情况下，没有任何界面再显示容器时它就结束（`endWhenUnviewed(true)`）。自 v7.10.0 起，正在等待[自己的提问](#ask-from-grid)结束的网格仍算作显示着它的容器。
+
+自 v7.10.1 起，提交被拒绝和 `RETURN_TO_CONTRIBUTORS` 退还给每名玩家的物品，最多为其放入的数量减去取出的数量。同类物品合并计算，与先后顺序无关，因此在容器内挪动原有物品不会得到退还。如果一名玩家取出原有物品，另一名玩家放入同类物品，后者会补上原有物品，不再退还。`ContainerChanges#putInBy()` 给出的就是这些净数量，其总和可能小于 `putIn()`。玩家取出并留下的物品，不会因提交被拒绝而收回。
 
 ```java
 SlotContainer bag = ui.container(ContainerSpec.storage(27)
@@ -496,7 +498,7 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 自 v7.10.0 起，示例中的 `owed` 可以是注入的 [`OwedItems`](../essentials/items#owed-items)，它保存无法归还的物品，以后再发给玩家。也可以自己把处理器写成 `(playerId, items) -> …`。
 
-存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
+存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。自 v7.10.1 起，其他玩家捡不起这些掉落的物品。漏斗和会捡物品的生物仍能捡走，物品也照常会消失。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
 
 自 v7.10.0 起，`ui.canDeliver(player, items)` 可以事先判断 `deliver` 能否把全部物品放进物品栏而不掉落任何物品。请在扣款前一刻询问，并在同一个处理器里发放：
 
@@ -509,6 +511,16 @@ ui.deliver(player, goods);
 ```
 
 结果会计入你的服务已经为该玩家接受、但尚未完成的发放。它不预留空间：物品到达之前，其他插件或玩家自己仍可能改动物品栏，所以仍要处理 `Delivery.dropped()` 和 `Delivery.undelivered()`。
+
+#### 死亡或重新进服的玩家 {#dead-or-rejoined-players}
+
+玩家死亡约一秒后，服务器会移除其实体。在此之前由 `deliver` 放进物品栏的物品，重生后仍然保留。从实体移除到重生之前，以及播放片尾字幕期间，`deliver` 不发放任何物品，全部物品都列在 `Delivery.undelivered()` 中。请在重生后重新发放，或使用 [`OwedItems`](../essentials/items#owed-items)，它会自动补发。
+
+自 v7.10.1 起，实体移除期间 `canDeliver` 返回 `false`，重生后两个方法都恢复正常。在 `PlayerRespawnEvent` 中，`canDeliver` 已按即将返回的玩家作答。在更早的版本中，如果在实体移除期间调用过 `deliver` 或 `show`，或者有容器向该玩家归还过物品，之后的发放会一直失败，直到玩家重新进服。
+
+如果有一次发放恰好在重生前失败，其他发放在下一个 tick 之前仍可能失败，在此期间 `canDeliver` 返回 `false`。重生监听器用 `Bukkit.getScheduler().runTask` 提交的任务可能运行得太早。请改用 `scheduler.entity(player).run` 提交，或处理 `undelivered()`。
+
+异步操作完成后，请用 `Bukkit.getPlayer(uuid)` 重新获取玩家。玩家退出并重新进服后，之前的 `Player` 对象的 `isOnline()` 仍返回 `true`。自 v7.10.1 起，这样的对象收不到任何内容：`deliver` 把全部物品报告为未送达，`canDeliver` 返回 `false`，`show` 以 `DISCONNECTED` 结束。在更早的版本中，`deliver` 可能报告物品已放入，而物品实际上已经丢失。
 
 #### 按键打开容器 {#open-a-container-by-key}
 
