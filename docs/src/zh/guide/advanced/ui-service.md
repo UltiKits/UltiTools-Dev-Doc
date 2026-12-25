@@ -510,6 +510,16 @@ ui.deliver(player, goods);
 
 结果会计入你的服务已经为该玩家接受、但尚未完成的发放。它不预留空间：物品到达之前，其他插件或玩家自己仍可能改动物品栏，所以仍要处理 `Delivery.dropped()` 和 `Delivery.undelivered()`。
 
+#### 死亡或重新进服的玩家 {#dead-or-rejoined-players}
+
+玩家死亡约一秒后，服务器会移除其实体。在此之前由 `deliver` 放进物品栏的物品，重生后仍然保留。从实体移除到重生之前，以及播放片尾字幕期间，`deliver` 不发放任何物品，全部物品都列在 `Delivery.undelivered()` 中。请在重生后重新发放，或使用 [`OwedItems`](../essentials/items#owed-items)，它会自动补发。
+
+自 v7.10.1 起，实体移除期间 `canDeliver` 返回 `false`，重生后两个方法都恢复正常。在 `PlayerRespawnEvent` 中，`canDeliver` 已按即将返回的玩家作答。在更早的版本中，如果在实体移除期间调用过 `deliver` 或 `show`，或者有容器向该玩家归还过物品，之后的发放会一直失败，直到玩家重新进服。
+
+如果有一次发放恰好在重生前失败，其他发放在下一个 tick 之前仍可能失败，在此期间 `canDeliver` 返回 `false`。重生监听器用 `Bukkit.getScheduler().runTask` 提交的任务可能运行得太早。请改用 `scheduler.entity(player).run` 提交，或处理 `undelivered()`。
+
+异步操作完成后，请用 `Bukkit.getPlayer(uuid)` 重新获取玩家。玩家退出并重新进服后，之前的 `Player` 对象的 `isOnline()` 仍返回 `true`。自 v7.10.1 起，这样的对象收不到任何内容：`deliver` 把全部物品报告为未送达，`canDeliver` 返回 `false`，`show` 以 `DISCONNECTED` 结束。在更早的版本中，`deliver` 可能报告物品已放入，而物品实际上已经丢失。
+
 #### 按键打开容器 {#open-a-container-by-key}
 
 自 v7.10.0 起，模块作者和已连接的外部插件都可以按键打开容器。调用会返回这个键当前的活动容器，没有时才加载，因此两名玩家不会各自编辑同一批物品的不同副本：

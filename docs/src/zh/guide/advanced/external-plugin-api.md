@@ -91,6 +91,8 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后结束该连接的 `UiService` 界面会话。自 v7.10.0 起，接着在同一限额内完成其[串行队列](./scheduled-tasks#有序后台任务)已接受的任务，再等待[玩家数据的修改](./player-cache#player-data-unload)完成（最多 10 秒）。然后退役其 `Scheduler` 调度器、撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](./scheduled-tasks#run-or-else) 除外，它会把原因传给回调；重连会获得新的调度器和界面服务。自 v7.10.0 起，断开连接还会移除通过该连接的 [`RecipeService`](../essentials/items#注册配方) 注册的配方。
 
+Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因此在其中调用 `UiService#deliver` 不会发放任何物品，全部物品都报告为未送达。请提前发放，或用 [`OwedItems`](../essentials/items#owed-items) 保存。
+
 自 v7.3.0 起，拆除完成前 `isConnected(this)` 仍返回真，`connect` 忽略对同一插件名的连接请求。请在 `disconnect` 返回后重连，不要从 `@PreDestroy` 重连。当前生效的命令绑定、Bukkit 监听器、EventBus 处理器和数据目录占用按连接释放。面板响应器仍按名释放，并在新连接注册前完成。断开不删除数据目录。
 
 自 v7.5.0 起的已知限制：断开后，`Bukkit.getCommandMap().getCommand(name)` 仍可能返回一个包装对象，但无法通过它执行已断开插件的命令。请用 `UltiToolsAPI.isConnected(this)` 检查连接状态。Paper 每次查询都从当前 Brigadier 命令树的节点创建包装对象，UltiTools 只在 Paper 的命令生命周期事件中注册节点。带着相同的命令签名重连时，会复用保留的节点。
@@ -153,6 +155,8 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 `getBeanNamesForType` 属于旧版容器，不属于公开的 `BeanRegistry` 接口。通过公开 API，外部插件无法取得适配器来调用其已弃用的 `getContext()`。如需手动注册和查找 Bean，请使用 `UltiToolsAPI.getBeanRegistry(this)`。
 
 要注入自己的命令处理器，请声明实现相应命令回调接口的组件。要取得连接的插件实例，请注入 `Plugin` 或主类。Paper 将 `LifecycleEventOwner` 标记为不可扩展，请使用插件实例，不要让组件实现它。`@Bean` 创建的对象按实际具体类注册，仅把方法的返回类型声明为 `Plugin` 等已绑定类型不会改变该类型的注入结果。
+
+在异步操作期间保留的 `Player` 对象可能属于已经结束的连接。请用 `Bukkit.getPlayer(uuid)` 重新获取玩家，见[死亡或重新进服的玩家](./ui-service#dead-or-rejoined-players)。
 
 ## 命令注册
 
@@ -257,7 +261,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 ## 外部插件自己的消息目录 {#external-plugin-messages}
 
-自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。
+自 v7.0.0 起，在插件自己的 JAR 根目录下的 `messages/` 直接放入至少一份 `messages/<语言>.yml`，例如 `messages/en.yml` 或 `messages/zh-CN.yml`。去掉 `.yml` 后的文件名须是文本引擎认可的语言标识。`messages/config.yml`、子目录中的文件以及 `.yaml` 文件不会启用消息目录。自 v7.1.0 起，入口类所在的编译输出目录也可以按同样的规则提供消息，例如 Maven 的 `target/classes/messages/`。框架不搜索其他类路径根目录。文件格式和接收者语言选择与[模块消息](/zh/guide/essentials/messages)相同。在 `paper-plugin.yml` 中声明 `source-language`，如果没有该文件则用 `plugin.yml`；缺失或无效时用 `en`。自 v7.10.1 起，如果 Paper 接受该描述文件，但其中有空键（`'': value`）或引用自身的锚点，也使用 `en`：连接成功，日志中有一条警告指出插件和错误。在更早的版本中，连接会失败。修正描述文件后，`source-language` 才会生效。
 
 有随包消息目录时，注入的 `Messages` 绑定到插件名规范化后的命名空间。例如，`MyExternalPlugin` 中的 `messages.key("greet.welcome")` 得到 `myexternalplugin:greet.welcome`。命名空间被 UltiTools、已加载模块或另一个外部消息目录占用时，框架拒绝连接；后到的模块也不能接管已有的外部消息目录。没有合规的随包消息目录时，不为插件加载消息目录或创建消息文件所在的目录，Bean 继承框架的 `Messages` 实例，但其命名空间不作保证。要渲染框架消息，应使用显式键，例如 `MessageKey.of("ultitools", "ul.help")`。
 

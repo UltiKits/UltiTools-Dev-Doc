@@ -52,9 +52,11 @@ v7.2.0 之前各版本的打包要求见 [7.1.0 的已知限制](../release-note
 
 ```text
 [ULTI-6017] What happened: Module 'Shop' skipped 1 class(es) that failed to load or initialize during startup and continued loading without them: <classes>.
-How to fix: Correct the named classes' packaging or names, supply missing runtime dependencies, or rebuild against the running API; then restart to scan the corrected JAR.
+How to fix: Correct the named classes' packaging or names, supply missing runtime dependencies, rebuild against the running API, or update UltiTools-API if the JAR was built for a newer version; then restart to scan the corrected JAR.
 Where to read: META-INF/ultitools-docs/errors/ULTI-6017.md in the UltiTools-API JAR
 ```
+
+自 v7.10.1 起，与已安装框架不匹配的类会标为 `not compatible with the installed UltiTools-API version`，后面注明缺少的类或成员。消息还会分别说明 JAR 为较新或较旧版本构建时的处理办法。更早的版本在两种情况下都写 `built against an older UltiTools-API version`。
 
 自 v7.0.0 起，旧的类名过滤审计及其启动汇总已移除，但上述跳过诊断仍保留。被跳过的类不会由该次扫描注册。
 

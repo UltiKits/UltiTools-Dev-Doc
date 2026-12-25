@@ -69,7 +69,7 @@ public class ShopItems {
 }
 ```
 
-物品栏已满时，`deliver` 把放不下的物品掉落在玩家脚下。`undelivered()` 列出既没有放入也没有掉落的物品，例如玩家已经离开时。如果改用 Paper 的 `Inventory#addItem`，请处理它返回的 Map：其中是放不下的物品，忽略返回值会丢失这些物品。
+物品栏已满时，`deliver` 把放不下的物品掉落在玩家脚下。`undelivered()` 列出既没有放入也没有掉落的物品，例如玩家已经离开，或停在[死亡界面](../advanced/ui-service#dead-or-rejoined-players)时。如果改用 Paper 的 `Inventory#addItem`，请处理它返回的 Map：其中是放不下的物品，忽略返回值会丢失这些物品。
 
 模块和已连接外部插件都可以注入同一个框架单例 `ItemRenderer`。它有两个方法：
 

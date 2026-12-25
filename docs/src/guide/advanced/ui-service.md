@@ -510,6 +510,16 @@ ui.deliver(player, goods);
 
 The answer counts deliveries your service has already accepted for this player but not yet made. It is not a reservation: another plugin or the player can change the inventory before the items arrive, so still handle `Delivery.dropped()` and `Delivery.undelivered()`.
 
+#### Players who died or rejoined {#dead-or-rejoined-players}
+
+The server removes a dead player's entity about one second after the death. Items that `deliver` gives before that stay in the inventory after the respawn. From then until the respawn, and during the end credits, `deliver` gives nothing and lists every item in `Delivery.undelivered()`. Deliver them again after the respawn, or use [`OwedItems`](../essentials/items#owed-items), which does that for you.
+
+As of v7.10.1, `canDeliver` answers `false` while the entity is removed, and both methods work again after the respawn. Inside `PlayerRespawnEvent`, `canDeliver` already answers for the returning player. In earlier versions, a call to `deliver` or `show` or a container return while the entity was removed made later deliveries fail until the player rejoined.
+
+If a delivery fails immediately before the respawn, others can still fail until the next tick, and `canDeliver` answers `false` until then. A task that a respawn listener submits with `Bukkit.getScheduler().runTask` can run too early. Submit it with `scheduler.entity(player).run`, or handle `undelivered()`.
+
+After asynchronous work, get the player again with `Bukkit.getPlayer(uuid)`. A `Player` object from before the player left and rejoined still returns `true` from `isOnline()`. As of v7.10.1, such an object receives nothing: `deliver` reports every item as undelivered, `canDeliver` answers `false`, and `show` ends with `DISCONNECTED`. In earlier versions, `deliver` could report the items as given although they were lost.
+
 #### Open a container by key
 
 As of v7.10.0, module authors and connected external plugins can open a container by key. The call returns the live container for that key, or loads one if there is none, so two viewers never edit separate copies of the same items:
