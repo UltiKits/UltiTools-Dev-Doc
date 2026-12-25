@@ -1,8 +1,67 @@
 # Config Converters
 
-This guide targets UltiTools-API 7.x (examples target 7.9). For 6.x, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/config-converters.html).
+This guide targets UltiTools-API 7.x (examples target 7.10). For 6.x, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/config-converters.html).
 
 `ConfigConverter<T>` converts a declared Java value to plain configuration data and back. Register a converter with `@ConfigConverterFor` in the scan packages of your module or connected plugin before configuration construction. The storage document and registry coordination bridges are internal, not a module transaction API.
+
+## Records without a converter {#records}
+
+As of v7.10.0, a record can be the type of a setting, a list element, a map value or a component of another record, without a converter. This works the same way in a module and in a plugin connected with `UltiToolsAPI.connect(this)`. Ordinary classes still need a converter, and a converter you register for a record, or Bukkit serialization, still comes first.
+
+```java
+public record Button(String item,
+                     @Range(min = 0, max = 53) int position,
+                     @Nullable String permission,
+                     @ConfigEntry(path = "click-commands") List<String> commands) {}
+
+@ConfigEntry(path = "buttons")
+private Map<String, Button> buttons = Map.of("close", new Button("BARRIER", 49, null, List.of()));
+```
+
+```yaml
+buttons:
+  close:
+    item: BARRIER
+    position: 49
+    click-commands: []
+```
+
+The file format follows these rules:
+
+| Question | Rule |
+|---|---|
+| Key name | The component's name, matched exactly. `@ConfigEntry(path = "...")` on the component gives another name. It is one key: a dot is refused at load, and so are a `comment` on a component and two components with the same key. |
+| Missing key | The record is refused, unless the component is `@Nullable`; then it is `null`. The setting's declared default never fills in one component. |
+| Empty value (`item: ~`) | The same as a missing key. |
+| Wrong type | The record is refused. Numbers are never cut: `2.5` or a number that is too large is refused for an `int`. A whole number is accepted for a `double`. Text follows the coercions listed below. |
+| List or map inside the record | One unreadable element refuses the whole record. Elements inside a record are never skipped. |
+| Constraint annotation | Checked on the component. A violation refuses the load, reload or panel edit; with `onViolation = USE_DEFAULT`, the whole setting runs on its declared default. See [Config Validation](/guide/advanced/config-validation). |
+| Your own rule | Throw an exception in the record's constructor. The record is refused, and the exception's message is shown to the operator. |
+| Unknown key | Not used. It is reported at every load and reload, and stays in the file with its place and comment when the record is written. |
+| Write order | Keys already in the file keep their place. New ones follow in component order. A `null` component is written without its key. |
+
+`@Nullable` can come from any package, for example `org.jetbrains.annotations` or `org.jspecify.annotations`. A primitive component cannot be `@Nullable`.
+
+A refused record is never repaired. A map value or list element is left out and the others load; a setting that is itself a record runs on its declared default. The file is not changed. The log and the reload report name the file, the component and the entry:
+
+```text
+File 'config/menu.yml', key 'buttons.shop.position', declared as int: found Double 2.5 (reason: Number is not exactly representable as java.lang.Integer); the whole entry 'buttons.shop' is left out (the file is not changed)
+```
+
+While the file holds a record that cannot be read:
+
+- `save()` does not write over it.
+- `saveOperatorChange` and `changeAndSave` on that setting throw `ConfigWriteRefusedException`, because writing the setting would delete what the operator wrote.
+- `saveOperatorMapEntry`, `putOperatorEntry` and `removeOperatorEntry` can still write the other entries of a map. They can also replace or remove an entry that is itself such a record, but refuse an entry that holds one inside, for example in a list.
+
+Also note:
+
+- A component you add in a later release is missing from every existing file, so all existing records would be refused. Declare it `@Nullable` and choose the default in your code.
+- A reload never mixes two versions of a record. If both your code and the operator changed the same one, the file's version wins, with a warning.
+- When your code changes a list of records, an element keeps its unknown keys if the file has an equal element. If the list kept its length, an element changed in place keeps them too. Any other element counts as new.
+- An unknown key with a value such as an unquoted date (`since: 2026-01-01`) refuses the record, because a save could not write it back. Quote the value.
+- A record cannot be a map key.
+- In the panel, a component that is missing from the file cannot be added by editing its path. Add it in the file.
 
 ## Converter API
 
@@ -45,10 +104,11 @@ For an external plugin, put the converter in the package scanned by `UltiToolsAP
 Lookup order is:
 
 1. The module registry: exact class, non-exact superclass chain, then non-exact interfaces.
-2. The framework registry, in the same order.
+2. The framework registry, in the same order. As of v7.10.0 it includes [Bukkit registry types](/guide/essentials/config-file#enums-and-registry-values) such as `Sound`; your own converter for such a type still takes precedence.
 3. Generic collection/map/array/enum and `Object` conversion.
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
-5. No converter for a selected field type: module loading or plugin connection fails.
+5. As of v7.10.0, a [record](#records) that is not a collection or map.
+6. No converter for a selected field type: module loading or plugin connection fails.
 
 The framework checks full inherited generic types before it reads or creates any selected config file. As of v7.1.0, the refusal also names the declaring class and field, carries an error code and points to a page in the API JAR. The exception attached to the module's load warning reads, for example:
 
@@ -62,7 +122,7 @@ A whole-field conversion failure uses the initially declared default; invalid el
 
 ## Converter example
 
-Create `TokenConfig.java` and `TokenConverter.java` in `example.config`, a package your module scans. The first file declares the config entity and immutable value; the second contains the public top-level converter. The example targets 7.9. The map accepts exactly one `text` key holding text or null.
+Create `TokenConfig.java` and `TokenConverter.java` in `example.config`, a package your module scans. The first file declares the config entity and immutable value; the second contains the public top-level converter. The example targets 7.10. The map accepts exactly one `text` key holding text or null. As of v7.10.0, a record like this needs a converter only if you want rules other than those [above](#records); here, a map with an extra key is refused.
 
 ```java
 package example.config;

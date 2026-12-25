@@ -81,6 +81,12 @@ public class HomeNotices {
 
 接受 `path` 的方法与 `key(path)` 一样使用当前 `Messages` 视图的命名空间；传入 `home.set.success`，不要传入 `namespace:home.set.success`。这些发送方法与直接传入 `Text` 的 `send` 和 `sendActionBar` 一样，按各接收者的语言渲染。
 
+自 v7.10.0 起，`plain(text)` 返回可写入日志的 `String`：使用服务器的[后备语言](#language-selection)，不带颜色、装饰以及点击和悬停事件，保留换行。模块（`api-version` 至少为 `71000`）和已连接的外部插件都可以使用：
+
+```java
+getLogger().info(messages.plain(messages.text("shop.loaded", Arg.number("count", count))));
+```
+
 `Messages` 是线程安全的，可以在任何线程调用。缺少消息目录或键时不会抛出异常。
 
 ### 按接收者投递
@@ -106,10 +112,13 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 | `Arg.string(name, value)` | `String` | 无，按原样显示 |
 | `Arg.number(name, value)` | 不可变的 `Number`，如 `Integer`、`Long`、`Double`、`BigDecimal` | `<n>` 默认数字格式；`<n:'#,##0.00'>` `DecimalFormat` 模式；`<n:'de-DE':'#,##0.00'>` 指定语言；`<n:choice:'…'>` `ChoiceFormat` 模式 |
 | `Arg.time(name, value)` | `Instant`、`ZonedDateTime`、`OffsetDateTime`、`LocalDateTime`、`LocalDate`、`LocalTime` | `<t>` 该语言的中等样式；`<t:'d MMMM yyyy'>` `DateTimeFormatter` 模式 |
+| `Arg.duration(name, value)` | `Duration`，自 v7.10.0 起 | 无，按渲染语言显示为 `1 天 12 小时 30 分钟` |
 | `Arg.text(name, text)` | `Text` | 无，按外层消息的语言渲染 |
 | `Arg.component(name, component)` | `ComponentLike` | 无，是 `Arg.text(name, Text.literal(component))` 的简写 |
 
 自 v7.3.0 起，`Arg.of(name, value)` 根据值的类型选择工厂方法：`Text` 对应 `Arg.text`，`ComponentLike` 对应 `Arg.component`，`Number` 对应 `Arg.number`，`TemporalAccessor` 对应 `Arg.time`。它不接受 `null`。其他值通过 `String.valueOf(value)` 调用 `toString()`，作为普通字符串参数显示，MiniMessage 不解析这个结果。
+
+自 v7.10.0 起，`Arg.duration` 从天到秒显示所有不为零的单位。两周显示为 `14 天`，不足一秒的部分舍去，负的时长以 `-` 开头。单位名称取自框架自带的 `text.duration` 消息，提供英文和中文。其他语言按服务器后备语言显示单位名称，除非服主在 `plugins/UltiTools/messages/<语言>.yml` 中补充译文。`Arg.of` 仍把 `Duration` 显示为 ISO 格式，例如 `PT36H`。使用 `Arg.duration` 的模块必须声明 `api-version: 71000`；外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 请传入不可变值。例如，使用 `Integer` 而不是 `AtomicInteger`，后者的值发生变化时，渲染的数字也会变。`Date` 和 `Calendar` 会转为字符串；如果需要按语言格式化，先转换为 `Instant`。`MessageKey` 同样按 `namespace:path` 原样显示；如果要渲染对应的译文，使用 `Text.of(key)` 封装消息键。
 
@@ -131,6 +140,93 @@ shop:
 ### 来自玩家和服主的文本
 
 玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有消息目录中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
+
+### 分页列表 {#chat-pages}
+
+自 v7.10.0 起，`ChatPage` 为聊天栏选取列表的一页，模块和外部插件都可以使用。每一行由你自己的消息输出：
+
+```java
+ChatPage<Mail> page = ChatPage.of(mails, 8, number);
+int position = page.first();
+for (Mail mail : page.entries()) {
+    messages.sendPath(sender, "mail.line",
+        Arg.number("position", position++), Arg.string("subject", mail.subject()));
+}
+messages.sendPath(sender, "mail.footer",
+    Arg.component("pages", page.turner(target -> "/mail list " + target)));
+```
+
+`turner` 输出 `« 2/5 »`。点击箭头会执行上一页或下一页对应的命令，没有对应页时不显示该箭头。页码从 1 开始，超出范围时选取最近的一页。`first()` 是本页第一项在整个列表中的位置。
+
+如果后续命令要处理「刚才列表中的第 2 项」，请把展示过的列表保存在带 [`@PlayerCache`](/zh/guide/advanced/player-cache) 的 `Map<UUID, List<Mail>>` 字段中，并在处理前检查该项是否仍然存在。箱子界面中的列表使用 [`PagedGrid`](/zh/guide/advanced/ui-service)。
+
+### 旧式颜色码和占位符 {#legacy-text}
+
+自 v7.0.0 起，框架只用 MiniMessage 读取自身的文字和你的语言文件。现有的配置文件里可能仍有 `&aWelcome, {PLAYER}!` 这样的文字。在你的代码里转换它们，顺序是：先读取模板的颜色码，再把值作为纯文字填进去。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/LegacyText.java
+
+```java
+messages.send(player, LegacyText.of(config.getJoinMessage(), Map.of("PLAYER", player.getName())));
+```
+
+顺序不能颠倒。下面的代码先填入值，玩家因此可以决定消息的颜色和格式：
+
+```java
+// 错误：输入为 "&cAdmin" 时，消息显示红色的 "Admin"。
+String filled = "&a{PLAYER}".replace("{PLAYER}", input);
+Component text = LegacyComponentSerializer.legacyAmpersand().deserialize(filled);
+```
+
+| `&a{PLAYER}` 中 `{PLAYER}` 的值 | `LegacyText.of` 的显示 |
+| --- | --- |
+| `&cAdmin` | 绿色的 `&cAdmin` |
+| `<red>Admin` | 绿色的 `<red>Admin` |
+| `{WORLD}` | 绿色的 `{WORLD}`，即使这次调用也提供了 `WORLD` 的值 |
+| `§cAdmin` | 绿色的 `cAdmin` |
+
+Minecraft 客户端在纯文字里也会解析 `§` 颜色码，所以示例会从值中删除 `§`。`Arg.string` 和 `Text.plain` 会保留这个字符，如果值可能来自文件、数据库或网站，也要先删除它。序列化器还能读取 `&#12abef` 形式的十六进制颜色。它不读取模板里的 `§` 颜色码，这类模板使用 `legacySection()`。没有对应值的占位符会原样显示。
+
+转换后的文字在所有语言下都相同。如果要把文字移入语言文件，转换一次并复制输出的那一行：
+
+```java
+Component old = LegacyComponentSerializer.legacyAmpersand().deserialize("&aWelcome, &l{PLAYER}&r!");
+String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<player>");
+// <green>Welcome, <bold><player></bold></green>!
+```
+
+### 来自 PlaceholderAPI 的文本 {#placeholderapi-text}
+
+自 v7.10.0 起，`PlaceholderApiText.resolve(viewer, text)` 会替换 `%player_name%` 这类 PlaceholderAPI 占位符。模块和外部插件都可以调用，都不需要自己声明对 PlaceholderAPI 的依赖。外部插件需要声明 `depend: [UltiTools]`，但不必先连接框架。模块作者必须声明 `api-version: 71000`，不是 `710`（见[按 API 级别选择版本](/zh/guide/advanced/module-versioning#按-api-级别选择版本)）。外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
+
+```java
+String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
+messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
+```
+
+- `viewer` 可以是离线玩家，也可以是 `null`。没有在线玩家时，许多扩展返回空文本，另一些让占位符保持原样。传入 `null` 时，`%player_name%` 和 `%vault_rank%` 都会变成空文本。不要用「结果等于原文」判断是否缺少值。
+- 未安装或未启用 PlaceholderAPI 时，原样返回文本。没有扩展处理的占位符保持原样。
+- 在服务器线程调用。扩展在调用它的线程上运行，并且可能读取 Bukkit 状态，因此在其他线程调用会抛出 `IllegalStateException`，服务器没有安装 PlaceholderAPI 时也一样。
+- 扩展抛出异常时，整段文本原样返回。框架会记录一条带堆栈的警告，整个服务器每分钟最多一条。
+- PlaceholderAPI 在所有插件启用之后才加载它自己目录中的扩展。请在显示文本时解析，不要在模块或插件启动期间解析。
+
+返回值不可信，因为许多扩展返回的是玩家自己填写的内容，例如昵称。不要把它当作 MiniMessage 解析，也不要拼接进模板，否则昵称可以加入点击事件。请用 `Arg.string` 传入。需要保留 `&` 颜色代码时，先转换为组件；扩展返回 `§` 代码时改用 `legacySection()`：
+
+```java
+Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
+messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
+```
+
+如果由服主在 MiniMessage 文本中选择占位符，让服主写 `<papi:player_name>`，而不是 `%player_name%`，并把每个值作为纯文本插入：
+
+```java
+TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
+        Tag.selfClosingInserting(Component.text(PlaceholderApiText.resolve(player,
+                "%" + arguments.popOr("placeholder name").value() + "%"))));
+Component line = MiniMessage.miniMessage().deserialize(operatorText, papi);
+```
+
+不要把玩家输入的文本作为 `text` 参数传入，否则玩家可以读取服务器上的任意占位符。
 
 ## 语言选择 {#language-selection}
 
@@ -186,6 +282,33 @@ fallback-language: "auto"
 
 自 v7.5.0 起，如果写入参考副本时抛出运行时异常，UltiTools 会记录警告。模块保持启用，外部插件保持连接，各自的随包消息目录仍然可用。
 
+## 配置文件中的文字 {#configuration-texts}
+
+作为设置默认值提供的文字，会以某一种语言写进服主的文件，服主更换服务器语言后它不会改变。按文字由谁来写决定放在哪里：
+
+| 文字 | 位置 |
+| --- | --- |
+| 措辞由你的模块或插件提供：回复、标题、物品名、帮助 | `messages/<语言>.yml`。服主在[覆盖文件](#operator-overrides)中修改。 |
+| 只有服主才知道的内容：服务器名称、网站地址、服主自建商店的标题 | 设置项。默认值留空，或使用与语言无关的内容。 |
+| 随附的措辞，但服主常会换成对所有人相同的一段文字 | 两处都放：语言文件提供文字，设置项默认为空，填写后优先使用。 |
+
+### 迁移已有的默认文字
+
+1. 把旧默认文字加入 `messages/en.yml` 和你提供的其他语言文件，并[转换为 MiniMessage](#legacy-text)。
+2. 收集这项设置发布过的全部默认值，包括所有版本和所有语言。列表类设置按整个列表比较。
+3. 把设置的默认值改为 `''`。新文件得到空值，已有文件保留原内容。
+4. 读取设置时，把空值和每一个旧默认值都视为「使用语言文件」。其他内容都是服主自己写的文字，照原样显示。
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeConfig.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeText.java
+
+使用这段代码，更新后未改动的默认文字会跟随玩家的语言，改过的文字继续对所有语言生效。服主的文件不会被写入。不要替服主清空设置或创建覆盖文件：只要漏掉一个旧默认值，就会删除别人写的文字。
+
+如果服主希望所有人都看到与旧默认值完全相同的文字，代码无法把它与从未改动过的情况区分开。在发布说明中写明这一点。服主可以把文字写进每种语言的覆盖文件。
+
+通过 `UltiToolsAPI.connect(this)` 连接的外部插件，只要 JAR 中带有自己的 `messages/` 文件，也可以使用同样的代码。
+
 ## 重载 {#reloading}
 
 自 v7.0.0 起，完整的 `/ul reload` 会重读框架自己的覆盖文件 `plugins/UltiTools/messages/<语言>.yml`，并重载各模块。自 v7.2.0 起，随后还会重载已连接的外部插件。`/ul reload <名称>` 重载指定模块或外部插件的消息，不重载框架的消息。
@@ -223,7 +346,7 @@ fallback-language: "auto"
 ## 配置注释、命令描述与补全提示 {#module-annotation-text}
 
 ::: info 注解文本（自 v7.0.0 起）
-配置注释、模块命令描述和补全提示按服务器后备语言解析，不随玩家语言变化。
+配置注释、模块的 `@CmdExecutor` 的 `description` 和补全提示按服务器后备语言解析，不随玩家语言变化。`@CmdMapping` 的 `description` 按读者的语言显示，见[自动生成的帮助](./cmd-executor#generated-help)。
 :::
 
 `@ConfigEntry(comment = "{path}")` 中的令牌、`@CmdExecutor(description = …)`、没有匹配补全方法时的 `@CmdParam(suggest = …)`，都可以引用模块 `messages/` 内的键。路径最多 128 个字符，只允许小写字母、数字、下划线或连字符组成的片段，用点号分隔。单个小写词也可能匹配顶层键；如果想保留描述或提示原文，请写成完整句子。
@@ -244,7 +367,7 @@ private int lockTimeout = 30;
 config.lock.timeout: "等待获取锁的最长时间"
 ```
 
-成功执行完整 `/ul reload` 后，补全提示使用新的后备语言，框架能识别为自己写入的配置注释也会刷新。命令描述只在注册时解析，改动后需重启才能更新。
+成功执行完整 `/ul reload` 后，补全提示使用新的后备语言，框架能识别为自己写入的配置注释也会刷新。`@CmdExecutor` 的描述只在注册时解析，改动后需重启才能更新。
 
 ## 已知限制
 

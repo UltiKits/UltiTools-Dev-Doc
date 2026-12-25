@@ -137,6 +137,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/module-eventbus'
             },
             {
+                text: 'Sharing Services',
+                link: 'advanced/sharing-services'
+            },
+            {
                 text: 'Panel Integration',
                 link: 'advanced/panel-integration'
             },
@@ -282,6 +286,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.10.0',
+                link: 'release-notes/7.10.0'
+            },
             {
                 text: '7.9.0',
                 link: 'release-notes/7.9.0'

@@ -16,18 +16,13 @@ The shipped MySQL pool settings under `mysql` are `connectionTimeout` (`3000`), 
 | JSON | `plugins/UltiTools/data/<module name>/<table>/<id>.json` | `data/<table>/<id>.json` in the plugin's data folder |
 | MySQL | Shared database selected by `mysql.database` | Same database; no automatic plugin prefix on the table name |
 
-An unavailable backend falls back to JSON. This can happen when MySQL is disabled, its pool could not be created, or the configured name is unknown. The startup backend line, downgrade warning and MySQL connection failure are rendered in the console language. In English, `Data Storage Method: <store>` reports the actual backend. If the configured backend differs from the one in use, the server logs the following `SEVERE` messages (angle brackets stand for the actual values):
+The startup log names the backend in use as `Data Storage Method: <store>`, in the console language. As of v7.10.0, UltiTools does not start if it cannot use the backend you configured. See [Unavailable Backend](#unavailable-backend).
 
-```text
-Data store downgraded: datasource.type in config.yml is '<configured>', but '<actual>' is actually in use. Reason: <reason>
-Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
-```
-
-A MySQL pool creation failure also logs `MySQL connection failed: <error>`. SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
+SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. As of v7.10.0, [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) takes the write lock before the first read. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
-As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
+As of v7.8.0, connecting a module or external plugin to the framework creates no SQLite pool or database file. The first operator lookup, database transaction or direct data source request opens the database. Each file has one pool with a minimum of one idle connection and the same maximum of ten connections. If the directory is unwritable, pool creation raises a `DataAccessException` with the original cause at first use. As of v7.10.0, tables of entities that declare [`@Unique`](#unique-constraints) are opened while the module loads or the plugin connects. If the database cannot be opened, the module does not load, or `connect` throws. An invalid `sqlite.synchronous` value triggers one warning per database and selects `FULL`. The framework reuses resolved data paths for the lifetime of a registration. Stop the server before moving directories or changing symbolic links.
 
 With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
 
@@ -42,6 +37,43 @@ To allow more than the default three seconds to connect, raise both `mysql.conne
 
 SQLite and MySQL commit each write synchronously on the calling thread outside a transaction. Group related writes in one transaction or use `insertAll` or `updateAll`. A lookup by a non-key column can scan the whole table. As of v7.8.0, you can [declare indexes](#declared-indexes) for frequent lookups.
 
+### Unavailable Backend {#unavailable-backend}
+
+As of v7.10.0, UltiTools does not start if it cannot use the backend named by `datasource.type`. Earlier versions started on JSON instead, which does not contain the data of the configured backend. UltiTools refuses to start in these cases:
+
+- MySQL cannot be reached or rejects the login.
+- `datasource.type` is `mysql`, but `mysql.enable` is `false`.
+- The type is unknown or written in another letter case, such as `MySQL`.
+
+If the type is `mysql`, UltiTools tries to connect three times, about one second apart. Each failed attempt logs `MySQL connection failed: <error>`. An attempt ends after `mysql.connectionTimeout` plus two seconds at the latest, so the default settings give up within about 17 seconds. A higher `mysql.connectionTimeout` extends each attempt: with the `30000` that files generated before 7.7.2 can contain, one attempt takes up to about 32 seconds. `0` removes the limit.
+
+As of v7.10.0, a `mysql.*` value that the connection pool does not accept, such as a `connectionTimeout` of `100`, counts as a failed connection. If `mysql.enable` is `true` but another backend is selected, a failed connection is only logged, and UltiTools starts. SQLite files are opened on first use, so a file that cannot be opened does not stop UltiTools.
+
+If the backend cannot be used, UltiTools disables itself. The server keeps running, but modules are not loaded and plugins that depend on UltiTools are not active, so what they provide, such as login protection, does not work. The console says so in three `SEVERE` messages (angle brackets stand for the actual values):
+
+```text
+UltiTools did not start. datasource.type in config.yml is '<configured>', but this data store cannot be used. Reason: <reason>
+The server keeps running, but the modules and plugins that depend on UltiTools are not active. The protection they provide, such as login protection, is not in effect. Errors they report next about missing com.ultikits.ultitools classes have the same cause.
+Fix config.yml or the database, then restart the server. datasource.type must be exactly json, sqlite or mysql. To start on the json store instead, set datasource.allow-json-fallback to true: json does not contain the data of the configured store, and what is written to it is not merged back later.
+```
+
+Correct `config.yml` or the database, then restart the server. A module update or new install that was applied at the refused start is rolled back at the next start, so run `/upm update` or `/upm install` again. For the effect on external plugins, see [Connection and disconnection](/guide/advanced/external-plugin-api#_3-connection-and-disconnection).
+
+To start on JSON in this case, as earlier versions did, set `datasource.allow-json-fallback` to `true` in the UltiTools `config.yml`:
+
+```yaml
+datasource:
+  type: mysql
+  allow-json-fallback: true
+```
+
+The default is `false`. It also applies if an existing `config.yml` does not contain the key. Backends do not share data: records written to JSON are not copied to the configured backend later. Whenever UltiTools falls back to JSON, in earlier versions too, it logs two `SEVERE` messages (angle brackets stand for the actual values):
+
+```text
+Data store downgraded: datasource.type in config.yml is '<configured>', but '<actual>' is actually in use. Reason: <reason>
+Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
+```
+
 ## Create Entity Class
 
 ### BaseDataEntity
@@ -50,8 +82,8 @@ Create a class that extends `BaseDataEntity<String>`, and use the `@Table` and `
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/UserData.java
 
-::: warning Existing MySQL tables
-Changing an existing `balance` column from `FLOAT` to `DOUBLE` can change the values you read. Review the [MySQL migration steps](#mysql-balance) before changing the table.
+::: warning Tables created from earlier versions of this example
+Earlier versions stored a decimal `balance`. With the entity above, those rows read as a balance of `0` until you [fill the new column](#mysql-balance).
 :::
 
 The `UserData` example uses [Lombok](../quick-start#lombok) to generate its accessors, constructors, builder, and equality methods. Here is a complete entity without Lombok. Save it as `PlayerNote.java`:
@@ -96,12 +128,12 @@ The built-in operators call the hooks on these paths:
 
 | Hook | Called by |
 |------|-----------|
-| `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written |
-| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written |
-| `onDelete()` | `delById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
-| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
+| `onCreate()` | `insert` and `insertAll`, on each entity, before its fields are written. As of v7.10.0 also `insertIfAbsent`, whether or not the row is then stored |
+| `onUpdate()` | `update(entity)`, `updateAll`, `updateCounted(entity)` and `updateIf`, on the entity passed in, before its fields are written, whether or not a row is then written; as of v7.10.0 also `modify`, on the row your function edited, before each attempt to write it |
+| `onDelete()` | `delById`, `deleteById` and the Query DSL's `delete()`, on the stored entity, before it is removed; not called when no row has the id |
+| `onLoad()` | `getById`, `getAll`, `page`, and `getLike`, for each entity returned by those reads, `insertIfAbsent` for a row that already existed, and as of v7.10.0 also `modify`, before each run of your function, and `forEachBatch`, once for each row it reads. The Query DSL can filter or slice those results after loading. As of v7.8.0, for unordered SQLite and MySQL queries with no filters or only `eq`, `first()` calls the hook only for the returned entity and `count()` skips it. |
 
-`update(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
+`update(column, value, id)`, `updateCounted(column, value, id)`, `del(conditions)`, and `exist(...)` call no entity lifecycle hooks.
 
 ### AuditableDataEntity
 
@@ -195,13 +227,39 @@ As of v7.7.2, JSON, SQLite and MySQL preserve explicitly stored nulls in referen
 
 On SQLite, the default `VARCHAR(255)` column has TEXT affinity, so a numeric field such as `int` or `long` is stored as text unless you declare a numeric column type. For tables you plan to query outside UltiTools, use a numeric type when defining new columns. For hand-written SQL against an existing default-typed column, use a numeric `CAST` when comparing or sorting values numerically; otherwise comparisons and sorting can use text order. The SQLite operator adds a numeric `CAST` based on the Java field type only for `WhereCondition` comparisons using `GREATER` or `LESS` on supported numeric fields; `EQUAL` does not get that cast. The query DSL evaluates `gt`, `lt`, `gte`, `lte` and `orderBy` on Java values in memory; `count()` reports the size of the resulting list.
 
+### Money Columns {#money-columns}
+
+Store money as a `long` in the smallest unit you use, such as cents, and declare the column as `BIGINT`. `UserData` above does this. Values read back unchanged on MySQL, SQLite and JSON, and adding or subtracting them is exact.
+
+Do not store money as a `double`. Most decimal fractions have no exact `double` value: `0.1 + 0.7` gives `0.7999999999999999`. A player is then shown `0.80` but cannot spend `0.80`.
+
+Convert only when you show or parse an amount:
+
+```java
+String shown = BigDecimal.valueOf(cents, 2).toPlainString();                // 1234 -> "12.34"
+long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();   // throws on a fraction of a cent
+```
+
+Choose a rounding rule wherever you multiply or divide. `cents / 100`, for example, is 1% with the fraction of a cent dropped. Vault and [`EconomyUtils`](/guide/advanced/economy) use `double` amounts, so convert at that call and keep your own stored value in cents.
+
+A `BigDecimal` field also works, but not the same way on every backend. These results were measured with UltiTools-API 7.9.0, MySQL 9.1.0 and SQLite 3.49.1:
+
+| Backend and column | Value read back | `eq` and `gt` on the column |
+|---|---|---|
+| MySQL or SQLite, default `VARCHAR(255)` | Unchanged, including trailing zeros | `WhereCondition` and `Query` `eq` compare text: `gt` `9.75` does not find `10.00`, and `eq` `10` does not find `10.00` |
+| MySQL, `DECIMAL(38,2)` | Rounded to two decimals; `100` reads back as `100.00` | Compares numbers |
+| SQLite, `DECIMAL(38,2)` | Stored as floating point: `99999999999999.99` reads back as `99999999999999.98`, and `12.30` as `12.3` | Compares numbers, after the same loss |
+| JSON, any declared type | Unchanged, including trailing zeros | Compares numbers as `double` |
+
+If you need `BigDecimal`, keep the default text column and compare the values in Java with `compareTo`.
+
 ### @Index (experimental) {#declared-indexes}
 
 As of v7.8.0, module authors and connected Paper plugins can declare non-unique indexes on an entity for SQLite and MySQL. JSON ignores the declarations. Modules that rely on this feature should set `api-version: 780`.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/data/Home.java
 
-Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For a unique column, keep using a definition such as `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`.
+Use the mapped column names in index order. Here the first index supports lookups by `owner_id`, and the second supports lookups by `world` and `owner_id` together. Each index adds storage and write costs. For uniqueness, see [`@Unique`](#unique-constraints).
 
 For numeric lookups on MySQL, declare a numeric column first, for example `@Column(value = "lvl", type = "INT") int level`. Comparing the default `VARCHAR(255)` to a number converts each row, so `WhereCondition.eq("lvl", 77)` cannot use that index to locate rows. The framework warns and builds the index anyway. It never changes existing column types. SQLite casts numeric columns for `GREATER` and `LESS`, so a plain column index cannot locate the range. The query DSL evaluates `gt`, `lt`, `like`, `in` and `orderBy` in memory, where database indexes cannot help those operations.
 
@@ -213,21 +271,96 @@ SQLite has no fixed time limit for an index build. MySQL needs room for the full
 
 Ordinary creation failures log a warning naming the table and columns and leave the operator usable. If SQLite cannot roll back to a savepoint, the framework throws an exception. Abort the transaction. `mysql.socketTimeout` limits individual socket reads (30 seconds by default). The whole call can take longer. A connection timeout skips the remaining indexes for this open, but MySQL may still finish the current build. A build in progress may be absent from `SHOW INDEX`. Before retrying manually, confirm that the original statement has finished, then check `SHOW INDEX FROM travel_homes`. On the next start, the operator reads the current indexes and skips a matching name and column order. A conflicting name produces a warning and leaves the existing index intact. Removing the annotation leaves the index in place.
 
+### @Unique (experimental) {#unique-constraints}
+
+As of v7.10.0, `@Unique` allows one row for each combination of values in the listed columns. It works on SQLite, MySQL and JSON, for modules and connected external plugins:
+
+```java
+@Table("blocked_players")
+@Unique({"player_uuid", "blocked_uuid"})
+public class BlockedPlayer extends BaseDataEntity<String> {
+    @Column("player_uuid")
+    private String player;
+
+    @Column("blocked_uuid")
+    private String blocked;
+}
+```
+
+An insert or update that would store a second such row stores nothing and throws `UniqueConstraintException`. You do not need to look for the row first:
+
+```java
+try {
+    blocks.insert(block);
+} catch (UniqueConstraintException e) {
+    player.sendMessage("Already blocked.");
+}
+```
+
+`e.columns()` returns the columns of the constraint. The exception extends `DataAccessException`. Repeat the annotation to declare more than one constraint.
+
+SQLite and MySQL use a unique index. On MySQL the rule therefore also holds between servers that share the database. JSON checks each write under the table lock and compares it with every row, so large JSON tables take longer to write.
+
+#### Existing Rows {#unique-existing-rows}
+
+Adding `@Unique` to an entity can meet a table that already repeats a combination. The framework then does not open the table and never changes or deletes a row. The module that declares the entity does not load. For an external plugin, `UltiToolsAPI.connect(this)` throws. Other modules are not affected.
+
+The error lists the repeated values with the row IDs, up to 20 rows, and the total number. Tell your users what to do in your release notes: stop the server, back up the data, delete or change the rows they do not want to keep, and start the server again.
+
+The table also stays closed if the database cannot create the index for another reason, such as an index that is too long. This differs from `@Index`, which only logs a warning. The index is built when the module loads or the plugin connects, so a large table delays that start.
+
+#### Which Values Are the Same {#unique-comparison}
+
+| Values | SQLite, JSON | MySQL |
+|--------|--------------|-------|
+| `null` in one of the columns | Never compared, so any number of rows | Never compared, so any number of rows |
+| `Bob` and `BOB` | Different, except in a SQLite column declared `COLLATE NOCASE` | The same under the default `utf8mb4_unicode_520_ci` |
+| `Bob` and `Bob` with a trailing space | Different | The same under the default collation |
+
+On MySQL and SQLite the collation of the column decides. For the same result on every backend, store UUIDs, or normalize text before you store it.
+
+Declare `type = "DOUBLE"` for a `double` field in `@Unique`. A SQLite column of the default type keeps only 15 significant digits, so nearly equal numbers can count as the same.
+
+#### Limits {#unique-limits}
+
+A MySQL index holds up to 3,072 bytes. Three columns of the default type `VARCHAR(255)` fit and four do not. For more columns, declare shorter types such as `@Column(value = "player_uuid", type = "VARCHAR(36)")`. MySQL cannot use `TEXT`, `BLOB` or `JSON` columns in `@Unique`.
+
+Put `@Unique` directly on the `@Table` class. Subclasses do not inherit it. Removing the annotation leaves the index in the database. Drop the index yourself when the rule no longer applies.
+
+For one column you can also keep `@Column(value = "code", type = "VARCHAR(64) UNIQUE")`. That applies only when the table is created or MySQL adds the column, and JSON ignores it. `@Unique("code")` also protects existing tables and JSON. If the column already has a unique index, `@Unique` uses it.
+
 ### SQL Schema Upgrades
 
 In UltiTools-API 7.7.1, SQLite and MySQL create a table from the entity only when the table is absent. Adding `@Column("world") String world` leaves existing tables unchanged. Old rows can still be read. A missing column supplies no value for that field, so its value depends on how Gson constructs the entity. Inserts, full-entity updates, and queries that refer to the missing column fail.
 
 As of v7.7.2, opening an operator checks for missing mapped columns and adds them. The database account must be allowed to add columns; if an addition fails, opening the operator fails and reports the table and column. As of v7.9.0, the operator reads the table again after a failure and still opens if another server sharing the database has added the column. Existing columns are never renamed, changed or dropped. Make a new column nullable or specify a SQL `DEFAULT` for existing rows in `@Column(type = ...)`; a Java initializer is not a SQL default. On SQLite, schema initialization joins an active transaction for the same store and rolls back with it.
 
+As of v7.10.0, opening an operator on MySQL also compares existing columns with the entity. If a column is narrower than its `@Column` type, for example `TEXT` where the entity now declares `LONGTEXT`, the log shows one warning with the exact `ALTER TABLE` statement. The framework never runs it, because changing a large table can lock it for a long time and cannot be undone. The server owner stops the server, backs up the table and runs the statement. The statement replaces the column's own character set, collation, default and nullability, so first compare it with `SHOW CREATE TABLE` and add what you want to keep. It leaves out `UNIQUE`, because the existing index stays. If you widen a column in an update of your module or plugin, say so in your release notes. The comparison covers text, binary, integer, decimal and floating-point types of the same kind. It reports a column only when the declared type holds everything the column can hold and more. Changes such as `INT` to `VARCHAR`, `INT` to `INT UNSIGNED` or `VARBINARY` to `BINARY` are not reported. Before widening `FLOAT` to `DOUBLE`, read [Existing MySQL balance columns](#mysql-balance). SQLite does not enforce declared lengths and never warns.
+
+When MySQL refuses a value because it is too long or out of range, the message of the `DataAccessException` names the table and the column as of v7.10.0. Retrying the same value cannot succeed.
+
 If you add columns yourself, for example when the server account lacks permission, stop writes and back up the database first. On a copy, add the missing column with a database tool or JDBC, backfill values as needed and verify existing rows and new writes before repeating the change on production. With no active transaction, close a connection acquired through `JdbcTransactionManager.getConnection()` after use. In an active transaction, the manager owns its connection. MySQL implicitly commits `ALTER TABLE`.
 
 As of v7.7.2, new MySQL tables use `utf8mb4_unicode_520_ci`. Existing tables retain their collation. Check index limits (the default `VARCHAR(255)` primary key can take 1,020 bytes) and the 65,535-byte row limit when choosing column widths. Use a type such as `MEDIUMTEXT` for 20,000 four-byte characters. Before converting an existing table, back it up, check for unique key collisions under the new collation, and schedule downtime for a possible rebuild. For a planned conversion, substitute the table name in `ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;`.
 
-#### Existing MySQL balance columns {#mysql-balance}
+#### Existing Balance Columns {#mysql-balance}
 
-The earlier `UserData` example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. The updated example uses `DOUBLE` for new tables. Updating the annotation leaves existing columns unchanged.
+The `UserData` example first mapped `balance` to `FLOAT` and later to `DOUBLE`. It now maps `balance_cents` to `BIGINT`. UltiTools adds the new column when it opens the table but does not fill it. Existing rows then read as `0`. On MySQL and SQLite, `updateIf` with that `0` as the expected value does not match them. On JSON it does match.
 
-Changing a column to `DOUBLE` can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
+To keep the balances, stop the server, back up the database and run these statements on a copy before you install the new version. They work on MySQL and SQLite:
+
+```sql
+ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
+UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
+```
+
+Check the results against trusted records, then repeat the steps on the live database. Do this before the new version runs, because any row it saves first gets a balance that started from `0`. The old `balance` column can stay; the entity ignores it. On JSON there is no SQL step: keep the old `balance` field mapped next to the new one until your module has converted every record. If the entity no longer maps `balance`, the first write to a record permanently removes its old value from the file.
+
+A `FLOAT` column on MySQL has already lost digits, and converting it does not restore them. In a test on MySQL 9.1.0, a stored `1234567.89` became `123456788` cents.
+
+The first version of the example mapped a Java `double` to a single-precision `FLOAT`. In a MySQL 9.1.0 test with Connector/J 9.2.0, reads returned about six significant digits. For example, the driver returned `100000.0` after the application wrote `99999.99`. Updating the annotation leaves existing columns unchanged.
+
+If you keep a decimal column instead of moving to cents, change `FLOAT` to `DOUBLE`. Doing so can expose the approximation already stored in `FLOAT`. In the same test, a balance that read as `12.34` before conversion read as `12.34000015258789` afterwards. Conversion cannot recover lost digits.
 
 Module authors and external plugin developers who shipped the earlier mapping should include the affected table name and balance precision rules in their release notes. Each server operator manages the table in their own MySQL database. Before migrating it, pause writes, back up the database and test on a copy. For the original `user_data` table, run the first statement on the copy. If balances use two decimal places, use the second statement to preview rounding.
 
@@ -309,12 +442,43 @@ Check that the class can load, has `@Table`, and is packaged or explicitly regis
 ```java
 UserData entity = UserData.builder()
     .playerName("test")
-    .balance(42.0)
+    .balanceCents(4200) // 42.00
     .build();
 dataOperator.insert(entity);
 ```
 
 `insert` is not an upsert: a duplicate ID fails the SQL insert, whereas JSON keeps the existing entry. Use `update` to change an existing entry.
+
+#### Choosing the ID to Keep Rows Unique {#business-key-id}
+
+As of v7.10.0, [`@Unique`](#unique-constraints) keeps other columns unique on every backend, and rows that already have random IDs can keep them. Without `@Unique`, only the ID is unique on every backend. If your code then searches by another column and inserts a row with a generated ID when it finds none, two calls at the same time can each insert a row. To avoid that without `@Unique`, build the ID from whatever makes the record unique:
+
+| One row per | ID |
+|---|---|
+| Player | `playerId.toString()` |
+| Player and target player | `playerId + "_" + targetId` |
+| Player and home name | `playerId + "_" + homeName.toLowerCase(Locale.ROOT)` |
+
+Set it with `setId` before `insert`. A second insert with the same ID never creates a second row, but the backends report it differently:
+
+| Backend | `insert` when the ID exists |
+|---|---|
+| MySQL, SQLite | Throws `DataAccessException` (`ULTI-3008`); the stored row is unchanged |
+| JSON | Returns normally; the stored row is unchanged and your values are not saved |
+
+After an insert, do not assume that your values are the stored ones. [`PlayerSettingsService`](/guide/advanced/player-cache#caching-stored-data) handles both cases: it looks the row up again after a `DataAccessException`, then writes the changed column by ID.
+
+Choose IDs that behave the same everywhere:
+
+- Join the parts with `_`, not `:`. JSON uses the ID as a file name, and Windows does not allow `:` there. JSON refuses `/` and `\` on every system. See [JSON Entity Ids](/guide/advanced/transactions#json-entity-ids).
+- Lowercase any name in the ID and check it before use; ASCII letters, digits, `-` and `_` are safe on every backend. With the default MySQL collation, `Base`, `base` and `báse` are the same ID; SQLite and JSON on Linux keep them apart.
+- Leave out anything that can change, such as a player's name. An ID cannot be updated.
+
+#### Moving Existing Rows to Chosen IDs {#moving-to-chosen-ids}
+
+Choosing the ID protects only the rows you insert that way. Rows that already have random IDs keep them, `getById` with the new ID does not find them, and existing duplicates stay. UltiTools does not merge or rename them.
+
+To move a table, stop all servers that write to it and back it up. The copying needs a running module, so do it once on a single server with no players online. Read and insert with the old entity class, which still maps the column that identifies the player, such as `player_id`. For each player or other key, decide which duplicate to keep, copy its values to a new entity instance with the chosen ID, and insert that. Delete the old rows only after you have checked the new ones, then switch to the new entity class. Use a new instance because SQLite and MySQL [refuse to insert a loaded one under another ID](#update).
 
 As of v7.7.2, SQLite and MySQL write string IDs literally. Typed conditions and single-column updates use the same value representation as entity writes; you can still pass stored text directly. Old escaped IDs remain unchanged. If they need repair, stop writers and back up first, check stored IDs against trusted originals and test for collisions under the database collation. Rename only confirmed keys and their references in a transaction and verify lookups before committing.
 
@@ -323,6 +487,39 @@ As of v7.7.3, SQLite and MySQL bind a `java.util.UUID` passed to `update(column,
 As of v7.9.0, SQLite and MySQL bind a `Character` as text, both for mapped `char` and `Character` fields and for arguments to `update(column, value, id)` and `WhereCondition`. On earlier versions MySQL rejects these writes on UTF-8 tables, including the ones the framework creates, so map the field as a `String` there. A `latin1` table accepted them but stored Java-serialized bytes that cannot be read as a character. Back up such a table and correct those values with SQL.
 
 MySQL drops trailing spaces from `CHAR` columns. As of v7.9.0, the framework reads such an empty value back into a character field as a space. If the column uses a NO PAD collation such as `utf8mb4_0900_ai_ci`, `eq`, `exist`, `del` and `updateIf` do not match that space. Use `VARCHAR(1)` or the framework's default collation if you compare spaces. Conditions on MySQL follow the column's collation, so `'a'` can also match `A`.
+
+### Insert if Absent
+
+As of v7.10.0, `insertIfAbsent(entity)` stores a row unless its ID is already stored, and reports what happened. It works on JSON, SQLite and MySQL. When several callers insert the same new ID at once, only one of them gets `CREATED`, also across servers that share a MySQL database.
+
+```java
+InsertResult<Account> result = accounts.insertIfAbsent(account);
+switch (result.outcome()) {
+    case CREATED -> giveStarterBalance(result.row());
+    case EXISTED -> useAccount(result.row());
+    case UNKNOWN -> logger.warning("Read the account again: " + result.failure());
+}
+```
+
+| Outcome | Meaning | `row()` |
+|---------|---------|---------|
+| `CREATED` | This call stored the row. `created()` is `true` only here. | The entity you passed |
+| `EXISTED` | A row with this ID was already stored. Nothing was written. | A copy read from storage |
+| `UNKNOWN` | The MySQL connection was lost before the answer arrived. The row may be stored now or shortly afterwards. | Throws `DataAccessException` |
+
+After `UNKNOWN`, read the row again before you act on it. A row that you find then does not tell you which caller stored it. Any other failure throws `DataAccessException`, and the call stored nothing.
+
+Only the ID decides whether a row exists. A conflict in [`@Unique`](#unique-constraints) columns throws `UniqueConstraintException`. To keep one row per player, use the player's UUID as the ID.
+
+On MySQL, the ID column's collation compares IDs. By default it ignores letter case and accents, so `steve` and `Steve` are the same ID. The returned row keeps the ID that was stored, which can differ from the one you passed.
+
+Inside a transaction, a lost connection throws instead of returning `UNKNOWN`, so that the transaction rolls back. `CREATED` becomes final when the transaction commits.
+
+On MySQL, a transaction that gets `EXISTED` locks that row until it ends. If two transactions do this and then both write the row, one of them fails with a deadlock and throws `DataAccessException`. Let the exception leave the transaction, and then run the whole transaction again.
+
+A `DataOperator` implementation outside the framework that does not implement this method throws `UnsupportedOperationException`.
+
+Modules that use `@Unique`, or call `insertIfAbsent`, `modify`, `deleteById` or `updateCounted(column, value, id)`, must declare an `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later on the server.
 
 ### Query
 
@@ -362,6 +559,29 @@ List<UserData> page = dataOperator.page(1, 10); // page 1, 10 per page
 ::: warning Unfiltered JSON pagination
 JSON returns an empty list from `page(int, int)`, whereas MySQL and SQLite query with `LIMIT ? OFFSET ?`. For portable pagination, supply a real condition or slice `getAll()`; do not pass `WhereCondition.empty()` to substitute for an unfiltered page, because SQL `page` rejects it.
 :::
+
+### Going Through a Whole Table {#table-batches}
+
+`page` returns rows in no fixed order, so rows can be missed or repeated while the table changes. `getAll()` loads the whole table at once. As of v7.10.0, use `forEachBatch(size, action)` for jobs such as interest, leaderboards or deleting expired rows:
+
+```java
+accounts.forEachBatch(128, batch -> {
+    for (Account account : batch) {
+        if (account.isExpired()) {
+            accounts.delById(account.getId());
+        }
+    }
+    return true; // return false to stop early
+});
+```
+
+Batches hold at most `size` rows and follow the order of the primary key. Everything runs on the calling thread, so call it from an asynchronous task. SQLite and MySQL hold no connection while your code runs. If you call `forEachBatch` inside a transaction, the transaction stays open until the whole table is done, so open a short transaction inside the action instead.
+
+This is not a consistent snapshot. A row that exists for the whole call is visited exactly once. A row inserted or deleted meanwhile may or may not be visited. Another writer can change a row after its batch was read, so write back with `updateIf` or update single columns instead of saving the entity you were given.
+
+On SQLite, `forEachBatch` throws `DataAccessException` before the first batch if the table holds a row without an id. Opening such a table logs a warning that counts those rows. A custom operator that does not override the method loads everything with `getAll()` first.
+
+Both modules and external plugins connected through `UltiToolsAPI.connect(this)` can call it on their own data operators. Module authors must declare `api-version` of at least `71000`. Connected external plugins need UltiTools 7.10.0 or later installed on the server.
 
 ::: tip Query DSL
 Use the [fluent Query DSL](./query-dsl) to chain conditions:
@@ -414,18 +634,91 @@ if (dataOperator.updateCounted(entity) == 0) {
 
 A `DataOperator` implementation outside the framework that does not override `updateCounted` is counted by whether a row with the id exists before its `update`.
 
+`updateCounted(entity)` writes every mapped column, so it can put back an old value of a column that another writer has just changed. As of v7.10.0, `updateCounted(column, value, id)` writes one column and returns the count. A row that already holds the value counts as written.
+
+```java
+int changed = friends.updateCounted("favorite", true, friendId);
+```
+
 As of v7.7.2, if startup reports that a legacy SQLite row without a usable stored key has a derived ID already held by another row, back up the database before cleanup. Verify on the backup that a direct condition matches only the intended row. Use that condition with `del(WhereCondition...)`, not a deletion addressed by the conflicting derived ID.
+
+### Modify a Row Safely {#modify}
+
+As of v7.10.0, `modify(id, change)` reads a row, lets your function edit it, and writes it only if no other writer changed the row in between. If one did, it reads the row again and runs your function again. Module authors and external plugin developers call it on the same `DataOperator`.
+
+```java
+ModifyResult result = accounts.modify(accountId, account -> {
+    if (account.getBalanceCents() < priceCents) {
+        return false; // nothing to write
+    }
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
+    return true;
+});
+if (result == ModifyResult.WRITTEN) {
+    // the money is taken: give the item here
+}
+```
+
+Unlike [`updateIf`](#conditional-update), there are no conditions to list. Every column mapped with `@Column` is compared with the value that was read, and text is compared by its exact characters. On SQLite and MySQL the comparison and the write are one statement, so this also holds between servers that share a MySQL database.
+
+:::warning The function can run more than once
+Only read and edit the row inside the function. Send messages, give items and write other rows after `modify` returns.
+:::
+
+| Result | Meaning |
+|--------|---------|
+| `WRITTEN` | The changed row was written. |
+| `UNCHANGED` | Your function returned `false`. Nothing was written. |
+| `MISSING` | No row has this ID. Nothing was written. |
+| `CONTENDED` | Other writers kept changing the row. Nothing was written. Tell the player to try again. |
+
+- **Attempts.** Outside a transaction, `modify` makes up to 10 attempts without waiting in between. Inside a transaction it makes one, because a second read there can return the same old values. On SQLite, `CONTENDED` in a transaction can also mean that another connection has written a different row since the transaction's first read, or is writing one now. Later writes in that transaction can then fail too. [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) prevents this, because it holds the write lock from the start.
+- **MySQL `FLOAT` columns.** A `FLOAT` value does not reliably equal the value read from it, so `modify` throws `DataAccessException` before it runs your function if the entity maps a `FLOAT` column. Use `DOUBLE` or `DECIMAL`.
+- **Other values that cannot be compared.** If a stored value does not equal what was read from it, `modify` throws `DataAccessException` and names the column instead of retrying. Nothing was written.
+- **Hooks.** `onLoad()` runs after each read and `onUpdate()` before each write.
+- A `DataOperator` implementation outside the framework that does not implement it throws `UnsupportedOperationException`.
+
+#### Inside a transaction {#modify-in-transaction}
+
+`CONTENDED` is a result, not an exception. If the transaction then returns normally, everything it wrote before is committed. To start over, throw an exception so that the transaction rolls back, and then run all of it again:
+
+```java
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        accounts.transaction(() -> {
+            requireWritten(accounts.modify(buyerId, account -> {
+                account.setBalanceCents(account.getBalanceCents() - priceCents);
+                return true;
+            }));
+            requireWritten(accounts.modify(sellerId, account -> {
+                account.setBalanceCents(account.getBalanceCents() + priceCents);
+                return true;
+            }));
+        });
+        return true;
+    } catch (StartOverException again) {
+        // nothing was stored, so running all of it again is safe
+    }
+}
+return false;
+
+private static void requireWritten(ModifyResult result) {
+    if (result != ModifyResult.WRITTEN) {
+        throw new StartOverException(); // your own unchecked exception: rolls back the first change too
+    }
+}
+```
 
 ### Conditional Update
 
-`updateIf(entity, expected...)` writes only if the stored record matches every expected condition and reports whether it wrote. It writes back the whole mapped entity, not just the fields in the conditions. The example assumes the account maps only `balance` besides its ID; if it maps other mutable columns, check their previous values too to avoid overwriting concurrent changes from a stale snapshot.
+`updateIf(entity, expected...)` writes only if the stored record matches every expected condition and reports whether it wrote. It writes back the whole mapped entity, not just the fields in the conditions. The example assumes the account maps only `balance_cents` besides its ID; if it maps other mutable columns, check their previous values too to avoid overwriting concurrent changes from a stale snapshot.
 
 ```java
 Account read = dataOperator.getById(accountId);
-double seen = read.getBalance();
-read.setBalance(seen + amount);
+long seen = read.getBalanceCents();
+read.setBalanceCents(seen + amountCents);
 boolean written = dataOperator.updateIf(read,
-    WhereCondition.builder().column("balance").value(seen).build());
+    WhereCondition.builder().column("balance_cents").value(seen).build());
 if (!written) {
     // Another writer changed the row first: read it again and decide again.
 }
@@ -443,6 +736,14 @@ Delete by ID:
 
 ```java
 dataOperator.delById(entityId);
+```
+
+As of v7.10.0, `deleteById(id)` also reports whether this call removed a row. When several callers delete the same row, only one gets `true`:
+
+```java
+if (!homes.deleteById(homeId)) {
+    // No row had this ID, or another caller removed it first.
+}
 ```
 
 Delete by condition:
@@ -560,10 +861,64 @@ A transaction whose own failure path fails never ends in an implicit commit ([#6
 - When the action fails and the rollback succeeds, nothing is stored.
 - When a SQLite or MySQL rollback fails, including the real rollback an outer commit performs for a rollback-only transaction, the framework issues no commit.
 - When the commit throws `UnexpectedRollbackException` because the transaction was marked rollback-only, the transaction was rolled back and none of its writes is stored, on every backend.
-- When a SQLite or MySQL commit itself fails (`DataAccessException`, `TRANSACTION_FAILED`), the outcome is unknown: the database may have applied the commit before its acknowledgement was lost, for example on a dropped MySQL connection, and discarding the connection cannot undo that. Code that must not apply a write twice, such as a payment or a reward, re-reads the data or uses `updateIf` before trying again.
+- When a SQLite or MySQL commit itself fails (`TRANSACTION_FAILED`, thrown as `CommitOutcomeUnknownException` as of v7.10.0), the outcome is unknown: the database may have applied the commit before its acknowledgement was lost, for example on a dropped MySQL connection, and discarding the connection cannot undo that. Code that must not apply a write twice, such as a payment or a reward, re-reads the data or uses `updateIf` before trying again. See [When a Commit Fails](/guide/advanced/transactions#commit-outcome-unknown).
 - On JSON, a commit that fails commits nothing.
 
 The caller gets the original exception, or `UnexpectedRollbackException` for a rollback-only transaction. An `Error` thrown inside `transaction(...)` rolls the transaction back (the JSON engine discards the staged writes) and is rethrown as the same instance.
+
+## Several Servers on One Database {#several-servers}
+
+Several servers can use the same MySQL database. A SQLite file or a JSON data folder belongs to one server.
+
+### Server ID
+
+`CommonUtils.getUltiToolsUUID()` in `com.ultikits.ultitools.utils` returns an ID you can store to record which server wrote a row. It is a string of 32 hexadecimal digits without hyphens.
+
+- UltiTools creates it on the first start, or on the first call if that comes earlier, and keeps it across restarts and updates. It is the `uuid` field of `.ultikits/credentials.json` in the server root. That file also holds the UltiCloud credential, so do not copy or log its content.
+- The method throws `IOException` if the file cannot be read or written, or exists but is not a valid JSON document. It never replaces a damaged file with a new ID. Without an ID, do not start the work that depends on it.
+- Every call reads the file. Call it once at startup and keep the value.
+- It is not the server ID that `/ulticloud status` shows. UltiCloud assigns that one when the server is linked. An unlinked server has only the ID described here.
+
+#### Copied server folders
+
+If you copy a whole server folder, both servers have the same ID, and each treats the rows of the other as its own. The class below finds this without comparing clocks. Every start writes a random value to the row of its server ID. If the value changes while the server runs, another server with the same ID has started:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/ServerMark.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/DuplicateServerCheck.java
+
+Only the server that started first sees the change. When `replaced()` returns `true`, stop the work that depends on the ID and log an error that names the ID.
+
+To repair it, stop the copy, delete the `.ultikits` folder in the copy only, and start it again. It gets a new ID and is no longer linked to UltiCloud. Run `/ulticloud login` there if you want to link it. Pending `/upm` installs, updates and removals of the copy are lost with the folder, so request them again. Rows the copy already wrote keep the old ID and cannot be told apart from those of the original.
+
+### Work That Only One Server May Do
+
+Let the database decide which server gets a row, and do the work only if this server got it. Reading the row and then writing it is not enough: two servers can both read "free" before either writes. [`updateIf`](#conditional-update) checks and writes in one statement:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/PendingReward.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shared/RewardClaims.java
+
+A module passes `getDataOperator(PendingReward.class)`, an external plugin passes `UltiToolsAPI.getDataOperator(this, PendingReward.class)`. If several servers can create the same row, give it a fixed ID. The second `insert` then fails instead of adding a second row.
+
+#### Crash during the work
+
+If the server stops between the claim and `delivered = true`, the row stays claimed and no other server takes it. Nobody can tell from the row whether the delivery ran. Choose for each kind of work:
+
+- Must not happen twice, such as giving an item: leave the row and let a person check it. `unfinished()` lists the rows of this server.
+- May happen twice, such as sending a notice: repeat the rows of `unfinished()` at startup, before claiming new ones. A copied server repeats rows that the original is still working on. `replaced()` cannot prevent this, because the server that starts last always gets `false`. Use this only for work that can really run twice, also at the same time.
+- Changes only the same database: put the claim and the change into one [transaction](#transactions). A crash then undoes both, and any server can take the row again.
+
+A server that is removed for good leaves its claimed rows behind. Release them by hand.
+
+#### No time limits on claims
+
+UltiTools has no lease, which is a claim that expires after some time. The example has none either, because an expired claim does not prove that its holder has stopped:
+
+- The clocks of two servers can differ, so one server may consider a claim expired while the other still relies on it.
+- A server can pause, for example during a long tick or a virtual machine snapshot, and continue its work after the claim has expired and another server has taken the row.
+
+In both cases the work runs twice. If you build a lease yourself, use it only for work that may be repeated.
 
 ## JSON Storage Trade-offs
 
@@ -609,7 +964,7 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 - Back up the `.ultitools-journal` folder together with the table folders, or back up with the server stopped. A copy such as `cp dir/*` skips folders whose name starts with a dot.
 - Never delete `.ultitools-journal`, not even after a crash: it holds commits that are not yet in the table files.
 - After a crash, start the server once before you edit any JSON data file by hand: the start replays the journal and would overwrite the edit.
-- A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart.
+- A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart. As of v7.10.0, a module or plugin with an `@Unique` entity opens its data while it loads or connects, so it is refused at that start.
 - One entity file that keeps failing to move (for example, a file another program keeps locked) stops every flush of that plugin from emptying the journal: records accumulate, start-up recovery takes longer, and each failed flush is reported in the server log.
 - On Windows, a journal file move that another program (an antivirus scanner, an indexer, a backup tool) briefly holds is retried for at most 150 ms before the commit fails.
 - A JSON data folder whose ids contain `<`, `>`, `:`, `"`, `|`, `?` or `*` cannot be copied from Linux to Windows: Windows cannot create those files. Data whose ids differ only in letter case cannot be moved to Windows or to a default macOS volume either: the files collide. If a journal record holding such an id reaches a Windows server, start-up keeps that plugin's JSON data closed and names the record: apply it on the Linux server that wrote it, or move it out of the journal folder and lose its changes.
@@ -617,4 +972,4 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 
 ## Stored Items
 
-As of v7.0.0, `ItemStackUtils` writes Base64-encoded Paper item bytes. It still reads legacy Bukkit object streams and accepts line-wrapped Base64. The five public methods remain available: `serializeItems`, `deserializeItems`, `serializeItem`, `deserializeItem`, and `isValidSerialized`. The array reader preserves empty slots as `null`; the single-item reader can return `null` for either an empty slot or a failed read. Read only trusted server data. A conversion failure logs `Failed to serialize ItemStack array` or `Failed to deserialize ItemStack array` at `SEVERE` and returns `null`.
+As of v7.0.0, `ItemStackUtils` writes Base64-encoded Paper item bytes. It still reads legacy Bukkit object streams and accepts line-wrapped Base64. The five public methods remain available: `serializeItems`, `deserializeItems`, `serializeItem`, `deserializeItem`, and `isValidSerialized`. The array reader preserves empty slots as `null`; the single-item reader can return `null` for either an empty slot or a failed read. Read only trusted server data. A conversion failure logs `Failed to serialize ItemStack array` or `Failed to deserialize ItemStack array` at `SEVERE` and returns `null`. As of v7.10.0, use the [`OrThrow` variants](./items#or-throw) to tell damaged data from nothing stored before you replace an inventory.

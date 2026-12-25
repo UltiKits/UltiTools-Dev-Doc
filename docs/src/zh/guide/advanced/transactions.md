@@ -8,6 +8,8 @@ MySQL、SQLite 和 JSON 都支持 `DataOperator#transaction(...)` 与 `@Transact
 
 如果请求者的作用域未注册该实体，而且框架不知道哪个模块拥有它，获取操作器会抛出 `DataAccessException`（`ULTI-3010`，`ENTITY_NOT_OWNED`），通常提示：`Entity <class> is not registered to '<plugin>' -- use the owning module's exposed service or the EventBus instead.` 已知所属模块时，原文为 `Entity <class> belongs to module '<owner>', not '<plugin>' -- use <owner>'s exposed service or the EventBus instead.` 自 v7.1.0 起，归属未知且调用方从类目录加载时，可能收到[实体注册](../essentials/data-storage#entity-registration)中列出的扫描包提示。
 
+`AccountEntity` 以分为单位存储余额。如果你使用过以 `balance` 存储余额的旧版示例，请先[填充 `balance_cents`](/zh/guide/essentials/data-storage#mysql-balance) 再切换。
+
 ## 基本用法
 
 ### 无返回值事务
@@ -23,8 +25,8 @@ dataOperator.transaction(() -> {
     AccountEntity to = dataOperator.query()
         .where("player_id").eq(toPlayer).first();
 
-    from.setBalance(from.getBalance() - amount);
-    to.setBalance(to.getBalance() + amount);
+    from.setBalanceCents(from.getBalanceCents() - amountCents);
+    to.setBalanceCents(to.getBalanceCents() + amountCents);
 
     try {
         dataOperator.update(from);
@@ -35,7 +37,7 @@ dataOperator.transaction(() -> {
 });
 ```
 
-回调向外抛出异常时，会回滚它开启的事务，或将它加入的事务标记为仅回滚。在回调内捕获普通操作异常并不等同于让异常向外传播。示例假设两个账户都存在且不是同一个账户；写入的原子性本身不能在所有后端防止并发余额更新被覆盖。
+回调向外抛出异常时，会回滚它开启的事务，或将它加入的事务标记为仅回滚。在回调内捕获普通操作异常并不等同于让异常向外传播。示例假设金额为正数，两个账户都存在且不是同一个账户；写入的原子性本身不能在所有后端防止并发余额更新被覆盖。
 
 ### 带返回值事务
 
@@ -45,20 +47,56 @@ dataOperator.transaction(() -> {
 DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
 
 try {
-    double newBalance = dataOperator.transaction(() -> {
+    long newBalance = dataOperator.transaction(() -> {
         AccountEntity account = dataOperator.query()
             .where("player_id").eq(playerUuid).first();
-        account.setBalance(account.getBalance() + depositAmount);
+        account.setBalanceCents(account.getBalanceCents() + depositCents);
         dataOperator.update(account);
-        return account.getBalance();
+        return account.getBalanceCents();
     });
-    player.sendMessage("新余额: " + newBalance);
+    player.sendMessage("新余额: " + BigDecimal.valueOf(newBalance, 2));
 } catch (Exception e) {
     player.sendMessage("事务失败: " + e.getMessage());
 }
 ```
 
 `Callable<R>` 重载声明 `throws Exception`。如果调用加入了已有事务，拿到结果不等于外层事务已经提交。
+
+### 先读后写 <Badge type="tip" text="v7.10.0" />
+
+自 v7.10.0 起，如果写入的内容取决于同一事务中读到的数据，请使用 `writeTransaction(...)`。它与 `transaction(...)` 一样有两个重载，提交和回滚规则也相同。独立 Paper 插件在 `UltiToolsAPI.getDataOperator(...)` 返回的操作器上调用它。
+
+```java
+DataOperator<AccountEntity> dataOperator = plugin.getDataOperator(AccountEntity.class);
+
+boolean paid = dataOperator.writeTransaction(() -> {
+    AccountEntity account = dataOperator.getById(accountId);
+    if (account == null || account.getBalanceCents() < priceCents) {
+        return false;
+    }
+    account.setBalanceCents(account.getBalanceCents() - priceCents);
+    dataOperator.update(account);
+    return true;
+});
+```
+
+在 SQLite 上，普通 `transaction(...)` 读取数据后，如果另一个连接在此期间写入或正持有写锁，它的第一次写入会立即失败，不会等待。如果这次写入是 `modify`，它会返回 `CONTENDED` 而不抛出异常。`writeTransaction(...)` 在回调开始前就取得写锁。
+
+| 后端 | 加锁 | 其他写入者能否改动回调已读取的数据 |
+|------|------|------|
+| SQLite | 回调开始前取得整个数据库文件的写锁 | 不能 |
+| JSON | 第一次读取或写入某张表时锁住该表，与 `transaction(...)` 相同 | 不能 |
+| MySQL | 开始时不加锁，等同于普通 `transaction(...)` | 能，其他线程或服务器都可以 |
+
+如果模块可能在 MySQL 上运行，还需要用 `updateIf` 或 [`modify`](../essentials/data-storage#modify-in-transaction) 进行条件写入并检查返回结果。否则，写入可能覆盖读取之后发生的改动。如果结果是 `false` 或 `CONTENDED`，请结束回调，在新的 `writeTransaction(...)` 中完整重做，因为在同一事务中重新读取仍可能得到旧值。如果回调已经写入过数据，请抛出异常来结束回调，使这些写入回滚。
+
+在 SQLite 上，对同一数据库文件的事务外写入和其他 `writeTransaction(...)` 调用都要等到回调结束，超过三秒则失败。已经读取过数据的普通 `transaction(...)` 或 `@Transactional` 方法不会等待，它的第一次写入会立即失败，因此也请改用 `writeTransaction(...)`。
+
+回调应当简短，不要在其中等待其他线程、玩家或网络。`writeTransaction(...)` 自身也可能等待写锁，因此请在工作线程中调用。如果三秒后锁仍被占用，它会抛出 `DataAccessException`（`ULTI-3006`，`TRANSACTION_FAILED`），回调不会执行。
+
+在另一个 `writeTransaction(...)` 中调用时，会加入该事务。在由 `transaction(...)` 或 `@Transactional` 开启的事务中调用时，因为已无法在事务开始时取得写锁，所有后端都会抛出 `IllegalStateException`。请用 `writeTransaction(...)` 开启最外层事务。`@Transactional` 没有对应的设置。
+
+调用 `writeTransaction` 的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ## 批量操作
 
@@ -87,7 +125,8 @@ JSON 遇到已有 id 时不执行写入。原子性不等于每个输入都新�
 ```java
 List<AccountEntity> accounts = dataOperator.getAll();
 for (AccountEntity account : accounts) {
-    account.setBalance(account.getBalance() * 1.05); // 5% 利息
+    long cents = account.getBalanceCents();
+    account.setBalanceCents(cents + cents * 5 / 100); // 5% 利息，不足一分的部分舍去
 }
 
 dataOperator.updateAll(accounts); // 全部更新或全部不更新
@@ -102,7 +141,52 @@ dataOperator.updateAll(accounts); // 全部更新或全部不更新
 | MySQL / SQLite | 在当前线程的事务上绑定一条关闭自动提交的 JDBC 连接。批量语句也使用该事务。 |
 | JSON | 写入暂存到提交时。回滚丢弃暂存写入，不改动已提交的数据。 |
 
-JDBC 提交可能抛出 `DataAccessException`（`ULTI-3006`，`TRANSACTION_FAILED`），消息为 `Failed to commit transaction`。连接会被丢弃，但数据库可能已经提交。执行不能重复的操作时，先重读数据或核对已记录的操作 id，再决定是否重试。回滚本身失败时，服务器会记录失败，不能据此认为写入已经撤销。
+回滚本身失败时，服务器会记录失败，不能据此认为写入已经撤销。
+
+### 提交失败时 {#commit-outcome-unknown}
+
+SQLite 或 MySQL 的提交可能在数据库已经应用之后才失败，例如连接在回执到达前断开。框架会丢弃该连接，也不会再次提交，但它无法知道写入是否已经保存。
+
+自 v7.10.0 起，这样的提交会抛出 `CommitOutcomeUnknownException`。它是 `DataAccessException` 的子类，错误码（`ULTI-3006`，`TRANSACTION_FAILED`）和消息（`Failed to commit transaction`）与以前相同，已有的 `catch` 代码照常工作。`transaction(...)`、`writeTransaction(...)`、`@Transactional` 方法、`insertAll`、`updateAll` 和 `Query#delete()` 都可能抛出它。请在事务外面捕获。
+
+不要把它当成“没有写入”：这时退款，可能让玩家拿到两份钱。请重新读取数据再决定，或者让这项操作可以安全地重复执行。做法是在事务开始前选定一个 ID，并在同一个事务中写入一行使用该 ID 的记录：
+
+```java
+public void deposit(String paymentId, String accountId, long amount) {
+    try {
+        payOnce(paymentId, accountId, amount);
+    } catch (CommitOutcomeUnknownException e) {
+        payOnce(paymentId, accountId, amount); // ID 相同：第一次若已保存，这里什么也不做。
+    }
+}
+
+private void payOnce(String paymentId, String accountId, long amount) {
+    payments.transaction(() -> {
+        if (!payments.insertIfAbsent(new Payment(paymentId)).created()) {
+            return; // 已经付过。
+        }
+        ModifyResult credited = accounts.modify(accountId, account -> {
+            account.setCash(account.getCash() + amount);
+            return true;
+        });
+        if (credited != ModifyResult.WRITTEN) {
+            throw new IllegalStateException("Not credited: " + credited); // 全部回滚。
+        }
+    });
+}
+```
+
+第二次也可能失败，例如数据库仍然离线。请保留这个付款 ID，以后用同一个 ID 再试。在 MySQL 上，这样做也比重新读取更安全：服务器可能还在完成那次丢失回执的提交，紧接着的读取会看不到它的写入，而 `insertIfAbsent` 会等待那次提交结束。
+
+这个异常只在一个方向上成立。它表示“结果未知”，但抛出其他异常并不表示“没有写入”：
+
+- 事务外的单条写入也可能在数据库保存该行之后才断开连接。它抛出普通的 `DataAccessException`（`ULTI-3008`）。只有 `insertIfAbsent` 会报告这种情况，结果为 [`UNKNOWN`](/zh/guide/essentials/data-storage#insert-if-absent)。如果需要 `CommitOutcomeUnknownException`，请把写入放进事务。
+- JSON 从不抛出它。JSON 提交写不了事务日志记录时，抛出普通的 `DataAccessException`，不保存任何写入。
+- 数据库也可能拒绝了提交，什么都没有保存；在 SQLite 上通常是这种情况。这个异常不区分两者。
+
+如果失败的提交属于 `REQUIRES_NEW` 方法，异常只说明内层事务的结果，外层事务仍按自己的规则提交或回滚。`Query#delete()` 分批提交，因此之前的批次已经保存。
+
+使用这个类的模块必须声明 `api-version` 至少为 `71000`。连接的外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ### JSON 事务行为
 
@@ -151,21 +235,21 @@ public class EconomyService {
     @Autowired
     private UltiToolsPlugin plugin;
 
-    public void transfer(String fromUuid, String toUuid, double amount) throws Exception {
+    public void transfer(String fromUuid, String toUuid, long amountCents) throws Exception {
         DataOperator<AccountEntity> dataOperator =
             plugin.getDataOperator(AccountEntity.class);
 
-        if (fromUuid.equals(toUuid) || !Double.isFinite(amount) || amount <= 0) {
+        if (fromUuid.equals(toUuid) || amountCents <= 0) {
             throw new IllegalArgumentException("Invalid transfer");
         }
         dataOperator.transaction(() -> {
             AccountEntity from = dataOperator.query().where("player_id").eq(fromUuid).first();
             AccountEntity to = dataOperator.query().where("player_id").eq(toUuid).first();
-            if (from == null || to == null || from.getBalance() < amount) {
+            if (from == null || to == null || from.getBalanceCents() < amountCents) {
                 throw new IllegalStateException("Missing account or insufficient balance");
             }
-            from.setBalance(from.getBalance() - amount);
-            to.setBalance(to.getBalance() + amount);
+            from.setBalanceCents(from.getBalanceCents() - amountCents);
+            to.setBalanceCents(to.getBalanceCents() + amountCents);
             dataOperator.update(from);
             dataOperator.update(to);
             return null;
@@ -192,7 +276,7 @@ public class EconomyService {
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/AccountService.java
 
-新开启的事务在方法正常返回时尝试提交，异常按[回滚规则](#自定义回滚规则)处理。示例假设两个账户都存在且不是同一个账户。JSON 默认隔离级别下，并发读后写需要条件更新或读表加锁。
+新开启的事务在方法正常返回时尝试提交，异常按[回滚规则](#自定义回滚规则)处理。示例会拒绝向同一账户转账，并假设两个账户都存在且付款方余额充足。JSON 默认隔离级别下，并发读后写需要条件更新或读表加锁。
 
 ### 注解属性
 

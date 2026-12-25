@@ -109,13 +109,37 @@ Register the name and every alias of any module command that takes sensitive arg
 UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", "paction");
 ```
 
+As of v7.10.0, you can also inject `SensitiveCommandRegistry` into a managed bean of a module or connected external plugin and call `register` from its `@PostConstruct` method.
+
 `com.ultikits.ultitools.websocket.SensitiveCommandRegistry` matches names case-insensitively, without the namespace prefix. The framework replaces matched arguments with `***` in forwarded log text and in its own remote-command echo, refusal and audit records. It does not rewrite console lines that other plugins print locally. Do not print sensitive values in command replies or log messages; registration is not general-purpose secret filtering.
 
 As of v7.9.0, the framework recognizes a registered command in spellings that earlier versions missed. A longer name, such as `/privateactions`, is still a different command. This applies to commands registered by modules and by external plugins.
 
 As of v7.9.0, if a remote-console command throws and the framework redacts its arguments, the log and the panel's reply keep the exception types without the exception messages, because a message can repeat an argument. The log also keeps the stack frames. If you need more detail for diagnosis, log it in the command yourself without its arguments.
 
-The server writes each player's command to its own console and `logs/latest.log` as typed. The framework does not redact those.
+### The server's own log {#server-command-log}
+
+The server writes a `<player> issued server command: ...` line to its console and `logs/latest.log` for each command a player sends. Before v7.10.0 that line always kept the command as typed.
+
+As of v7.10.0, the framework redacts that line too, for the same registered commands: `Steve issued server command: /privateaction ***`. This works for commands registered by modules and by external plugins, with no extra call. Register while your module or plugin enables, before a player can use the command. A line logged earlier keeps its text. Commands you did not register, and all other lines, are logged as before.
+
+This includes a command that only mentions a registered one. `/msg Alex try /privateaction first` stays whole in the server's log, while the panel's stream treats the line as free text and shows `/msg Alex try /privateaction ***`. A registered command run through `/execute ... run` is redacted in both.
+
+It is on by default. To log these commands as typed, set this in `plugins/UltiTools/config.yml` and run `/ul reload`. The text sent to the panel stays redacted.
+
+```yaml
+logging:
+  redact-sensitive-commands: false
+```
+
+Some places can still hold the original text:
+
+- the server's error lines when a command throws or the server refuses it as unsigned;
+- lines that other plugins log, for example from a command event;
+- a command logged in the instant in which the server's Log4j configuration is being replaced;
+- every line on a server whose whole Log4j logger context is asynchronous. That is not Paper's default, and the framework logs one warning.
+
+To keep a secret out of commands altogether, ask for it in a [`Form`](./ui-service.md#form) with a `TextInput`. The answer is not a command, so the server logs no command line for it. Paper logs what a dialog submits only at level `DEBUG`, which is off by default. The input is not masked on the player's screen.
 
 ## Module extension points {#module-extension-point}
 

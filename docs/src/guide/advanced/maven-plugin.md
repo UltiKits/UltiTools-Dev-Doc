@@ -6,7 +6,7 @@ The Maven plugin is a separate artifact; its copy and publishing workflows have 
 
 For a new 7.x module, follow [Quick Start](../quick-start.md). Use `ultikits create` from `@ultikits/cli` 3.0.0 or later (3.1.0 or later for the 7.1 template) to scaffold a project, or follow Quick Start to create it by hand. The Maven plugin does not scaffold projects and is not required to build or manually install a module.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.9.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ## Plugin configuration
 
@@ -98,3 +98,33 @@ In that release, `docs` will skip a bundle if a path collides with `VERSION`, `g
 The same plugin release will also let `check-migration` run in parallel Maven builds (`mvn -T 2`). If a class or annotation row's simple name does not match the last segment of its qualified name, the goal will treat the migration table as invalid. It will log a warning and skip the scan without failing the build.
 
 UltiTools-API 7.0.0 and earlier have no embedded documentation bundle or migration table. With these versions, `docs` can still provide `VERSION` and the online guide, but `check-migration` skips the scan. The build can succeed with `Checked 0 Java file(s) against 0 class/annotation migration row(s)`. Both counts must be nonzero for any source to have been checked against a rule. See [project guidance for coding agents](./ai-agents) for the generated files and where to start reading.
+
+## API level check {#check-api-version}
+
+The next Maven plugin release after 2.1.0 will add `check-api-version`. It has not been published yet, and 2.1.0 does not have this goal. It needs Maven 3.1 or later.
+
+The goal compares your compiled classes with the published UltiTools-API version that your declared level stands for. The build fails if that version lacks a method, constructor, field, type, annotation or annotation attribute you use, or a framework method you override. It also fails if that version does not implement a method you leave to the framework: `UltiToolsPlugin` implements `registerSelf()` only since 7.3.0. The message names the lowest version that has them all:
+
+```text
+[ERROR] Not in UltiTools-API 7.0.0: com.example.Api#added(): void | used by example.App.run(App.java:6)
+api-version: 700 is too low: UltiTools-API 7.0.0 lacks 1 framework member(s) this project uses; see the errors above. The lowest version that has them all is 7.6.0: declare api-version: 760
+```
+
+Run it after compiling, or list it in `<execution><goals>`, where it defaults to `process-classes`:
+
+```bash
+mvn compile ultitools:check-api-version
+```
+
+- Module authors need no configuration: the goal reads the integer `api-version` from the built `plugin.yml`.
+- External plugin developers declare Paper's `api-version`, not an UltiTools level. Set `apiVersion` to the level of the oldest UltiTools version you support, for example `-Dultitools.apiVersion=760`. UltiTools does not enforce this number at runtime.
+
+| POM parameter | Command-line property | Default and effect |
+| --- | --- | --- |
+| `apiVersion` | `ultitools.apiVersion` | Read from `plugin.yml`; the level to check |
+| `ignoredMembers` | `ultitools.apiVersion.ignoredMembers` | None; members to accept, as `package.Type` or `package.Type#member` |
+| `skip` | `ultitools.apiVersion.skip` | `false`; set to `true` to skip the check |
+
+Use `ignoredMembers` for code that runs only after your own version check, and for an overridden hook that may stay unused on older servers. Calls inside a `try` block that catches `NoSuchMethodError` or a related linkage error are not reported.
+
+A pass means every member exists in the declared version, and every method you leave to the framework is implemented there. It does not show that the older version behaves the same, and it does not cover reflection or shaded classes from other modules. The first run downloads the older framework JAR. If Maven cannot resolve it, for example offline, the build fails.

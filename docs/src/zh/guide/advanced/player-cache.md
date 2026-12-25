@@ -2,7 +2,7 @@
 
 本页介绍自 v7.0.0 起适用的玩家缓存 API，概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
 
-`@PlayerCache` 在玩家退出时清理托管集合中的对应条目。它不负责载入数据，也不保证持久化。
+`@PlayerCache` 在玩家退出时清理托管集合中的对应条目。它不负责载入数据，也不保证持久化。如果要为每名在线玩家载入一行已存储的数据，使用 [`PlayerDataService`](#player-data)（自 v7.10.0 起）。
 
 ## 基本用法
 
@@ -12,13 +12,117 @@
 
 收到 `PlayerQuitEvent` 时，框架调用 `cooldowns.remove(playerUuid)`。框架不会在玩家加入时填充 Map，也不会从存储中载入数据；添加或读取条目的时机由 Bean 决定。
 
+自 v7.10.0 起，框架提供了冷却服务，无需再为冷却自行维护 Map，见[命令以外的冷却](#cooldowns-outside-commands)。
+
+## 命令以外的冷却 {#cooldowns-outside-commands}
+
+自 v7.10.0 起，模块和已连接的外部插件可以注入 `com.ultikits.ultitools.services.Cooldowns`，限制玩家点击、聊天或触发监听器的频率。命令的冷却仍使用 [`@CmdCD`](../essentials/cmd-executor#冷却与执行锁)。
+
+```java
+@Service
+public class MentionLimiter {
+    @Autowired
+    private Cooldowns cooldowns;
+
+    public boolean allow(Player player) {
+        if (cooldowns.tryStart(player, "mention", Duration.ofSeconds(30))) {
+            return true;
+        }
+        long seconds = cooldowns.remaining(player, "mention").toSeconds() + 1;
+        player.sendMessage(Component.text("请等待 " + seconds + " 秒。"));
+        return false;
+    }
+}
+```
+
+| 方法 | 行为 |
+|------|------|
+| `tryStart(player, key, duration)` | 该玩家的这个键没有正在进行的冷却时，开始冷却并返回 `true`；否则返回 `false`，原结束时间不变。时长为零时不开始冷却，为负时抛出 `IllegalArgumentException`。 |
+| `remaining(player, key)` | 以 `Duration` 返回剩余时间，没有冷却时返回 `Duration.ZERO`。 |
+
+框架不会自行开始冷却，也不会发送提示。要限制尝试次数，在动作之前调用 `tryStart`，如上例。只想统计成功的动作时，先检查 `remaining`，动作成功后再调用 `tryStart`。
+
+每个模块或外部插件都有自己的冷却，使用相同的键也互不影响。两个方法都可以在任意线程调用。多个线程同时为同一玩家的同一个键调用 `tryStart` 时，只有一次调用成功。
+
+冷却保存在内存中，清理规则与 `@CmdCD` 相同。玩家退出时框架会移除其冷却，因此重新连接会清除冷却。模块卸载、外部插件断开连接或服务器重启后冷却也会丢失，重载配置则会保留。如果限制需要在重新连接或重启后仍然有效，请自行[存储](../essentials/data-storage)结束时间。
+
+## 每名玩家一行已存储的数据 {#player-data}
+
+自 v7.10.0 起，`PlayerDataService` 在内存中为每名在线玩家保留一行已存储的数据。玩家加入时，它在服务器线程之外读取这一行；玩家退出时丢弃。退出监听器如果要用这一行，优先级必须低于 `MONITOR`。模块和外部插件的注入方式相同。请在构造函数中打开数据，这样从第一名玩家加入起就会载入：
+
+```java
+@Service
+public class TradeSettingsService {
+    private final PlayerData<TradeSettings> settings;
+
+    public TradeSettingsService(PlayerDataService players) {
+        settings = players.of(TradeSettings.class); // 继承 BaseDataEntity<String> 的 @Table 实体
+    }
+
+    public String describe(UUID player) {
+        PlayerRow<TradeSettings> known = settings.get(player); // 只读内存，可以每 tick 调用
+        if (!known.isLoaded()) {
+            return "载入中";
+        }
+        return known.row().map(row -> row.isEnabled() ? "开" : "关").orElse("开"); // 没有行：使用默认值
+    }
+
+    public CompletableFuture<ModifyResult> setEnabled(UUID player, boolean enabled) {
+        return settings.change(player, row -> { // 已存储的行，没有时是新建的行
+            row.setEnabled(enabled);
+            return true; // 返回 false 则不写入
+        });
+    }
+}
+```
+
+:::warning 行 ID 必须是玩家的 UUID
+ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩家看起来都没有行。
+:::
+
+`get` 有三种结果：
+
+| `isLoaded()` | `row()` | 含义 |
+|--------------|---------|------|
+| `false` | 空 | 玩家不在线、行仍在载入，或存储读取失败。 |
+| `true` | 空 | 已读取存储，该玩家没有行。 |
+| `true` | 该行 | 已存储的行。不要修改它，请使用 `change`。 |
+
+读取失败时记录一条警告，5 秒后重试，之后间隔逐渐变长，最长 60 秒。读取成功之前，结果一直是「未载入」。
+
+### 修改这一行 {#player-data-change}
+
+`change` 在异步线程上运行，并使用 [`modify`](/zh/guide/essentials/data-storage#modify)，所以它从已存储的行开始修改，不会把旧副本写回。玩家没有行时，你的函数会收到一个新实体。它也可用于离线玩家。
+
+- 在函数里只读取和修改这一行。函数可能运行多次，而且不在服务器线程上。发送消息或给予物品，要等 future 以 `WRITTEN` 完成之后，在该玩家的调度器上执行：`thenAcceptAsync(..., scheduler.entity(player))`。
+- 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。调度器也可能接受了任务却始终没有开始：玩家先退出或停在死亡界面，模块被卸载，或外部插件断开连接。这时该 stage 永远不会完成。如果这次修改从玩家那里扣除了什么，请改用 [`runOrElse`](./scheduled-tasks#run-or-else) 提交，这些情况它都会通知，然后在其中再调用一次 `change` 退还。原因为 `OWNER_UNLOADED` 时 `change` 会被拒绝，请用 `DataOperator#modify` 退还，见[卸载与停服](#player-data-unload)。
+- 同一名玩家的调用按你调用的顺序执行。不要在函数里等待同一名玩家的另一次调用。
+- 修改失败或以 `CONTENDED` 结束时，会记录一条警告，不会自动重试，future 也会给出这个结果。`CONTENDED` 表示其他写入者一直在修改这一行，可能是另一台服务器，也可能是通过 `DataOperator` 的写入。
+- `change` 不会加入你已经打开的事务。
+
+### 多台服务器共用一个数据库 {#player-data-servers}
+
+内存中的副本看不到其他服务器的写入，也看不到你通过 `DataOperator` 做的写入。它适合用于显示和设置。必须准确的判断，例如玩家是否付得起，请放在传给 `change` 的函数里。`load(playerId)` 会重新读取这一行并替换副本。
+
+### 卸载与停服 {#player-data-unload}
+
+调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。到时仍未开始的修改会被丢弃并记录日志。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。收到 `OWNER_UNLOADED` 的 [`runOrElse`](./scheduled-tasks#run-or-else) 回调，以及卸载所结束的 [`EconomyUtils.purchase`](./economy#带退款的购买) 的后续回调也一样。要在这些地方退还，请用卸载前取得的 `DataOperator` 调用 `modify`。它直接写入该行，玩家数据不会再覆盖它。
+
+卸载前已被[串行队列](./scheduled-tasks#有序后台任务)接受的任务会先执行，所以它们所做的修改也会写入。这时队列已经关闭：在这样的修改完成后再向队列提交的工作会被拒绝。请在队列任务本身里做这些工作，它可以等待自己的修改完成。
+
+:::warning 在 JSON 存储上替换运行中的模块
+存储类型为 `json` 时，不要通过 `PluginManager#register` 用来自另一个类加载器的副本替换运行中的模块：旧副本最后的修改可能丢失（[#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)）。请改为重启服务器。通过 `/upm` 安装的更新在重启时生效，不受影响。
+:::
+
 ## 缓存已存储的数据
+
+如果你需要支持 v7.10.0 之前的版本，或者一名玩家有多行数据，用 `@PlayerCache` 缓存已存储的数据。
 
 `@PlayerCache` 的 Map 最适合用作存放在别处（例如数据库表）的数据的读缓存。通过缓存读取，每次修改在发生时就写入，玩家退出时由框架移除条目：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlayerSettingsService.java
 
-`setShowScoreboard` 读取已存储的行，只更新发生变化的一列（没有该行时则插入），再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
+行的 ID 就是玩家的 UUID，因此每名玩家只能有一行。`setShowScoreboard` 在该行不存在时插入它，只写入发生变化的一列，再使缓存失效，让下次读取从存储载入。退出时不会写回缓存副本。见[在共享 MySQL 数据库上使用缓存](#在共享-mysql-数据库上使用缓存)。
 
 请将带 `@Table` 的实体随所属模块打包。下文的 `PlaySessionEntity` 和 `TeleportPrefsEntity` 也一样。实体所有权与独立 Paper 插件的 API 见[实体注册](../essentials/data-storage#entity-registration)。
 
@@ -52,39 +156,27 @@ Failed to remove the entry of @PlayerCache field '<field>' on <bean class> for p
 1. 只在玩家处于本服务器期间保留缓存。你可以在加入处理器中或首次读取时载入，退出时由 `@PlayerCache` 移除；其他服务器写入不会使本地缓存失效。
 2. 永远不要把缓存中的副本写回：数值变化时不写，退出时不写（`saveBeforeRemove`），关服时也不写。
 3. 不依赖旧值的修改可按 ID 只写一列；依赖旧值的修改先读取当前存储的行，再计算新值。
-4. 修改依赖旧值时，把读到的值作为 `updateIf` 的预期条件。返回 `false` 表示没有行同时匹配 ID 和全部条件。重新读取并判断是否重试，同时限制尝试次数。
-5. 增量也按这种比较并设置的循环来写，不要写成缓存值加增量。
+4. 修改依赖旧值时（例如增量），使用 `modify`（自 v7.10.0 起）。不要写入缓存值加增量。
 
-`DataOperator#updateIf` 在同一次操作中检查存储值并写入。它会写入每个映射字段；若要避免覆盖并发修改，条件应检查每个写入字段的旧值。见[条件更新](/zh/guide/essentials/data-storage#条件更新)。本例假定 `PlayerStats` 使用玩家 UUID 字符串作为 ID，除 ID 外只映射 `coins` 和 `kills`：
+[`PlayerDataService`](#player-data) 已经按这些规则实现。
+
+`DataOperator#modify` 读取已存储的行，对它运行你的函数，并且只在期间没有其他服务器改过这一行时才写入。否则它会重新读取并再次运行函数，次数有上限。函数可能运行多次，所以在里面只修改这一行。见[安全地修改一行](/zh/guide/essentials/data-storage#modify)。在 v7.10.0 之前，需要用 [`updateIf`](/zh/guide/essentials/data-storage#条件更新) 自己写这个循环。本例假定 `PlayerStats` 使用玩家 UUID 字符串作为 ID：
 
 ```java
-private static final int MAX_ATTEMPTS = 3;
-
 public boolean addCoins(UUID playerId, int amount) {
     DataOperator<PlayerStats> stats = plugin.getDataOperator(PlayerStats.class);
-    for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        PlayerStats row = stats.getById(playerId.toString()); // 已存储的行，不是缓存
-        if (row == null) {
-            return false;
-        }
-        int coins = row.getCoins();
-        int kills = row.getKills();
-        row.setCoins(coins + amount); // 只应用这一项修改
-        boolean written = stats.updateIf(row,
-            WhereCondition.builder().column("coins").value(coins).build(),
-            WhereCondition.builder().column("kills").value(kills).build());
-        if (written) {
-            return true;
-        }
-        // 该行已不存在或不再满足预期条件；重新读取。
-    }
-    return false; // 争用过多：提示玩家重试，而不是写入
+    return stats.modify(playerId.toString(), row -> { // 已存储的行，不是缓存
+        row.setCoins(row.getCoins() + amount); // 只应用这一项修改
+        return true;
+    }) == ModifyResult.WRITTEN; // 否则该行不存在或争用过多：提示玩家
 }
 ```
 
 不依赖旧值的修改，可用 `update(column, value, id)` 只写现有行的一列，`PlayerSettingsService` 即采用此做法。SQLite 与 JSON 后端也支持该调用。
 
-设置示例先读后插入缺失的行，不是原子操作。多服共用 MySQL 时，应为 `player_id` 加唯一约束；遇到重复键错误时，重读已有行再应用修改。示例未实现这一处理。
+设置示例按 ID 查找行，不存在时插入。如果两台服务器同时为同一名玩家执行这一步，数据库会拒绝第二次插入。该服务器随后查到已有的行，并把自己的修改写入对应的列。见[选择 ID 以保证行唯一](/zh/guide/essentials/data-storage#business-key-id)。
+
+这些示例的旧版本使用随机 ID，把玩家 UUID 存在 `player_id` 列中，可能为一名玩家留下两行。现在的代码查不到这些行。如果你发布过旧代码，请先[迁移已有的行](/zh/guide/essentials/data-storage#moving-to-chosen-ids)再切换。
 
 ## 注解属性
 
@@ -131,8 +223,37 @@ public interface PlayerCacheSaver {
 
 ## 完整示例
 
-<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportRequestService.java
+<<< @/../examples/src/main/java/com/ultikits/docs/cache/TeleportPrefsService.java
 
-::: tip 退出清理
-以 UUID 为键的 Map 按键清理。传送示例会移除退出玩家发出的请求，但如果该玩家只是其他请求的目标，注解不会移除那些请求。
-:::
+## 两个玩家之间的请求 {#player-requests}
+
+`@PlayerCache` 不适合传送、交易或好友请求。这类条目属于两个玩家，任何一方离开都应当移除，而该注解只为条目所属的那一个玩家清理。它也没有时限。
+
+把请求放在你自己的一个 Bean 里。下面的写法在模块和[已连接的插件](./external-plugin-api)中都可用；模块需要启用[监听器自动注册](./auto-register)：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequests.java
+
+这个 Bean 遵循三条规则：
+
+- 每个方法都先移除过期的请求，再做其他事。过期的请求不会被返回，也不会挡住新的请求，因此不需要清理任务。
+- Bean 自己监听退出事件，并检查每个请求的双方。
+- 所有调用都必须在服务器线程上执行，这样方法读取 Map 时不会有其他代码修改它。`incoming` 返回的是副本。在 `@RunAsync` 命令或其他工作线程中，先切换到 [`scheduler.global()`](./scheduled-tasks#调度器-api)。
+
+这样，命令中的每个操作只需要一次调用。要拒绝或撤回请求，调用 `take` 后不执行该请求即可：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/requests/TeleportRequestCommand.java
+
+始终把发出请求的玩家作为 `from`，把收到请求的玩家作为 `to`。在 `accept` 中，执行命令的玩家是 `to`，因此没有人能接受发给别人的请求。
+
+其余规则取决于你的功能：
+
+| 需要的规则 | 修改方式 |
+|---|---|
+| 每个接收者只能有一个未处理的请求 | `incoming(to)` 不为空时拒绝新请求。 |
+| 反向请求视为接受 | 先调用 `take(to, from)`。返回 `true` 时按已接受处理，否则调用 `offer(from, to)`。 |
+| 操作失败时保留请求 | 先检查 `incoming(to).contains(from)`，再执行操作，成功后才调用 `take`。这些步骤要在同一次处理方法调用中完成，中间不能等待 future。 |
+| 玩家离开后保留请求 | 去掉 `onQuit`。请求仍会过期，因此执行操作前要检查双方是否在线。 |
+| 请求过期时通知玩家 | 在这个 Bean 中再加一个 `@Scheduled(period = 20)` 方法调用 `dropExpired`，并在 `dropExpired` 中为每个被移除的请求发送消息。 |
+| 重启后保留请求 | 存入[数据表](../essentials/data-storage)，截止时间使用 `System.currentTimeMillis()`。`System.nanoTime()` 的值在重启后没有意义。 |
+
+卸载模块或断开插件连接时，未处理的请求会被丢弃。

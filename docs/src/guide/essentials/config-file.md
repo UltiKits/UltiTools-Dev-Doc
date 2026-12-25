@@ -17,7 +17,7 @@ the `AbstractConfigEntity` class.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-This complete 7.9 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
+This complete 7.10 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
 
 ```java
 package com.example.mymodule.config;
@@ -95,6 +95,24 @@ Module 'MyModule', file 'config/config.yml', key 'obsolete': no @ConfigEntry dec
 Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry declaration (not listed); left unchanged
 ```
 
+As of v7.10.0, put `@RemovedKey` on the configuration class to tell operators where a removed setting went. `now` is optional:
+
+```java
+@ConfigEntity("config/config.yml")
+@RemovedKey(path = "messages.prefix", now = "messages/<locale>.yml")
+@RemovedKey(path = "legacy-mode")
+public class ChatConfig extends AbstractConfigEntity {
+```
+
+If the file still holds the key, the same warning explains it:
+
+```text
+Module 'MyModule', file 'config/config.yml', key 'messages.prefix': no @ConfigEntry declaration for this key/subtree; removed, now: messages/<locale>.yml; left unchanged
+Module 'MyModule', file 'config/config.yml', key 'legacy-mode': no @ConfigEntry declaration for this key/subtree; removed, no replacement; left unchanged
+```
+
+The annotation only adds text. It does not move the old value or change the file. A path also covers the undeclared keys below it. Removed keys are listed before other undeclared keys. Modules and connected external plugins can both use it.
+
 ::: info Configuration comment tokens as of v7.0.0
 A comment such as `{config.lock.timeout}` is resolved through the module's `messages/` catalogue using the server fallback language.
 :::
@@ -125,9 +143,29 @@ Primitives and boxed numeric fields use the same conversion rules. Panel JSON in
 
 An `int`, `long`, `Integer` or `Long` field can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
 
+#### Enums and registry values
+
+As of v7.10.0, an enum name in the file matches ignoring case and surrounding spaces, so `both` binds to `BOTH`. An exact name takes precedence. If the text matches no constant, the field keeps its declared default and the warning lists up to 20 accepted values.
+
+As of v7.10.0, you can declare a field as `Sound` or another Bukkit registry type instead of storing text and resolving it yourself:
+
+```java
+@ConfigEntry(path = "sound.open")
+private Sound open = Sound.BLOCK_CHEST_OPEN;
+```
+
+```yaml
+sound:
+  open: minecraft:block.chest.open
+```
+
+The value is stored as a namespaced key. When reading, the framework ignores case and surrounding spaces, and the `minecraft:` prefix is optional. It also accepts a constant name that matches the current key with underscores for dots, such as `BLOCK_CHEST_OPEN`. Renamed constants are not recognized: `SLOW` is now `minecraft:slowness`. If existing files may hold such names, register [your own converter](/guide/advanced/config-converters) or ask operators to edit them. The framework does not rewrite the operator's spelling until your code changes that setting. An unknown name keeps the declared default and logs a warning that names the key.
+
+The supported types are `Sound`, `PotionEffectType`, `Enchantment`, `Attribute`, `Biome`, `DamageType`, `Structure`, `StructureType`, `GameEvent`, `Fluid`, `Art`, `MusicInstrument`, `JukeboxSong`, `PatternType`, `TrimMaterial`, `TrimPattern`, `Villager.Profession`, `Villager.Type`, `Cat.Type`, and the `Variant` types of `Chicken`, `Cow`, `Frog`, `Pig` and `Wolf`. Bukkit types that are enums, such as `Material` and `Particle`, are stored by constant name. A sound that exists only in a resource pack is not in the server registry, so store its key as a `String`. The panel's settings editor does not list settings of these registry types.
+
 #### Collections and null
 
-Full inherited generic types drive lists, sets, queues, maps, arrays and enums. Invalid collection/map elements are skipped with a warning; a wrongly shaped whole field uses its initially declared default. Warnings identify the file, key, position and type and redact secret-shaped values. As of v6.3.2, skipped-value warnings render the raw value and reason on one log line; secret-shaped values remain redacted and configuration binding does not repair those values on disk. An unknown declared type refuses module load before any config file is read or created; register a converter rather than accepting raw maps into a custom class.
+Full inherited generic types drive lists, sets, queues, maps, arrays and enums. Invalid collection/map elements are skipped with a warning; a wrongly shaped whole field uses its initially declared default. Warnings identify the file, key, position and type and redact secret-shaped values. As of v6.3.2, skipped-value warnings render the raw value and reason on one log line; secret-shaped values remain redacted and configuration binding does not repair those values on disk. An unknown declared type refuses module load before any config file is read or created; register a converter rather than accepting raw maps into a custom class. As of v7.10.0, a [record](/guide/advanced/config-converters#records) needs no converter.
 
 Explicit null whole fields and null map values still round-trip; primitive null is invalid. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field. A null element of a typed collection read from the file is likewise skipped with a located warning; plain data in a declared `Object` slot remains plain. UUIDs and enums use plain text, and registered Bukkit `ConfigurationSerializable` values use alias-tagged maps. A Bukkit value read into an `Object` slot stays a plain map. Unknown runtime Java objects refuse a save without touching the file.
 
@@ -171,7 +209,7 @@ As of v7.7.2, bundled module files not bound to a configuration entity are avail
 
 Initialization, reload and ConfigManager registry operations are server-thread confined while a server runs. As of v7.1.0, off-thread calls report `ULTI-5014`. Off-thread void operations warn and do nothing; registry getters, JSON readers/writers warn and throw `IllegalStateException`. Panel update/upload/reconnect callbacks queue their complete operation on the server thread and reply after it runs. Entity monitors serialize persistence, but your own asynchronous field mutation is not protected by those monitors. Schedule module mutations/reloads on the server thread.
 
-`UltiToolsPlugin#getConfig(Class<T>)` returns the entity, not a mutable Bukkit YAML object. `isPresentInFile("entry.path")` checks the key in the last load, not the current field value; explicit null and undeclared keys count. It does not establish presence if the file could not be read or parsed. Change the declared field and use the entity’s `save()` or the module’s `saveConfig(String path, Class<T> type)` to persist it; both declare `throws IOException`.
+`UltiToolsPlugin#getConfig(Class<T>)` returns the entity, not a mutable Bukkit YAML object. `isPresentInFile("entry.path")` checks the key in the last load, not the current field value; explicit null and undeclared keys count. It does not establish presence if the file could not be read or parsed. As of v7.10.0, it still reports the keys that were read when the server could not write missing keys or comments to the file at startup; earlier versions returned `false` for every key until a successful reload. Change the declared field and use the entity’s `save()` or the module’s `saveConfig(String path, Class<T> type)` to persist it; both declare `throws IOException`.
 
 ::: tip Who writes configuration
 Configuration is the operator's to read and edit. Write to it only for a change the operator asked for, preferably with `saveOperatorChange` or `saveOperatorMapEntry` (see [Saving configuration files](#saving-configuration-files)).
@@ -264,6 +302,35 @@ As of v7.8.0, modules and connected plugins can also save a nested key directly 
 The following restriction applies to single-entry writes with `saveOperatorMapEntry` (throws `ConfigWriteRefusedException`) and `save()` (logs a warning without throwing). If the operator wants to replace the entire map, `saveOperatorChange("rules")` can write it directly, overwriting any hand edits since the last read.
 If an older file already contains `rules: {first: hello}`, adding a second entry would also rewrite the line holding `first`. The framework refuses that edit. Back up the file, put each entry on a separate line under `rules:` with its original value, run `/ul reload` and retry.
 
+### Write the file first, then change memory
+
+As of v7.10.0, modules and connected plugins can pass the new value instead of setting it first. The configuration takes it only after the file was written. After any exception it holds the same objects as before, so there is nothing to roll back:
+
+```java
+// /setspawn
+try {
+    config.changeAndSave("spawn.location", player.getLocation());
+} catch (IOException failure) {
+    sender.sendMessage("Spawn was not changed.");
+}
+
+// /autoreply add <name>, setkeyword <name>, remove <name>
+config.putOperatorEntry("autoreply.rules", name, rule, EntryPresence.MUST_BE_ABSENT);
+config.putOperatorEntry("autoreply.rules", name, changedRule, EntryPresence.MUST_BE_PRESENT);
+config.removeOperatorEntry("autoreply.rules", name);
+```
+
+`changeAndSave` also takes a `Map` of several settings: either all of them are written and changed, or none is. `putOperatorEntry` works without a condition too. These methods write the file exactly as `saveOperatorChange` and `saveOperatorMapEntry` do, so everything above about refusals and hand-added entries applies, and they also run on the server thread.
+
+- The value must fit the declared type (`IllegalArgumentException` otherwise). It must also satisfy the validation annotations and the class's own [`check`](/guide/advanced/config-validation#checking-settings-against-each-other) (`ConfigurationException` otherwise). Nothing is written in either case.
+- If the class overrides `check` and the file changed since it was last read, the call throws `ConfigWriteRefusedException`. Reload first.
+- Pass a new object. To change a list or a map, change a copy, including any element you change, and pass the copy. If you change the object the configuration already holds and pass that, the call throws `IllegalArgumentException`, because the earlier content could not be restored.
+- `putOperatorEntry` and `removeOperatorEntry` replace the map with a changed copy, so a thread that is iterating over it is not disturbed. Read the map from the configuration each time instead of keeping a reference to it.
+- Fields are not synchronized. Another thread can briefly see the new value while it is being checked, even if it is then refused.
+- Change listeners are not called.
+
+To write one entry of a map inside a map, use `saveOperatorMapEntry` with several keys.
+
 ### Presence conditions
 
 A map-entry write can also depend on whether the entry is already in the file. Pass an `EntryPresence` as the first argument of `saveOperatorMapEntry`. Use `MUST_BE_ABSENT` for a command that creates an entry, so it never replaces one the operator added by hand since the last reload. Use `MUST_BE_PRESENT` for a command that changes an existing entry, so it never writes back one the operator deleted. The module does not need to read the file itself:
@@ -338,6 +405,23 @@ The result is `WRITTEN`, `UNCHANGED`, `FILE_CHANGED` (the file changed since `re
 
 As of v7.7.2, `OperatorFiles.write` and `CrashSafeYamlFiles.write` accept immutable key paths created with `List.of(...)`. In v7.7.1 and earlier, both methods throw `NullPointerException` for such a path ([#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)); use `Arrays.asList(...)` as shown above if you still support those versions.
 
+As of v7.10.0, `OperatorFiles.writeAndReport` writes in the same way and also returns the snapshot for the next write, so you do not have to read the file again:
+
+```java
+OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, edit);
+snapshot = report.getSnapshot().orElse(snapshot);
+```
+
+`getSnapshot()` holds the text that was just written, not a new read of the file. If the operator edits the file afterwards, your next write returns `FILE_CHANGED` instead of treating that edit as your own. It is empty after `FILE_CHANGED` and `REFUSED`. After `REFUSED`, `getRefusal()` says what kind of obstacle there was:
+
+| Refusal | Meaning | What to do |
+|---|---|---|
+| `UNSUPPORTED_FILE_SYSTEM` | Only from `CrashSafeYamlFiles`: the file system is not supported | You can use `OperatorFiles.write` if its weaker guarantees are enough |
+| `UNSUPPORTED_TARGET` | Only from `CrashSafeYamlFiles`: the file is read-only, a symbolic link or not a regular file | Tell the operator. Do not write it another way, because this can be intended |
+| `UNEDITABLE_CONTENT` | The file cannot be read or parsed, or the edit would change something else in it | The operator has to edit the file |
+
+Later versions may add values, so treat one you do not know as "do not write".
+
 #### ItemStack persistence in YAML {#itemstack-yaml-round-trip}
 
 On UltiTools 7.7.0 and Paper 26.3 build 258, a test wrote the Base64 strings from `ItemStackUtils` to an operator-managed YAML file with `OperatorFiles.write` and read them back after restarting the server. The diamond sword and the stack of three gold ingots each matched their input by `ItemStack.equals()`; the sword kept its name, lore and persistent data. The array kept its four positions, with both the original `null` and the empty AIR slot read back as `null`. Inserting one LF in the Base64 string did not change the decoded array.
@@ -362,6 +446,8 @@ OperatorFiles.WriteResult edited = CrashSafeYamlFiles.write(snapshot,
 OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
         Collections.singletonMap("items", serializedItems));
 ```
+
+As of v7.10.0, `CrashSafeYamlFiles.writeAndReport` and `createAndReport` also return the new snapshot and the kind of refusal, as described for [`OperatorFiles.writeAndReport`](#operator-files-a-module-manages).
 
 Update live state only after `WRITTEN` (or `UNCHANGED` for an edit). `FILE_CHANGED` means the snapshot no longer authorizes the edit, or a creation target exists; `REFUSED` means the gate cannot safely perform the operation. An edit reuses the plain-data, fingerprint and parse/render/reparse checks: every unowned byte, including comments, unknown keys, BOM and line endings, must remain identical. Malformed, anchored or unpreservable YAML is refused, never repaired. Empty edits and semantic no-ops return `UNCHANGED` without staging or metadata changes.
 
@@ -411,13 +497,81 @@ A panel edit writes only the keys it names, through the write gate: it replaces 
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-This call reloads the files only. Configuration bindings, module message overrides, the comment refresh and `onReload()` run only through `/ul reload`.
+This call reloads the files only. It does not apply configuration bindings, reread module message overrides, refresh comments or call `onReload()`. As of v7.10.0, it does run the [`@OnConfigChange` methods](#bean-reload-hooks) of the reloaded files. `/ul reload` runs all of these steps for a module, and so do the module's own `reloadSelf()` and `reloadWithReport()`. A module can therefore offer the same reload from its own command. As of v7.10.0, `reloadAndReply` also answers the sender with the messages of `/ul reload <name>`, in the sender's language:
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    plugin.reloadAndReply(sender); // plugin is the injected UltiToolsPlugin
+}
+```
+
+A failed reload is logged and answered, not thrown. For a partial reload the console gets no reply, because the log line already names the parts that did not reload. In earlier versions, or for a reply of your own, use `reloadWithReport()`:
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    try {
+        ReloadReport report = plugin.reloadWithReport(); // plugin is the injected UltiToolsPlugin
+        sender.sendMessage(report.isPartial()
+            ? "Partly reloaded: " + String.join("; ", report.getPartialReasons())
+            : "Reloaded");
+    } catch (RuntimeException e) {
+        sender.sendMessage("Reload failed: " + e.getMessage());
+    }
+}
+```
+
+`reloadWithReport()` returns the parts that did not reload; `reloadSelf()` runs the same steps and returns nothing. Both log a failure and then rethrow it. Call them on the server thread, so do not add `@RunAsync` to this command. On another thread nothing is reloaded: the refusal is logged and the report is partial.
+
+An external plugin has no `onReload()` hook. It calls [`UltiToolsAPI.reload(this)`](/guide/advanced/external-plugin-api#typed-configuration), which also returns a `ReloadReport`, or, as of v7.10.0, `UltiToolsAPI.reloadAndReply(this, sender)`. Also as of v7.10.0, its beans can use [`@OnReload` methods](#bean-reload-hooks) in place of the hook.
 
 Reload performs a three-way comparison of the last effective baseline, live fields and incoming file. Memory-only edits survive and stay dirty; disk-only edits are adopted; conflicts take disk with a located, redacted warning. Maps merge recursively by whole keys and lists/scalars are atomic. A whole field the operator deleted from the file binds its declared default, with one warning naming the key, unless the module changed it since the last load or save; the file is not written either way. A failed reload of one configuration entity is all-or-nothing: if it fails, for example because validation rejects a value, memory is exactly as it was before the call and the exception is rethrown. A rejected value therefore cannot stay in a field and be kept by the next reload as an unsaved edit over the corrected file; fix the file and reload again. The same applies to a file that cannot be read or parsed: the reload throws `ConfigurationException` naming the file, and a module that calls `reload()` itself and catches only `IOException` should also catch `ConfigurationException` to report it. Memory-only map order is preserved when that disk map is unchanged; reload does not write it. This is not a concurrent map-insertion ordering policy.
 
 A module reload is not a transaction across files. The first failing file stops the remaining steps for that module. Earlier files keep their reloaded values; the failing file keeps its running values. The module override reload, final token-comment refresh and `onReload()` hook are not reached. A full reload still processes other modules.
 
-As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+As of v7.0.0, a full `/ul reload` first rereads framework config, the fallback language and framework message overrides, then reloads modules. As of v7.2.0, it then [reloads connected external plugins](/guide/advanced/external-plugin-api#typed-configuration). `/ul reload <name>` does not reread those global settings. After a module's config files reload, the framework applies config bindings, rereads that module's message overrides, refreshes framework-owned token comments in the current fallback language, and calls `onReload()`. As of v7.10.0, [bean hooks](#bean-reload-hooks) run just before it. Replacing a JAR requires a restart; reload does not re-register commands. See [Reloading messages](/guide/essentials/messages#reloading).
+
+### Reload hooks on beans {#bean-reload-hooks}
+
+As of v7.10.0, a singleton bean can react to a reload itself. This works in a module and in a connected external plugin, and the main class does not have to forward the call.
+
+```java
+@Service
+public class SideBarService {
+    @Autowired
+    private SideBarConfig config;
+
+    @OnConfigChange(SideBarConfig.class)
+    void rebuild() {
+        // Runs after the file was read again.
+    }
+
+    @OnReload
+    void restart(ReloadReport report) {
+        // Runs on every reload of the whole module or plugin.
+    }
+}
+```
+
+| | `@OnConfigChange` | `@OnReload` |
+|---|---|---|
+| `/ul reload`, `/ul reload <name>`, `UltiToolsAPI.reload(this)` | Runs once per method, first | Runs second |
+| Panel edit of the configuration file (modules only) | Runs | Does not run |
+| Your code calls `reload()` on the configuration | Runs | Does not run |
+| First load at startup, `save()` | Does not run | Does not run |
+| Parameters | None | None, or one `ReloadReport` |
+
+- During a reload of the whole module or plugin, both run after all its configurations, configuration bindings and messages are reloaded. A module's main-class `onReload()` runs last.
+- Beans run in the order in which they were created, so an injected bean runs before the bean that uses it.
+- `@OnConfigChange` runs each time the file is read again, even if no value differs. Do not reload the watched configuration inside it.
+- If a method throws, the console shows a warning with the stack trace and the other methods still run. The reload is reported as partial and names the method. A panel edit is answered as saved but not fully applied.
+- If one configuration fails to reload, the `@OnConfigChange` methods for the files that were already reloaded still run. `@OnReload` does not.
+- Methods must be non-static and return `void`; any visibility works. Any other declaration refuses the module or plugin at startup. Prototype beans and the main class are not called.
+
+A listener added with `addChangeListener(...)` stays until you remove it. Add it once, for example in a `@PostConstruct` method. If you add it in a method that runs on every reload, one more listener is added each time. The annotations need no registration.
+
+### Replaced copies and failure messages
 
 No configuration of an older module copy is saved when a newer copy replaces it. The newer copy reads the files as they are; once it is active, one warning names the old copy's dropped file and keys. Unload releases its registry owners and writes nothing.
 

@@ -81,6 +81,12 @@ As of v7.3.0, modules and external plugins connected through `UltiToolsAPI.conne
 
 The `path` forms use the namespace of the `Messages` view, just like `key(path)`; pass `home.set.success`, not `namespace:home.set.success`. The send helpers use the same per-recipient language selection as `send` and `sendActionBar` with a `Text`.
 
+As of v7.10.0, `plain(text)` returns a `String` for log lines: the text in the server's [fallback language](#language-selection), without colours, decorations or click and hover events. Line breaks are kept. It works for modules (`api-version` of at least `71000`) and for connected external plugins:
+
+```java
+getLogger().info(messages.plain(messages.text("shop.loaded", Arg.number("count", count))));
+```
+
 `Messages` is thread-safe and can be called from any thread. A missing catalogue or key never throws.
 
 ### Per-recipient delivery
@@ -106,10 +112,13 @@ A translation refers to arguments by name, for example `"Welcome, <player>!"`. P
 | `Arg.string(name, value)` | `String` | none; shown literally |
 | `Arg.number(name, value)` | immutable `Number` such as `Integer`, `Long`, `Double`, `BigDecimal` | `<n>` default number format; `<n:'#,##0.00'>` a `DecimalFormat` pattern; `<n:'de-DE':'#,##0.00'>` an explicit locale; `<n:choice:'…'>` a `ChoiceFormat` pattern |
 | `Arg.time(name, value)` | `Instant`, `ZonedDateTime`, `OffsetDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime` | `<t>` the locale's medium style; `<t:'d MMMM yyyy'>` a `DateTimeFormatter` pattern |
+| `Arg.duration(name, value)` | `Duration`, as of v7.10.0 | none; `1 day 12 hours 30 minutes` in the render locale |
 | `Arg.text(name, text)` | `Text` | none; rendered in the enclosing message's locale |
 | `Arg.component(name, component)` | `ComponentLike` | none; shorthand for `Arg.text(name, Text.literal(component))` |
 
 As of v7.3.0, `Arg.of(name, value)` chooses `Arg.text`, `Arg.component`, `Arg.number` or `Arg.time` based on whether the value is a `Text`, `ComponentLike`, `Number` or `TemporalAccessor`, respectively. It rejects `null`. Other values become literal string arguments through `String.valueOf(value)`, which calls `toString()`; MiniMessage does not parse the result.
+
+As of v7.10.0, `Arg.duration` shows every unit that is not zero, from days down to seconds. Two weeks are `14 days`, a fraction of a second is dropped, and a negative length starts with `-`. The unit names are the framework's own messages under `text.duration`, in English and Chinese. Other languages show the unit names in the server's fallback language, unless the server owner adds translations to `plugins/UltiTools/messages/<locale>.yml`. `Arg.of` still shows a `Duration` as its ISO form, such as `PT36H`. A module that uses `Arg.duration` must declare `api-version: 71000`; an external plugin needs UltiTools 7.10.0 or later on the server.
 
 Use immutable values. For example, pass an `Integer` instead of an `AtomicInteger`, whose later changes would change the rendered number. `Date` and `Calendar` become strings; convert them to an `Instant` for locale-aware formatting. A `MessageKey` likewise renders as the literal `namespace:path`; wrap it in `Text.of(key)` to render the translation instead.
 
@@ -131,6 +140,93 @@ shop:
 ### Text from players and operators
 
 Text that a player or operator typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. Tags are interpreted only in catalogue values; `Text.plain` and `Arg.string` show their characters as they are.
+
+### Lists in pages {#chat-pages}
+
+As of v7.10.0, `ChatPage` selects one page of a list for chat. Modules and external plugins can both use it. The lines are your own messages:
+
+```java
+ChatPage<Mail> page = ChatPage.of(mails, 8, number);
+int position = page.first();
+for (Mail mail : page.entries()) {
+    messages.sendPath(sender, "mail.line",
+        Arg.number("position", position++), Arg.string("subject", mail.subject()));
+}
+messages.sendPath(sender, "mail.footer",
+    Arg.component("pages", page.turner(target -> "/mail list " + target)));
+```
+
+`turner` draws `« 2/5 »`. Clicking an arrow runs the command for the page before or after, and an arrow is left out where there is no such page. Pages are numbered from 1; a number outside the list selects the nearest page. `first()` is the position of the page's first entry in the whole list.
+
+To let a later command act on "number 2 of the list I was just shown", keep the list you showed in a `Map<UUID, List<Mail>>` field with [`@PlayerCache`](/guide/advanced/player-cache). Check that the entry still exists before acting on it. For a list in a chest screen, use [`PagedGrid`](/guide/advanced/ui-service).
+
+### Legacy color codes and placeholders {#legacy-text}
+
+As of v7.0.0, the framework reads its own texts, and those of your message files, only as MiniMessage. Existing configuration files can still hold texts such as `&aWelcome, {PLAYER}!`. Convert them in your code, in this order: first read the color codes of the template, then insert the values as plain text.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/LegacyText.java
+
+```java
+messages.send(player, LegacyText.of(config.getJoinMessage(), Map.of("PLAYER", player.getName())));
+```
+
+The order matters. The following code inserts the value first, so a player can choose the color and format of the message:
+
+```java
+// Wrong: with the input "&cAdmin" the message shows a red "Admin".
+String filled = "&a{PLAYER}".replace("{PLAYER}", input);
+Component text = LegacyComponentSerializer.legacyAmpersand().deserialize(filled);
+```
+
+| Value for `{PLAYER}` in `&a{PLAYER}` | `LegacyText.of` shows |
+| --- | --- |
+| `&cAdmin` | `&cAdmin` in green |
+| `<red>Admin` | `<red>Admin` in green |
+| `{WORLD}` | `{WORLD}` in green, even if the call also has a value for `WORLD` |
+| `§cAdmin` | `cAdmin` in green |
+
+The example removes `§` from values because the Minecraft client applies `§` codes inside plain text too. `Arg.string` and `Text.plain` keep the character, so remove it there as well if a value can come from a file, a database or a website. The serializer also reads hex colors written as `&#12abef`. It does not read `§` codes in the template; use `legacySection()` for those. A placeholder without a value stays visible.
+
+A converted text is the same in every language. To move a text into a message file instead, convert it once and copy the printed line:
+
+```java
+Component old = LegacyComponentSerializer.legacyAmpersand().deserialize("&aWelcome, &l{PLAYER}&r!");
+String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<player>");
+// <green>Welcome, <bold><player></bold></green>!
+```
+
+### Text from PlaceholderAPI {#placeholderapi-text}
+
+As of v7.10.0, `PlaceholderApiText.resolve(viewer, text)` replaces PlaceholderAPI placeholders such as `%player_name%`. Modules and external plugins can both call it, and neither needs its own dependency on PlaceholderAPI. An external plugin needs `depend: [UltiTools]` but does not have to be connected. Module authors must declare `api-version: 71000`, not `710` (see [Version selection by API level](/guide/advanced/module-versioning#version-selection-by-api-level)). External plugins need UltiTools 7.10.0 or later installed on the server.
+
+```java
+String rank = PlaceholderApiText.resolve(player, "%vault_rank%");
+messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
+```
+
+- `viewer` can be an offline player or `null`. Without an online player, many expansions return empty text and others leave their placeholder as written. With `null`, both `%player_name%` and `%vault_rank%` become empty text. Do not compare the result with the original text to detect a missing value.
+- If PlaceholderAPI is missing or disabled, the text comes back unchanged. A placeholder that no expansion answers stays as written.
+- Call it on the server thread. Any other thread gets an `IllegalStateException`, even on a server without PlaceholderAPI, because expansions run on the calling thread and may read Bukkit state.
+- If an expansion throws, the whole text comes back unchanged. The framework logs a warning with the stack trace, at most once a minute for the server.
+- PlaceholderAPI loads the expansions in its own folder only after every plugin is enabled. Resolve a text when you show it, not while your module or plugin is starting.
+
+The result is untrusted, because many expansions return text that players choose, such as a nickname. Do not parse it as MiniMessage or join it into a template: a nickname could then add a click event. Pass it as `Arg.string`. To keep `&` color codes, convert it to a component first; use `legacySection()` for an expansion that returns `§` codes:
+
+```java
+Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
+messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
+```
+
+If operators choose the placeholders in a MiniMessage string, let them write `<papi:player_name>` instead of `%player_name%`, and insert each value as plain text:
+
+```java
+TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
+        Tag.selfClosingInserting(Component.text(PlaceholderApiText.resolve(player,
+                "%" + arguments.popOr("placeholder name").value() + "%"))));
+Component line = MiniMessage.miniMessage().deserialize(operatorText, papi);
+```
+
+Never pass text typed by a player as the `text` argument. The player could then read any placeholder on the server.
 
 ## Language selection
 
@@ -186,6 +282,33 @@ As of v7.4.0, a module's reference copies are written only after the module acti
 
 As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTools logs a warning. The module stays active or the external plugin stays connected, and its bundled catalogue remains available.
 
+## Texts in configuration files {#configuration-texts}
+
+A text shipped as the default of a setting is written to the operator's file in one language and stays that way when the operator changes the server language. Decide by who writes the text:
+
+| Text | Place |
+| --- | --- |
+| Your module or plugin ships the wording: replies, titles, item names, help | `messages/<locale>.yml`. Operators change it in an [override file](#operator-overrides). |
+| Only the operator can know it: server name, website address, the title of a shop they create | A setting. Use an empty or language-neutral default. |
+| Shipped wording that operators often replace with one text for everybody | Both: the message file has the text, and the setting is empty by default and wins when it is filled. |
+
+### Moving an existing default
+
+1. Add the old default to `messages/en.yml` and to every other language you ship, [converted to MiniMessage](#legacy-text).
+2. Collect every default the setting was ever released with, from all versions and languages. For a list setting, compare whole lists.
+3. Change the default of the setting to `''`. New files get the empty value. Existing files keep what they hold.
+4. When you read the setting, treat an empty value and every old default as "use the message file". Anything else is the operator's own text: show it as it is.
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeConfig.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeText.java
+
+With this code an untouched default follows the player's language after the update, and an edited text stays in use for all languages. Nothing is written to the operator's file. Do not empty the setting or create an override file for the operator: a missed old default would then delete a text somebody wrote.
+
+An operator who wants exactly the old default for everybody cannot be told apart from one who never touched it. Mention this in your release notes. They can put the text into the override file of each language.
+
+External plugins connected through `UltiToolsAPI.connect(this)` can use the same code if their JAR ships its own `messages/` files.
+
 ## Reloading
 
 As of v7.0.0, the full `/ul reload` re-reads the framework's override files at `plugins/UltiTools/messages/<locale>.yml` and reloads the modules. As of v7.2.0, it also reloads connected external plugins after the modules. `/ul reload <name>` reloads the selected module's or external plugin's messages without reloading the framework's messages.
@@ -223,7 +346,7 @@ A module using the [legacy connector constructor](../advanced/auto-register) doe
 ## Module annotation text {#module-annotation-text}
 
 ::: info Annotation text as of v7.0.0
-Configuration comments, module command descriptions and completion hints use the server fallback language, not the player's locale.
+Configuration comments, the `description` of a module's `@CmdExecutor` and completion hints use the server fallback language, not the player's locale. The `description` of `@CmdMapping` follows the reader's language; see [Generated help](./cmd-executor#generated-help).
 :::
 
 The token in `@ConfigEntry(comment = "{path}")`, `@CmdExecutor(description = …)`, and `@CmdParam(suggest = …)` when no completion method matches can reference a key in the module's `messages/` catalogue. Paths are at most 128 characters long and consist of segments of lowercase letters, digits, underscores or hyphens, separated by dots. A single lowercase word can also match a top-level key; use a full sentence for a literal description or hint.
@@ -244,7 +367,7 @@ private int lockTimeout = 30;
 config.lock.timeout: "How long to wait for the lock"
 ```
 
-After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. Command descriptions are resolved only when the command is registered, so restart to refresh them after a change.
+After a successful full `/ul reload`, hints use the new fallback language and configuration comments still recognized as framework-owned are refreshed. `@CmdExecutor` descriptions are resolved only when the command is registered, so restart to refresh them after a change.
 
 ## Known limitations
 

@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.9.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.9.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.10.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.10.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.9.0 的非实验性公开 API 保持二进制兼容。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.10.0 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.9 的行为变化 | [7.1 至 7.9 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.10 的行为变化 | [7.1 至 7.10 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -68,7 +68,7 @@ api-version: 700
 | `@I18n`、`@UltiToolsModule(i18n = …)` 和 `supported()` | 删除声明、覆盖和调用，随模块打包 `messages/<语言>.yml`。 |
 | `XVersionUtils`、`Sounds`、`Colors#getCode()` | 改用 Paper 与 Adventure API；用 `Colors#getGlassPaneMaterial()` 取玻璃板 `Material`。见[原生物品与音效](#items-and-sounds)。 |
 | `ItemStackBuilder` | 构建 `ItemSpec` 后调用 `ItemRenderer#render(ItemSpec, Audience)`，或直接创建并编辑原生 `ItemStack`。 |
-| `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`。界面服务渲染网格快照。 |
+| `BaseInventoryPage`、`BasePaginationPage`、`IconWrapper`、`RenderNodeDiffer`、`DiffResult` | 用 `DeclarativeGui` 和 `ItemSpec`；分页用 `State` 和 `GridView`，自 v7.10.0 起也可用 [`PagedGrid`](/zh/guide/advanced/ui-service#paged-lists)。界面服务渲染网格快照。 |
 | `BaseConfirmationPage`、`widgets.Confirm`、`InventoryConfirm`、`ChatConfirm`、`Buttons`、`ViewType`、`DependenceManagers#initInventoryAPI` | 确认界面改用 `ui.Confirm`，聊天确认由模块发送可点击的提示，带文字的按钮用 `TextButton`。无需替换旧物品栏初始化方法或 `ViewType`。 |
 | `Toast`、`NotificationService#sendToastNotification` | 没有可直接替换的进度弹窗工具。改用标题、动作栏或聊天通知。 |
 | `Hologram` | 生成并管理 Paper 的 `TextDisplay`。 |
@@ -120,7 +120,7 @@ api-version: 700
 | 接收 `Class<? extends CommandExecutor>` 的 `CommandManager.register`；`registerCoreCommand(CommandExecutor)` | `Class<? extends BaseCommandExecutor>`；`registerCoreCommand(BaseCommandExecutor)`。 |
 | `unregister(String)`；`getPluginByCommand(Command)` | 随模块或外部插件注销命令；`getPluginByLabel(String)` 通过主标签、别名或带命名空间的标签查询所属模块。 |
 | `CommandTabCompletionDispatch`；`TabCompletionManager.suggest(Player, Command, String[])`、`createContext(Player, Command, String[])`、`suggestFirstArgs` | Brigadier 补全字面量；使用基于上下文的提供者入口。`TabCompletionContext.getCommand()` 改为 `getCommandName()`。无候选即返回空结果，控制台与 RCON 也一样。 |
-| `WorldParser`、`GameModeParser`、`LocationParser`、`EnchantmentParser` 与隐式内置注册项 | 原生参数映射；只对未映射的类型显式注册自定义 `TypeParser`。 |
+| `WorldParser`、`GameModeParser`、`LocationParser`、`EnchantmentParser` 与隐式内置注册项 | 原生参数映射；只对未映射的类型显式注册自定义 `TypeParser`。自 v7.10.0 起，声明为 `@Component` 的解析器无需注册，枚举类型无需解析器。 |
 
 `getMappings`、`handleHelp`、`getHelpCommand`、`createDefaultValidatorChain`、`executeCommand` 与 `buildMethodParams` 保留。详见框架的[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#command-engine-as-of-700)。
 
@@ -141,7 +141,7 @@ api-version: 700
 
 自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。留在配置文件里的文字见[旧式颜色码和占位符](../essentials/messages#legacy-text)与[配置文件中的文字](../essentials/messages#configuration-texts)。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。
@@ -305,7 +305,7 @@ ItemStack item = itemRenderer.render(spec, player);
 | 6.x | 7.x |
 | --- | --- |
 | 继承 `BaseInventoryPage`，实现 `setupContent`，使用 `createActionButton` / `addToBottomRow` | 继承 `DeclarativeGui`，用 `Container`、`TextButton` 和 `ItemDisplay` 构建组件树，在 `build(BuildContext)` 中返回，再调用 `open()` |
-| 继承 `BasePaginationPage`，实现 `provideItems`，调用 `goToPage(n)` | 在 `StatefulWidget` 的 `State` 中保存页码，用 `GridView` 构建当前页切片，用 `setState` 翻页 |
+| 继承 `BasePaginationPage`，实现 `provideItems`，调用 `goToPage(n)` | 在 `StatefulWidget` 的 `State` 中保存页码，用 `GridView` 构建当前页切片，用 `setState` 翻页。自 v7.10.0 起，声明式 GUI 之外的列表界面可用 [`PagedGrid`](/zh/guide/advanced/ui-service#paged-lists) |
 | `BaseConfirmationPage`、`InventoryConfirm`、`Confirm.gui(...)` | 界面服务的 `Confirm`（`com.ultikits.ultitools.ui.Confirm`），通过 `UiService#show` 显示；见 [UI：意图与会话](./ui-service#notice-and-confirm) |
 | `ChatConfirm`、`Confirm.chat(...)` | 由模块自行发送可点击的聊天提示，见 [UI：意图与会话](./ui-service#chat-confirmation) |
 | `Buttons`、`ViewType` | 没有替代类型；使用 `TextButton` 的标签或框架标签键 |
@@ -437,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.9 的行为变化 {#later-changes}
+## 7.1 至 7.10 的行为变化 {#later-changes}
 
-7.1.0 至 7.9.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.10.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -546,12 +546,25 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 先核对 [7.9.0 升级注意事项](../release-notes/7.9.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.9.0 的模块应设置 `api-version: 790`。外部插件应单独说明最低框架版本。
 
 - 两个 `@Bean` 方法的主名称相同时，模块不会启动，外部插件调用 `UltiToolsAPI.connect(this)` 会抛出 `ULTI-2004`。请删除或[重命名重复的方法](../release-notes/7.9.0#重名的-bean)，并更新按名称查找的代码。
-- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在 7.10.0 之前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。届时 `UltiTools.getPluginVersion() >= 800` 这类判断在 7.10.0 上也会成立，要求 8.0.0 时应与 `80000` 比较。只要模块还支持更早的版本，就保留现有的 `api-version`。
+- 如果构建脚本或代码通过去掉版本号中的点来得到 API 级别，请在升级到 7.10.0 前修改，因为 [7.10.0 的级别是 `71000`](../release-notes/7.9.0#_7-10-0-起的模块-api-级别)。`UltiTools.getPluginVersion() >= 800` 这类判断在 7.10.0 上也会成立，要求 8.0.0 时应与 `80000` 比较。只要模块还支持更早的版本，就保留现有的 `api-version`。
 - 执行 `/upm uninstall` 的脚本应使用模块的标识符。在停服日志中搜索 `could not be parsed` 的脚本需要更新，[新文本](../release-notes/7.9.0#依赖旧行为的脚本和代码)见发布说明。
 - `EmailService#getLastError()` 不再包含完整地址，请改用传给发送方法的地址。
 - 直接调用 `UsageLockValidator` 时，请为每次调用新建 `CommandContext`，并用该上下文或由它派生的上下文释放锁。
 - 如果旧版本曾在 MySQL 上将 `char` 或 `Character` 字段写入 `latin1` 表，请先备份，再[修正已存储的值](../release-notes/7.9.0#mysql-上-latin1-表中的字符)。升级不会修复它们。
 - 请在模块或插件启用期间注册[敏感命令](./panel-integration#敏感命令)。已绑定的服务器现在会把控制台日志保存到本机磁盘，如果注册得太晚，启动阶段的日志会保留这些命令的参数。
+
+### 7.10.0
+
+先核对 [7.10.0 升级注意事项](../release-notes/7.10.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.10.0 的模块应设置 `api-version: 71000`，不是 `710` 或 `7100`。外部插件应单独说明最低框架版本。
+
+- 如果服务器使用 MySQL，或者日志中有 `数据存储降级`（英文为 `Data store downgraded`），请先检查存储设置。`datasource.type` 指定的存储无法使用时，UltiTools [不再启动](../release-notes/7.10.0#无法使用的数据存储)，以前会改用 JSON。此时外部插件首次使用 `UltiToolsAPI` 会得到 `NoClassDefFoundError`。
+- 检查模块 `plugin.yml` 中的 `permissions:` 一节。以前它被忽略，[现在会生效](../release-notes/7.10.0#模块-plugin-yml-中的权限)：`default: true` 会把节点授予所有玩家，`default: false` 会让管理员（OP）也没有该节点。
+- 同一个模块或插件中有两个命令类声明了相同的根命令时，请合并两个类，或者更改其中一个根命令。后注册的类现在会被[拒绝并输出 `ULTI-4017`](../release-notes/7.10.0#重名的命令)。命令格式中有 `<name>` 参数时，也请更改其中的字面量 `[name]`。
+- 如果配置类声明了 `loadWarnings()`，或命令执行器声明了 `refuseWhileOff(CommandContext)`，请将你的方法改名并重新编译。[参数和返回类型](../release-notes/7.10.0#框架新占用的方法名)与框架的新方法相同时，这个类会加载失败。
+- 升级前请在日志中查找配置文件枚举值的警告。只有大小写不同的值，例如把 `BOTH` 写成 `both`，[现在会生效](../release-notes/7.10.0#以前被忽略的配置值)。以枚举为键的 Map 中有两个只有大小写不同的键时，请删除其中一个。
+- 如果代码从服务器日志中读取敏感命令的参数，请改为在命令中直接读取。日志中的这些内容[现在显示为 `***`](../release-notes/7.10.0#服务器日志中的敏感命令)。
+- 为每个针对 `Arg` 的 `switch` 添加 `default` 分支。重新编译后，`TextInput.MAX_LENGTH` 会从 256 变为 8192。使用它的表单如果有多个文本输入，或者你的存储放不下这么长的文本，请自行指定数值。
+- 如果代码比较 `DataAccessException` 的具体类或完整消息、把 `/ul reload` 的部分重载当作失败，或者逐字比较消息文本，请更新代码。[变化的文本和类型](../release-notes/7.10.0#依赖旧行为的脚本和代码)见发布说明。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

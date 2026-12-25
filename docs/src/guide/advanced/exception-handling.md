@@ -1,6 +1,6 @@
 # Exception Handling
 
-This guide describes exception handling in UltiTools-API 7.x (examples target 7.9). See the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
+This guide describes exception handling in UltiTools-API 7.x (examples target 7.10). See the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 Use `@ExceptionCatch` when a method on a managed bean can return a useful fallback after an expected failure. The framework intercepts the call through the bean's proxy. The annotation does not change Java's checked-exception rules.
 
@@ -56,6 +56,7 @@ For data failures, `DataAccessException` and `UnexpectedRollbackException` both 
 
 - `ULTI-3010` (`ENTITY_NOT_OWNED`): the requested entity is not registered to the requesting module or external plugin, or a module or connected external plugin has no data scope. An external plugin that has not connected instead gets `IllegalStateException`. See [Data Storage](../essentials/data-storage) for registration and the refusal messages. This is a setup or ownership error, not a missing row.
 - `ULTI-3009` (`TRANSACTION_ROLLBACK_ONLY`): the outer commit encounters a rollback-only transaction and rolls it back instead. The exception text is `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.` See [Transactions](./transactions).
+- `ULTI-3006` (`TRANSACTION_FAILED`): a transaction could not begin, run, commit or roll back. This code alone does not show that the outcome is unknown. As of v7.10.0, recognize a failed SQLite or MySQL commit by its type, `CommitOutcomeUnknownException`, a subclass of `DataAccessException`. See [When a Commit Fails](./transactions#commit-outcome-unknown).
 
 ## Default Return Values
 

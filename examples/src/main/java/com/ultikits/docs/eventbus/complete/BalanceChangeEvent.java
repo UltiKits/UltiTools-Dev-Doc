@@ -8,12 +8,12 @@ import java.util.UUID;
 // In UltiEconomy module
 public class BalanceChangeEvent extends ModuleEvent {
     @Getter private final UUID player;
-    @Getter private final double oldBalance;
-    @Getter private final double newBalance;
+    @Getter private final long oldBalanceCents;
+    @Getter private final long newBalanceCents;
 
-    public BalanceChangeEvent(UUID player, double oldBalance, double newBalance) {
+    public BalanceChangeEvent(UUID player, long oldBalanceCents, long newBalanceCents) {
         this.player = player;
-        this.oldBalance = oldBalance;
-        this.newBalance = newBalance;
+        this.oldBalanceCents = oldBalanceCents;
+        this.newBalanceCents = newBalanceCents;
     }
 }

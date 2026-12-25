@@ -7,9 +7,12 @@
 | 进程内启动与注解命令 | 在 `value` 中列出模块入口类 | 在 `externalPlugins` 中列出插件入口类，由插件自行连接 |
 | 向测试字段注入 Bean | 可以，来自列出的模块 | 不可以，扩展只查询模块容器 |
 | 比较聊天消息、推进 tick | 可以 | 可以，使用已连接插件自己的消息目录 |
+| 核对语言文件是否一致（v7.10.0+） | 可以 | 可以 |
 | 注入前替换 Bean | 可以，限指定模块 | 不可以，`BeanOverrides.replace` 的目标是 `UltiToolsPlugin` 类 |
 | 覆盖启动配置 | 可以，限指定模块 | 不可以，`ConfigOverride.module` 选择 `UltiToolsPlugin`，不选择插件数据目录 |
+| 断言日志（v7.10.0+） | 可以 | 可以，包括 `JavaPlugin.getLogger()` |
 | 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
+| 不启动 UltiTools，用替身测试单个类（v7.10.0+） | 可以 | 可以 |
 | 在 Paper 上检查打包的 JAR、安装依赖 | `MODULE`（默认） | `EXTERNAL_PLUGIN` |
 
 ## 项目依赖
@@ -20,8 +23,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.9.0</ultitools.version>
-    <ultitools.testkit.version>7.9.0</ultitools.testkit.version>
+    <ultitools.version>7.10.0</ultitools.version>
+    <ultitools.testkit.version>7.10.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -88,9 +91,11 @@
 
 框架和测试包均来自 Maven Central。显式声明 Paper API，测试包不会传递该依赖。Gradle 项目在 `compileOnly` 和 `testImplementation` 中添加同一 Paper API 坐标。Maven 项目若直接依赖 MockBukkit，将测试包写在它之前，使测试包的注册表映射优先；也可以移除直接依赖。缺少 Paper 时，带 `ServerMock` 参数的测试可能无法编译，或在 Jupiter 发现测试时先报 `NoClassDefFoundError: org/bukkit/Server`，扩展来不及报告 `ULTI-TEST-INPROC-018`。两种情况都通过补全依赖解决。
 
+测试包还会带上 UltiTools 在进程内运行所需的库，包括 SQLite 驱动和 `commons-dbutils`。它不带 Vault API：该库只发布在 JitPack 上，若作为传递依赖，没有配置该仓库的项目都会构建失败。UltiTools 本身在测试中不需要它，`EconomyUtils` 会报告经济服务不可用。如果你的代码或测试用到 Vault 的类，请以 `provided` 范围声明 `com.github.MilkBowl:VaultAPI:1.7.1`，并添加仓库 `https://jitpack.io`。
+
 使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.9.0`）。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.10.0`）。
 
 ## 模块进程内测试
 
@@ -273,6 +278,21 @@ class WelcomeCommandTest {
 
 外部插件的 `/welcomeguide greet` 子命令发送 `welcome.greeting`，英文消息定义在插件的 `messages/en.yml` 中。
 
+自 v7.10.0 起，测试方法和生命周期方法还可以像 `ServerMock` 那样声明一个 `CapturedLog` 参数，用来检查写了哪些日志。下例中 `messages` 是被测模块或外部插件的 `Messages`，被测操作会把 `kit.unknown` 记为警告：
+
+```java
+@Test
+void warnsAboutAnUnknownKit(CapturedLog log) {
+    log.clear();
+    kits.give(player, "missing");
+    log.assertWarning(messages.key("kit.unknown"), Arg.string("kit", "missing"));
+}
+```
+
+`assertWarning` 和 `assertError` 分别查找 WARNING 和 SEVERE 级别的日志，内容须等于按服务器语言渲染、去掉样式后的消息。模块日志自带的 `[名称] ` 前缀会被忽略，多出其他文字则不匹配。键没有译文时以 `ULTI-TEST-INPROC-014` 失败。`assertNoWarnings()` 检查当前能看到的全部日志，包括框架自己写的。要检查固定文字或附带的异常，读取 `log.entries()`。
+
+每个测试方法能看到两部分日志：本测试类的模块和插件启动期间写的，以及本方法的准备阶段开始之后写的。调用 `clear()` 可以排除此前的日志。这里只收集 `java.util.logging`，模块和 `JavaPlugin` 的 `getLogger()` 都在其中；SLF4J 的输出和发给控制台的消息不在其中。
+
 下一个模块测试中的 `heartbeat` 是注入的 `WelcomeHeartbeat` 服务。它的 `markReady` 方法标有 `@Scheduled(delay = 2)`，每次执行都会增加 `runs()` 返回的次数。这个测试类只有一个测试方法。
 
 ```java
@@ -286,13 +306,68 @@ class WelcomeCommandTest {
 // ...
 ```
 
-两类项目都可以用 `TestTime.advanceTicks` 在服务器线程推进模拟调度器；`advance(Duration)` 只接受 50 毫秒的非负整数倍，两者都不改变系统时钟。测试同步注解任务用 `advanceTicksFor`；测试由 tick 触发的异步工作用带注解参数的 `advanceTicksAndAwait`，每次传入新的完成信号。异步配置绑定任务需要推进到触发 tick 后再多一个 tick，让 MockBukkit 分派任务体。被测工作完成后再发出信号，等待期间不会额外推进 tick。带注解参数的两个方法遇到使用字面量的异步计划时会在推进前报 `ULTI-TEST-INPROC-013`。不带注解的方法不校验计划，也不能证明 Paper 上按实际时间执行的频率。
+两类项目都可以用 `TestTime.advanceTicks` 在服务器线程推进模拟调度器；`advance(Duration)` 只接受 50 毫秒的非负整数倍，两者都不改变系统时钟；需要随 tick 前进的时钟，见[时钟](#clock)。测试同步注解任务用 `advanceTicksFor`；测试由 tick 触发的异步工作用带注解参数的 `advanceTicksAndAwait`，每次传入新的完成信号。异步配置绑定任务需要推进到触发 tick 后再多一个 tick，让 MockBukkit 分派任务体。被测工作完成后再发出信号，等待期间不会额外推进 tick。带注解参数的两个方法遇到使用字面量的异步计划时会在推进前报 `ULTI-TEST-INPROC-013`。不带注解的方法不校验计划，也不能证明 Paper 上按实际时间执行的频率。
 
 自 v7.7.0 起，`advanceTicksAndAwait` 超时时，断言会附带框架在本次调用期间记录的异步 `@Scheduled` 异常。这些异常说明等待期间还发生了什么，但不能据此判断本应由哪个任务发出完成信号。
 
 如果观察到这类异常，`AssertionError` 的直接原因是第一个任务异常，`TimeoutException` 则作为被抑制的异常附在其中。否则，直接原因是 `TimeoutException`。
 
+自 v7.10.0 起，如果被测工作先转到后台、再回到服务器线程，用 `advanceUntil`；这类工作只推进一次 tick 往往太早。它交替执行「推进一个 tick」和「短暂等待」，在传入的 `CompletionStage` 完成后停止，并返回其结果：
+
+```java
+Profile profile = new TestTime(server).advanceUntil(profiles.load(id), Duration.ofSeconds(5));
+```
+
+传入时已经完成的，不再推进 tick。失败、被取消或超时都会让测试失败。推进多少个 tick 取决于后台工作用时，而且比真实服务器上快，因此其他定时任务也可能执行。要断言准确的 tick，仍用 `advanceTicks`。
+
 时钟和已注册任务的进度在同一测试类的方法之间延续。测试中新建的任务应以注册时的 tick 为起点。如果要验证启动时注册的任务在哪一个 tick 触发，把这条断言放进只有一个测试方法的独立测试类。
+
+### 时钟 {#clock}
+
+自 v7.10.0 起，框架提供 `java.time.Clock`，模块和已连接外部插件的托管 Bean 都可以注入。在服务器上它是系统时钟。在进程内测试中，它从服务器启动时的系统时间开始，每个 tick 前进 50 毫秒，因此 `TestTime` 会推进代码读到的时间：
+
+```java
+@UltiToolsTest(WelcomeModule.class)
+class SessionExpiryTest {
+    @Autowired
+    private Clock clock;
+    @Autowired
+    private SessionService sessions; // receives the same Clock through its constructor
+
+    @Test
+    void expiresAfterFiveMinutes(ServerMock server) {
+        var session = sessions.open();
+        new TestTime(server).advance(Duration.ofMinutes(5));
+        assertTrue(session.isExpiredAt(clock.instant()));
+    }
+}
+```
+
+如果模块或插件声明了自己的 `Clock` Bean，注入的就是它，`TestTime` 不会推进它。直接调用 `System.currentTimeMillis()` 或不带时钟的 `Instant.now()` 也不受影响。`BeanOverrides` 只能替换模块自己声明的 Bean，不能替换框架的 `Clock`。测试需要固定时刻时，请声明自己的 `Clock` Bean。
+
+测试字段通过列出的模块取得 `Clock`。列出多个模块时，字段得到其中某个模块自己声明的 `Clock`；都没有声明时得到框架的。如果两个模块声明了不同的 `Clock`，该字段报 `ULTI-TEST-INPROC-006`，请改为注入目标模块的服务。只列出外部插件的测试类，请通过插件实例读取时间。
+
+## 语言文件核对
+
+自 v7.10.0 起，`CatalogueAssertions` 可以核对模块或外部插件随包的各个 `messages/<locale>.yml` 是否一致。它不启动服务器，在普通的 JUnit 测试里调用即可，不需要 `@UltiToolsTest`：
+
+```java
+// ...
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
+// ...
+```
+
+参数传模块主类，或外部插件的 `JavaPlugin` 主类。类与资源不在同一目录时，读取 `main` 为该类的 `plugin.yml`（外部插件也可以是 `paper-plugin.yml`）旁边的语言文件。工程没有任何消息，或者 UltiTools 加载某个文件时会记录警告（例如 YAML 格式错误，或只有 `zh_TW.yml` 而没有 `zh.yml`），`of` 就会失败。每项检查一次列出发现的全部问题。
+
+| 检查 | 失败条件 |
+| --- | --- |
+| `requireLocales` | 缺少指定的某个语言文件。其他检查只比较已有的文件，只有一个文件时，键和参数的检查总会通过 |
+| `sameKeysInEveryLocale` | 某种语言缺少某个键。地区文件可以省略其基础语言已定义的键 |
+| `sameArgumentsInEveryLocale` | 同一条消息在两个文件中使用的参数名不同，包括悬停文本和 `choice` 格式各分支中的参数。格式可以不同 |
+| `everyValueParses` | 文本含有 `§a` 这类旧式代码，内置标签的值无效（例如 `<color:nope>`），或参数格式既不适用于数字，也不适用于日期时间 |
+
+在框架会替换参数的位置，MiniMessage 不认识的标签按参数处理，因此这些位置的字面文本要转义为 `\<name>`。`click` 和 `insert` 标签内的命令、文本或网址不同：框架不替换其中的参数，核对也会忽略它们。因此直接写 `<click:suggest_command:'/msg <player> '>`，不要加反斜杠，否则玩家会看到反斜杠。参数与可单独使用的内置标签同名时（例如 `<gold>`、`<newline>`），无法与该标签区分，不参与比较。MiniMessage 接受未闭合的标签，因此不报告这种情况。核对不读取源代码，代码用到但所有文件都未定义的键不会报告。
 
 ## 模块 Bean 替换
 
@@ -391,6 +466,105 @@ class WelcomeConfigTest {
 
 模块通过公开的 `getDataOperator` 访问真实的 SQLite 文件。文件位于临时服务器根目录下，每个模块各用一份。已连接的外部插件使用 `UltiToolsAPI.getDataOperator`，传入连接时的插件实例和归它所有的实体。模块打成 JAR 后，框架扫描整个 JAR 中的 `@Table` 实体。自 v7.1.0 起，从类目录加载模块时，只在组件扫描包内自动发现实体。扫描包由 `scanBasePackages` 等扫描设置指定，默认是主类所在包及其子包。在主类所在的输出目录中访问未注册、没有已知归属的 `@Table` 实体时，如果它在所有扫描包及其子包之外，`ULTI-3010` 会列出扫描包，并说明模块 JAR 会被全量扫描。把自己的实体移入列出的任一扫描包，或将它追加到 `@UltiToolsModule(additionalEntities = {MyEntity.class})`，保留已有条目。如果实体在其他输出目录（如 `target/test-classes`）中且没有已知归属，报错只建议使用所属模块公开的服务或 EventBus，不给扫描包建议。同一测试类的各方法共用数据；需要独立状态时，使用不同记录或通过数据 API 清理。另一个测试类从空数据开始。这样的测试验证的是 SQLite，不是 MySQL 或 JSON 后端。
 
+### 存储失败
+
+自 v7.10.0 起，测试方法可以声明 `StorageFaults` 参数，让一次写入失败。用它检查数据没有存入时，插件是否保住了玩家的钱或物品。下例中的 `register` 捕获 `DataAccessException` 并返回 `false`。
+
+```java
+// ...
+    @Test
+    void reportsAnEntryThatWasNotStored(StorageFaults faults) {
+        faults.on(WelcomeEntry.class).insert().failWith(StorageFaults.connectionLost());
+        assertFalse(welcome.register("Robin"));
+        assertTrue(module.getDataOperator(WelcomeEntry.class).getAll().stream()
+                .noneMatch(entry -> "Robin".equals(entry.getRecipient())));
+    }
+// ...
+```
+
+`insert()`、`update()`、`delete()` 和 `commit()` 用来选择写入，每种都可以指定两种失败：
+
+| 方法 | 数据是否写入 | 匹配的写入 |
+|---|---|---|
+| `failWith(exception)` | 否 | 下一次同类写入 |
+| `applyThenFailWith(exception)` | 是，但调用仍然失败 | 下一次在事务之外的同类写入，或下一次提交 |
+
+`commit()` 选择的是下一个写过该表的事务的提交，包括 `@Transactional` 方法、`DataOperator.transaction` 或 `writeTransaction`、`insertAll`、`updateAll` 和 `Query.delete`。请在事务开始前指定失败。事务之外的单次写入没有单独的提交。
+
+`StorageFaults.connectionLost()` 模拟数据库连接断开。已打开的事务会丢失它写入的全部内容，事务之外的 `insertIfAbsent` 返回 `UNKNOWN`。要模拟磁盘已满等其他原因，请传入自己的 `SQLException`。
+
+每次调用只指定一次失败。测试方法结束时，没有用到的指定会被清除，测试以 `ULTI-TEST-INPROC-024` 失败，因为要让它失败的那次写入没有发生。
+
+`on` 接受列出的模块和已连接外部插件的实体。一个实体只能归其中一个所有，所以指定实体就确定了插件。不归它们任何一个所有的实体会以 `ULTI-TEST-INPROC-023` 拒绝。
+
+只有通过 `DataOperator` 写入 SQLite 的操作可以失败，不包括读取和 JSON 存储。
+
+## 不启动 UltiTools 的单元测试
+
+自 v7.10.0 起，`com.ultikits.ultitools.testkit.doubles` 包提供一组替身，供自行构造服务对象的测试使用。被测代码拿到的仍是普通的 UltiTools 和 Vault 类型，无需改动。模块作者和外部插件开发者的用法相同。
+
+```java
+// ...
+    @Test
+    void buysAHome() {
+        var server = MockBukkit.mock();
+        try (var database = new TestDatabase(); var texts = TestMessages.of(MyModule.class)) {
+            var economy = new TestEconomy().install(server);
+            var player = server.addPlayer();
+            economy.setBalance(player, 100);
+            var service = new HomeService(database.operator(Home.class), texts.messages());
+
+            assertTrue(service.buy(player, "base"));
+
+            assertEquals(75, economy.balanceOf(player));
+            assertEquals(1, database.operator(Home.class).getAll().size());
+        } finally {
+            MockBukkit.unmock();
+        }
+    }
+// ...
+```
+
+| 替身 | 实际内容 | 不能说明的问题 |
+| --- | --- | --- |
+| `TestEconomy` | 余额存在内存里的经济插件 | 具体某个经济插件怎样取整、会创建哪些账户 |
+| `TestDatabase` | 框架自己的 SQLite 存储，数据库是临时文件，`close()` 时删除 | JSON 或 MySQL 的行为 |
+| `TestMessages` | 工程真实的 `messages/<locale>.yml`，从编译后的主类所在目录读取 | 服主修改过的文件，以及 UltiTools 自己的消息 |
+| `TestScheduler` | 框架自己的调度器，时钟只在测试推进时才走 | 竞态：异步任务在另一个线程上运行，但一次只运行一个。读取系统时钟的代码：`advance` 不改变系统时钟 |
+
+依赖注入、`@Transactional`、`@Scheduled`、命令和事件需要运行中的框架，请使用 `@UltiToolsTest`。
+
+### 付款
+
+被测代码接收 Vault 的 `Economy` 时，直接传入 `TestEconomy`。被测代码使用 `EconomyUtils` 或 Bukkit 服务管理器时，调用 `install(server)`，在 `@UltiToolsTest` 类中同样可用。测试包不附带 Vault API，请自行以 `test` 或 `provided` 范围加入 `https://jitpack.io` 上的 `com.github.MilkBowl:VaultAPI:1.7.1`。其他替身不需要 Vault。
+
+`rule` 可以拒绝指定的调用并给出原因，规则抛出异常时调用也会抛出。下面的规则用来检查卖家账户拒收时，买家能否拿回钱：
+
+```java
+// ...
+        economy.rule((operation, player, amount) ->
+                operation == Operation.DEPOSIT && player.equals(seller.getUniqueId()) ? "Account frozen" : null);
+// ...
+```
+
+有些经济插件的 `format` 会返回 `null`，用 `economy.format(amount -> null)` 测试这种情况。
+
+### 定时任务
+
+```java
+// ...
+        var time = new TestScheduler();
+        var reminder = new Reminder(time.scheduler());
+        reminder.start();
+
+        time.advance(Duration.ofMinutes(5));
+// ...
+```
+
+`TestScheduler` 不需要服务器。一次 `advance` 会按顺序运行所有到期的任务，包括途中新提交的任务。同一 tick 内，全局任务和区域任务先于实体任务运行，与 Paper 一致；其余按提交顺序。全局任务里提交的实体任务在这里要到下一 tick 才运行，Paper 可能在同一 tick 内就运行它。时钟不走就什么都不运行，`async().run(…)` 也不例外；`advanceTicks(0)` 运行没有延迟的异步任务。`removeEntity(player)` 像玩家退出那样结束该玩家的任务，`unload()` 像卸载模块或断开插件那样结束全部任务。
+
+时钟会等待每个异步任务结束。异步任务如果阻塞等待之后的任务，例如 `global().supply(…).join()`，测试会在十秒后失败。不断重新提交自己的异步任务必须带延迟，否则 `advance` 永远不会返回。由 `@UltiToolsTest` 启动的模块和插件请使用 `TestTime`。
+
 ## 与真服务器的差异
 
 自 v7.1.0 起，`@UltiToolsTest` 在 MockBukkit 上加载编译后的类。有些写法在 Paper 上能运行，进程内测试却不接受；有些可以运行，但执行时机不同，或缺少所需的服务器功能。
@@ -418,6 +592,7 @@ class WelcomeConfigTest {
 - 资源目录（两类项目）：Gradle 将资源单独输出时，启动时可能找不到描述符，消息也可能只显示键名。测试包从入口类的输出目录读取资源。按[模块](#模块进程内测试)或[外部插件](#外部插件进程内测试)的布局，把描述符和 `messages/` 放在类的输出目录中，或测试打好的 JAR。
 - 注册顺序（模块）：测试包按 `@UltiToolsTest` 中列出的顺序注册模块，不会发现未列出的依赖，也不像真服务器那样按依赖排序。按[模块进程内测试](#模块进程内测试)列全所需模块，把依赖放在使用它的模块之前。
 - 异步定时任务（两类项目）：在 Paper 上，异步 `@Scheduled` 的字面量延迟或周期按实际经过的时间计算，推进模拟 tick 不能验证其执行频率。[推进 tick 的辅助方法](#消息与定时任务)适用于按 tick 触发的任务；要验证实际时间间隔，请在 Paper 上测。
+- 玩家退出（两类项目）：在 Paper 上，玩家退出时，等待中的实体任务以 `RETIRED` 结束。进程内测试中，退出不会结束这些任务。玩家活着时退出，任务到期时照样执行。玩家在死亡状态下退出，重复任务会一直等待；自 v7.10.0 起，用 [`WhenUnavailable.DEFER`](./scheduled-tasks#when-unavailable) 提交的一次性任务也会一直等待，`PendingTasks.isPending` 也一直返回 true。玩家退出后任务的结局，请在 Paper 上验证。
 - 服务器启动（两类项目）：为避免联网和改变外部状态，框架在测试启动时跳过 bStats、更新检查及管理员（OP）加入时的更新提示、UltiCloud 登录与 WebSocket 连接，以及控制台日志镜像。这些行为要在真服务器上检查。
 - 命令注册（两类项目）：MockBukkit 只在首次分派命令时触发注册事件，之后注册的命令可能不可用。按[模块进程内测试](#模块进程内测试)的说明，预先列出所有模块和外部插件，不要在模块启动时分派命令。
 - 存储后端（两类项目）：每个测试类使用独立的 [SQLite 数据](#sqlite-数据)。模块配置覆盖不会切换框架的存储后端。要验证 MySQL 或 JSON 行为，请在配置了相应后端的服务器上测试。
@@ -524,7 +699,7 @@ Paper 不会单凭旧式依赖列表推断加载顺序。可选依赖、仅引�
 
 ### 附加 JAR
 
-两类项目都可用 `alsoInstall` 指定`groupId:artifactId` 坐标，或相对于项目目录的 JAR 路径。使用坐标时，以 `test` 或 `provided` 范围声明依赖。测试类路径上必须恰好有一个 JAR 含有该坐标对应的 `META-INF/maven/<groupId>/<artifactId>/pom.properties`。否则使用路径。以下分别是模块项目添加依赖模块、外部插件项目添加配套插件的示例：
+两类项目都可用 `alsoInstall` 指定 `groupId:artifactId` 坐标、相对于项目目录的 JAR 路径，或自 v7.10.0 起指定[带校验和的 URL](#jar-from-a-url)。使用坐标时，以 `test` 或 `provided` 范围声明依赖。测试类路径上必须恰好有一个 JAR 含有该坐标对应的 `META-INF/maven/<groupId>/<artifactId>/pom.properties`。否则使用路径。以下分别是模块项目添加依赖模块、外部插件项目添加配套插件的示例：
 
 ```java
 package org.example.welcome;
@@ -566,6 +741,83 @@ class WelcomeWithCompanionIT {
 ```
 
 运行前须提供示例列出的依赖。附加 JAR 的安装位置由它自己的描述符决定，不取决于被测项目的类型、文件名或数组位置。加载顺序仍由 Paper 和 UltiTools 决定。
+
+#### 从 URL 安装 JAR {#jar-from-a-url}
+
+自 v7.10.0 起，对于不在任何 Maven 仓库中的插件，可以在 HTTP(S) URL 后附上 JAR 的 SHA-256 来安装：
+
+```java
+@UltiToolsServerTest(alsoInstall = "https://downloads.example.org/helper-2.4.jar"
+        + "#sha256=<64 hex digits>")
+```
+
+测试包下载并校验 JAR，把它保存在 Paper 缓存目录下的 `also-install` 中。以后运行时只校验这份副本，不发送请求，因此离线也能运行。下载失败或 SHA-256 不一致时，测试类报 `ULTI-TEST-SERVER-027` 并失败。URL 缺少校验和或带有凭据时报 `ULTI-TEST-SERVER-020`。安装后的文件以校验和命名。
+
+### 使用已有文件启动 {#start-with-existing-files}
+
+自 v7.10.0 起，`seed` 指定一个目录，测试包在 Paper 启动前把它复制到新的服务器目录。可以用它检查旧版本保存的数据能否继续加载。两类项目都可使用：
+
+```java
+@UltiToolsServerTest(seed = "src/test/resources/v1-server")
+class UpgradeFromV1IT {
+    @Test
+    void loadsDataFromTheEarlierRelease(RealServer server) {
+        server.assertModuleLoaded("WelcomeModule");
+        server.assertNoErrors();
+    }
+}
+```
+
+路径相对于项目目录，目录结构与服务器相同：模块数据放在 `plugins/UltiTools/`，外部插件自己的文件夹是 `plugins/<name>/`，需要世界时再加 `world/`。请从已停止的服务器复制这些目录，不要包含凭据或真实玩家数据。不要复制根目录下的隐藏目录 `.ultikits`：它保存 UltiCloud 凭据和排队的模块变更，UltiTools 会在启动时应用这些变更。测试包会拒绝它并报 `ULTI-TEST-SERVER-028`。每次运行都使用单独的副本，原文件不会改变。
+
+直接放在 `plugins/`、`plugins/update/` 或 `plugins/UltiTools/plugins/` 中的 JAR 会与被测 JAR 一起加载，因此测试包会拒绝并报 `ULTI-TEST-SERVER-028`。请改用 `alsoInstall` 安装。如果目录中的 `bukkit.yml` 把 `settings.update-folder` 改成了别的名字，测试包不会检查那个目录里的 JAR。目录中 `server.properties` 的设置会生效，但 `server-ip` 和 `server-port` 始终由测试包设置。
+
+### 测试玩家
+
+自 v7.10.0 起，`RealServer.join` 可让一个玩家进入正在运行的测试服务器。模块和外部插件的用法相同，不需要额外依赖。假设某个模块的 `/shop` 命令会打开标题为 “Shop” 的界面：
+
+```java
+package org.example.shop;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.TestPlayer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest
+class ShopPlayerIT {
+    @Test
+    void survivesAPlayerWhoLeavesInTheTickOfTheClick(RealServer server) {
+        TestPlayer player = server.join("Alex");
+        assertTrue(player.offersCommand("shop"));
+        player.command("shop");
+        player.awaitScreen("Shop");
+        player.clickAndDisconnect(4);
+        server.assertNoErrors();
+    }
+}
+```
+
+| 方法 | 效果 |
+| --- | --- |
+| `command(line)` | 以该玩家身份执行命令，服务器执行完后返回 |
+| `awaitScreen(title)` | 等待纯文本标题完全一致的界面打开，最多 30 秒 |
+| `click(slot)` | 左键点击原始槽位，服务器处理完点击后返回 |
+| `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家；点击推迟执行的任务（包括用 `runTask` 推迟的）运行时，玩家已经离开 |
+| `disconnect()` | 断开连接，服务器移除该玩家后返回 |
+| `offersCommand(label)` | 检查客户端最近一次收到的命令树 |
+
+分别调用 `click` 和 `disconnect` 时，两者在不同的 tick 处理。权限变化后，服务器会异步发送新的命令树，请重复调用 `offersCommand`，直到出现预期的变化。
+
+非管理员玩家连续快速执行约十条命令后，会因刷屏被踢出；请先运行 `server.console("op Alex")`。需要签名聊天消息的命令（如 `/msg`）可能被服务器拒绝，此时服务器会记录错误，`assertNoErrors` 能发现。
+
+测试服务器启动时白名单是关闭的，玩家可以直接加入。要测试白名单拒绝，请先运行 `server.console("whitelist on")`。如果 `seed` 目录中的 `server.properties` 设置了 `white-list`，则以该值为准；设为 `true` 时，除非预置数据也把该玩家加入了白名单，否则 `join` 会被拒绝。
+
+测试玩家属于实验性功能，通过 Paper 的内存连接进入服务器。它不覆盖真实网络、加密、压缩、账号验证和客户端画面，也不会移动、确认传送或回应资源包请求；发给它的消息不会被记录。这些情况请用真实客户端测试。
+
+`join` 使用 Paper 的内部类。框架改用另一个 Paper 版本后，`join` 可能比测试包的其他部分晚一个版本恢复。在此之前，它会报 `ULTI-TEST-SERVER-025`，并指出 Paper 版本和所有缺失的服务器成员。不调用 `join` 的真服测试不受影响。
 
 ### Paper JVM 与缓存
 

@@ -6,7 +6,7 @@ Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上
 
 新建 7.x 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 及以上版本（7.1 模板需要 3.1.0 及以上）的 `ultikits create` 生成项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.9.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.10.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ## 插件配置
 
@@ -98,3 +98,33 @@ mvn com.ultikits:ultitools-maven-plugin:2.1.0:check-migration
 该版本还允许 `check-migration` 在 Maven 并行构建（`mvn -T 2`）中运行。如果类或注解记录的简单名称与限定名的最后一段不一致，插件会将迁移表视为无效，记录警告并跳过扫描，构建不会因此失败。
 
 UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。使用这些版本时，`docs` 仍可提供 `VERSION` 和线上全文，但 `check-migration` 会跳过扫描。即使日志显示 `Checked 0 Java file(s) against 0 class/annotation migration row(s)`，构建也可能成功。只有文件数和规则数都不为零，才表示确实用迁移规则检查过源码。输出文件及阅读顺序见[编程助手的项目指南](./ai-agents)。
+
+## API 级别检查 {#check-api-version}
+
+2.1.0 之后的下一个 Maven 插件版本将新增 `check-api-version`。该版本尚未发布，2.1.0 没有这个目标。它需要 Maven 3.1 或更高版本。
+
+这个目标把编译出的类与你声明的级别所对应的 UltiTools-API 已发布版本作比较。如果那个版本缺少你使用的方法、构造器、字段、类型、注解或注解属性，或者缺少你覆盖的框架方法，构建就会失败。如果你把某个方法留给框架实现，而那个版本没有实现它，构建同样会失败：`UltiToolsPlugin` 从 7.3.0 起才实现 `registerSelf()`。错误信息会给出全部具备的最低版本：
+
+```text
+[ERROR] Not in UltiTools-API 7.0.0: com.example.Api#added(): void | used by example.App.run(App.java:6)
+api-version: 700 is too low: UltiTools-API 7.0.0 lacks 1 framework member(s) this project uses; see the errors above. The lowest version that has them all is 7.6.0: declare api-version: 760
+```
+
+编译后运行，或写进 `<execution><goals>`，默认阶段是 `process-classes`：
+
+```bash
+mvn compile ultitools:check-api-version
+```
+
+- 模块作者不需要配置：目标读取构建输出中 `plugin.yml` 的整数 `api-version`。
+- 外部插件开发者声明的是 Paper 的 `api-version`，不是 UltiTools 级别。请把 `apiVersion` 设为你支持的最旧 UltiTools 版本的级别，例如 `-Dultitools.apiVersion=760`。UltiTools 不会在运行时检查这个数字。
+
+| POM 参数 | 命令行属性 | 默认值与作用 |
+| --- | --- | --- |
+| `apiVersion` | `ultitools.apiVersion` | 读取 `plugin.yml`；要检查的级别 |
+| `ignoredMembers` | `ultitools.apiVersion.ignoredMembers` | 无；允许缺少的成员，写作 `包名.类型` 或 `包名.类型#成员` |
+| `skip` | `ultitools.apiVersion.skip` | `false`；设为 `true` 跳过检查 |
+
+`ignoredMembers` 用于只在你自己判断过版本之后才执行的代码，以及在旧服务器上不被调用也没关系的钩子。如果调用位于 `try` 块内，且该块捕获 `NoSuchMethodError` 或相关的链接错误，则不会报告。
+
+检查通过表示声明的版本具备每一个成员，也实现了你留给框架的每一个方法，不表示旧版本的行为相同，也不覆盖反射和从其他模块打包进来的类。首次运行会下载旧版框架 JAR。如果 Maven 无法解析它（例如离线时），构建会失败。

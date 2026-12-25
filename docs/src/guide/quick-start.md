@@ -4,21 +4,21 @@ footer: false
 
 # Quick Start
 
-This guide builds a module for UltiTools-API 7.9 and verifies it with `/hellomodule hello`.
+This guide builds a module for UltiTools-API 7.10 and verifies it with `/hellomodule hello`.
 
 If you are building a regular Paper `JavaPlugin` instead of a module, start with the [External Plugin API](/guide/advanced/external-plugin-api).
 
 ## Prerequisites
 
-As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.9 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
+As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.10 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
-Download the framework JAR from the [v7.9.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.9.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.9.0/UltiTools-API-7.9.0.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
+Download the framework JAR from the [v7.10.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.10.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.10.0/UltiTools-API-7.10.0.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
 
 ## Project Setup
 
-Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1. You can also set up 7.9 manually as shown below.
+Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1. You can also set up 7.10 manually as shown below.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.9.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ### Initial Project Layout
 
@@ -36,7 +36,7 @@ src/main/
 
 ### Maven Build
 
-Use this `pom.xml` to build against UltiTools-API 7.9.0. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
+Use this `pom.xml` to build against UltiTools-API 7.10.0. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -47,7 +47,7 @@ Use this `pom.xml` to build against UltiTools-API 7.9.0. The `provided` dependen
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.9.0</ultitools.version>
+    <ultitools.version>7.10.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -133,7 +133,7 @@ api-version: 770
 source-language: en
 ```
 
-As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.9.0` has API level `790`; this example keeps `770` to support `7.7.0` as well. From 7.10.0 on the number is built differently (7.10.0 is `71000`); see the table in [Module Versioning](./advanced/module-versioning#version-selection-by-api-level).
+As of v7.0.0, `api-version` is required. It is the minimum UltiTools API level the module supports, not the Paper version or the module's own version. The framework accepts integer levels from `700` through its own level, inclusive. UltiTools `7.10.0` has API level `71000`; this example keeps `770` to support `7.7.0` as well. From 7.10.0 on the number is built differently; see the table in [Module Versioning](./advanced/module-versioning#version-selection-by-api-level).
 
 ### Module Entry Point
 
@@ -162,7 +162,7 @@ public class HelloModule extends UltiToolsPlugin {
 
 ## First Command
 
-As of v7.0.0, UltiTools turns `@CmdExecutor` and `@CmdMapping` into a Brigadier command tree and registers it through Paper. Add `src/main/java/com/example/hellomodule/HelloCommand.java` in the scanned package. `@CmdSender` supplies the player or console sender, and `BaseCommandExecutor` requires a `handleHelp` override. See [Command Executor](/guide/essentials/cmd-executor) for arguments and permissions.
+As of v7.0.0, UltiTools turns `@CmdExecutor` and `@CmdMapping` into a Brigadier command tree and registers it through Paper. Add `src/main/java/com/example/hellomodule/HelloCommand.java` in the scanned package. `@CmdSender` supplies the player or console sender, and `BaseCommandExecutor` requires a `handleHelp` override (optional as of v7.10.0; see [Generated help](/guide/essentials/cmd-executor#generated-help)). See [Command Executor](/guide/essentials/cmd-executor) for arguments and permissions.
 
 ```java
 package com.example.hellomodule;

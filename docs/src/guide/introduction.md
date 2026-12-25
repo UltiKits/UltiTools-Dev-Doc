@@ -4,7 +4,7 @@ footer: false
 
 # Introduction
 
-This guide describes UltiTools-API 7.x (examples target 7.9). See the [7.0.0 release notes](/guide/release-notes/7.0.0) for changes. The Quick Start module declares `api-version: 770`, so 7.0–7.6 servers refuse it.
+This guide describes UltiTools-API 7.x (examples target 7.10). See the [7.0.0 release notes](/guide/release-notes/7.0.0) for changes. The Quick Start module declares `api-version: 770`, so 7.0–7.6 servers refuse it.
 
 ## What is UltiTools?
 
@@ -12,7 +12,7 @@ UltiTools is a Paper plugin that loads modules and provides the APIs they use. A
 
 ## Runtime Requirements
 
-As of v7.0.0, the framework targets Paper 26.3 (build 258) with Java 25. Older Paper versions and plain Spigot are not supported targets. To build a 7.9 module, use JDK 25 and Maven; the module template compiles with `--release 25`.
+As of v7.0.0, the framework targets Paper 26.3 (build 258) with Java 25. Older Paper versions and plain Spigot are not supported targets. To build a 7.10 module, use JDK 25 and Maven; the module template compiles with `--release 25`.
 
 Every module JAR must declare an integer `api-version` from `700` through the running framework's API level, inclusive, in its root `plugin.yml`.
 

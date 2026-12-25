@@ -16,7 +16,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-下面是一个完整的 7.9 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
+下面是一个完整的 7.10 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
 
 ```java
 package com.example.mymodule.config;
@@ -94,6 +94,24 @@ Module 'MyModule', file 'config/config.yml', key 'obsolete': no @ConfigEntry dec
 Module 'MyModule', file 'config/config.yml': 2 more keys have no @ConfigEntry declaration (not listed); left unchanged
 ```
 
+自 v7.10.0 起，可以在配置类上用 `@RemovedKey` 告诉服主已删除的设置去了哪里，`now` 可以省略：
+
+```java
+@ConfigEntity("config/config.yml")
+@RemovedKey(path = "messages.prefix", now = "messages/<locale>.yml")
+@RemovedKey(path = "legacy-mode")
+public class ChatConfig extends AbstractConfigEntity {
+```
+
+文件中仍有该键时，同一条警告会附上说明：
+
+```text
+Module 'MyModule', file 'config/config.yml', key 'messages.prefix': no @ConfigEntry declaration for this key/subtree; removed, now: messages/<locale>.yml; left unchanged
+Module 'MyModule', file 'config/config.yml', key 'legacy-mode': no @ConfigEntry declaration for this key/subtree; removed, no replacement; left unchanged
+```
+
+该注解只补充说明文字，不迁移旧值，也不改动文件。一条路径同时覆盖它下面未声明的键。已删除的键排在其他未声明的键之前。模块和已连接的外部插件都可以使用。
+
 ::: info 配置注释令牌（自 v7.0.0 起）
 形如 `{config.lock.timeout}` 的注释由模块的 `messages/` 消息目录按服务器后备语言解析。
 :::
@@ -124,9 +142,29 @@ config.lock.timeout: "Maximum time to wait for the lock"
 
 `int`、`long`、`Integer`、`Long` 还可以驱动任务间隔和命令冷却，见[配置绑定时间](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)与[配置绑定冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。配置必须恰好注册一次，目录实体不能绑定。避免同时使用 [`@Range`](/zh/guide/advanced/config-validation)，绑定已有范围检查。
 
+#### 枚举与注册表值
+
+自 v7.10.0 起，匹配文件中的枚举名时忽略大小写和首尾空格，例如 `both` 绑定到 `BOTH`。完全相同的名称优先。没有匹配的常量时，字段使用声明的默认值，警告最多列出 20 个可用值。
+
+自 v7.10.0 起，字段可以直接声明为 `Sound` 等 Bukkit 注册表类型，不必保存文字再自行解析：
+
+```java
+@ConfigEntry(path = "sound.open")
+private Sound open = Sound.BLOCK_CHEST_OPEN;
+```
+
+```yaml
+sound:
+  open: minecraft:block.chest.open
+```
+
+值以命名空间键保存。读取时，框架忽略大小写和首尾空格，`minecraft:` 前缀可以省略。如果常量名只是把现行键中的点换成下划线，例如 `BLOCK_CHEST_OPEN`，框架也能识别。改过名的常量无法识别，例如 `SLOW` 现在是 `minecraft:slowness`。现有文件可能含有这类名称时，请注册[自己的转换器](/zh/guide/advanced/config-converters)，或请服主修改文件。在代码修改该设置之前，框架不会改写服主的写法。名称未知时使用声明的默认值，并在警告中指出键名。
+
+支持的类型有 `Sound`、`PotionEffectType`、`Enchantment`、`Attribute`、`Biome`、`DamageType`、`Structure`、`StructureType`、`GameEvent`、`Fluid`、`Art`、`MusicInstrument`、`JukeboxSong`、`PatternType`、`TrimMaterial`、`TrimPattern`、`Villager.Profession`、`Villager.Type`、`Cat.Type`，以及 `Chicken`、`Cow`、`Frog`、`Pig`、`Wolf` 的 `Variant` 类型。`Material`、`Particle` 等 Bukkit 枚举按常量名保存。只存在于资源包中的声音不在服务器注册表里，请用 `String` 保存它的键。面板的设置编辑器不列出这些注册表类型的设置。
+
 #### 集合与 null
 
-转换列表、集合、队列、映射、数组和枚举时，框架会解析从父类继承的完整泛型信息。框架跳过无效的集合元素或映射条目并记录警告。如果整个字段的结构无效，框架使用最初声明的默认值。警告指出文件、键、位置和类型，并对形似密钥的值脱敏。自 v6.3.2 起，跳过值的警告把原始值和原因显示在同一条日志行中；形似密钥的值仍会隐藏，绑定不会修复磁盘上的原值。如果框架无法识别声明的类型，就会在读写任何配置文件之前拒绝加载模块。请为自定义类注册转换器，框架不会把原始映射直接传入该类。
+转换列表、集合、队列、映射、数组和枚举时，框架会解析从父类继承的完整泛型信息。框架跳过无效的集合元素或映射条目并记录警告。如果整个字段的结构无效，框架使用最初声明的默认值。警告指出文件、键、位置和类型，并对形似密钥的值脱敏。自 v6.3.2 起，跳过值的警告把原始值和原因显示在同一条日志行中；形似密钥的值仍会隐藏，绑定不会修复磁盘上的原值。如果框架无法识别声明的类型，就会在读写任何配置文件之前拒绝加载模块。请为自定义类注册转换器，框架不会把原始映射直接传入该类。自 v7.10.0 起，[record](/zh/guide/advanced/config-converters#records) 不需要转换器。
 
 整个 null 字段和映射中的 null 值仍可往返，基本类型 null 无效。类型化集合（包括 `List<Object>`）和引用数组（包括 `Object[]`）写入时省略 null 元素，每个字段记录一条定位警告。读取时，文件中类型化集合里的 null 元素同样被跳过并给出定位警告；声明为 `Object` 的普通数据槽保持普通数据。UUID 和枚举使用普通文字，注册的 Bukkit `ConfigurationSerializable` 使用别名映射。读进 `Object` 槽的 Bukkit 对象仍是普通映射。未知运行时 Java 对象拒绝保存，不触碰文件。
 
@@ -170,7 +208,7 @@ boolean something = someConfig.isSomething();
 
 服务器运行时，初始化、重载和 `ConfigManager` 注册表操作必须在服务器线程执行。自 v7.1.0 起，从其他线程调用会报告 `ULTI-5014`。框架会记录警告并跳过返回 `void` 的异步操作。注册表 getter 和 JSON 读写会记录警告并抛出 `IllegalStateException`。框架将面板更新、上传和重连的整个回调排到服务器线程，执行后才回复。实体监视器只保证持久化操作串行执行，无法保护模块异步修改的字段。请在服务器线程修改和重载配置。
 
-`UltiToolsPlugin#getConfig(Class<T>)` 返回配置实体；它不是 Bukkit 的可变 YAML 对象。`isPresentInFile("entry.path")` 查上次加载读到的键而非字段当前值，显式 `null` 和未声明的键也算存在。遇到无法读取或解析的文件时，不能用它认定键存在。修改声明字段后，用实体的 `save()` 或模块的 `saveConfig(String path, Class<T> type)` 显式保存；两者都声明 `throws IOException`。
+`UltiToolsPlugin#getConfig(Class<T>)` 返回配置实体；它不是 Bukkit 的可变 YAML 对象。`isPresentInFile("entry.path")` 查上次加载读到的键而非字段当前值，显式 `null` 和未声明的键也算存在。遇到无法读取或解析的文件时，不能用它认定键存在。自 v7.10.0 起，如果文件已正常读取，只是启动时无法写入缺少的键或注释，它仍会如实报告读到的键；此前的版本在成功重载之前对所有键都返回 `false`。修改声明字段后，用实体的 `save()` 或模块的 `saveConfig(String path, Class<T> type)` 显式保存；两者都声明 `throws IOException`。
 
 ::: tip 由谁写入配置
 配置是给服主读取和编辑的。只在服主要求某项改动时写入，优先使用 `saveOperatorChange` 或 `saveOperatorMapEntry`（见[保存配置文件](#保存配置文件)）。
@@ -263,6 +301,35 @@ try {
 以下限制适用于逐条写入的 `saveOperatorMapEntry`（抛出 `ConfigWriteRefusedException`）和 `save()`（只记录警告，不抛异常）。如果服主要求替换整个映射，可直接调用 `saveOperatorChange("rules")`，这会覆盖上次读取后手动修改的内容。
 如果旧文件里已有 `rules: {first: hello}`，添加第二条时就要改写 `first` 所在的行，框架会拒绝这次写入。请先备份文件，保留各条目的原值，在 `rules:` 下把每个条目分别写在单独的缩进行上，执行 `/ul reload` 后再试。
 
+### 先写文件，再改内存
+
+自 v7.10.0 起，模块和已连接的外部插件可以直接传入新值，不必先改字段。文件写好以后，配置才换成新值。无论抛出什么异常，配置里仍是调用前的那些对象，不需要撤回：
+
+```java
+// /setspawn
+try {
+    config.changeAndSave("spawn.location", player.getLocation());
+} catch (IOException failure) {
+    sender.sendMessage("出生点没有修改。");
+}
+
+// /autoreply add <名称>, setkeyword <名称>, remove <名称>
+config.putOperatorEntry("autoreply.rules", name, rule, EntryPresence.MUST_BE_ABSENT);
+config.putOperatorEntry("autoreply.rules", name, changedRule, EntryPresence.MUST_BE_PRESENT);
+config.removeOperatorEntry("autoreply.rules", name);
+```
+
+`changeAndSave` 也可以传入 `Map`，一次修改多个设置：要么全部写入并生效，要么都不变。`putOperatorEntry` 也可以不带条件。这些方法写文件的方式与 `saveOperatorChange`、`saveOperatorMapEntry` 相同，上文关于拒绝写入和服主手加条目的说明同样适用，也都在服务器线程执行。
+
+- 值必须符合声明的类型，否则抛 `IllegalArgumentException`；还必须满足校验注解和配置类自己的 [`check`](/zh/guide/advanced/config-validation#检查设置之间的关系)，否则抛 `ConfigurationException`。两种情况都不写入。
+- 如果配置类重写了 `check`，而文件在上次读取之后有改动，调用会抛 `ConfigWriteRefusedException`。请先重载。
+- 请传入新的对象。要修改列表或映射，先复制一份（要改动其中的元素时，元素也要复制），改好后传入副本。如果直接改动配置正在使用的对象再传进来，会抛 `IllegalArgumentException`，因为原来的内容已经无法恢复。
+- `putOperatorEntry` 和 `removeOperatorEntry` 会用改好的副本替换原映射，正在遍历原映射的线程不受影响。请每次都从配置读取映射，不要长期保留引用。
+- 字段没有同步。检查新值期间，其他线程可能短暂看到它，即使它随后被拒绝。
+- 不会通知配置变更监听器。
+
+如果要写入映射里的映射的某个条目，请使用 `saveOperatorMapEntry` 并传入多个键。
+
 ### 存在性条件
 
 映射条目的写入还可以取决于该条目是否已在文件中。把 `EntryPresence` 作为 `saveOperatorMapEntry` 的第一个参数传入：新建条目的命令用 `MUST_BE_ABSENT`，这样不会替换服主在上次重载之后手动添加的同名条目；修改已有条目的命令用 `MUST_BE_PRESENT`，这样不会把服主删掉的条目写回去。模块不必自己读取文件：
@@ -337,6 +404,23 @@ OperatorFiles.WriteResult result = OperatorFiles.write(snapshot, edit);
 
 自 v7.7.2 起，`OperatorFiles.write` 和 `CrashSafeYamlFiles.write` 支持 `List.of(...)` 构造的不可变键路径。在 v7.7.1 及更早版本中，这两个方法收到这类路径时都会抛出 `NullPointerException`（[#1424](https://github.com/UltiKits/UltiTools-Reborn/issues/1424)）；如果仍需支持这些版本，请像上面的示例一样使用 `Arrays.asList(...)`。
 
+自 v7.10.0 起，`OperatorFiles.writeAndReport` 以同样的方式写入，并返回下一次写入要用的快照，不必重新读取文件：
+
+```java
+OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, edit);
+snapshot = report.getSnapshot().orElse(snapshot);
+```
+
+`getSnapshot()` 保存的是刚写入的文本，不是重新读取的结果。如果服主之后改了文件，下一次写入会返回 `FILE_CHANGED`，不会把服主的改动当成你自己的。结果为 `FILE_CHANGED` 或 `REFUSED` 时它为空。结果为 `REFUSED` 时，`getRefusal()` 说明是哪一类原因：
+
+| 拒绝类别 | 含义 | 处理方式 |
+|---|---|---|
+| `UNSUPPORTED_FILE_SYSTEM` | 仅来自 `CrashSafeYamlFiles`：不支持该文件系统 | 如果较弱的保证已经够用，可以改用 `OperatorFiles.write` |
+| `UNSUPPORTED_TARGET` | 仅来自 `CrashSafeYamlFiles`：文件只读、是符号链接或不是普通文件 | 告诉服主。这可能是有意设置的，不要换别的方式写入 |
+| `UNEDITABLE_CONTENT` | 文件无法读取或解析，或者写入会改动其他内容 | 需要服主编辑文件 |
+
+后续版本可能增加新的类别，遇到不认识的类别时请当作“不要写入”。
+
 #### YAML 中的 ItemStack 持久化 {#itemstack-yaml-round-trip}
 
 在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，先用 `OperatorFiles.write` 把 `ItemStackUtils` 生成的 Base64 字符串写入服主管理的 YAML 文件，再重启服务器读回。用 `ItemStack.equals()` 比较时，钻石剑和由 3 个金锭组成的物品栈均与原值相等；钻石剑保留了名称、说明行和持久数据。数组保留 4 个位置，原来的 `null` 和空的 `AIR` 位置都读为 `null`。在 Base64 字符串中插入一个 LF 不影响解码后的数组。
@@ -361,6 +445,8 @@ OperatorFiles.WriteResult edited = CrashSafeYamlFiles.write(snapshot,
 OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
         Collections.singletonMap("items", serializedItems));
 ```
+
+自 v7.10.0 起，`CrashSafeYamlFiles.writeAndReport` 和 `createAndReport` 也会返回新快照和拒绝类别，说明见 [`OperatorFiles.writeAndReport`](#模块代管的服主文件)。
 
 仅在 `WRITTEN` 后更新运行状态，编辑时 `UNCHANGED` 也可以。`FILE_CHANGED` 表示快照已不再允许该编辑，或创建目标已存在；`REFUSED` 表示闸门无法安全执行操作。编辑复用普通数据、指纹以及解析、渲染、重新解析检查，未拥有的每个字节（包括注释、未知键、BOM、行尾）必须保持相同。无法解析、使用锚点或无法保留排版的 YAML 会被拒绝，不会被修复。空编辑和语义无变化的编辑返回 `UNCHANGED`，不暂存、不改变元数据。
 
@@ -410,13 +496,81 @@ OperatorFiles.WriteResult created = CrashSafeYamlFiles.create(newKitFile,
 UltiToolsPlugin.getConfigManager().reloadConfigs(module);
 ```
 
-这个调用只重载文件。配置绑定、模块消息覆盖、注释刷新和 `onReload()` 只在 `/ul reload` 时执行。
+这个调用只重载文件，不会应用配置绑定、重读模块消息覆盖、刷新注释或调用 `onReload()`。自 v7.10.0 起，它会运行这些文件对应的 [`@OnConfigChange` 方法](#bean-reload-hooks)。`/ul reload` 会为模块执行上述全部步骤，模块自己的 `reloadSelf()` 和 `reloadWithReport()` 也一样。因此，模块可以在自己的命令里提供相同的重载。自 v7.10.0 起，`reloadAndReply` 还会用 `/ul reload <name>` 的消息、按发送者的语言回复结果：
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    plugin.reloadAndReply(sender); // plugin 是注入的 UltiToolsPlugin
+}
+```
+
+重载失败时会记录日志并回复，不抛出异常。部分重载时控制台不会收到回复，因为日志已经列出未能重载的部分。在更早的版本中，或需要自定义回复时，使用 `reloadWithReport()`：
+
+```java
+@CmdMapping(format = "reload", permission = "mymodule.reload")
+public void reload(@CmdSender CommandSender sender) {
+    try {
+        ReloadReport report = plugin.reloadWithReport(); // plugin 是注入的 UltiToolsPlugin
+        sender.sendMessage(report.isPartial()
+            ? "部分重载: " + String.join("; ", report.getPartialReasons())
+            : "重载完成");
+    } catch (RuntimeException e) {
+        sender.sendMessage("重载失败: " + e.getMessage());
+    }
+}
+```
+
+`reloadWithReport()` 返回未能重载的部分；`reloadSelf()` 执行相同的步骤，但没有返回值。两者失败时都会记录日志，再重新抛出异常。请在服务器线程上调用，不要给这个命令加 `@RunAsync`。在其他线程上调用时不会重载任何内容：框架记录一条拒绝日志，报告标记为部分重载。
+
+外部插件没有 `onReload()` 钩子，应调用 [`UltiToolsAPI.reload(this)`](/zh/guide/advanced/external-plugin-api#typed-configuration)，它同样返回 `ReloadReport`；自 v7.10.0 起也可以调用 `UltiToolsAPI.reloadAndReply(this, sender)`。同样自 v7.10.0 起，它的 Bean 可以用 [`@OnReload` 方法](#bean-reload-hooks)代替这个钩子。
 
 重载时，框架将内存中的字段和磁盘文件分别与上次有效的配置比较。只有内存改过的值会保留并标记为未保存。只有磁盘改过时，框架采用磁盘值。两边都改过同一项时，以磁盘为准，并记录一条带位置、已脱敏的警告。映射按完整键递归，列表和标量原子处理。服主从文件中删掉的整个字段使用声明默认值，并警告一次列出该键；但模块自上次加载或保存后改过该字段时保留模块的值。两种情况都不写文件。单个配置实体的失败重载是全有或全无的：重载失败时（例如校验拒绝某个值），内存与调用前完全一致并重新抛出异常。被拒绝的值因此不会留在字段里，被下一次重载当作覆盖在已修正文件之上的未保存修改保留下来；修正文件后再次重载即可。文件无法读取或解析时同样如此：重载抛出列出该文件的 `ConfigurationException`。模块自己调用 `reload()` 且只捕获 `IOException` 的，应同时捕获 `ConfigurationException` 并在自己的回复里报告。磁盘该映射未变时保留内存独有顺序，重载不写入它；这不是并发映射插入顺序策略。
 
 模块重载不是跨文件事务。首个失败文件会停止该模块剩余的重载步骤：此前成功的文件保留新值，失败的文件保留旧运行值。此时不会重读模块消息覆盖、执行最后的令牌注释刷新或调用 `onReload()`。完整重载仍会处理其他模块。
 
-自 v7.0.0 起，完整 `/ul reload` 先重读框架配置、后备语言和框架消息覆盖，再重载各模块。自 v7.2.0 起，随后还会[重载已连接的外部插件](/zh/guide/advanced/external-plugin-api#typed-configuration)。`/ul reload <名称>` 不重读这些全局设置。成功重载模块配置后，框架应用配置绑定，重读该模块消息覆盖，按当前后备语言刷新框架拥有的令牌注释，再调用 `onReload()`。改 JAR 仍须重启；重载不重新注册命令。参阅[消息重载](/zh/guide/essentials/messages#reloading)。
+自 v7.0.0 起，完整 `/ul reload` 先重读框架配置、后备语言和框架消息覆盖，再重载各模块。自 v7.2.0 起，随后还会[重载已连接的外部插件](/zh/guide/advanced/external-plugin-api#typed-configuration)。`/ul reload <名称>` 不重读这些全局设置。成功重载模块配置后，框架应用配置绑定，重读该模块消息覆盖，按当前后备语言刷新框架拥有的令牌注释，再调用 `onReload()`。自 v7.10.0 起，[Bean 钩子](#bean-reload-hooks)在它之前运行。改 JAR 仍须重启；重载不重新注册命令。参阅[消息重载](/zh/guide/essentials/messages#reloading)。
+
+### Bean 上的重载钩子 {#bean-reload-hooks}
+
+自 v7.10.0 起，单例 Bean 可以自己响应重载，不再需要主类转发。模块和已连接的外部插件都能用。
+
+```java
+@Service
+public class SideBarService {
+    @Autowired
+    private SideBarConfig config;
+
+    @OnConfigChange(SideBarConfig.class)
+    void rebuild() {
+        // 重新读取文件后运行。
+    }
+
+    @OnReload
+    void restart(ReloadReport report) {
+        // 每次重载整个模块或插件时运行。
+    }
+}
+```
+
+| | `@OnConfigChange` | `@OnReload` |
+|---|---|---|
+| `/ul reload`、`/ul reload <名称>`、`UltiToolsAPI.reload(this)` | 每个方法运行一次，先运行 | 后运行 |
+| 在面板编辑该配置文件（仅模块） | 运行 | 不运行 |
+| 代码对该配置调用 `reload()` | 运行 | 不运行 |
+| 启动时首次加载、`save()` | 不运行 | 不运行 |
+| 参数 | 无 | 无，或一个 `ReloadReport` |
+
+- 重载整个模块或插件时，两者都在全部配置、配置绑定和消息重载完成后运行。模块主类的 `onReload()` 最后运行。
+- Bean 按创建顺序运行，因此被注入的 Bean 先于使用它的 Bean。
+- 每次重新读取文件都会运行 `@OnConfigChange`，即使没有值发生变化。不要在方法里重载它所监视的配置。
+- 方法抛出异常时，控制台显示一条带堆栈的警告，其余方法照常运行。这次重载报告为部分完成，并列出该方法。面板编辑则回复已保存但未完全生效。
+- 某个配置重载失败时，已经重载成功的文件对应的 `@OnConfigChange` 方法仍会运行，`@OnReload` 不运行。
+- 方法必须是非静态的，并返回 `void`，可见性不限。其他写法会使模块或插件在启动时被拒绝。原型 Bean 和主类上的方法不会被调用。
+
+用 `addChangeListener(...)` 添加的监听器会一直保留，直到你移除它。只添加一次，例如放在 `@PostConstruct` 方法里。如果放在每次重载都会运行的方法里，每次都会多出一个监听器。这两个注解不需要注册。
+
+### 旧副本与失败消息
 
 新版本副本替换旧副本时不保存旧副本的任何配置。新副本按文件现状读取；激活后警告一次，列出旧副本被丢弃的文件和键。卸载释放注册表所有者，不写入任何内容。
 

@@ -135,6 +135,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/module-eventbus'
             },
             {
+                text: '共享服务',
+                link: 'advanced/sharing-services'
+            },
+            {
                 text: '面板集成',
                 link: 'advanced/panel-integration'
             },
@@ -266,6 +270,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布说明',
         items: [
+            {
+                text: '7.10.0',
+                link: 'release-notes/7.10.0'
+            },
             {
                 text: '7.9.0',
                 link: 'release-notes/7.9.0'

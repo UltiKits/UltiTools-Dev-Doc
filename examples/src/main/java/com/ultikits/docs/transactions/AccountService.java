@@ -13,7 +13,10 @@ public class AccountService {
     private UltiToolsPlugin plugin;
 
     @Transactional
-    public void transfer(String fromPlayerId, String toPlayerId, double amount) {
+    public void transfer(String fromPlayerId, String toPlayerId, long amountCents) {
+        if (fromPlayerId.equals(toPlayerId) || amountCents <= 0) {
+            throw new IllegalArgumentException("Invalid transfer");
+        }
         DataOperator<AccountEntity> dataOperator =
             plugin.getDataOperator(AccountEntity.class);
 
@@ -22,8 +25,8 @@ public class AccountService {
         AccountEntity to = dataOperator.query()
             .where("player_id").eq(toPlayerId).first();
 
-        from.setBalance(from.getBalance() - amount);
-        to.setBalance(to.getBalance() + amount);
+        from.setBalanceCents(from.getBalanceCents() - amountCents);
+        to.setBalanceCents(to.getBalanceCents() + amountCents);
 
         try {
             dataOperator.update(from);

@@ -6,7 +6,7 @@ Use `@Scheduled` for tasks attached to managed beans. Use an injected `com.ultik
 
 ## Basic Usage
 
-Add `@Scheduled` to any `void`, no-argument method inside a managed bean (such as a `@Service`):
+Add `@Scheduled` to any `void`, no-argument method inside a managed bean (such as a `@Service`). As of v7.10.0, the method can also take one [stop signal](#stop-signal):
 
 <<< @/../examples/src/main/java/com/ultikits/docs/scheduled/AutoSaveService.java
 
@@ -21,6 +21,7 @@ At 20 ticks per second, 20 server ticks take one second; a slow server takes lon
 | `delay` | `long` | `0` | Initial delay in ticks before first execution; a negative literal delay refuses module load as of v7.0.0 |
 | `period` | `long` | `-1` | Repeat interval in ticks; a non-positive period means run once |
 | `async` | `boolean` | `false` | Run the method body on an async worker rather than the main thread |
+| `overlap` | `Overlap` | `Overlap.ALLOW` | As of v7.10.0, `Overlap.SKIP` drops a due run while the previous one is unfinished; see [Overlapping Runs](#overlapping-runs) |
 
 `period` and `delay` can instead be read from a config key through `config`, `periodKey` and `delayKey`; see [Config-Bound Timing](#config-bound-timing).
 
@@ -50,7 +51,35 @@ Set `async = true` for work that does not access thread-unsafe Bukkit state, suc
 
 A purchase can change a balance between the bulk read and the interest write. The task uses the bulk read to find account IDs, then reads each current balance and uses a [conditional update](/guide/essentials/data-storage#conditional-update) to write only if that balance still matches. It skips deleted accounts, tries up to three times per account, and logs a warning if all three writes conflict. If you add other mutable fields to the entity, include their previous values in the conditions because the update writes the whole entity.
 
+If you used an earlier version of this example that stored `balance`, [fill `balance_cents` in `account_data`](/guide/essentials/data-storage#mysql-balance) before you switch. Otherwise the task skips old accounts on MySQL and SQLite and saves their balance as `0` on JSON.
+
 If the result requires Bukkit access, submit that part to the matching [scheduler context](#scheduler-api), for example `scheduler.entity(player).run(...)` for one player.
+
+## Overlapping Runs {#overlapping-runs}
+
+A slow asynchronous method can still be running when its next run is due. By default, a config-bound task starts the next run anyway, and a task with a literal period starts it as soon as the previous one ends.
+
+As of v7.10.0, set `overlap = Overlap.SKIP` to drop the due run instead. It is not queued: the next attempt is one period later. A run that was handed to a worker but has not started counts as unfinished. The setting changes nothing for synchronous or one-time tasks, which cannot overlap.
+
+## Stop Signal {#stop-signal}
+
+The framework never interrupts a running method. As of v7.10.0, a scheduled method can take one `com.ultikits.ultitools.scheduling.StopSignal` parameter and check it between units of work:
+
+```java
+@Scheduled(config = BackupConfig.class, enabledKey = "backup.enabled",
+        periodKey = "backup.minutes", unit = TimeUnit.MINUTES,
+        async = true, overlap = Overlap.SKIP)
+public void backUp(StopSignal stop) {
+    for (Path file : pendingFiles()) {
+        if (stop.isCancelled()) {
+            return;
+        }
+        copy(file);
+    }
+}
+```
+
+`isCancelled()` returns `true` once the module unloads, the external plugin disconnects, the server stops, or a reload turns the task's [on/off setting](#on-off-setting) off. On unload it changes before `@PreDestroy` methods run. The framework does not wait for the method to return. In a unit test, call the method directly with `() -> false`.
 
 ## Config-Bound Timing {#config-bound-timing}
 
@@ -106,12 +135,14 @@ public class BoundScheduleService {
 | `config` | `Class<? extends AbstractConfigEntity>` | `AbstractConfigEntity.class` (unbound) | The config entity whose keys `periodKey` and `delayKey` name |
 | `periodKey` | `String` | `""` (unbound) | Key whose value, in seconds, is the repeat interval. Replaces `period` |
 | `delayKey` | `String` | `""` (unbound) | Key whose value, in seconds, is the initial delay. Replaces `delay` |
+| `unit` | `TimeUnit` | `SECONDS` | As of v7.10.0, the unit of both keys: `SECONDS`, `MINUTES`, `HOURS` or `DAYS`. Literal `period` and `delay` stay in ticks |
+| `enabledKey` | `String` | `""` (always on) | As of v7.10.0, key of a boolean that turns the task on and off; see [On/off setting](#on-off-setting) |
 
 ### Load-time checks
 
 The framework checks bindings at module load and, as of v7.2.0, at [external plugin connection](./external-plugin-api#config-bound-timing). It refuses the load or connection when, for example:
 
-- `config` is missing or neither key is set, or a key is paired with a non-default literal for the same setting;
+- `config` is missing or no key is set, or a key is paired with a non-default literal for the same setting;
 - the config class is not registered exactly once for the module or external plugin. A directory `@ConfigEntity` cannot be bound;
 - the key matches no `@ConfigEntry` path;
 - the bound field is not an `int`, `long`, `Integer` or `Long`;
@@ -124,6 +155,16 @@ A valid change takes effect on `/ul reload`. The next trigger is calculated from
 
 For a refused value, the running timing is kept, the framework logs a WARNING, and the reload report records a partial result with the key, refused value and timing kept. The framework localizes its own binding reasons. If an update fails partway through the binding step, the report says which outcome applies: changes already applied remain in effect, and the remaining updates did not complete. A panel edit takes effect at the next reload; an out-of-range bound value is refused before it can be written.
 
+### On/off setting {#on-off-setting}
+
+As of v7.10.0, `enabledKey` names a `@ConfigEntry` whose field is a primitive `boolean`. It can be used with or without the timing keys. The framework reads it at load or connection and at each reload.
+
+- Turning the task off cancels its trigger and queued bodies. A running body finishes, and its [stop signal](#stop-signal) is set.
+- Turning it on counts the delay from the reload, but the task never runs sooner than one period after its last run. A one-time task runs at most once per load.
+- The task counts server ticks like any other config-bound task, even when its period is a literal.
+
+To switch a command or a listener with the same key, use [`@EnabledBy`](./conditional-registration#enabled-by).
+
 ### Binding restrictions
 
 - Avoid adding `@Range` to a bound field. A custom range can make configuration reload fail before the task binding can handle the value and keep the running timing.
@@ -132,11 +173,13 @@ For a refused value, the running timing is kept, the framework logs a WARNING, a
 
 A bound method can set `async = true`. The `global()` trigger records its server tick and submits the method body to `async()` with a wall-clock delay of 50 ms. This is not a wait for the next server tick. The timing and reload phase are measured between trigger ticks, not worker starts or completions.
 
-Reload leaves already dispatched bodies alone. Slow bodies from separate triggers may overlap. Unload cancels pending triggers and queued bodies, but a body already running may finish.
+Reload leaves already dispatched bodies alone. Slow bodies from separate triggers may overlap unless the method sets [`overlap = Overlap.SKIP`](#overlapping-runs). Unload cancels pending triggers and queued bodies, but a body already running may finish.
 
 ### Required `api-version`
 
 The 7.0 module descriptor must declare an integer `api-version` of at least `700` and no higher than the running framework’s API level, whether or not the module uses bindings.
+
+A module that uses `enabledKey` or `unit` must declare at least `71000`, or the framework refuses it. Earlier releases ignore both elements, so the task would run while its setting says off. They also ignore `overlap`, without this check, and cannot load a class that uses `StopSignal`.
 
 ::: tip Binding a cooldown
 `@CmdCD` accepts the same kind of binding for command cooldowns, see [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key).
@@ -166,6 +209,7 @@ A `Scheduler` hands out a `TaskContext` per thread affinity. Pick the one that m
 | `region(Location)` / `region(World, chunkX, chunkZ)` | Server main thread, tick based | Blocks and chunks; `region(Location)` throws `IllegalArgumentException` if the location has no world |
 | `entity(Entity)` | Server main thread, tick based | Work that follows one entity or player |
 | `async()` | Async pool, wall-clock based | I/O, networking, computation; never Bukkit API work |
+| `serial(String)`, as of v7.10.0 | One background thread per queue, wall-clock based | Writes that must keep their order and finish before an unload; see [Ordered background work](#ordered-background-work) |
 
 On Paper all three tick contexts run on the main thread; the contract does not declare Folia support.
 
@@ -179,7 +223,7 @@ A `TaskContext` offers these methods, which also make it a `java.util.concurrent
 | `runLater(Duration, Runnable)` | Runs once after a delay; a zero delay behaves as `run`; a negative delay throws `IllegalArgumentException` |
 | `runRepeating(Duration, Duration, Consumer<? super TaskHandle>)` | Runs after the initial delay, then at the period, until cancelled, retired or unloaded. The consumer receives its own handle and may cancel itself |
 | `supply(Supplier<? extends T>)` | Runs once and completes the returned `CompletableFuture` with the result or the exception |
-| `isCurrentThread()` | Whether the calling thread owns this context. The async context always answers `false` |
+| `isCurrentThread()` | Whether the calling thread owns this context. The async context always answers `false`; a serial context answers `true` inside its own tasks |
 
 Tick contexts round durations up to whole ticks with `Ticks.ceil(Duration)`; for example, 51 ms rounds up to two ticks. One tick is nominally 50 ms, so a tick-based delay can take longer when the server lags. A period must be at least one tick on a tick context and positive on the async context. `Ticks.of(long)` converts a tick count to a `Duration` at 50 ms per tick.
 
@@ -203,6 +247,41 @@ As of v7.0.0, a one-shot task submitted through `run`, `runLater` or `execute` t
 
 As documented in v7.3.0, those body-failure rules also apply to an `Error` thrown by the task: it does not escape the delivery callback. An `Error` submitting the initial delivery instead propagates to the submitting caller.
 
+### Ordered background work {#ordered-background-work}
+
+Tasks on `async()` can finish in any order, and an unload cancels those that have not started. As of v7.10.0, `scheduler.serial(name)` returns a context for work that must not behave that way, such as saving files:
+
+```java
+@Service
+public class BackupService {
+    @Autowired
+    private Scheduler scheduler;
+
+    public void save(Player player, Backup backup) {
+        scheduler.serial("backup-writes")
+                .supply(() -> write(backup))
+                .thenAcceptAsync(file -> player.sendMessage("Saved " + file), scheduler.global());
+    }
+}
+```
+
+- The same name always means the same queue. Other names, and other modules or plugins, have separate queues that run side by side. Use a fixed set of names.
+- A queue runs one task at a time off the main thread, in the order you submitted them. A task that throws does not stop the next one.
+- A delayed task joins the end of the queue when its delay ends, and so does each run of a repeating task.
+- The queue has no size limit. Do not wait inside a task for another task of the same queue, because it cannot start.
+
+When the module unloads, the external plugin disconnects or the server stops, the queues refuse new work with `RejectedExecutionException`, except [`runOrElse`](#run-or-else), which calls `otherwise`. The framework then waits for the tasks already in them before it calls `onUnregister()` and `@PreDestroy`. A write submitted while a screen closes during the unload is still accepted.
+
+::: warning Submit final writes early
+`onUnregister()`, `@PreDestroy` and an external plugin's `onDisable()` run after the queues have closed. Write directly in those callbacks.
+:::
+
+The wait uses the same ten seconds as [asynchronous commands](../essentials/cmd-executor) of that unload. At server stop all modules share one such allowance, while an external plugin that is disabled before UltiTools has its own. When it is used up, tasks that have not started are cancelled and lost. A running task is no longer waited for. The framework logs one WARNING per queue with its name and the number of dropped tasks. Repeating tasks, and delayed tasks whose delay has not ended, are cancelled without waiting.
+
+The main thread runs nothing else while it waits. A queued task must therefore not wait for `global()`, `region(...)` or `entity(...)` work, and a continuation sent to one of them during the unload does not run.
+
+Module authors must declare an `api-version` of at least `71000` to use `serial`. External plugins need UltiTools 7.10.0 or later on the server.
+
 ### Handles and cancellation
 
 `run`, `runLater` and `runRepeating` return a `TaskHandle` with `state()`, `isRepeating()`, `cancel()` and `completion()`. States are `SCHEDULED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED` and `RETIRED`.
@@ -211,6 +290,66 @@ As documented in v7.3.0, those body-failure rules also apply to an `Error` throw
 - A one-shot task that is already `RUNNING` cannot be cancelled: `cancel()` returns `false` and the task ends `COMPLETED` or `FAILED`.
 - `completion()` completes normally after a successful one-shot, and exceptionally with the thrown exception (`FAILED`), a `CancellationException` (`CANCELLED`, including module unload) or a `TaskRetiredException` (`RETIRED`).
 - Cancelling the future returned by `supply` before it completes always succeeds. A task that has not started never runs; one that has started finishes and its result is discarded.
+
+### Waiting out the death screen {#when-unavailable}
+
+As of v7.10.0, `runLater(Duration, WhenUnavailable, Runnable)` decides what a one-shot entity task does if it falls due while the player is on the death screen:
+
+```java
+scheduler.entity(player).runLater(Ticks.of(10), WhenUnavailable.DEFER, () -> show(player));
+```
+
+| Policy | Behaviour |
+|--------|-----------|
+| `WhenUnavailable.RETIRE` | The same as `runLater` without a policy: the task ends `RETIRED` if Paper cannot deliver it |
+| `WhenUnavailable.DEFER` | The task stays `SCHEDULED` while the entity is dead or temporarily removed, then runs once, after the respawn. It does not run during the death animation either |
+
+A player who quits still ends the task `RETIRED`. Cancelling it or unloading its owner ends the wait. On `global()`, `region(...)`, `async()` and `serial(...)` the policy has no effect.
+
+### One waiting task per player {#pending-tasks}
+
+As of v7.10.0, `PendingTasks` replaces a hand-written map from player to pending task. Create one instance for each purpose:
+
+```java
+@Service
+public class JoinGreeting {
+    private final PendingTasks greetings;
+
+    public JoinGreeting(Scheduler scheduler) {
+        greetings = new PendingTasks(scheduler);
+    }
+
+    public void greetSoon(Player player) {
+        greetings.runLaterIfAbsent(player, Ticks.of(10), WhenUnavailable.DEFER,
+                () -> player.sendMessage("Welcome!"));
+    }
+}
+```
+
+While a task for that player is waiting, another `runLaterIfAbsent` submits nothing and returns the handle of the waiting task. `isPending(player)` tells whether one is waiting. A task stops counting as waiting when it starts, so its body can submit the next one. The entry also goes away when the task is cancelled, the player quits, the module unloads or the plugin disconnects.
+
+### Run it or undo it {#run-or-else}
+
+As of v7.10.0, `runOrElse(task, otherwise)` calls exactly one of the two callbacks, once. Use it when work that will not run needs a reaction, such as a refund:
+
+```java
+scheduler.entity(player).runOrElse(
+        () -> deliver(player, item),
+        reason -> refund(player.getUniqueId()));
+```
+
+| Reason | When |
+|--------|------|
+| `CANCELLED` | `cancel()` was called before the task started |
+| `OWNER_UNLOADED` | The module was unloaded or the external plugin disconnected, before the call or while the task was waiting |
+| `ENTITY_UNAVAILABLE` | The entity was removed, or was temporarily unavailable, as on the death screen |
+| `SUBMISSION_FAILED` | The server refused the task. The framework also logs a WARNING with the exception |
+
+Unlike `run`, `runOrElse` does not throw `RejectedExecutionException` after an unload. A task that starts and then throws has run, so `otherwise` is not called. On a [serial queue](#ordered-background-work), a task that the queue has accepted still runs while the unload waits for the queue. `otherwise` is called only if that wait ends first.
+
+`otherwise` runs on the thread that found out, possibly before `runOrElse` returns. Do not block in it, and do not assume it is the entity's thread. For `OWNER_UNLOADED`, do the work directly, because the scheduler refuses new tasks. [`PlayerData#change`](./player-cache#player-data-unload) is refused then too. To give back something taken from a stored row, call `DataOperator#modify` on an operator you got before the unload. Call it in `otherwise` itself, not on another thread, even though it waits for storage. If the server crashes, neither callback runs. Later versions may add reasons, so give a `switch` a default branch.
+
+The methods in these three sections work for modules and for external plugins connected through `UltiToolsAPI.connect(this)`. Module authors must declare an `api-version` of at least `71000`; external plugins need UltiTools 7.10.0 or later on the server.
 
 ### Behaviour to plan for
 
@@ -226,15 +365,67 @@ A task bound to an entity is retired (`RETIRED`) when a non-player entity dies, 
 
 On Paper 26.3 a repeating task can still run during a player's death animation because Paper has not yet retired the entity. If the task must skip dead players, check `player.isDead()` in the task body.
 
-A one-shot delivery that Paper skips because the entity is unavailable ends `RETIRED`. For a permanently removed entity, `run`, `runLater` and `runRepeating` return an already `RETIRED` handle, `supply` returns a future failed with `TaskRetiredException`, and `execute` throws `RejectedExecutionException`.
+A one-shot delivery that Paper skips because the entity is unavailable ends `RETIRED`, unless the task was submitted with [`WhenUnavailable.DEFER`](#when-unavailable). For a permanently removed entity, `run`, `runLater` and `runRepeating` return an already `RETIRED` handle, `supply` returns a future failed with `TaskRetiredException`, and `execute` throws `RejectedExecutionException`.
 
 An async delay is not a deadline: the actual start depends on the server’s async pool. Do not call thread-unsafe Bukkit API from it.
 
+### Batches, countdowns and retries {#scheduling-helpers}
+
+As of v7.10.0, three helpers cover work that otherwise needs hand-written state. Modules and connected external plugins pass them their injected `Scheduler` or one of its contexts. All three end when the module unloads or the plugin disconnects, and none of them is changed by a configuration reload.
+
+**`BatchRun`** works through a long list, a few items per tick, so that the server does not freeze:
+
+```java
+BatchRun<UUID> removal = BatchRun.start(scheduler.global(), entityIds, 50, id -> {
+    Entity entity = Bukkit.getEntity(id);
+    if (entity != null && mayRemove(entity)) {
+        entity.remove();
+    }
+});
+removal.completion().thenRun(() -> announce(removal.processed()));
+```
+
+- The list is copied at the start, and conditions can change while an item waits. Pass ids, look the object up in the action and repeat every check there. For example, a player may have named the entity since the list was built.
+- `isRunning()` answers "is a run already going?". `total()`, `processed()` and `failed()` report progress. `cancel()` stops before the next item.
+- A failing item does not stop the others. Only the first failure is logged, with its stack trace; the rest are counted in `failed()`.
+
+**`Countdown`** repeats a task and reports the remaining times you choose before each run:
+
+```java
+Countdown cleanup = Countdown.start(scheduler.global(), Duration.ofMinutes(10),
+        List.of(Duration.ofSeconds(60), Duration.ofSeconds(30), Duration.ofSeconds(10)),
+        left -> warn(left.toSeconds()), this::cleanUp);
+
+cleanup.remaining(); // time left until the next run
+cleanup.restart();   // begin the full interval again, for example after a manual run
+```
+
+- All times are whole seconds. A reminder that is not shorter than the interval is skipped, so a default list of reminders also works with a short interval.
+- To apply an interval changed in the configuration, `cancel()` the countdown and start another.
+
+**`RetryingTask`** runs background work on `scheduler.async()` and tries again after a failure, with growing delays:
+
+```java
+RetryingTask.untilSuccess(scheduler, "Stake recovery",
+        Duration.ofSeconds(5), Duration.ofMinutes(5), this::recoverStakes);
+RetryingTask.repeating(scheduler, "Balance sync",
+        Duration.ofMinutes(1), Duration.ofMinutes(30), this::syncBalances);
+```
+
+- `untilSuccess` ends after the first success. `repeating` goes on and waits the given period after each successful run. In both, each further failure in a row doubles the delay up to the maximum.
+- The first failure in a row is logged with its stack trace, each following one as a single line, and the recovery as one line. Every line names the task and its owner.
+
+::: warning Retry only repeatable work
+A failed attempt may already have done part of its work, and the next one starts from the beginning. Do not retry a payment or another step that must happen once, unless the task first checks what was already done.
+:::
+
+Module authors must declare an `api-version` of at least `71000` to use these helpers. External plugins need UltiTools 7.10.0 or later on the server.
+
 ### Unload and shutdown
 
-Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. Submission to a retired owner throws `RejectedExecutionException`, so perform cleanup directly in those callbacks. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
+Unloading a module retires its scheduler before `onUnregister()` or `@PreDestroy`: queued work and repeating tasks are cancelled, and a running one-shot may finish. As of v7.10.0, work already accepted by a [serial queue](#ordered-background-work) is finished first, within a time limit. Submission to a retired owner throws `RejectedExecutionException`, except [`runOrElse`](#run-or-else), which calls `otherwise`. Perform cleanup directly in `onUnregister()` and `@PreDestroy`. A failed module load also retires the instance’s scheduler, including work submitted in bean construction, `@PostConstruct` or `registerSelf()`. Neither path cancels another module instance’s work or direct Bukkit tasks.
 
-As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`. Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
+As of v7.2.0, an external plugin's `@Scheduled` methods and work submitted through its injected `Scheduler` share the connection's scheduler. Disconnect cancels queued and repeating tasks from both sources before `@PreDestroy`; a task body already running can finish. As of v7.10.0, disconnect also finishes accepted [serial queue](#ordered-background-work) work first, as for a module. After disconnect, submissions through the old scheduler throw `RejectedExecutionException`, except [`runOrElse`](#run-or-else). Reconnecting gives you a new scheduler. See [External Plugin API](./external-plugin-api) for the disconnect order.
 
 ### Framework-scheduled work {#framework-scheduled-work}
 
@@ -260,13 +451,46 @@ A positive `datasource.flushRate` sets the JSON flush period in wall-clock secon
 
 As of v7.0.0, async command bodies (`@RunAsync`, `@AsyncCommand`) and the command timeout watcher run on the framework scheduler; during module unload the framework waits for bodies still running; see [Command Executor](../essentials/cmd-executor). The framework’s startup messages also use its `global()` context.
 
+### Teleport results and warm-ups {#teleport-results}
+
+As of v7.10.0, `TeleportService` can tell you how a teleport ended. Charge a price or start a cooldown only for `MOVED`.
+
+| Result | Meaning |
+|--------|---------|
+| `MOVED` | The server moved the player. |
+| `REFUSED` | The player was not moved, for example because another plugin cancelled the teleport event, or the destination world is not loaded. |
+| `CANCELLED` | The warm-up ended before the move: the player moved too far or changed worlds, you cancelled it, a newer countdown replaced it, your countdown text failed, or UltiTools was disabled. |
+| `PLAYER_LEFT` | The player left the server first. |
+
+`teleportNow(player, target)` teleports immediately and returns the result. `startWarmup(player, target, seconds)` runs the same countdown as `delayTeleport` and returns a `TeleportWarmup`. Its `result()` completes once, and `cancel()` ends the countdown, for example when the player takes damage. The longer overload also takes a movement tolerance in blocks and your own countdown title:
+
+```java
+public void warp(Player player, Location target) {
+    TeleportWarmup warmup = teleports.startWarmup(player, target, 3, 0.5,
+            left -> Title.title(Component.text("To the harbour"), Component.text(left + " s")));
+    warmup.result().thenAccept(result -> {
+        if (result == TeleportResult.MOVED) {
+            startCooldown(player);
+        }
+    });
+}
+```
+
+- **Tolerance.** The distance is measured from where the player stood when the warm-up started, height included. Turning the head does not count, and changing worlds always cancels. `0` cancels on any movement.
+- **Titles.** Your function is called once for each full second left and replaces the framework's countdown title. Pass `null` to keep the framework's text. Success and failure titles stay. `cancel()` shows no title.
+- **Threads.** Call `startWarmup` on the server thread. Actions on `result()` normally run there too. If the player leaves or UltiTools is disabled while the destination is loading, they can run on another thread.
+- **World unloads.** If the destination world is unloaded while the server is already loading the destination, the server may drop the move, and `result()` may then never complete.
+- **Unloading.** The framework does not know who started a warm-up. If your code can be unloaded while the server runs, cancel its pending warm-ups then.
+
+Modules get `TeleportService` by [constructor injection](./ioc-container). A connected external plugin calls `UltiToolsAPI.getBeanRegistry(this).getBean(TeleportService.class)`. To use these methods, a module must declare at least `api-version: 71000`; for an external plugin, the server needs UltiTools 7.10.0 or later. `teleport` and `delayTeleport` behave as before.
+
 ## Automatic Lifecycle
 
 For a module, UltiTools schedules eligible bean methods after `registerSelf()` succeeds. For an external plugin, it schedules them during `connect`. When the module unloads or the plugin disconnects, the owning scheduler cancels pending and repeating tasks; a running method can finish. If an annotated method throws, the framework logs a WARNING naming the method and, as of v7.3.0, its owner. A repeating annotation continues on subsequent triggers. This warning comes from the annotation handler, not from the direct `Scheduler` task-failure contract above.
 
 ## Requirements
 
-- The annotated method must be `void` and take **no parameters**
+- The annotated method must be `void` and take **no parameters** or, as of v7.10.0, only a `StopSignal`
 - The method must be inside a bean managed by the container (e.g., `@Service`)
 - Put auto-discovered beans in a scanned package. The module’s own package is the default; the main class below selects the example services’ package with `scanBasePackageClasses = BoundScheduleService.class`.
 

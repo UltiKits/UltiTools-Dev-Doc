@@ -199,6 +199,8 @@ Compare against the version you declare in `api-version`, not the one you pinned
 
 This `scripts/symcheck.py` is a manual symbol-comparison tool in the docs repository, not the removed framework startup or offline server-linkage audit. Passing it does not replace the v7.0.0 integer floor of 700 or the rebuild requirement.
 
+The next Maven plugin release after 2.1.0 will run this comparison in your build and name the lowest `api-version` that is high enough. It also reports gaps the script does not check: new annotation types and attributes, hooks you override that the older framework never calls, and methods you leave to the framework that the older version does not implement. See [API level check](./maven-plugin#check-api-version).
+
 #### Reading the output
 
 First distinguish two situations, because they need different work:
@@ -375,6 +377,8 @@ As of v7.7.2, two modules with different known identifiers keep separate pending
 As of v7.9.0, `/upm uninstall` also refuses when a name selects a loaded module and matches another module that is waiting to install or still downloading. It changes nothing, lists both modules and gives a command for each, such as `/upm uninstall blue` for the loaded module and `/upm revoke twin` for the pending install. If no other name selects only the loaded module, revoke the listed installs first, then repeat the uninstall. The loaded module’s own pending update does not count as a second match.
 
 If the loaded module has no `identify-string` of its own, a waiting or downloading install with the same name may be the same module or a different one. This can happen when an old JAR lacks the identifier its catalogue entry has. As of v7.9.0, the uninstall refuses whichever of the module’s names you use and keeps the install. Revoke the install first, then uninstall the loaded module. If both are the same module, this takes one extra `/upm revoke`.
+
+As of v7.10.0, `/upm uninstall` applies the same check to a module whose JAR is in the modules folder but which is not loaded, for example a JAR copied in while the server runs. The refusal names the module, its JARs and the matching installs. Such a module can only be selected by the `name` in its `plugin.yml`, so revoke the listed installs first, then repeat the uninstall. Earlier versions queued the JAR for deletion without mentioning the install, or cancelled the install if the JAR declared no `identify-string`.
 
 As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
 

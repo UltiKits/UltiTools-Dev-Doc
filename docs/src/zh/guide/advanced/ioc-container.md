@@ -6,9 +6,11 @@
 
 ## 模块容器
 
-每个模块和已连接的外部插件都有独立的容器。父容器是框架的共享容器。查找单个 Bean 时，只有当前容器没有匹配项才查父容器；当前容器存在歧义时直接报错。仅在一个子容器中注册的 Bean 对其他同级容器不可见。
+每个模块和已连接的外部插件都有独立的容器。父容器是框架的共享容器。查找单个 Bean 时，只有当前容器没有匹配项才查父容器；当前容器存在歧义时直接报错。仅在一个子容器中注册的 Bean 对其他同级容器不可见。要把 Bean 提供给其他模块或插件，见[共享服务](./sharing-services)。
 
 自 v7.0.0 起，按接口 `com.ultikits.ultitools.services.NotificationService` 注入通知服务，或调用 `getBean(NotificationService.class)` 获取。旧的名称别名已移除。框架在首次按类型查找时创建并缓存该服务。
+
+自 v7.10.0 起，`CloudPlayerLinks` 和 `SensitiveCommandRegistry`（均位于 `com.ultikits.ultitools.websocket`）也在共享容器中，模块和已连接的外部插件都可以注入。它们与 `UltiTools.getInstance()` 返回的是同一对象。通过构造器接收它们的类可以在不运行框架的情况下做单元测试。
 
 自 v7.2.0 起，按类型注入 Bukkit 的 `CommandExecutor`、`TabExecutor` 和 `TabCompleter` 时，只查找模块自己容器中的匹配组件，不通过父容器取框架的插件实例。未找到时，可选依赖保持缺失，必需依赖注入失败。要取得正在运行的模块实例，请注入模块主类。
 
@@ -122,6 +124,8 @@ public class MyService {
 容器逐个发布 Bean，不等整个循环初始化完成。如果字段注入循环中创建 A 需要先创建 B，B 可以在 A 仍在初始化时完成初始化并发布。其他线程可在 A 的 `@PostConstruct` 结束前查到 B。使用 B 时，不要假定 A 已就绪。
 
 缓存无法解决没有实例可供提前引用的构造器或供应器循环、原型循环，或两个已有对象分别调用 `registerSingleton` 时形成的循环。
+
+自 v7.10.0 起，模块和已连接的外部插件都可以注入 `java.time.Clock`。它是使用服务器时区的系统时钟，进程内测试可以[随 tick 推进它](./testing#clock)。自己的容器中有 `Clock` Bean 时优先使用该 Bean。
 
 ### Bean 实例化扩展
 
@@ -299,7 +303,7 @@ List<PaymentProcessor> processors = registry.getOrderedBeansOfType(PaymentProces
 
 ## 条件注册 <Badge type="tip" text="v6.2.0+" />
 
-用 `@ConditionalOnConfig` 根据模块或已连接外部插件的 YAML 设置决定扫描器是否注册组件。
+用 `@ConditionalOnConfig` 根据模块或已连接外部插件的 YAML 设置决定扫描器是否注册组件。自 v7.10.0 起，需要[其他服务器插件](./conditional-registration#依赖其他插件)的组件可以使用 `@ConditionalOnPlugin`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/ioc/EconomyService.java
 

@@ -10,7 +10,7 @@
 
 后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
 
-如果要手工创建 7.9 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+如果要手工创建 7.10 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
 
@@ -83,7 +83,7 @@ ultikits logout     # 删除已保存的凭据
 
 `ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.9.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.10.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ```bash
 ultikits create
@@ -192,70 +192,25 @@ mvn package
 
 #### 消息目录
 
-本例在两份文件的 `greeting:` 下各写一个缩进的 `named` 键：在 `src/main/resources/messages/en.yml` 写入 `named: "Hello, <name>!"`，在 `src/main/resources/messages/zh.yml` 中写入 `named: "你好，<name>！"`。比较两份文件中所有标量值的键，包括数字和布尔值，再给占位符传入可区分的测试值，分别渲染两种语言的消息。用 Paper API 提供的 SnakeYAML 读取标量原文，与框架加载消息时的处理一致。即使键集合相同，漏写、拼错或转义 `<name>` 也会导致结果与预期文本不符。为模块中每条带参数的消息添加这样的渲染断言。直接读取模块的资源目录，避免误读依赖 JAR 中的同名文件。这里不检查服务器的语言选择、覆盖文件或游戏内投递。
+自 v7.10.0 起，实验性的[测试包](./testing#语言文件核对)可以核对模块或外部插件的各个语言文件是否一致。工程里没有 `com.ultikits:ultitools-testkit` 时，先以 `test` 作用域添加它，再把自己的主类传给 `of`：
 
 ```java
 package com.example.mymodule;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.nodes.MappingNode;
-import org.yaml.snakeyaml.nodes.ScalarNode;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import com.ultikits.ultitools.testkit.text.CatalogueAssertions;
 
-class MessageCatalogueTest {
+class MessageFilesTest {
     @Test
-    void bothLocalesProvideTheSameKeysAndRenderTheName() throws Exception {
-        var en = load("en");
-        var zh = load("zh");
-        assertEquals(en.keySet(), zh.keySet());
-        assertEquals("Hello, test-name!", renderGreeting(en));
-        assertEquals("你好，test-name！", renderGreeting(zh));
-    }
-
-    private static Map<String, String> load(String locale) throws Exception {
-        var module = Path.of(System.getProperty("basedir", "."));
-        var catalogue = module.resolve("src/main/resources/messages/" + locale + ".yml");
-        try (var reader = Files.newBufferedReader(catalogue, StandardCharsets.UTF_8)) {
-            var messages = new LinkedHashMap<String, String>();
-            collectScalars(assertInstanceOf(MappingNode.class, new Yaml().compose(reader)), "", messages);
-            return messages;
-        }
-    }
-
-    private static void collectScalars(MappingNode mapping, String prefix, Map<String, String> messages) {
-        for (var entry : mapping.getValue()) {
-            var key = assertInstanceOf(ScalarNode.class, entry.getKeyNode()).getValue();
-            var path = prefix + key;
-            if (entry.getValueNode() instanceof MappingNode nested) {
-                collectScalars(nested, path + ".", messages);
-            } else {
-                var scalar = assertInstanceOf(ScalarNode.class, entry.getValueNode(), path);
-                assertNull(messages.putIfAbsent(path, scalar.getValue()), "Duplicate message key: " + path);
-            }
-        }
-    }
-
-    private static String renderGreeting(Map<String, String> messages) {
-        String template = messages.get("greeting.named");
-        assertNotNull(template);
-        var rendered = MiniMessage.miniMessage().deserialize(template, Placeholder.unparsed("name", "test-name"));
-        return PlainTextComponentSerializer.plainText().serialize(rendered);
+    void messageFilesAgree() {
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
     }
 }
 ```
+
+缺少语言文件、某个键或参数名只在一种语言中存在，或者某条文本无法解析时，测试失败。它不读取源代码，也不检查服务器的语言选择、覆盖文件或游戏内投递。
 
 #### 表单与箱子回调
 

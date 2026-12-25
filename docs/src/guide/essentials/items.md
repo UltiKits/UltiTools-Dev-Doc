@@ -56,12 +56,20 @@ Inject the renderer like any other bean:
 public class ShopItems {
     @Autowired
     private ItemRenderer itemRenderer;
+    @Autowired
+    private UiService ui;
 
     public void give(Player player, ItemSpec spec) {
-        player.getInventory().addItem(itemRenderer.render(spec, player));
+        ui.deliver(player, List.of(itemRenderer.render(spec, player))).thenAccept(delivery -> {
+            if (!delivery.undelivered().isEmpty()) {
+                keepForLater(player.getUniqueId(), delivery.undelivered()); // your own storage
+            }
+        });
     }
 }
 ```
+
+When the inventory is full, `deliver` drops the rest at the player's feet. `undelivered()` holds the items that were neither given nor dropped, for example because the player left first. If you call Paper's `Inventory#addItem` instead, handle the map it returns: it holds the items that did not fit, and they are lost if you ignore it.
 
 Modules and connected plugins can inject the same framework singleton, `ItemRenderer`. It has two methods:
 
@@ -86,6 +94,85 @@ The renderer is thread-safe and needs a running Paper server.
 | Component values that Paper rejects, such as more lore lines than Paper allows | Paper's `IllegalArgumentException` from `render`; the framework keeps no copy of Paper's limits |
 | A text key missing from every language file | The key itself is shown and a warning is logged, as for any message |
 
+## Items owed to players {#owed-items}
+
+As of v7.10.0, inject `OwedItems` to give items to a player who may be offline or have a full inventory. Modules and connected external plugins can both use it. Module authors must declare `api-version` of at least `71000`, not `710`.
+
+```java
+package com.example.mymodule.prize;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.services.OwedItems;
+import com.ultikits.ultitools.ui.ContainerSpec;
+import com.ultikits.ultitools.ui.Disposition;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.inventory.ItemStack;
+
+@Service
+public class PrizeService {
+    private final OwedItems owed;
+
+    public PrizeService(OwedItems owed) {
+        this.owed = owed;
+    }
+
+    public void award(UUID winner, List<ItemStack> prizes) {
+        owed.give(winner, prizes, "tournament prize");
+    }
+
+    public ContainerSpec tradeWindow() {
+        return ContainerSpec.storage(27)
+                .disposition(Disposition.RETURN_TO_CONTRIBUTORS)
+                .undelivered(owed.handler("trade window"))
+                .build();
+    }
+}
+```
+
+`give` stores the items in the configured data store first. An online player receives them at once, any other player on their next join. The items go into the storage slots of the inventory and are never dropped. What does not fit stays stored with its exact amount until the next join, respawn or call of `deliver(player)`. A dead player receives nothing until they respawn.
+
+Both methods return a `CompletionStage<OwedItems.Outcome>`:
+
+| Outcome | Meaning |
+|---|---|
+| `DELIVERED` | The player has all of the items |
+| `WAITING` | Some or all of them are stored and will be delivered later |
+| `UNCLEAR` | A delivery started and did not finish cleanly, or is still running. The player may have some or all of the items |
+
+`deliver` reports on everything this module or plugin still owes the player. As long as one delivery has an unknown result, it returns `UNCLEAR`.
+
+Do not give the items again after any of these outcomes. If the stage returned by `give` fails, the cause of the exception tells you whether the items were stored:
+
+- [`CommitOutcomeUnknownException`](../advanced/transactions#commit-outcome-unknown): they may have been stored, because the database did not confirm it. Do not give them again in any other way: a stored record is delivered later.
+- Any other cause: they could not be stored.
+
+The stage wraps the cause in a `CompletionException`, so check `getCause()`. The server log says which of the two it was, with the id of the record. It lists the items and contains them in serialized form. The stage completes on a framework thread. Do not block there, and use [`scheduler.global()`](../advanced/scheduled-tasks#scheduler-api) for work on the server.
+
+### Crashes and several servers {#owed-items-crashes}
+
+A record is marked as being delivered before the first item is handed over. It is marked as delivered after the player's data was saved. If the server crashes in between, nobody can tell whether the player has the items, so the framework never delivers that record again by itself. The server logs a warning when it finds such records, and an administrator decides:
+
+| Command | What it does |
+|---|---|
+| `/ul owed list` | Lists these deliveries with the player, items, owner, reason, start time and server |
+| `/ul owed redeliver <id>` | Owes the items again |
+| `/ul owed void <id>` | Writes the items off |
+
+The last two commands first show the record and a command with a confirmation code. Before you confirm, check whether the player has the items, and that the named server is not still delivering them. The commands require operator status. When they run from the panel or RCON, the server console shows the result.
+
+Servers that share one MySQL database also share these records. Only one of them can deliver a record. The next server that the player joins hands over the items, which is not necessarily the server that owes them. Do not share the database between servers whose inventories are separate.
+
+Items can be lost if another plugin replaces the inventory after the player joined. Plugins that synchronise inventories between servers, or hide the inventory until the player has logged in, do this. `OwedItems` cannot detect it.
+
+### Where the records are {#owed-items-storage}
+
+All records are in one framework table, `ultitools_owed_items`. It is created when the first module or plugin injects `OwedItems`, or when an administrator first runs `/ul owed`. Finished records are deleted after 30 days, when a server starts.
+
+If you go back to 7.9.0, items that were not delivered yet stay in this table and are not lost. They are delivered only after you install 7.10.0 or later again.
+
+A record belongs to the module or plugin that created it, by name. `deliver` hands over only the caller's own records. A join or respawn hands over the records of every owner, so players still receive their items after the owner was renamed or removed. At least one loaded module or plugin must inject `OwedItems` for that.
+
 ## Storing items
 
 See [ItemStack persistence in YAML](./config-file#itemstack-yaml-round-trip) for a measured restart test using `OperatorFiles`.
@@ -102,9 +189,76 @@ See [ItemStack persistence in YAML](./config-file#itemstack-yaml-round-trip) for
 
 As of v7.0.0, writing uses Paper's item byte format (`ItemStack.serializeItemsAsBytes`) encoded with Base64. Reading accepts line-wrapped Base64. Arrays may contain `null` slots; on reading, an empty item comes back as a `null` slot, so the array keeps its length and its empty positions.
 
+As of v7.10.0, `ItemStackUtils.toSlots(items, size)` turns such an array into the list that a [storage container](/guide/advanced/ui-service) needs: exactly `size` slots, with `ItemStack.empty()` for every empty or missing one. It throws `IllegalArgumentException` instead of losing an item that lies beyond `size`. Check the array for `null` first, because that means the stored items could not be read. For the other direction, use `container.contents().toArray(ItemStack[]::new)`.
+
 Reading also accepts the legacy Bukkit object streams written by old `ItemStackUtils`: when the decoded bytes start with `0xAC 0xED`, they are read as an object stream. This writer never produces that format. Item formats that a module defined itself are not read.
+
+### Damaged data and empty storage {#or-throw}
+
+As of v7.10.0, each of the four conversion methods has a variant that throws a checked `ItemSerializationException` instead of logging and returning `null`: `serializeItemsOrThrow`, `deserializeItemsOrThrow`, `serializeItemOrThrow` and `deserializeItemOrThrow`. Both module authors and external plugin developers can call them. The older methods behave as before.
+
+Use them when you replace an inventory with stored items. Read first, and change the inventory only after the read succeeded. This example is for an external plugin, a `JavaPlugin`:
+
+```java
+try {
+    ItemStack[] items = ItemStackUtils.deserializeItemsOrThrow(stored);
+    if (items == null) {
+        player.sendMessage(Component.text("Nothing is stored."));
+        return;
+    }
+    player.getInventory().setContents(items);
+} catch (ItemSerializationException e) {
+    // The inventory is unchanged. Keep the stored text: it is the only copy of the items.
+    getLogger().log(Level.SEVERE, "Could not restore the kit of " + player.getName(), e);
+}
+```
+
+In a module, `getLogger()` on the main class returns the framework's `PluginLogger`. Log the failure with that instead:
+
+```java
+getLogger().error(e, "Could not restore the kit of " + player.getName());
+```
+
+- A returned `null` does not mean a failure. The array methods return it only for a `null` array or a `null` or empty string. `deserializeItemOrThrow` also returns it when the first slot is empty or the array has no slots.
+- The exception message names the slot, and `getSlot()` returns its index, counted from 0. The index is empty when the failure is not tied to one slot, for example when the text is not valid Base64.
+- `deserializeItemsOrThrow` reads the same formats as `deserializeItems`, but also reports damage that the older method can accept: characters that are neither Base64 nor whitespace, data left over after the last slot, and an item whose bytes no longer match their checksum or hold no item. Strings in the legacy object stream format have no checksum, so a change that still decodes is not noticed there.
+- Data written by a newer Minecraft version is reported as unreadable too.
+
+Module authors who call these methods must declare `api-version` of at least [`71000`](../advanced/module-versioning). External plugins need UltiTools 7.10.0 or later on the server.
 
 ## Stored-item limitations
 
-- `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. Check the log, or use the array from `deserializeItems`, when the difference matters.
+- `deserializeItem` returns `null` both for an empty item that was read correctly and for a failure. When the difference matters, use [`deserializeItemOrThrow`](#or-throw) as of v7.10.0. On earlier versions, check the log or use the array from `deserializeItems`.
 - `ItemStackUtils` is for trusted data your own server saved earlier. Do not pass player uploads, chat input or Java object streams from outside to it. Its readers are not a security boundary: corrupt or hostile input can exhaust memory, and the legacy-format reader has no class allowlist.
+
+## Registering recipes
+
+As of v7.10.0, a module or connected external plugin can inject `RecipeService` from `com.ultikits.ultitools.services` and register recipes that belong to it:
+
+```java
+@Service
+public class ShopRecipes {
+    private static final NamespacedKey COMPASS = new NamespacedKey("shop", "cheap_compass");
+
+    public ShopRecipes(RecipeService recipes) {
+        recipes.register(new ShapelessRecipe(COMPASS, ItemStack.of(Material.COMPASS))
+                .addIngredient(Material.IRON_INGOT)
+                .addIngredient(Material.REDSTONE));
+    }
+}
+```
+
+UltiTools removes these recipes when the module is unloaded or replaced, or when the external plugin disconnects. `/minecraft:reload` drops every recipe added at runtime; UltiTools adds the registered ones again after the reload. Recipes added with `Bukkit.addRecipe` get neither treatment. If you move them to `RecipeService`, also remove your own `ServerResourcesReloadedEvent` listener for them, because adding a key twice fails.
+
+| Method | Behavior |
+|---|---|
+| `register(Recipe)` | Adds any recipe type with a key. Throws `IllegalStateException` if the key is already in use or the owner was unloaded, and `IllegalArgumentException` if the recipe has no key |
+| `unregister(NamespacedKey)` | Removes a recipe this owner registered and returns `true`; returns `false` for any other key and leaves that recipe alone |
+
+Call both methods on the server thread; other threads get an `IllegalStateException`. To replace a recipe, for example after a configuration reload, unregister its key first. The recipe object is used again after each data reload, so do not change it after registering it.
+
+If a data pack brings a recipe with the same key during a reload, the data pack's recipe stays and UltiTools logs a warning with the key and the owner. The registered recipe returns with the first reload that finds the key free.
+
+When the server starts, or when a newer copy of the module loads, such a data pack already holds the key. `register` then throws `IllegalStateException`; if you do not catch it, the module fails to load or the external plugin's connection fails. Catch it if you can work without the recipe.
+
+A set of recipes that never changes can also ship as a data pack.

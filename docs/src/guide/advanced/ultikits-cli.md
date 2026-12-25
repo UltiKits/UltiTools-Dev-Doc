@@ -10,7 +10,7 @@ This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with 
 
 For later 7.x releases, start with the 7.1 template and adjust the generated POM.
 
-To create a 7.9 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
+To create a 7.10 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
 The optional argument to `ultikits create [directory]` selects the output directory. In CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). `create` always prompts for the project details and has no other non-interactive options.
 
@@ -83,7 +83,7 @@ ultikits logout     # Remove stored credentials
 
 `ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 accepts only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.9.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ```bash
 ultikits create
@@ -192,70 +192,25 @@ Put JUnit Jupiter tests in `src/test/java`, in the same Java package as the code
 
 #### Message catalogues
 
-In both files, nest `named` under `greeting:`: put `named: "Hello, <name>!"` in `src/main/resources/messages/en.yml` and put `named: "你好，<name>！"` in `src/main/resources/messages/zh.yml`. Compare the keys of all scalar values in the two files, including numbers and booleans, and render each parameterized message in both locales with distinct test values. Use SnakeYAML, supplied by Paper API, to read scalar values as text, as the framework does when loading messages. A missing, misspelled or escaped `<name>` makes the expected text fail even if the key sets match. Add a rendering assertion for each parameterized key in your module. Read from the module's resources directory so a dependency JAR cannot supply a file with the same name. This does not check the server's locale selection, overrides or in-game delivery.
+As of v7.10.0, the experimental [test kit](./testing#message-files) checks that the message files of a module or external plugin agree. Add `com.ultikits:ultitools-testkit` with test scope if your project does not have it, and pass your own main class to `of`:
 
 ```java
 package com.example.mymodule;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.nodes.MappingNode;
-import org.yaml.snakeyaml.nodes.ScalarNode;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import com.ultikits.ultitools.testkit.text.CatalogueAssertions;
 
-class MessageCatalogueTest {
+class MessageFilesTest {
     @Test
-    void bothLocalesProvideTheSameKeysAndRenderTheName() throws Exception {
-        var en = load("en");
-        var zh = load("zh");
-        assertEquals(en.keySet(), zh.keySet());
-        assertEquals("Hello, test-name!", renderGreeting(en));
-        assertEquals("你好，test-name！", renderGreeting(zh));
-    }
-
-    private static Map<String, String> load(String locale) throws Exception {
-        var module = Path.of(System.getProperty("basedir", "."));
-        var catalogue = module.resolve("src/main/resources/messages/" + locale + ".yml");
-        try (var reader = Files.newBufferedReader(catalogue, StandardCharsets.UTF_8)) {
-            var messages = new LinkedHashMap<String, String>();
-            collectScalars(assertInstanceOf(MappingNode.class, new Yaml().compose(reader)), "", messages);
-            return messages;
-        }
-    }
-
-    private static void collectScalars(MappingNode mapping, String prefix, Map<String, String> messages) {
-        for (var entry : mapping.getValue()) {
-            var key = assertInstanceOf(ScalarNode.class, entry.getKeyNode()).getValue();
-            var path = prefix + key;
-            if (entry.getValueNode() instanceof MappingNode nested) {
-                collectScalars(nested, path + ".", messages);
-            } else {
-                var scalar = assertInstanceOf(ScalarNode.class, entry.getValueNode(), path);
-                assertNull(messages.putIfAbsent(path, scalar.getValue()), "Duplicate message key: " + path);
-            }
-        }
-    }
-
-    private static String renderGreeting(Map<String, String> messages) {
-        String template = messages.get("greeting.named");
-        assertNotNull(template);
-        var rendered = MiniMessage.miniMessage().deserialize(template, Placeholder.unparsed("name", "test-name"));
-        return PlainTextComponentSerializer.plainText().serialize(rendered);
+    void messageFilesAgree() {
+        CatalogueAssertions.of(MyModule.class).requireLocales("en", "zh")
+                .sameKeysInEveryLocale().sameArgumentsInEveryLocale().everyValueParses();
     }
 }
 ```
+
+The test fails if a file is missing, if a key or argument name exists in only one language, or if a value does not parse. It does not read your source code, and it does not check the server's locale selection, overrides or in-game delivery.
 
 #### Form and chest callbacks
 

@@ -56,12 +56,20 @@ ItemSpec spec = ItemSpec.builder(Material.DIAMOND)
 public class ShopItems {
     @Autowired
     private ItemRenderer itemRenderer;
+    @Autowired
+    private UiService ui;
 
     public void give(Player player, ItemSpec spec) {
-        player.getInventory().addItem(itemRenderer.render(spec, player));
+        ui.deliver(player, List.of(itemRenderer.render(spec, player))).thenAccept(delivery -> {
+            if (!delivery.undelivered().isEmpty()) {
+                keepForLater(player.getUniqueId(), delivery.undelivered()); // 你自己的存储
+            }
+        });
     }
 }
 ```
+
+物品栏已满时，`deliver` 把放不下的物品掉落在玩家脚下。`undelivered()` 列出既没有放入也没有掉落的物品，例如玩家已经离开时。如果改用 Paper 的 `Inventory#addItem`，请处理它返回的 Map：其中是放不下的物品，忽略返回值会丢失这些物品。
 
 模块和已连接外部插件都可以注入同一个框架单例 `ItemRenderer`。它有两个方法：
 
@@ -86,6 +94,85 @@ public class ShopItems {
 | Paper 拒绝的组件值，例如说明行数超过 Paper 的上限 | `render` 抛出 Paper 的 `IllegalArgumentException`；框架不另存一份 Paper 的上限 |
 | 文本键在所有语言文件中都不存在 | 与其他消息一样，显示键本身并记录一条警告 |
 
+## 欠玩家的物品 {#owed-items}
+
+自 v7.10.0 起，如果收物品的玩家可能不在线或背包已满，可以注入 `OwedItems` 来发放。模块和已连接的外部插件都可以使用。模块必须声明 `api-version` 至少为 `71000`，不是 `710`。
+
+```java
+package com.example.mymodule.prize;
+
+import com.ultikits.ultitools.annotations.Service;
+import com.ultikits.ultitools.services.OwedItems;
+import com.ultikits.ultitools.ui.ContainerSpec;
+import com.ultikits.ultitools.ui.Disposition;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.inventory.ItemStack;
+
+@Service
+public class PrizeService {
+    private final OwedItems owed;
+
+    public PrizeService(OwedItems owed) {
+        this.owed = owed;
+    }
+
+    public void award(UUID winner, List<ItemStack> prizes) {
+        owed.give(winner, prizes, "tournament prize");
+    }
+
+    public ContainerSpec tradeWindow() {
+        return ContainerSpec.storage(27)
+                .disposition(Disposition.RETURN_TO_CONTRIBUTORS)
+                .undelivered(owed.handler("trade window"))
+                .build();
+    }
+}
+```
+
+`give` 先把物品存进配置的数据存储。在线玩家立即收到，其他玩家在下次进服时收到。物品放进背包的存储槽位，绝不掉落在地上。放不下的部分按准确数量继续保存，等到下次进服、重生或调用 `deliver(player)` 时再发。死亡状态的玩家在重生之前不会收到物品。
+
+两个方法都返回 `CompletionStage<OwedItems.Outcome>`：
+
+| 结果 | 含义 |
+|---|---|
+| `DELIVERED` | 玩家已拿到全部物品 |
+| `WAITING` | 部分或全部物品已保存，以后再发 |
+| `UNCLEAR` | 发放已经开始但没有正常结束，或仍在进行。玩家可能拿到了部分或全部物品 |
+
+`deliver` 的结果涵盖此模块或插件仍欠该玩家的全部物品。只要还有一次发放结果不明，就返回 `UNCLEAR`。
+
+无论得到哪种结果，都不要再发一次。如果 `give` 返回的阶段以异常结束，要看异常的原因才知道物品是否存下来了：
+
+- [`CommitOutcomeUnknownException`](../advanced/transactions#commit-outcome-unknown)：数据库没有确认，物品可能已经存下。不要再用别的办法发一次，已存下的记录以后会自动发放。
+- 其他原因：物品没能存下来。
+
+阶段把原因包在 `CompletionException` 里，请检查 `getCause()`。服务器日志会写明是哪一种情况和记录的 id，列出这些物品，并附上序列化后的内容。阶段在框架线程上完成，不要在那里阻塞；需要操作服务器时使用 [`scheduler.global()`](../advanced/scheduled-tasks#调度器-api)。
+
+### 崩溃与多台服务器 {#owed-items-crashes}
+
+发出第一件物品之前，记录先标为“正在发放”；玩家数据保存之后，才标为“已发放”。如果服务器在这两步之间崩溃，就无法判断玩家是否拿到了物品，因此框架绝不会自动重发这条记录。服务器发现这类记录时会在日志中警告，由管理员决定如何处理：
+
+| 命令 | 作用 |
+|---|---|
+| `/ul owed list` | 列出这些发放，包括玩家、物品、归属者、原因、开始时间和服务器 |
+| `/ul owed redeliver <id>` | 重新记为待发放 |
+| `/ul owed void <id>` | 作废这些物品 |
+
+后两条命令会先显示记录和一条带确认代码的命令。确认之前，请检查玩家是否已有这些物品，以及所列服务器是否仍在发放。这些命令需要管理员（OP）身份。从面板或 RCON 执行时，结果显示在服务器控制台。
+
+共用同一个 MySQL 数据库的服务器也共用这些记录，每条记录只有一台服务器能发放。玩家下次进入的那台服务器会发放物品，不一定是欠物品的那台。各服背包不互通时，不要共用这个数据库。
+
+如果其他插件在玩家进服后替换整个背包，物品可能丢失。跨服同步背包的插件，或在玩家登录前隐藏背包的插件都会这样做，`OwedItems` 无法察觉。
+
+### 记录保存在哪里 {#owed-items-storage}
+
+所有记录都在框架的一张表 `ultitools_owed_items` 中，第一个模块或插件注入 `OwedItems`，或管理员第一次执行 `/ul owed` 时才创建。已完成的记录在 30 天后的服务器启动时删除。
+
+如果降级回 7.9.0，尚未发放的物品会留在这张表中，不会丢失，但要重新安装 7.10.0 或更高版本后才会发放。
+
+记录按名称归属于创建它的模块或插件。`deliver` 只发放调用者自己的记录。进服和重生会发放所有归属者的记录，因此归属者改名或被移除后，玩家仍能收到物品，前提是至少有一个已加载的模块或插件注入了 `OwedItems`。
+
 ## 存储物品
 
 使用 `OperatorFiles` 写入并重启读回的实测见 [YAML 中的 ItemStack 持久化](./config-file#itemstack-yaml-round-trip)。
@@ -102,9 +189,76 @@ public class ShopItems {
 
 自 v7.0.0 起，写入使用 Paper 的物品字节格式（`ItemStack.serializeItemsAsBytes`），再以 Base64 编码。读取接受带换行的 Base64。数组可以包含 `null` 槽位；读取时空物品还原为 `null` 槽位，数组长度和空位位置不变。
 
+自 v7.10.0 起，`ItemStackUtils.toSlots(items, size)` 把这样的数组转成[存储容器](/zh/guide/advanced/ui-service)需要的列表：恰好 `size` 个槽位，空的或缺少的槽位为 `ItemStack.empty()`。如果有物品位于 `size` 之外，它抛出 `IllegalArgumentException`，不会丢掉该物品。请先检查数组是否为 `null`，因为这表示存储的物品读不出来。反方向使用 `container.contents().toArray(ItemStack[]::new)`。
+
 读取同样接受旧版 `ItemStackUtils` 写出的 Bukkit 对象流：解码后的字节以 `0xAC 0xED` 开头时，按对象流读取。当前写入端不再产生这种格式。模块自己定义的物品格式不在读取范围内。
+
+### 数据损坏与未存储 {#or-throw}
+
+自 v7.10.0 起，四个转换方法各有一个对应的方法，失败时抛出受检异常 `ItemSerializationException`，而不是记录日志并返回 `null`：`serializeItemsOrThrow`、`deserializeItemsOrThrow`、`serializeItemOrThrow` 和 `deserializeItemOrThrow`。模块作者和外部插件开发者都可以调用。原有方法的行为不变。
+
+用存储的物品替换背包时，请使用这些方法。先读取，读取成功后再改动背包。以下示例用于外部插件（`JavaPlugin`）：
+
+```java
+try {
+    ItemStack[] items = ItemStackUtils.deserializeItemsOrThrow(stored);
+    if (items == null) {
+        player.sendMessage(Component.text("Nothing is stored."));
+        return;
+    }
+    player.getInventory().setContents(items);
+} catch (ItemSerializationException e) {
+    // 背包没有改动。保留存储的字符串：它是这些物品唯一的副本。
+    getLogger().log(Level.SEVERE, "Could not restore the kit of " + player.getName(), e);
+}
+```
+
+在模块中，主类的 `getLogger()` 返回框架的 `PluginLogger`，改用它记录失败：
+
+```java
+getLogger().error(e, "Could not restore the kit of " + player.getName());
+```
+
+- 返回 `null` 不表示失败。数组方法只在数组为 `null`、字符串为 `null` 或为空时返回 `null`。第一个槽位为空或数组没有槽位时，`deserializeItemOrThrow` 也返回 `null`。
+- 异常消息会写明槽位，`getSlot()` 返回它的下标，从 0 开始。失败与某个槽位无关时下标为空，例如字符串不是合法的 Base64。
+- `deserializeItemsOrThrow` 能读的格式与 `deserializeItems` 相同，但还会报告原有方法可能接受的损坏：既不是 Base64 也不是空白的字符、最后一个槽位之后多出的数据，以及字节与校验和不符或不含物品的槽位。旧版对象流格式没有校验和，因此其中仍能解码的改动不会被发现。
+- 由更高版本 Minecraft 写入的数据同样报告为无法读取。
+
+调用这些方法的模块必须把 `api-version` 声明为至少 [`71000`](../advanced/module-versioning)。外部插件需要服务器安装 UltiTools 7.10.0 或更高版本。
 
 ## 物品存储的限制
 
-- 正常读出的空物品和读取失败，`deserializeItem` 都返回 `null`。需要区分时，查看日志，或使用 `deserializeItems` 返回的数组。
+- 正常读出的空物品和读取失败，`deserializeItem` 都返回 `null`。需要区分时，自 v7.10.0 起使用 [`deserializeItemOrThrow`](#or-throw)；更早的版本请查看日志，或使用 `deserializeItems` 返回的数组。
 - `ItemStackUtils` 只用于服务器自己先前保存的可信数据。不要把玩家上传、聊天输入或外部 Java 对象流交给它。它的读取器不是安全边界：损坏或恶意的输入可能耗尽内存，旧格式读取器没有类允许列表。
+
+## 注册配方
+
+自 v7.10.0 起，模块和已连接外部插件可以注入 `com.ultikits.ultitools.services` 中的 `RecipeService`，注册归自己所有的配方：
+
+```java
+@Service
+public class ShopRecipes {
+    private static final NamespacedKey COMPASS = new NamespacedKey("shop", "cheap_compass");
+
+    public ShopRecipes(RecipeService recipes) {
+        recipes.register(new ShapelessRecipe(COMPASS, ItemStack.of(Material.COMPASS))
+                .addIngredient(Material.IRON_INGOT)
+                .addIngredient(Material.REDSTONE));
+    }
+}
+```
+
+模块卸载或被新版本替换时，以及外部插件断开连接时，UltiTools 会移除这些配方。`/minecraft:reload` 会丢掉所有在运行期间添加的配方；重载之后，UltiTools 会把已注册的配方重新加回去。用 `Bukkit.addRecipe` 添加的配方没有这两项处理。把它们改为通过 `RecipeService` 注册时，请同时删除自己为它们编写的 `ServerResourcesReloadedEvent` 监听器，因为同一个键添加两次会失败。
+
+| 方法 | 行为 |
+|---|---|
+| `register(Recipe)` | 添加任意带有键的配方类型。键已被占用或所有者已卸载时抛出 `IllegalStateException`，配方没有键时抛出 `IllegalArgumentException` |
+| `unregister(NamespacedKey)` | 移除该所有者注册的配方并返回 `true`；其他键返回 `false`，对应的配方保持不变 |
+
+两个方法都要在服务器线程上调用，在其他线程上调用会抛出 `IllegalStateException`。需要替换配方时，例如配置重载之后，先注销它的键。每次数据重载后都会再次使用同一个配方对象，因此注册之后不要再修改它。
+
+重载时如果数据包带来了同一个键的配方，则保留数据包的配方，UltiTools 会记录一条写明键和所有者的警告。之后首次重载发现该键空闲时，已注册的配方会恢复。
+
+服务器启动时，或模块的新版本加载时，这样的数据包已经占用了该键。此时 `register` 会抛出 `IllegalStateException`；如果不捕获，模块会加载失败，外部插件会连接失败。没有这个配方也能工作时，请捕获该异常。
+
+固定不变的一组配方也可以作为数据包发布。
