@@ -45,9 +45,19 @@ SQLite 和 MySQL 在事务外的每次写入都会在调用线程同步提交。
 - `datasource.type` 是 `mysql`，但 `mysql.enable` 是 `false`。
 - 类型未知，或者大小写不同，例如写成 `MySQL`。
 
-UltiTools 会尝试连接 MySQL 三次，每次间隔约 1 秒。使用默认超时设置时，最多约 17 秒后放弃；调高超时会延长这段时间。SQLite 文件在首次使用时才打开，因此不在这项检查的范围内。
+类型是 `mysql` 时，UltiTools 会尝试连接三次，每次间隔约 1 秒。每次失败都会记录 `Mysql数据库连接失败：<error>`。每次尝试最长为 `mysql.connectionTimeout` 加 2 秒，因此使用默认设置时，约 17 秒内就会放弃。调高 `mysql.connectionTimeout` 会延长每次尝试：7.7.2 以前生成的文件中可能是 `30000`，这时一次尝试最长约 32 秒。设为 `0` 则不限时。
 
-后端无法使用时，UltiTools 会停用自身，并在控制台写明所配置的后端、原因和处理办法。服务器继续运行，但模块不会加载，依赖 UltiTools 的插件也没有启用，它们提供的功能（例如登录保护）不生效。请修正 `config.yml` 或数据库，再重启服务器。
+自 v7.10.0 起，`mysql.*` 的值无效时（例如 `connectionTimeout` 为 `100`），按连接失败处理。如果 `mysql.enable` 为 `true`，但选用的是其他后端，连接失败只会记录日志，UltiTools 照常启动。SQLite 文件在首次使用时才打开，因此文件无法打开不会阻止 UltiTools 启动。
+
+后端无法使用时，UltiTools 会停用自身。服务器继续运行，但模块不会加载，依赖 UltiTools 的插件也没有启用，它们提供的功能（例如登录保护）不生效。控制台会用三条 `SEVERE` 消息说明（尖括号为实际值的占位符）：
+
+```text
+UltiTools 没有启动。config.yml 里 datasource.type 配置为 '<configured>'，但这个数据存储用不了。原因：<reason>
+服务器会继续运行，但依赖 UltiTools 的模块和插件没有启用，它们提供的保护（例如登录保护）现在不生效。它们随后报出的找不到 com.ultikits.ultitools 类的错误，也是这个原因。
+请修好 config.yml 或数据库，然后重启服务器。datasource.type 只能逐字写成 json、sqlite 或 mysql。确实要改用 json 存储启动时，把 datasource.allow-json-fallback 设为 true：json 里没有原来那个存储的数据，写进 json 的内容以后也不会合并回去。
+```
+
+请修正 `config.yml` 或数据库，再重启服务器。如果这次启动时应用了模块更新，下次启动会回滚该更新，请重新执行 `/upm update`。对外部插件的影响见[连接与断开](/zh/guide/advanced/external-plugin-api#_3-连接与断开)。
 
 如果要像更早的版本那样改用 JSON 启动，请在 UltiTools 的 `config.yml` 中将 `datasource.allow-json-fallback` 设为 `true`：
 
@@ -63,8 +73,6 @@ datasource:
 数据存储降级：config.yml 里 datasource.type 配置为 '<configured>'，实际使用的是 '<actual>'。原因：<reason>
 玩家数据将读写 '<store>' 存储；不同后端之间的数据并不互通，如果这不是你要的，请停服修正 config.yml 后重启
 ```
-
-MySQL 连接失败时还会记录 `Mysql数据库连接失败：<error>`。
 
 ## 创建实体类
 
