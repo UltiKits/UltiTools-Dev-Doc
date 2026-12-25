@@ -746,6 +746,14 @@ if (!written) {
 
 MySQL 默认文本列和 JSON 的数值 `EQUAL` 可能同时匹配超出 ±9,007,199,254,740,992（2^53）的相邻整数，因此 `updateIf` 的前提也可能匹配不同于先前读到的值。不要把这类数字用作要求精确匹配的比较后写入（CAS）标记。MySQL 需要精确整数相等时声明 `type = "BIGINT"`；JSON 的条件求值映射已把数字转换为 `double`，声明数值列类型不能恢复精确匹配。
 
+### 不能存储的数值 {#non-finite-numbers}
+
+自 v7.10.1 起，SQLite、MySQL 和 JSON 上的所有写入都拒绝 NaN 和无穷大：在存储任何内容之前抛出带 `DATA_ENTITY_INVALID`（`ULTI-3007`）的 `DataAccessException`，消息会列出表、行和字段。`insertAll` 或 `updateAll` 中只要有一个实体含有这样的数，就不会写入任何行。请先用 `Double.isFinite` 检查计算得到的数。
+
+有限但读回时会变成无穷大的数也适用这条规则，例如 `float` 字段中的 `1e39`，或 `Map<String, Object>`、`List<Object>` 中的 `new BigDecimal("1e400")`。`BigDecimal`、`BigInteger`、`Number` 和 `JsonElement` 类型的字段可以保存这样的数。
+
+如果某一行已经含有无穷大（例如由更早的版本写入），读取时会抛出同样的错误。请用 `update(column, value, id)` 替换该值。如果一个 JSON 行有两个字段含有无穷大，请用 `update(entity)` 写入完整的实体。
+
 ### 删除
 
 按 ID 删除：

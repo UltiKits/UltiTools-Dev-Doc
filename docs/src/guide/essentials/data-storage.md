@@ -746,6 +746,14 @@ On MySQL and SQLite the check and the write are one `UPDATE ... WHERE id = ? AND
 
 Numeric `EQUAL` on a default MySQL text column and on JSON can match neighbouring integers beyond ±9,007,199,254,740,992 (2^53). An `updateIf` precondition can therefore match a value different from the one read. Do not use such numbers as exact compare-and-set (CAS) tokens. On MySQL declare `type = "BIGINT"` for exact integral equality; on JSON the condition-evaluation map has already converted numbers to `double`, so declaring a numeric column type does not restore exact matching.
 
+### Numbers That Cannot Be Stored {#non-finite-numbers}
+
+As of v7.10.1, every write refuses NaN and infinities on SQLite, MySQL and JSON. It throws `DataAccessException` with `DATA_ENTITY_INVALID` (`ULTI-3007`) before anything is stored, and the message names the table, the row and the field. If one entity of an `insertAll` or `updateAll` has such a number, no row is written. Check a computed number with `Double.isFinite` first.
+
+The rule also covers finite numbers that the field would read back as an infinity: `1e39` in a `float` field, or `new BigDecimal("1e400")` in a `Map<String, Object>` or `List<Object>`. Fields of the type `BigDecimal`, `BigInteger`, `Number` or `JsonElement` keep such a number.
+
+A row that already holds an infinity, for example from an earlier version, throws the same error when it is read. Replace the value with `update(column, value, id)`. If two fields of a JSON row hold one, write a complete entity with `update(entity)`.
+
 ### Delete
 
 Delete by ID:

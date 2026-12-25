@@ -18,8 +18,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 | `logs` | `true` | 发送控制台日志行。自 v7.9.0 起，还在本地历史中记录这些日志行和面板发送的命令。 |
 | `player-events` | `true` | 发送玩家进服、离服和命令事件。自 v7.9.0 起，还在本地历史中记录进服和离服。 |
 | `file-read` | `true` | 允许读取和列出文件，以及读取模块配置。 |
-| `file-write` | `false` | 允许写入文件和模块配置。 |
-| `file-delete` | `false` | 允许远程删除文件。 |
+| `file-write` | `false` | 允许写入文件和模块配置，但 [UltiTools 自己的 `config.yml`](#远程文件-api-边界) 除外。 |
+| `file-delete` | `false` | 允许远程删除文件，但 [UltiTools 自己的 `config.yml`](#远程文件-api-边界) 除外。 |
 | `commands` | `false` | 允许远程执行命令，仍受命令黑名单限制。 |
 | `server-properties` | `false` | 允许读写 `server.properties` 中准许操作的键。 |
 | `power-actions` | `false` | 允许结构化的停服和重启请求，不经过远程命令。 |
@@ -62,6 +62,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 ## 远程文件与配置 {#远程文件-api-边界}
 
 `ultipanel.files.editable-roots` 默认包含相对于服务器根目录的 `plugins` 和 `logs`。文件能力仍然适用，扩大根目录范围不会开放框架的私有状态目录或远程操作日志。已保存的云端凭据在 `<服务器根目录>/.ultikits/credentials.json`，位于所有默认可编辑根目录之外，远程文件 API 还会按文件名拒绝它。目录列表最多返回 2,000 项，超出时标记为已截断。远程文件 API 不会删除目录。请求被路径策略拒绝时返回 `path_not_allowed`，`message` 给出原因。目录列表成功返回时，会省略路径策略拒绝的子项。
+
+自 v7.10.1 起，无论可编辑根目录和能力开关如何设置，面板都不能写入或删除 UltiTools 自己的 `config.yml`；开启 `file-read` 时仍可读取。同目录下文件名以 `config.yml.` 开头的文件（例如备份）也是如此。这类请求返回 `path_not_allowed`。请在服务器上编辑该文件，然后执行 `/ul reload` 或重启；修改 `ultipanel.commands.blocklist` 后需要重启。其他插件和模块的配置不受影响。
 
 编辑模块配置不同于直接写文件。模块配置处理器通过 `global()` 执行，并遵守框架的配置写入规则。配置验证、写入被拒绝的情形和变更生效时机，见[配置文件](/zh/guide/essentials/config-file)。
 

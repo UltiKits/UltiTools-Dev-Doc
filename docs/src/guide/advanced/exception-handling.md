@@ -58,6 +58,12 @@ For data failures, `DataAccessException` and `UnexpectedRollbackException` both 
 - `ULTI-3009` (`TRANSACTION_ROLLBACK_ONLY`): the outer commit encounters a rollback-only transaction and rolls it back instead. The exception text is `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.` See [Transactions](./transactions).
 - `ULTI-3006` (`TRANSACTION_FAILED`): a transaction could not begin, run, commit or roll back. This code alone does not show that the outcome is unknown. As of v7.10.0, recognize a failed SQLite or MySQL commit by its type, `CommitOutcomeUnknownException`, a subclass of `DataAccessException`. See [When a Commit Fails](./transactions#commit-outcome-unknown).
 
+### Failed SQL Statements {#failed-sql-statements}
+
+As of v7.10.1, the exception of a failed SQL statement does not contain the values of the statement. Its causes, the log and error reports do not contain them either. You see the SQL text with `?` placeholders, the SQLState and the error code. The key, column or table is named where the database gives it in a known form.
+
+The cause is still an `SQLException` of the standard `java.sql` type. Check its type, `getSQLState()` or `getErrorCode()`, not its message. For a repeated value, catch [`UniqueConstraintException`](../essentials/data-storage#unique-constraints). If you need the refused value to find a mistake, log it where you make the write.
+
 ## Default Return Values
 
 Control what value is returned when an exception is caught:

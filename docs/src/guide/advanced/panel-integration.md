@@ -18,8 +18,8 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 | `logs` | `true` | Sends console log lines. As of v7.9.0, also records them and commands sent from the panel in the local history. |
 | `player-events` | `true` | Sends player join, leave and command events. As of v7.9.0, also records joins and leaves in the local history. |
 | `file-read` | `true` | Allows file reading and listing, and reading module configuration. |
-| `file-write` | `false` | Allows file and module configuration writes. |
-| `file-delete` | `false` | Allows remote file deletion. |
+| `file-write` | `false` | Allows file and module configuration writes, except to [UltiTools' own `config.yml`](#remote-file-api-boundary). |
+| `file-delete` | `false` | Allows remote file deletion, except of [UltiTools' own `config.yml`](#remote-file-api-boundary). |
 | `commands` | `false` | Allows remote commands subject to the command blocklist. |
 | `server-properties` | `false` | Allows reads and edits of permitted `server.properties` keys. |
 | `power-actions` | `false` | Allows structured stop and restart requests, separate from remote commands. |
@@ -62,6 +62,8 @@ As of v7.7.0, new failure reasons use the server's configured language and inclu
 ## Remote files and configuration {#remote-file-api-boundary}
 
 `ultipanel.files.editable-roots` defaults to `plugins` and `logs`, relative to the server root. The file capabilities still apply, and widening the roots does not expose the framework's private state or remote action log. The saved cloud credential is in `<server root>/.ultikits/credentials.json`, outside every default editable root, and the remote file API also refuses that file by name. Directory listings are capped at 2,000 entries and marked as truncated when they exceed that limit. The remote file API does not delete directories. A request refused by path policy returns `path_not_allowed`; the `message` gives the reason. A successful directory listing omits children that the path policy refuses.
+
+As of v7.10.1, the panel cannot write or delete UltiTools' own `config.yml`, whatever the editable roots and capabilities are. It can still read the file when `file-read` is on. The same applies to files beside it whose name starts with `config.yml.`, such as a backup. These requests return `path_not_allowed`. Edit the file on the server, then run `/ul reload` or restart; a changed `ultipanel.commands.blocklist` needs a restart. The configuration of other plugins and modules is not affected.
 
 Module configuration edits are distinct from raw file writes. The module configuration handler hands its work to `global()` and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
 

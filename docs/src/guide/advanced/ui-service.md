@@ -479,7 +479,9 @@ As of v7.6.0, every bound-slot transfer checks that the player still has the sam
 | `ContainerSpec.storage(size)` | Real items. Requires a `Disposition` and an `UndeliveredHandler` |
 | `ContainerSpec.template(size)` | Copies for editing definitions, such as a kit; no disposition, store or handler |
 
-A storage container ends with its disposition: `COMMIT` writes the contents through a `ContainerStore` (required for `COMMIT`), and `RETURN_TO_CONTRIBUTORS` gives every item back to the player who put it in. By default a container ends when no screen shows it any more (`endWhenUnviewed(true)`). As of v7.10.0, a grid waiting behind a question [asked from it](#ask-from-grid) still shows its containers.
+A storage container ends with its disposition: `COMMIT` writes the contents through a `ContainerStore` (required for `COMMIT`), and `RETURN_TO_CONTRIBUTORS` gives items back to the players who put them in. By default a container ends when no screen shows it any more (`endWhenUnviewed(true)`). As of v7.10.0, a grid waiting behind a question [asked from it](#ask-from-grid) still shows its containers.
+
+As of v7.10.1, a refused commit and `RETURN_TO_CONTRIBUTORS` give each player at most what they put in minus what they took out. Similar items count together, in any order, so moving stored items within the container returns nothing. If one player takes stored items out and another puts similar ones in, those replace the stored items and are not given back. `ContainerChanges#putInBy()` holds these net amounts, which can add up to less than `putIn()`. A refused commit does not take back items that a player took out and kept.
 
 ```java
 SlotContainer bag = ui.container(ContainerSpec.storage(27)
@@ -496,7 +498,7 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 As of v7.10.0, `owed` in this example is an injected [`OwedItems`](../essentials/items#owed-items). It stores the items that could not be returned and hands them to the player later. You can also write the handler yourself as `(playerId, items) -> …`.
 
-The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
+The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. As of v7.10.1, no other player can pick up what it drops. Hoppers and mobs that collect items still can, and the items despawn as usual. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
 
 As of v7.10.0, `ui.canDeliver(player, items)` tells beforehand whether `deliver` would put everything into the inventory without dropping anything. Ask right before you take payment, then deliver in the same handler:
 

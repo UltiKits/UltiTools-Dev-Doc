@@ -27,8 +27,8 @@ UltiTools 启动时会安排输出一条 INFO 日志。无论选择哪种语言�
 | `isAvailable()`、`setup()` | 当前有可用提供者时返回 `true`，否则返回 `false`。两者都不注册提供者。 |
 | `getBalance(player)` | 提供者给出的余额；不可用时返回 `0`。仅凭 `0` 无法判断账户余额是否真的为零。 |
 | `has(player, amount)` | 提供者给出的结果；不可用时返回 `false`。 |
-| `deposit(player, amount)`、`withdraw(player, amount)` | 不可用、金额小于等于零或提供者报告失败时返回 `false`。提款时，提供者的 `has` 检查未通过也返回 `false`。 |
-| `transfer(from, to, amount)` | 金额小于等于零、付款方余额检查未通过或扣款失败时返回 `false`。否则先扣款，再入账。收款方入账返回 `false` 时，会尝试退款，然后返回 `false`，但不检查退款结果。这不是原子事务。 |
+| `deposit(player, amount)`、`withdraw(player, amount)` | 不可用、金额不是大于零的有限数值，或提供者报告失败时返回 `false`。自 v7.10.1 起，这也包括 `NaN` 和正无穷，它们不再传给提供者。提款时，提供者的 `has` 检查未通过也返回 `false`。 |
+| `transfer(from, to, amount)` | 金额不是大于零的有限数值（自 v7.10.1 起也包括 `NaN` 和正无穷）、付款方余额检查未通过或扣款失败时返回 `false`。否则先扣款，再入账。收款方入账返回 `false` 时，会尝试退款，然后返回 `false`，但不检查退款结果。这不是原子事务。 |
 | `format(amount)` | 由提供者格式化；不可用时使用 `String.format("%.2f", amount)`。自 v7.10.0 起，提供者的格式化返回 `null` 或抛出异常时也使用这个格式，每个提供者在每次服务器运行期间记录一条 WARNING。 |
 | `getCurrencyName()`、`getCurrencyNamePlural()` | 分别返回提供者给出的单数、复数币名；不可用时都返回 `coins`。 |
 | `getEconomy()` | 返回 Vault 的原始 `Economy` 实例；不可用时返回 `null`。签名引用了 Vault 类型；代码不应依赖 Vault 类型时，请使用其他方法。 |

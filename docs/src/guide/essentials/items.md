@@ -69,7 +69,7 @@ public class ShopItems {
 }
 ```
 
-When the inventory is full, `deliver` drops the rest at the player's feet. `undelivered()` holds the items that were neither given nor dropped, for example because the player left first or is on the [death screen](../advanced/ui-service#dead-or-rejoined-players). If you call Paper's `Inventory#addItem` instead, handle the map it returns: it holds the items that did not fit, and they are lost if you ignore it.
+When the inventory is full, `deliver` drops the rest at the player's feet. As of v7.10.1, no other player can pick those items up. `undelivered()` holds the items that were neither given nor dropped, for example because the player left first or is on the [death screen](../advanced/ui-service#dead-or-rejoined-players). If you call Paper's `Inventory#addItem` instead, handle the map it returns: it holds the items that did not fit, and they are lost if you ignore it.
 
 Modules and connected plugins can inject the same framework singleton, `ItemRenderer`. It has two methods:
 

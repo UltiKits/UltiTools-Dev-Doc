@@ -534,7 +534,7 @@ public WorldCheckCommand() {
 }
 ```
 
-这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。
+这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。自 v7.10.1 起，排队中的方法体在开始前被取消时，也会执行 `onRefused`。
 
 `ValidationResult.failure(Text, String)` 接收延迟渲染的文本和诊断码。先读取 `getErrorText()`；由 `Text` 构造的失败，其 `getErrorMessage()` 为 `null`。现有的 `failure(String)` 与 `failure(String, String)` 通过 `getErrorMessage()` 读取。校验链返回首个失败。自定义字符串失败原样发送，不做消息目录翻译。
 
@@ -544,7 +544,9 @@ public WorldCheckCommand() {
 
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
-自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。玩家退出时，框架会清除该玩家的锁，但不会停止仍在运行的异步方法体，因此玩家重连后可以在第一个方法体运行期间再次执行该命令。在更早的版本中，第一个方法体结束时会释放第二次调用的锁，使第三次调用得以进入。如果两个方法体在玩家重连后也绝不能重叠，请自行加一个在方法体运行期间始终有效的保护。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
+自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。自 v7.10.1 起，玩家退出时锁会继续保留，直到方法体返回或抛出异常、在开始前被拒绝或取消，或所属模块、插件卸载。在 v7.9.0 至 v7.10.0 中，玩家退出会释放锁，而方法体仍在运行。永远不返回的方法体会一直占用锁，直到卸载或你的代码调用 `UsageLockValidator#clearPlayerLocks`；使用 `ALL` 时，所有玩家都无法执行该命令，因此请为方法体中的每个外部调用设置时限。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
+
+如果覆盖 `executeCommand`，请把收到的校验结果传给 `super.executeCommand`，锁属于这个结果。如果从不调用 `super.executeCommand`、把该结果传为 `null`，或在玩家退出之后才调用，玩家退出时仍会释放锁。如果继承 `UsageLockValidator`，请在 `onComplete`、`onRefused` 和 `releaseLock` 中调用 `super`。
 
 ### 执行前确认 {#confirmation}
 
@@ -583,7 +585,7 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 
 ### 命令失败处理 {#command-failure-handling}
 
-自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为被抑制的异常保留，不会取代原异常。
+自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。自 v7.10.1 起，校验器抛出未声明的受检异常时也是如此。如果已有异常正在传播，后续钩子的异常会作为被抑制的异常保留，不会取代原异常。
 
 与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。外部插件的命令失败不归属于任何模块。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
 
@@ -625,7 +627,7 @@ public void report(Player player, @CmdParam("name") String name) {
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.
 ```
 
-`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。自 v7.10.0 起，[串行队列](/zh/guide/advanced/scheduled-tasks#有序后台任务)也使用这份额度：停服时等待某个模块的队列任务，会减少后卸载模块的命令可用的等待时间。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
+`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体，也不释放它的 `@UsageLimit` 锁。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。自 v7.10.0 起，[串行队列](/zh/guide/advanced/scheduled-tasks#有序后台任务)也使用这份额度：停服时等待某个模块的队列任务，会减少后卸载模块的命令可用的等待时间。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
 
 ```text
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background
