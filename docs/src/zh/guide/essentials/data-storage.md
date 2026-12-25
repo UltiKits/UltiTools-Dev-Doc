@@ -74,6 +74,22 @@ datasource:
 玩家数据将读写 '<store>' 存储；不同后端之间的数据并不互通，如果这不是你要的，请停服修正 config.yml 后重启
 ```
 
+### config.yml 无法读取 {#unreadable-config}
+
+自 v7.10.1 起，如果 `plugins/UltiTools/config.yml` 存在，但无法读出其中的设置，UltiTools 不会启动。更早的版本会按默认设置启动，因此配置了 MySQL 的服务器会改用空的 SQLite 存储启动，并把新数据写入其中。以下情况都会拒绝启动：
+
+- 文件不是有效的 YAML。
+- 内容不是以 UTF-8 保存的 `键: 值` 设置，例如文件被保存为 UTF-16。
+- 文件是空的（0 字节），磁盘写满或断电可能造成这种情况。
+- 文件无法打开，例如服务器没有读取权限。
+- 它是一个目录，或者是指向不存在目标的链接。
+
+UltiTools 会在加载模块之前停用自身，服务器继续运行，与[后端不可用](#unavailable-backend)时相同。控制台会用英文和中文列出文件和原因。YAML 无效时还会给出行号和列号，错误就在该处或更前面。UltiTools 不会改动这个文件。
+
+请修正文件或从备份恢复，再重启服务器。要使用默认设置，请删除该文件再重启。文件不存在时，UltiTools 会按默认设置创建；只有注释或空行的文件仍按默认设置启动。
+
+执行 `/ul reload` 时如果无法读取该文件，UltiTools 会保留运行中的设置并报告原因，模块和外部插件仍会重载。请修正文件，再重新执行 `/ul reload`。
+
 ## 创建实体类
 
 ### BaseDataEntity
@@ -729,6 +745,14 @@ if (!written) {
 没有任何一行同时具有该实体的 id 并满足全部条件时，`updateIf` 返回 `false`，不写入任何内容；id 为 `null`、条件为 `null`、条件使用了实体没有用 `@Column` 映射的列，或在默认 `EQUAL` 以外的比较下条件的值为 `null` 时，各个后端都抛出 `DataAccessException`。默认比较下的 `null` 期望值表示 `IS NULL`（JSON：字段不存在或为 JSON null），因此对读取时仍未设置的列做比较后写入时，若其间另一个写入方已写入该列，本次写入不生效；这一含义只属于 `updateIf`（[#640](https://github.com/UltiKits/UltiTools-Reborn/issues/640)）。框架之外的 `DataOperator` 实现如果没有实现它，会抛出 `UnsupportedOperationException`。
 
 MySQL 默认文本列和 JSON 的数值 `EQUAL` 可能同时匹配超出 ±9,007,199,254,740,992（2^53）的相邻整数，因此 `updateIf` 的前提也可能匹配不同于先前读到的值。不要把这类数字用作要求精确匹配的比较后写入（CAS）标记。MySQL 需要精确整数相等时声明 `type = "BIGINT"`；JSON 的条件求值映射已把数字转换为 `double`，声明数值列类型不能恢复精确匹配。
+
+### 不能存储的数值 {#non-finite-numbers}
+
+自 v7.10.1 起，SQLite、MySQL 和 JSON 上的所有写入都拒绝 NaN 和无穷大：在存储任何内容之前抛出带 `DATA_ENTITY_INVALID`（`ULTI-3007`）的 `DataAccessException`，消息会列出表、行和字段。`insertAll` 或 `updateAll` 中只要有一个实体含有这样的数，就不会写入任何行。请先用 `Double.isFinite` 检查计算得到的数。
+
+有限但读回时会变成无穷大的数也适用这条规则，例如 `float` 字段中的 `1e39`，或 `Map<String, Object>`、`List<Object>` 中的 `new BigDecimal("1e400")`。`BigDecimal`、`BigInteger`、`Number` 和 `JsonElement` 类型的字段可以保存这样的数。
+
+如果某一行已经含有无穷大（例如由更早的版本写入），读取时会抛出同样的错误。请用 `update(column, value, id)` 替换该值。如果一个 JSON 行有两个字段含有无穷大，请用 `update(entity)` 写入完整的实体。
 
 ### 删除
 

@@ -155,7 +155,7 @@ Visibility is only promised for declared plugins. All modules share one module c
 
 ```text
 [ULTI-6019] What happened: Class 'com.example.other.SomeClass' is not available to modules.
-How to fix: Make the required class available at runtime; if a server plugin provides it, install the plugin and declare it in the module plugin.yml under depend or softdepend as appropriate, or rebuild the module against the running UltiTools-API.
+How to fix: Make the required class available at runtime; if a server plugin provides it, install the plugin and declare it in the module plugin.yml under depend or softdepend as appropriate, rebuild the module against the running UltiTools-API, or update UltiTools-API if the module was built for a newer version.
 Where to read: META-INF/ultitools-docs/errors/ULTI-6019.md in the UltiTools-API JAR
 ```
 

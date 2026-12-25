@@ -23,8 +23,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.10.0</ultitools.version>
-    <ultitools.testkit.version>7.10.0</ultitools.testkit.version>
+    <ultitools.version>7.10.1</ultitools.version>
+    <ultitools.testkit.version>7.10.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -95,7 +95,7 @@ The kit also brings the libraries that UltiTools needs in process, including the
 
 Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. At the `UltiTools-API version:` prompt, press Enter to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.0`).
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.1`).
 
 ## In-process module tests
 
@@ -491,7 +491,7 @@ As of v7.10.0, a test method can request `StorageFaults` as a parameter and make
 
 `commit()` selects the commit of the next transaction that writes to that table: a `@Transactional` method, `DataOperator.transaction` or `writeTransaction`, `insertAll`, `updateAll` or `Query.delete`. Plan the failure before the transaction starts. A single write outside a transaction has no separate commit.
 
-`StorageFaults.connectionLost()` simulates a lost database connection. An open transaction loses everything it wrote, and `insertIfAbsent` outside a transaction returns `UNKNOWN`. Pass your own `SQLException` for another cause, such as a full disk.
+`StorageFaults.connectionLost()` simulates a lost database connection. An open transaction loses everything it wrote, and `insertIfAbsent` outside a transaction returns `UNKNOWN`. Pass your own `SQLException` for another cause, such as a full disk. As of v7.10.1, the framework's error does not contain the message of that exception. Take the first `SQLException` in the `getCause()` chain and check its SQLState or error code instead. It is a replacement of the closest `java.sql` type, and only its message names the class of your exception. For `commit()`, the cause of `CommitOutcomeUnknownException` is your own exception, with its message.
 
 Each call plans one failure. Unused plans are dropped when the test method ends, and the test fails with `ULTI-TEST-INPROC-024`, because the write it was meant to break never ran.
 
@@ -592,7 +592,10 @@ Keep the module's scan packages: the kit uses them to discover both components a
 - Resource directories (both): when Gradle outputs resources separately, startup can miss the descriptor or a message can render as its bare key. The kit reads from the entry class's output directory. Put the descriptor and `messages/` beside the classes as in the [module](#in-process-module-tests) or [external plugin](#in-process-external-plugin-tests) setup, or test the packaged JAR.
 - Registration order (modules): the kit registers only the classes listed in `@UltiToolsTest`, in the order given. It neither finds unlisted dependencies nor sorts them by dependency as UltiTools does on a server. List every required module, dependencies first, as in [module setup](#in-process-module-tests).
 - Async schedules (both): a literal async `@Scheduled` delay or period follows elapsed time on Paper. Advancing mock ticks cannot establish that cadence. Use the [tick helpers](#messages-and-scheduled-work) for tick-triggered work and check elapsed time on Paper.
-- Player quits (both): Paper ends a player's waiting entity tasks `RETIRED` when the player quits. In process a quit does not end them. If the player quit while alive, the tasks still run when they fall due. If the player quit while dead, a repeating task or, as of v7.10.0, a one-shot submitted with [`WhenUnavailable.DEFER`](./scheduled-tasks#when-unavailable) keeps waiting, and `PendingTasks.isPending` stays true. Check what happens to tasks after a quit on Paper.
+- Player quits (both): as of v7.10.1, when a player leaves, waiting entity tasks end `RETIRED` without running and new ones are refused until the player joins again, as on Paper. This covers `disconnect()`, kicks, bans, refused joins and `ServerMock.setPlayers`. In v7.10.0 and earlier, the tasks stayed: a living player's still ran when due, and a dead player's repeating or [`WhenUnavailable.DEFER`](./scheduled-tasks#when-unavailable) task waited forever. The following differences from Paper remain:
+  - A `PlayerMock` that you construct yourself or that `OfflinePlayerMock.join` creates keeps its tasks. So does a player removed by a direct call to `getPlayerList().clearOnlinePlayers()`; call `setPlayers(0)` instead.
+  - A kick does not fire `PlayerQuitEvent`. To bring a kicked player back, call `server.addPlayer(player)`.
+  - In the callback of a task that a quit or kick ended, `player.isOnline()` is `false`. On a server it is still `true`, although the player's data has already been saved. Do not use it there to decide whether to give an item, because the item would be lost.
 - Server startup (both): the framework skips bStats, update checks and their operator join notices, UltiCloud login and WebSocket connection, and console mirroring during test boot to avoid network calls and external side effects. Check these on a real server.
 - Command registration (both): MockBukkit fires the registration event only on the first command dispatch, so commands registered later can be absent. List all modules and external plugins up front and avoid dispatch during module startup; see [module setup](#in-process-module-tests).
 - Storage backends (both): each test class uses isolated [SQLite data](#sqlite-data). Module configuration overrides do not switch the framework's backend. To check MySQL or JSON behavior, use a server configured for that backend.

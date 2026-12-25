@@ -52,9 +52,11 @@ The owner label can be `Module 'Shop'`, `Plugin 'Shop'` for a connected plugin, 
 
 ```text
 [ULTI-6017] What happened: Module 'Shop' skipped 1 class(es) that failed to load or initialize during startup and continued loading without them: <classes>.
-How to fix: Correct the named classes' packaging or names, supply missing runtime dependencies, or rebuild against the running API; then restart to scan the corrected JAR.
+How to fix: Correct the named classes' packaging or names, supply missing runtime dependencies, rebuild against the running API, or update UltiTools-API if the JAR was built for a newer version; then restart to scan the corrected JAR.
 Where to read: META-INF/ultitools-docs/errors/ULTI-6017.md in the UltiTools-API JAR
 ```
+
+As of v7.10.1, a class that does not match the installed framework is listed as `not compatible with the installed UltiTools-API version`, followed by the missing class or member. The message also says what to do for a JAR built for a newer or an older version. Earlier versions said `built against an older UltiTools-API version` in both cases.
 
 As of v7.0.0, the old class-name filter audit and startup audit summaries are gone; this skip diagnostic remains. A skipped class is not registered by that scan.
 

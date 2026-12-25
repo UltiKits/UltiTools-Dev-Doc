@@ -58,6 +58,18 @@
 - `ULTI-3009`（`TRANSACTION_ROLLBACK_ONLY`）：最外层提交时发现事务已被标记为仅回滚，因此执行回滚。异常原文为 `Transaction was marked rollback-only by <origin>; the outer commit() performed a real rollback instead of committing.`，另见[事务](./transactions)。
 - `ULTI-3006`（`TRANSACTION_FAILED`）：事务无法开始、执行、提交或回滚。只看这个错误码，看不出结果是否未知。自 v7.10.0 起，请按类型识别 SQLite 或 MySQL 的提交失败：`CommitOutcomeUnknownException`，它是 `DataAccessException` 的子类。参见[提交失败时](./transactions#commit-outcome-unknown)。
 
+### SQL 语句失败 {#failed-sql-statements}
+
+自 v7.10.1 起，SQL 语句失败时的异常不包含语句中的值，它的 cause、日志和错误报告也不包含。你会看到带 `?` 占位符的 SQL 文本，在 MySQL 上还有 SQLState 和错误码，在 SQLite 上还有结果码的名称；数据库以已知格式给出键、列或表的名称时，也会显示该名称。
+
+遇到重复值时，请捕获 [`UniqueConstraintException`](../essentials/data-storage#unique-constraints)。遇到其他失败时，请沿 `DataAccessException` 的 `getCause()` 链取第一个 `SQLException`，检查它的 `getErrorCode()`，不要检查消息。`DataAccessException#getErrorCode()` 是框架自己的错误码，不是这个数字。
+
+- 数字因数据库而异。唯一值重复在 MySQL 上是 1062；在 SQLite 上，违反任何约束都是 19。
+- 在 MySQL 上，也可以检查同一个异常的 `getSQLState()`。在 SQLite 上它为 `null`。
+- 这个异常的类型多数只是 `SQLException`。此时更具体的类型（例如 MySQL 的 `SQLIntegrityConstraintViolationException` 或 `org.sqlite.SQLiteException`）在它的 `getNextException()` 中，或在 `BatchUpdateException` 的 `getCause()` 中。
+
+如果排查问题时需要知道被拒绝的值，请在写入的地方自行记录。
+
 ## 默认返回值
 
 控制异常被捕获时返回的值：

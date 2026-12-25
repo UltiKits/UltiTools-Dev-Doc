@@ -335,6 +335,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 ```
 
 - `TypeParseException.localized` 按发送者的语言显示文本。用普通字符串构造的异常，对所有人都显示同一段文字。
+- 自 v7.10.1 起，如果 `parse` 返回 `null`，发送者会收到 `'<value>' 不是有效的值。`（按其语言显示），方法不会运行。对应 `<name...>` 的数组中只要有一个元素被拒绝，整条命令都会被拒绝。在更早的版本中，单个值会导致内部错误，数组中则会出现 `null` 元素。
 - `suggestions` 为所有该类型的参数提供 Tab 补全。`@CmdParam(suggest = ...)` 和执行器的 `suggest` 钩子优先于它。直接返回原值即可：含空格或以双引号开头的值，补全时会自动加上引号，作为一个参数。单个 `String`、枚举、按名称读取的 `World`，以及由 `TypeParser`（组件或已注册的）解析的参数，其补全提供者和 `suggest` 钩子返回的值也按此处理。
 - 两个模块可以各自为同一个 Java 类型提供解析器，互不影响。同一个模块有多个时，`getPriority()` 最高的生效，请设为不同的值。
 - 外部插件的解析器和其他组件一样，需要位于扫描包内才能被发现。
@@ -376,7 +377,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 - 玩家输入 `my` 或 `"my` 都能找到这个值。在未闭合的引号内补全时，提供者收到的是去掉引号的一个参数，例如 `my sh`。如果没有匹配的候选，框架会再调用一次提供者，这次的输入与以前的版本相同：保留引号并按空白拆分。例如输入 `"my sh` 时，当前参数是 `sh`，只有 `TabCompletionContext.getPartialArg()` 是完整的原文。
 - 你已经加好引号的值（如 `"my shop"`）会原样提供。如果你还自行过滤这些值，玩家输入空格后就不再匹配，建议改为返回原值。
 - 设置了 `raw = true` 的参数、`<name...>` 参数、其他参数类型和固定的提示文字都不加引号。如果候选要填满余下的整行，请用 `String` 类型的 `<name...>`。
-- 提供者或钩子收到的 `String[]` 数组中，前面已输完的带引号参数如果含空格，仍会占用多个元素，与以前的版本相同。
+- 自 v7.10.1 起，在提供者或钩子收到的 `String[]` 数组中，前面已输完的带引号参数占一个元素，不带引号。输入 `/warp share "my home" ` 后，数组为 `share`、`my home` 和一个空字符串。在更早的版本中，数组为 `share`、`"my`、`home"` 和一个空字符串，因此请删除拼接这些片段或修正下标的代码。`raw = true` 的参数保留引号，`<name...>` 的文本仍按空白拆分。上文所说的在未闭合引号内的第二次调用，仍按空白拆分全部参数。
 - 从控制台或面板发送命令时，引号内的连续空白会在解析前合并为一个空格。
 
 ## 权限与回复
@@ -446,7 +447,7 @@ UltiTools 在模块的 `registerSelf()` 返回 `true` 之后注册这些节点�
 框架在非贪婪节点下增加贪婪兜底参数 `args`（重名时用 `args_`，需要时继续追加下划线），该参数不向服务器请求补全。这可能让错误输入在客户端看起来有效，但不代表它会匹配到业务方法。输入到达框架恢复逻辑时：
 
 - 首段无法匹配时发送 `command.reply.unknown` 并调用受限帮助。更深位置匹配失败时，可能用 `command.reply.usage` 列出已匹配的最深节点下可用的映射。例如子命令之后应输入 `int` 却输入 `abc`，会收到用法而非自定义解析器错误；找不到玩家的选择器也可能走用法路径。
-- 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其详情。详情不会翻译，除非异常由 `TypeParseException.localized` 创建（自 v7.10.0 起）。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
+- 自定义参数解析器抛出 `TypeParseException` 时，自定义解析错误路径通过 `command.reply.argument_error` 显示其详情。详情不会翻译，除非异常由 `TypeParseException.localized` 创建（自 v7.10.0 起）。自 v7.10.1 起，解析器返回 `null` 时也使用这条回复，并显示翻译后的文本。回复收到原生可翻译组件时会保留该组件。这不保证所有原生语法错误都能恢复：Paper 可能在框架回调前拒绝输入。
 - 恢复逻辑可规范化连续或末尾空白，并保留引号内容与贪婪参数的内容。原生字面量末尾恰好有一个空格（例如 `ul reload `）时，可能在回调前失败。控制台或面板分派前应去除末尾空白。
 
 框架回复中的 `<label>` 是主标签。帮助字面量默认为 `help`（`getHelpCommand()`）。默认帮助路径（包括没有对应映射时只输入根命令）受根节点条件约束，在调用 `handleHelp` 前运行链中适用的发送者类型与权限校验器，不运行冷却或执行锁校验器。
@@ -533,7 +534,7 @@ public WorldCheckCommand() {
 }
 ```
 
-这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。
+这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。自 v7.10.1 起，排队中的方法体在开始前被取消时，也会执行 `onRefused`。
 
 `ValidationResult.failure(Text, String)` 接收延迟渲染的文本和诊断码。先读取 `getErrorText()`；由 `Text` 构造的失败，其 `getErrorMessage()` 为 `null`。现有的 `failure(String)` 与 `failure(String, String)` 通过 `getErrorMessage()` 读取。校验链返回首个失败。自定义字符串失败原样发送，不做消息目录翻译。
 
@@ -543,7 +544,9 @@ public WorldCheckCommand() {
 
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
-自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。玩家退出时，框架会清除该玩家的锁，但不会停止仍在运行的异步方法体，因此玩家重连后可以在第一个方法体运行期间再次执行该命令。在更早的版本中，第一个方法体结束时会释放第二次调用的锁，使第三次调用得以进入。如果两个方法体在玩家重连后也绝不能重叠，请自行加一个在方法体运行期间始终有效的保护。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
+自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。自 v7.10.1 起，玩家退出时锁会继续保留，直到方法体返回或抛出异常、在开始前被拒绝或取消，或所属模块、插件卸载。在 v7.9.0 至 v7.10.0 中，玩家退出会释放锁，而方法体仍在运行。永远不返回的方法体会一直占用锁，直到卸载或你的代码调用 `UsageLockValidator#clearPlayerLocks`；使用 `ALL` 时，所有玩家都无法执行该命令，因此请为方法体中的每个外部调用设置时限。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
+
+如果覆盖 `executeCommand`，请把收到的校验结果传给 `super.executeCommand`，锁属于这个结果。如果从不调用 `super.executeCommand`、把该结果传为 `null`，或在玩家退出之后才调用，玩家退出时仍会释放锁。如果继承 `UsageLockValidator`，请在 `onComplete`、`onRefused` 和 `releaseLock` 中调用 `super`。
 
 ### 执行前确认 {#confirmation}
 
@@ -582,7 +585,7 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 
 ### 命令失败处理 {#command-failure-handling}
 
-自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。如果已有异常正在传播，后续钩子的异常会作为被抑制的异常保留，不会取代原异常。
+自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。自 v7.10.1 起，校验器抛出未声明的受检异常时也是如此。如果已有异常正在传播，后续钩子的异常会作为被抑制的异常保留，不会取代原异常。
 
 与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。外部插件的命令失败不归属于任何模块。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
 
@@ -624,7 +627,7 @@ public void report(Player player, @CmdParam("name") String name) {
 [ULTI-4021] What happened: Invalid @AsyncCommand processingMessageKey '<value>' on <executor class>#<method>(<parameter types>); using the default processing message.
 ```
 
-`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。自 v7.10.0 起，[串行队列](/zh/guide/advanced/scheduled-tasks#有序后台任务)也使用这份额度：停服时等待某个模块的队列任务，会减少后卸载模块的命令可用的等待时间。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
+`timeout` 小于或等于零时不启动监视器。否则监视器只报告一次：玩家通过 `entity(player)` 接收，其他发送者通过 `global()` 接收；若方法体先结束，监视器会被取消。超时不取消或中断方法体，也不释放它的 `@UsageLimit` 锁。卸载中的执行器拒绝新异步提交；已接受的方法体及其完成钩子共用约十秒的等待时间。单个模块卸载有各自的额度；停服时，所有执行器共用一份，先在关闭服务前等待框架命令。自 v7.10.0 起，[串行队列](/zh/guide/advanced/scheduled-tasks#有序后台任务)也使用这份额度：停服时等待某个模块的队列任务，会减少后卸载模块的命令可用的等待时间。只计实际等待时间。额度用完后继续卸载，仍有任务的执行器记录：
 
 ```text
 Async command unload wait expired for <executor class>: <n> invocation(s); work continues in the background

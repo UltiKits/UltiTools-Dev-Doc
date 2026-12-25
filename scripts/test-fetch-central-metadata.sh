@@ -49,3 +49,12 @@ test ! -s "$work/output"
 grep -Fq 'no response' "$work/error"
 if grep -Fq 'Maven Central rate-limited every attempt' "$work/error"; then exit 1; fi
 echo 'PASS mixed HTTP failures keep the general diagnosis'
+
+unset CENTRAL_FETCH_ATTEMPTS
+printf '503\n503\n503\n503\n503\n200\n' > "$work/statuses"
+: > "$work/sleeps"
+bash "$script" > "$work/output" 2> "$work/error"
+diff -u <(printf '<metadata/>\n') "$work/output"
+grep -Fq 'attempt 5/6 failed' "$work/error"
+diff -u <(printf '3\n6\n9\n12\n15\n') "$work/sleeps"
+echo 'PASS the default allows six attempts'

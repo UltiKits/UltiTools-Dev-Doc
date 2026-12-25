@@ -180,7 +180,7 @@ for (const command of ['curl', 'unzip']) {
   });
 }
 
-test('curl retry and per-attempt budgets stay within the process timeout', () => {
+test('curl retries wait at least a minute and stay within the process timeout', async () => {
   const bin = path.join(root, 'bin-curl-budget');
   const log = path.join(root, 'curl-budget.log');
   mkdirSync(bin);
@@ -189,8 +189,15 @@ test('curl retry and per-attempt budgets stay within the process timeout', () =>
   assert.equal(result.code, 1);
   const args = readFileSync(log, 'utf8').split('\n');
   const option = (name) => Number(args[args.indexOf(name) + 1]);
-  assert.equal(option('--retry'), 2);
-  assert.ok(option('--retry-max-time') + option('--max-time') < 90, args.join(' '));
+  // Without --retry-delay curl backs off 1, 2, 4, ... seconds and honours Retry-After.
+  assert.ok(!args.includes('--retry-delay') && !args.includes('--retry-all-errors'), args.join(' '));
+  const waits = Array.from({ length: option('--retry') }, (_, i) => 2 ** i);
+  assert.ok(waits.reduce((sum, wait) => sum + wait, 0) >= 60, args.join(' '));
+  assert.ok(option('--retry-max-time') >= 60, args.join(' '));
+  const { downloadTimeoutMs } = await import(pathToFileURL(script).href);
+  // Worst case: the last backoff starts just inside --retry-max-time, then one full attempt.
+  const worst = option('--retry-max-time') + waits.at(-1) + option('--max-time');
+  assert.ok(worst * 1000 < downloadTimeoutMs, `${worst}s against ${downloadTimeoutMs}ms`);
 });
 
 for (const [name, entries, message] of [

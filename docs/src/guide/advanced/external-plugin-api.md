@@ -8,7 +8,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.0`).
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.1`).
 
 ### 1. Build dependency
 
@@ -16,7 +16,7 @@ For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.10.0</version>
+    <version>7.10.1</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -77,7 +77,7 @@ Call `connect` in `onEnable()`, after any plugin state needed by scanned bean in
 
 On success, the console includes `[UltiTools-API] External plugin connected: <name> v<version>`. Repeating `connect` on the same connected instance is ignored and logs `[UltiTools-API] Plugin <name> is already connected. Ignoring duplicate connect().` It does not rescan or add entities to that connection.
 
-If UltiTools has not loaded, `connect` throws `IllegalStateException`. As of v7.10.0, UltiTools disables itself at startup if the configured [storage backend](/guide/essentials/data-storage#unavailable-backend) cannot be used. Paper still calls your plugin's `onEnable()`, with `required: true` in `paper-plugin.yml` as well as with `depend: [UltiTools]` in `plugin.yml`, but it closes the class loader of the disabled UltiTools. The first use of `UltiToolsAPI` there then throws `NoClassDefFoundError`, which `catch (IllegalStateException)` does not catch. If the class was already in use, `connect` throws `IllegalStateException`. Do not catch either of them to continue without storage. If registration throws an `Exception`, the API wraps it in `IllegalStateException`. As of v7.2.0, `getMessage()` starts with `Failed to connect plugin <name> to UltiTools` and appends the first line of the cause's diagnostic, including its `ULTI-` code when available. Use `getCause()` for the original exception. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped.
+If UltiTools has not loaded, `connect` throws `IllegalStateException`. As of v7.10.0, UltiTools disables itself at startup if the configured [storage backend](/guide/essentials/data-storage#unavailable-backend) cannot be used, and as of v7.10.1 also if its [`config.yml` cannot be read](/guide/essentials/data-storage#unreadable-config). Paper still calls your plugin's `onEnable()`, with `required: true` in `paper-plugin.yml` as well as with `depend: [UltiTools]` in `plugin.yml`, but it closes the class loader of the disabled UltiTools. The first use of `UltiToolsAPI` there then throws `NoClassDefFoundError`, which `catch (IllegalStateException)` does not catch. If the class was already in use, `connect` throws `IllegalStateException`. Do not catch either of them to continue without storage. If UltiTools does not start because of its `config.yml`, `UltiTools.getInstance()` already returns `null` in the `onLoad()` of a plugin that loads after UltiTools; if the storage backend is the cause, it still returns the instance there. If registration throws an `Exception`, the API wraps it in `IllegalStateException`. As of v7.2.0, `getMessage()` starts with `Failed to connect plugin <name> to UltiTools` and appends the first line of the cause's diagnostic, including its `ULTI-` code when available. Use `getCause()` for the original exception. An `Error` that escapes registration, such as `NoClassDefFoundError`, propagates without being wrapped.
 
 On registration failure, UltiTools rolls back its registrations, including partially completed steps, then releases the container and data scope. Cleanup failures are suppressed on the original failure; inspect them before retrying. The framework does not roll back side effects in your plugin code. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
 
@@ -90,6 +90,8 @@ Paper normally fires `PluginDisableEvent` on the server thread. If a custom plug
 Do not call `disconnect` from your own registration code. As of v7.3.0, while `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
 
 On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions. As of v7.10.0, it next finishes the work its [serial queues](./scheduled-tasks#ordered-background-work) have accepted, within the same allowance, and then waits up to 10 seconds for [player data changes](./player-cache#player-data-unload). After that it retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`, except [`runOrElse`](./scheduled-tasks#run-or-else), which reports the reason to its callback; reconnecting gives the plugin a new scheduler and UI service. As of v7.10.0, disconnecting also removes the recipes registered with the connection's [`RecipeService`](../essentials/items#registering-recipes).
+
+UltiTools disconnects a plugin before Paper calls its `onDisable()`, so `UiService#deliver` gives nothing there and reports every item as undelivered. Deliver items earlier, or store them with [`OwedItems`](../essentials/items#owed-items).
 
 As of v7.3.0, `isConnected(this)` remains true throughout teardown. `connect` ignores attempts for the same name until teardown completes. Reconnect after `disconnect` returns, not from `@PreDestroy`. Active command bindings, Bukkit listeners, EventBus handlers and data-folder claims are released for that connection. Panel responders are still released by name before a new connection can register. Disconnect does not delete the data folder.
 
@@ -153,6 +155,8 @@ As of v7.2.0, when a by-type lookup falls back to the framework plugin, the cont
 `getBeanNamesForType` belongs to the legacy container, not the public `BeanRegistry`. External plugins cannot obtain the adapter to call its deprecated `getContext()` through a public API. For manual registration and lookup, use `UltiToolsAPI.getBeanRegistry(this)`.
 
 Declare a component implementing the required command callback interface to inject your own handler. To obtain the connected plugin, inject `Plugin` or the main class. Paper marks `LifecycleEventOwner` as non-extendable, so use the plugin rather than implementing it in a component. A `@Bean` product is registered by its concrete class: declaring the method's return type as `Plugin` or another bound type does not change what is injected for that type.
+
+A `Player` that you keep across asynchronous work can belong to an ended connection. Get the player again with `Bukkit.getPlayer(uuid)`; see [players who died or rejoined](./ui-service#dead-or-rejoined-players).
 
 ## Command registration
 
@@ -257,7 +261,7 @@ As of v7.10.0, the same reload also applies [`enabledKey`](./scheduled-tasks#on-
 
 ## External plugin messages {#external-plugin-messages}
 
-As of v7.0.0, bundle at least one `messages/<locale>.yml` directly under `messages/` in the plugin's own JAR, for example `messages/en.yml` or `messages/zh-CN.yml`. The filename stem must be recognized by the text engine as a locale; `messages/config.yml`, nested files and `.yaml` files do not enable a catalogue. As of v7.1.0 the same catalogue rules apply to the entry class's own output directory, including `target/classes/messages/` in Maven. UltiTools does not search other classpath roots. Use the same [catalogue format and language selection](/guide/essentials/messages) as a module. Choose `source-language` in `paper-plugin.yml` or, if there is no `paper-plugin.yml`, in `plugin.yml`; absent or invalid values use `en`.
+As of v7.0.0, bundle at least one `messages/<locale>.yml` directly under `messages/` in the plugin's own JAR, for example `messages/en.yml` or `messages/zh-CN.yml`. The filename stem must be recognized by the text engine as a locale; `messages/config.yml`, nested files and `.yaml` files do not enable a catalogue. As of v7.1.0 the same catalogue rules apply to the entry class's own output directory, including `target/classes/messages/` in Maven. UltiTools does not search other classpath roots. Use the same [catalogue format and language selection](/guide/essentials/messages) as a module. Choose `source-language` in `paper-plugin.yml` or, if there is no `paper-plugin.yml`, in `plugin.yml`; absent or invalid values use `en`. As of v7.10.1, `en` is also used if Paper accepts the descriptor but it contains an empty key (`'': value`) or an anchor that refers to itself. The connection succeeds, and a warning names the plugin and the mistake. In earlier versions, the connection failed. Correct the descriptor to use `source-language` again.
 
 With a catalogue, the injected `Messages` is bound to your plugin's normalized name. For `MyExternalPlugin`, `messages.key("greet.welcome")` gives `myexternalplugin:greet.welcome`. The framework refuses a connection if that namespace belongs to UltiTools, a loaded module or another external catalogue; a module arriving later cannot take over an existing external catalogue. Without a recognized bundled catalogue, there is no plugin-owned catalogue or generated messages directory. The bean inherits the framework `Messages` instance, with no namespace guarantee. To render a framework key, use an explicit key, such as `MessageKey.of("ultitools", "ul.help")`.
 
@@ -289,13 +293,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.10.0 dependency shown above. A 7.10 kit cannot be paired with a 7.9.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.10.1 dependency shown above. A 7.10 kit cannot be paired with a 7.9.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.10.0</version>
+    <version>7.10.1</version>
     <scope>test</scope>
 </dependency>
 ```
