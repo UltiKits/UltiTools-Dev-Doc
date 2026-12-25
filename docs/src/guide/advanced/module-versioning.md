@@ -362,6 +362,15 @@ As of v7.0.0, operators (OPs) and the server console can run these commands. The
 | `/upm pending` | List changes, download status and the results of applying changes at this start. |
 | `/upm revoke <module>` | Undo an unapplied change for that module or cancel an in-progress download. |
 
+#### Names that `/upm` accepts {#upm-names}
+
+As of v7.10.1, `/upm uninstall` and `/upm update` accept a module's runtime name, the `name` in its `plugin.yml` or its `identify-string`. If no name matches exactly, upper and lower case are ignored. `/upm uninstall` also finds modules that are not loaded; `/upm update` finds only loaded ones. In earlier versions, `/upm update` accepted only the exact runtime name.
+
+- If the name fits several modules, neither command changes anything. `/upm uninstall` lists the modules with a command for each, for example `/upm uninstall Amber` and `/upm uninstall blue`. If none of them has a name or identifier of its own, stop the server and delete the JAR from the modules folder.
+- `/upm update` answers an unknown name, a name that fits several loaded modules and a module without an `identify-string` with separate messages. `No updates available.` now means only that the check found nothing newer.
+- `/upm uninstall` no longer removes a JAR with the same name but another `identify-string`, unless both declare the same main class. A JAR without an identifier counts as a copy of the module with the same name. If two modules share that name, the JAR is kept and listed as not identified. Module authors should declare an `identify-string` of their own.
+- When you uninstall a module that is not loaded, the reply no longer says that it keeps running, and `/upm pending` shows the version its JAR declares.
+
 As of v7.0.0, when uninstalling a module that added custom content, before the queued removal takes effect, the `/upm uninstall` reply and `/upm pending` both warn by content kind: custom enchantments are permanently lost from items when their chunks are loaded and saved, and items another plugin stored as raw bytes cannot be read while the enchantment is missing; a bundled data pack’s recipes and advancements disappear; and added item categories stop working.
 
 The pending list shows at most one entry per module. A successfully staged different version replaces a pending install or update; requesting the same pending version changes nothing. Requesting an install of the running version cancels its pending update or uninstall, or changes nothing if neither is pending.
@@ -378,7 +387,7 @@ As of v7.9.0, `/upm uninstall` also refuses when a name selects a loaded module 
 
 If the loaded module has no `identify-string` of its own, a waiting or downloading install with the same name may be the same module or a different one. This can happen when an old JAR lacks the identifier its catalogue entry has. As of v7.9.0, the uninstall refuses whichever of the module’s names you use and keeps the install. Revoke the install first, then uninstall the loaded module. If both are the same module, this takes one extra `/upm revoke`.
 
-As of v7.10.0, `/upm uninstall` applies the same check to a module whose JAR is in the modules folder but which is not loaded, for example a JAR copied in while the server runs. The refusal names the module, its JARs and the matching installs. Such a module can only be selected by the `name` in its `plugin.yml`, so revoke the listed installs first, then repeat the uninstall. Earlier versions queued the JAR for deletion without mentioning the install, or cancelled the install if the JAR declared no `identify-string`.
+As of v7.10.0, `/upm uninstall` applies the same check to a module whose JAR is in the modules folder but which is not loaded, for example a JAR copied in while the server runs. The refusal names the module, its JARs and the matching installs. In v7.10.0, such a module can only be selected by the `name` in its `plugin.yml`. As of v7.10.1, its `identify-string` works too. Revoke the listed installs first, then repeat the uninstall. Earlier versions queued the JAR for deletion without mentioning the install, or cancelled the install if the JAR declared no `identify-string`.
 
 As of v7.7.2, `/upm update` and `/upm update all` skip an equal or older catalogue version and show both versions. To downgrade intentionally, use `/upm install <id> <version>`.
 

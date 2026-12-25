@@ -74,6 +74,22 @@ Data store downgraded: datasource.type in config.yml is '<configured>', but '<ac
 Player data will be read from and written to the '<store>' store. Data is not shared between backends - if this is not what you want, stop the server, fix config.yml and restart.
 ```
 
+### Unreadable config.yml {#unreadable-config}
+
+As of v7.10.1, UltiTools does not start if `plugins/UltiTools/config.yml` exists but its settings cannot be read. Earlier versions started on the default settings, so a server configured for MySQL started on an empty SQLite store and wrote new data there. UltiTools refuses to start in these cases:
+
+- The file is not valid YAML.
+- It does not contain `key: value` settings saved as UTF-8, for example because it was saved as UTF-16.
+- It is empty (0 bytes), which a full disk or a power loss can cause.
+- It cannot be opened, for example because the server has no read permission.
+- It is a directory, or a link whose target does not exist.
+
+UltiTools disables itself before it loads modules, and the server keeps running, as with an [unavailable backend](#unavailable-backend). The console names the file and the reason in English and Chinese. For invalid YAML it also gives the line and column; the mistake is there or above it. UltiTools does not change the file.
+
+Fix the file or restore it from a backup, then restart the server. For the default settings, delete the file and restart. A missing file is created from the defaults, and a file with only comments or blank lines still starts on them.
+
+If the file cannot be read during `/ul reload`, UltiTools keeps the settings it is running with and reports the reason. Modules and external plugins are still reloaded. Fix the file, then run `/ul reload` again.
+
 ## Create Entity Class
 
 ### BaseDataEntity
