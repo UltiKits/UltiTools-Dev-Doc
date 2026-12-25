@@ -491,7 +491,7 @@ As of v7.10.0, a test method can request `StorageFaults` as a parameter and make
 
 `commit()` selects the commit of the next transaction that writes to that table: a `@Transactional` method, `DataOperator.transaction` or `writeTransaction`, `insertAll`, `updateAll` or `Query.delete`. Plan the failure before the transaction starts. A single write outside a transaction has no separate commit.
 
-`StorageFaults.connectionLost()` simulates a lost database connection. An open transaction loses everything it wrote, and `insertIfAbsent` outside a transaction returns `UNKNOWN`. Pass your own `SQLException` for another cause, such as a full disk. As of v7.10.1, the framework's error does not contain the message of that exception. Check for its class name, SQLState or error code instead.
+`StorageFaults.connectionLost()` simulates a lost database connection. An open transaction loses everything it wrote, and `insertIfAbsent` outside a transaction returns `UNKNOWN`. Pass your own `SQLException` for another cause, such as a full disk. As of v7.10.1, the framework's error does not contain the message of that exception. Take the first `SQLException` in the `getCause()` chain and check its SQLState or error code instead. It is a replacement of the closest `java.sql` type, and only its message names the class of your exception. For `commit()`, the cause of `CommitOutcomeUnknownException` is your own exception, with its message.
 
 Each call plans one failure. Unused plans are dropped when the test method ends, and the test fails with `ULTI-TEST-INPROC-024`, because the write it was meant to break never ran.
 

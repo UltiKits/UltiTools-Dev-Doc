@@ -567,12 +567,12 @@ Review the [7.10.0 upgrade checks](../release-notes/7.10.0#checks-before-upgradi
 
 ### 7.10.1
 
-To upgrade from 7.10.0, check the items below, stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call. See the [7.10.1 release notes](../release-notes/7.10.1).
+To upgrade from 7.10.0, check the items below, stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call. This list is a selection; the [7.10.1 release notes](../release-notes/7.10.1#what-you-may-need-to-change) name everything that can need a change.
 
 - Check that `plugins/UltiTools/config.yml` is valid. UltiTools [no longer starts](../essentials/data-storage#unreadable-config) if the file exists but its settings cannot be read. Edit the file on the server, because the panel can [no longer write it](./panel-integration#remote-file-api-boundary).
 - If UltiTools sends email over SSL or STARTTLS, set `email.smtp.host` to a DNS name that the mail server's certificate covers.
 - Check computed numbers with `Double.isFinite` before you store them. NaN and infinities are [refused on every storage type](../essentials/data-storage#non-finite-numbers).
-- Update code and tests that read the message of a [failed SQL statement](./exception-handling#failed-sql-statements). Check the exception type, SQLState or error code.
+- Update code and tests that read the message of a [failed SQL statement](./exception-handling#failed-sql-statements). Check `getErrorCode()` of the first `SQLException` in the `getCause()` chain. The numbers differ between SQLite and MySQL.
 - Give each external call in a `@UsageLimit` command body a time limit. The [lock now stays held](../essentials/cmd-executor#cooldown-and-execution-lock) after the player quits, until the body is done.
 - Update scripts that match the replies of [`/upm uninstall` and `/upm update`](./module-versioning#upm-names) or the log text of [`ULTI-6011` and `ULTI-6017`](./module-versioning#other-linkage-errors).
 - If a tab-completion provider joins the pieces of a quoted argument in the `String[]` array, [remove that code](../essentials/cmd-executor#values-that-contain-spaces).

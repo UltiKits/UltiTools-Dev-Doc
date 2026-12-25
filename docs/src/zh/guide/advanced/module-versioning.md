@@ -368,7 +368,7 @@ example-shop 没有可以安装在本服务器上的版本。本 UltiTools-API �
 
 自 v7.10.1 起，`/upm uninstall` 和 `/upm update` 接受模块的运行时名称、`plugin.yml` 中的 `name` 或 `identify-string`。没有完全一致的名称时，忽略大小写。`/upm uninstall` 还能找到未加载的模块，`/upm update` 只查找已加载的模块。在更早的版本中，`/upm update` 只接受完全一致的运行时名称。
 
-- 名称匹配多个模块时，两个命令都不做任何改动。`/upm uninstall` 会列出这些模块，并为每个有独有名称或标识符的模块给出命令，例如 `/upm uninstall Amber` 和 `/upm uninstall blue`。要移除没有独有名称或标识符的模块，请停止服务器，再从模块目录中删除它的 JAR。
+- 名称匹配多个模块时，两个命令都不做任何改动。`/upm update` 先按准确的运行时名称匹配，再按声明的名称，最后按标识符。`/upm uninstall` 会列出这些模块，并为每个有独有名称或标识符的模块给出命令，例如 `/upm uninstall Amber` 和 `/upm uninstall blue`。要移除没有独有名称或标识符的模块，请停止服务器，再从模块目录中删除它的 JAR。
 - 名称未知、匹配多个已加载的模块，或模块没有 `identify-string` 时，`/upm update` 会分别给出不同的提示。`没有可用的更新。` 现在只表示检查后没有发现更新的版本。
 - `/upm uninstall` 把声明同一个主类的 JAR 视为同一个模块。主类不同时，名称和 `identify-string` 必须都一致；只有其中一项相同的 JAR 属于另一个模块，卸载前一个模块时不会删除它。没有标识符的 JAR，如果只有一个其他模块使用它的名称，就视为该模块的副本。如果有两个模块使用该名称，这个 JAR 会保留，并列为无法确认身份的文件。模块作者应声明自己独有的 `identify-string`。
 - 卸载未加载的模块时，回复不再说它会继续运行，`/upm pending` 会显示其 JAR 声明的版本。

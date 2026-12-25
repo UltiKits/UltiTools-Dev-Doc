@@ -491,7 +491,7 @@ class WelcomeConfigTest {
 
 `commit()` 选择的是下一个写过该表的事务的提交，包括 `@Transactional` 方法、`DataOperator.transaction` 或 `writeTransaction`、`insertAll`、`updateAll` 和 `Query.delete`。请在事务开始前指定失败。事务之外的单次写入没有单独的提交。
 
-`StorageFaults.connectionLost()` 模拟数据库连接断开。已打开的事务会丢失它写入的全部内容，事务之外的 `insertIfAbsent` 返回 `UNKNOWN`。要模拟磁盘已满等其他原因，请传入自己的 `SQLException`。自 v7.10.1 起，框架的错误不包含该异常的消息，请改为检查它的类名、SQLState 或错误码。
+`StorageFaults.connectionLost()` 模拟数据库连接断开。已打开的事务会丢失它写入的全部内容，事务之外的 `insertIfAbsent` 返回 `UNKNOWN`。要模拟磁盘已满等其他原因，请传入自己的 `SQLException`。自 v7.10.1 起，框架的错误不包含该异常的消息。请改为沿 `getCause()` 链取第一个 `SQLException`，检查它的 SQLState 或错误码。它是替换后的异常，类型是最接近的 `java.sql` 类型，你传入的异常的类名只出现在它的消息中。`commit()` 失败时，`CommitOutcomeUnknownException` 的 cause 就是你传入的异常，消息也在。
 
 每次调用只指定一次失败。测试方法结束时，没有用到的指定会被清除，测试以 `ULTI-TEST-INPROC-024` 失败，因为要让它失败的那次写入没有发生。
 

@@ -60,9 +60,15 @@ For data failures, `DataAccessException` and `UnexpectedRollbackException` both 
 
 ### Failed SQL Statements {#failed-sql-statements}
 
-As of v7.10.1, the exception of a failed SQL statement does not contain the values of the statement. Its causes, the log and error reports do not contain them either. You see the SQL text with `?` placeholders, the SQLState and the error code. The key, column or table is named where the database gives it in a known form.
+As of v7.10.1, the exception of a failed SQL statement does not contain the values of the statement. Its causes, the log and error reports do not contain them either. You see the SQL text with `?` placeholders, on MySQL with the SQLState and the error code, and on SQLite with the name of the result code. The key, column or table is named where the database gives it in a known form.
 
-The cause is still an `SQLException` of the standard `java.sql` type. Check its type, `getSQLState()` or `getErrorCode()`, not its message. For a repeated value, catch [`UniqueConstraintException`](../essentials/data-storage#unique-constraints). If you need the refused value to find a mistake, log it where you make the write.
+For a repeated value, catch [`UniqueConstraintException`](../essentials/data-storage#unique-constraints). For other failures, take the first `SQLException` in the `getCause()` chain of the `DataAccessException` and check its `getErrorCode()`, not its message. `DataAccessException#getErrorCode()` is the framework's own code, not this number.
+
+- The numbers differ by database. A repeated unique value is 1062 on MySQL. On SQLite, every violated constraint is 19.
+- `getSQLState()` of the same exception works on MySQL. On SQLite it is `null`.
+- The type of that exception is often only `SQLException`. The more specific one, such as `SQLIntegrityConstraintViolationException` on MySQL or `org.sqlite.SQLiteException`, is then its `getNextException()`, or the `getCause()` of a `BatchUpdateException`.
+
+If you need the refused value to find a mistake, log it where you make the write.
 
 ## Default Return Values
 

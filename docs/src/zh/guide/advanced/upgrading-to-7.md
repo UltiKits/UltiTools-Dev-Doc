@@ -568,12 +568,12 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.10.1
 
-从 7.10.0 升级时，先检查以下各项，再停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。见 [7.10.1 发布说明](../release-notes/7.10.1)。
+从 7.10.0 升级时，先检查以下各项，再停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。以下只列出常见的几项，需要改动的全部内容见 [7.10.1 发布说明](../release-notes/7.10.1#可能需要你调整的地方)。
 
 - 请检查 `plugins/UltiTools/config.yml` 是否有效。如果文件存在，但无法读出其中的设置，UltiTools [不再启动](../essentials/data-storage#unreadable-config)。请在服务器上编辑这个文件，面板[不能再写入它](./panel-integration#远程文件-api-边界)。
 - 如果 UltiTools 通过 SSL 或 STARTTLS 发送邮件，请把 `email.smtp.host` 设为邮件服务器证书覆盖的 DNS 名。
 - 存储计算得到的数之前，请用 `Double.isFinite` 检查。[各种存储都拒绝](../essentials/data-storage#non-finite-numbers) NaN 和无穷大。
-- 如果代码或测试读取 [SQL 语句失败](./exception-handling#failed-sql-statements)时的消息，请改为检查异常类型、SQLState 或错误码。
+- 如果代码或测试读取 [SQL 语句失败](./exception-handling#failed-sql-statements)时的消息，请改为检查 `getCause()` 链中第一个 `SQLException` 的 `getErrorCode()`。SQLite 和 MySQL 的数字不同。
 - 请为 `@UsageLimit` 命令方法体中的每个外部调用设置时限。玩家退出后，[锁会继续保留](../essentials/cmd-executor#冷却与执行锁)，直到方法体结束。
 - 如果脚本匹配 [`/upm uninstall` 和 `/upm update`](./module-versioning#upm-names) 的回复，或 [`ULTI-6011` 和 `ULTI-6017`](./module-versioning#其它链接错误) 的日志文字，请更新脚本。
 - 如果 Tab 补全提供者会拼接 `String[]` 数组中带引号参数的片段，请[删除这些代码](../essentials/cmd-executor#含空格的候选值)。
