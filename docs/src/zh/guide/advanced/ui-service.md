@@ -20,7 +20,7 @@ public class ArenaScreens {
 
 框架在组件扫描之前就把服务注册进模块的容器，因此它在任何 `@PostConstruct` 方法运行之前已经注入。模块主类与其扫描到的 bean 拿到的是同一个实例。
 
-每个已加载的模块实例都有自己的服务。自 v7.2.0 起，每次外部插件连接也拥有自己的 `UiService`，托管 Bean 在 `@PostConstruct` 之前就可以注入它。框架不按名称区分所有者：替换模块或重连插件会得到新的服务，卸载或断开只结束该所有者的界面。`owner()` 返回模块名或插件名，仅用于诊断。`UiService` 的方法都可以在任意线程调用，只有 `container(...)` 必须在服务器线程调用。
+每个已加载的模块实例都有自己的服务。自 v7.2.0 起，每次外部插件连接也拥有自己的 `UiService`，托管 Bean 在 `@PostConstruct` 之前就可以注入它。框架不按名称区分所有者：替换模块或重连插件会得到新的服务，卸载或断开只结束该所有者的界面。`owner()` 返回模块名或插件名，仅用于诊断。`UiService` 的方法都可以在任意线程调用，只有 `container(...)`，以及自 v7.10.0 起提供的 `findContainer(...)`、`canDeliver(...)` 和 `owns(...)`，必须在服务器线程调用。
 
 ## 意图 {#intents}
 
@@ -104,7 +104,7 @@ Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
 
 | 输入 | 值 | 创建方式 |
 | --- | --- | --- |
-| `TextInput` | `String`，可以为空 | `TextInput.builder(key, label)`；`maxLength` 为 1 到 256（默认 32），`maxLines`（默认 1），`initial` |
+| `TextInput` | `String`，可以为空 | `TextInput.builder(key, label)`；`maxLength` 自 v7.10.0 起为 1 到 8192，此前为 1 到 256（默认 32），`maxLines`（默认 1），`initial` |
 | `ToggleInput` | `Boolean` | `ToggleInput.of(key, label, initial)` |
 | `ChoiceInput<T>` | 所选选项的值 | `ChoiceInput.of(key, label, options)` 或 `ChoiceInput.of(key, label, options, initial)` |
 | `SliderInput` | `Double` | `SliderInput.builder(key, label, min, max)`；`step`（默认 1），`initial`（默认 `min`） |
@@ -159,6 +159,20 @@ public final class HomeFormExample {
 
 读取值时使用所显示表单的输入句柄。`FormResponse.get` 按对象身份匹配句柄，另一个表单中相等的句柄会抛出 `IllegalArgumentException`。
 
+#### 长文本 {#long-text}
+
+自 v7.10.0 起，`TextInput` 最多可容纳 8192 个字符，足够写一封邮件或一份举报：
+
+```java
+TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
+```
+
+- `maxLines` 按客户端显示的行数计算，自动换行产生的行也算在内。行数用满后，即使还没到 `maxLength`，客户端也不再接受输入。如果 `initial` 文本需要的行数超过它，客户端会显示空的输入框。大约每 20 个字符留一行。
+- 表单中只要有一个输入超过 256 个字符，全部文本输入的上限加起来就不能超过 8192，否则 `Form.Builder.build()` 抛出 `IllegalArgumentException`。玩家提交过大的表单会被服务器断开连接，这个上限就是为了避开它。
+- 超过 256 个字符的输入框最多显示 16 行高，内容在框内滚动。
+- `TextInput.MAX_LENGTH` 是编译期常量。用旧版本编译的代码在重新构建之前仍然使用 256。如果你的存储列只能放 256 个字符，请直接写 `maxLength(256)`。表单还有其他文本输入时，也请写具体数字：`MAX_LENGTH` 加上另一个输入就超过合计上限，重新构建后 `build()` 会抛出异常。
+- 表单默认在 10 分钟后关闭，已输入的文字会丢失。需要输入长文本时，请用 `ShowOptions` 放长时间，见[超时](#timeouts)。
+
 ### 滑块的值与精度 {#slider-values-and-precision}
 
 滑块的值是 `min + k * step`（`k` 为整数，按 `double` 运算），最大的 `k` 对应的值恰好是 `max`。`max - min` 必须是步长的整数倍。因此，从 0 到 10、步长 0.1 的滑块在第 73 步返回 `7.300000000000001` 而不是 `7.3`；显示时请自行取整。
@@ -175,7 +189,7 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 | `Closed(PLAYER)` | 玩家关闭了界面：表单或选择的取消按钮，或关闭箱子物品栏。框架判定为无效而拒绝的对话框答案也是这个结果，并记录一条带所有者的 WARNING |
 | `Closed(INTERRUPTED)` | 结束界面的是游戏或其他插件，而不是玩家，或者框架无法打开它。见[各关闭原因何时出现](#close-reasons)（自 v7.0.0 起） |
 | `Closed(DISCONNECTED)` | 玩家离开服务器，或调用 `show` 时玩家已离线 |
-| `Closed(REPLACED)` | 同一玩家被显示了另一个意图；每个玩家最多有一个打开的会话 |
+| `Closed(REPLACED)` | 同一玩家被显示了另一个意图；每个玩家最多有一个打开的会话，正在等待[自己的提问](#ask-from-grid)结束的网格除外 |
 | `Closed(TIMED_OUT)` | 超时 |
 | `Closed(CLOSED_BY_CODE)` | 代码调用了 `session.close()` |
 | `Closed(OWNER_UNLOADED)` | 模块被卸载，或自 v7.2.0 起外部插件断开 |
@@ -193,7 +207,7 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 | --- | --- | --- |
 | `PLAYER` | 玩家按了取消，或答案被判定为无效而拒绝 | 玩家关闭了物品栏 |
 | `DISCONNECTED` | 玩家离开服务器 | 玩家离开服务器。游戏报告「无法使用」且同一 tick 内玩家退出，也算这个原因 |
-| `INTERRUPTED` | 玩家死亡、换世界，或为玩家打开了另一个物品栏（打开事件没有被取消） | 游戏或其他插件关闭了物品栏：死亡、打开另一个物品栏、插件调用。框架无法打开界面，或在改标题后无法重新打开时也是这个原因 |
+| `INTERRUPTED` | 玩家死亡、换世界，或为玩家打开了另一个物品栏（打开事件没有被取消） | 游戏或其他插件关闭了物品栏：死亡、打开另一个物品栏、插件调用。框架无法打开界面，或在改标题后、[提问](#ask-from-grid)结束后无法重新打开时，以及玩家在提问期间换了世界时，也是这个原因 |
 | `REPLACED` | 框架向玩家显示了下一个界面 | 相同 |
 | `CLOSED_BY_CODE` | 代码调用了 `session.close()` | 相同 |
 | `OWNER_UNLOADED` | 模块被卸载，或自 v7.2.0 起外部插件断开 | 相同 |
@@ -201,9 +215,9 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 
 在 Paper 26.3 build 258 上，传送本身不会关闭箱子界面。Paper 不会发出 `TELEPORT` 关闭原因，该原因自 Paper 1.21.10 起已弃用。
 
-箱子界面首次打开，或改标题后的重新打开被拒绝（例如其他插件取消了打开事件）时，会话也立即以 `INTERRUPTED` 结束。存储照常提交（见下文）。
+箱子界面首次打开、改标题后的重新打开，或[提问](#ask-from-grid)结束后的返回被拒绝（例如其他插件取消了打开事件）时，会话也立即以 `INTERRUPTED` 结束。存储照常提交（见下文）。
 
-自 v7.3.0 起，两种后端都一样：如果玩家在调用 `show(...)` 时已经离线，或在首次打开任务运行时离线，会话以 `DISCONNECTED` 结束。退出监听器以 `MONITOR` 优先级运行，会结束该玩家的所有会话，包括尚未打开的会话。只有在退出监听器运行后才调用 `show`，或在另一个线程上与退出处理并发调用 `show`，首次打开任务才可能检查到玩家离线。
+自 v7.3.0 起，两种后端都一样：如果玩家在调用 `show(...)` 时已经离线，或在首次打开任务运行时离线，会话以 `DISCONNECTED` 结束。退出监听器以 `MONITOR` 优先级运行，会结束该玩家的所有会话，包括尚未打开的会话。只有在退出监听器运行后才调用 `show`，或在另一个线程上与退出处理并发调用 `show`，首次打开任务才可能检查到玩家离线。自 v7.10.0 起，显示了 `returnDuringQuit(true)` 容器的会话在 `LOWEST` 优先级就会结束，见[玩家退出时归还物品](#return-items-while-the-player-is-quitting)。
 
 自 v7.7.0 起，对话框后端也会在为显示界面而准备物品栏之前检查玩家状态。玩家离线时，会话以 `DISCONNECTED` 结束；玩家死亡时，以 `INTERRUPTED` 结束。两种情况下都不会准备物品栏或显示对话框。
 
@@ -219,10 +233,10 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 | `CloseCause` | 发生了什么 |
 | --- | --- |
 | `DEATH` | 玩家死亡 |
-| `WORLD_CHANGE` | 玩家换了世界。只有对话框会这样结束 |
+| `WORLD_CHANGE` | 玩家换了世界。对话框会这样结束，正在[提问](#ask-from-grid)的网格也会 |
 | `OTHER_SCREEN` | 游戏或其他插件打开了另一个物品栏 |
 | `PLUGIN` | 有插件调用了 `Player#closeInventory()`，包括你自己的代码 |
-| `OPEN_REFUSED` | 界面被拒绝打开，或箱子界面改标题后无法重新打开：玩家已死亡、其他插件取消了箱子的打开事件，或打开箱子物品栏时抛出异常。其他打开失败以 `UNSUPPORTED` 结束，没有 cause |
+| `OPEN_REFUSED` | 界面被拒绝打开，或箱子界面改标题后、[提问](#ask-from-grid)结束后无法重新打开：玩家已死亡、其他插件取消了箱子的打开事件，或打开箱子物品栏时抛出异常。其他打开失败以 `UNSUPPORTED` 结束，没有 cause |
 | `OTHER` | 其他情况，包括服务器没有说明的原因 |
 
 ```java
@@ -439,6 +453,21 @@ scheduler.entity(player).run(() ->
 
 任何箱子网格都允许玩家从自己的物品栏拾取物品，没有绑定的网格也一样。关闭网格时，如果光标上有物品，原版会把它放回玩家物品栏，放不下的掉在玩家脚下。箱子物品栏中的物品是展示副本，从来不是真实物品。
 
+### 识别自己的界面 {#own-screens}
+
+自 v7.10.0 起，`ui.owns(inventory)` 可以判断某个物品栏是不是由你自己的服务显示的箱子界面。在 `InventoryOpenEvent` 期间，它的结果已经准确，因此登录或冻结功能可以拦下其他所有界面：
+
+```java
+@EventHandler
+public void onOpen(InventoryOpenEvent event) {
+    if (isFrozen(event.getPlayer()) && !ui.owns(event.getInventory())) {
+        event.setCancelled(true);
+    }
+}
+```
+
+对其他模块和插件的界面，它返回 `false`。对话框没有物品栏，也不会触发这个事件。
+
 ### 绑定容器与存储 {#bound-containers-and-storage}
 
 真实物品存放在 `SlotContainer` 中，在服务器线程上用 `ui.container(ContainerSpec)` 创建。网格用 `bind(slot, container, index, mode)` 或 `bindRange(...)` 把槽位绑定到容器索引。`BindingMode.EDITABLE` 允许玩家放入和取出物品，受容器的传输策略（`TransferPolicy`） 与状态约束；`BindingMode.VIEW` 拒绝一切操作。容器比界面活得久，可以同时由多个界面显示。
@@ -450,7 +479,7 @@ scheduler.entity(player).run(() ->
 | `ContainerSpec.storage(size)` | 真实物品。需要 `Disposition` 与 `UndeliveredHandler` |
 | `ContainerSpec.template(size)` | 编辑定义（例如礼包）用的副本；没有处置方式、存储或处理器 |
 
-存储容器结束时执行其处置方式：`COMMIT` 通过 `ContainerStore` 写入内容（`COMMIT` 必须提供），`RETURN_TO_CONTRIBUTORS` 把每件物品还给放入它的玩家。默认情况下，没有任何界面再显示容器时它就结束（`endWhenUnviewed(true)`）。
+存储容器结束时执行其处置方式：`COMMIT` 通过 `ContainerStore` 写入内容（`COMMIT` 必须提供），`RETURN_TO_CONTRIBUTORS` 把每件物品还给放入它的玩家。默认情况下，没有任何界面再显示容器时它就结束（`endWhenUnviewed(true)`）。自 v7.10.0 起，正在等待[自己的提问](#ask-from-grid)结束的网格仍算作显示着它的容器。
 
 ```java
 SlotContainer bag = ui.container(ContainerSpec.storage(27)
@@ -468,6 +497,47 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 自 v7.10.0 起，示例中的 `owed` 可以是注入的 [`OwedItems`](../essentials/items#owed-items)，它保存无法归还的物品，以后再发给玩家。也可以自己把处理器写成 `(playerId, items) -> …`。
 
 存储的回答为 `StoreAnswer.written()`、`refused(current)` 或 `unknown(cause)`。晚于规格中提交超时（默认 30 秒，最长 10 分钟）的回答按未知处理；此时容器进入 `FAILED`，不退还任何物品，物品由存储负责。`ui.deliver(player, items)` 把物品放进玩家的物品栏，放不下的掉落在玩家脚下。完整规则见 `SlotContainer`、`ContainerSpec` 与 `ContainerStore` 的 Javadoc。
+
+自 v7.10.0 起，`ui.canDeliver(player, items)` 可以事先判断 `deliver` 能否把全部物品放进物品栏而不掉落任何物品。请在扣款前一刻询问，并在同一个处理器里发放：
+
+```java
+if (!ui.canDeliver(player, goods)) {
+    return; // 提示玩家腾出空间；此时没有扣款
+}
+charge(player, price);
+ui.deliver(player, goods);
+```
+
+结果会计入你的服务已经为该玩家接受、但尚未完成的发放。它不预留空间：物品到达之前，其他插件或玩家自己仍可能改动物品栏，所以仍要处理 `Delivery.dropped()` 和 `Delivery.undelivered()`。
+
+#### 按键打开容器 {#open-a-container-by-key}
+
+自 v7.10.0 起，模块作者和已连接的外部插件都可以按键打开容器。调用会返回这个键当前的活动容器，没有时才加载，因此两名玩家不会各自编辑同一批物品的不同副本：
+
+```java
+ui.container("bag:" + ownerId + ":" + page, () -> loadPageSpec(ownerId, page)) // returns CompletionStage<ContainerSpec>
+        .thenAccept(bag -> ui.show(player, bagGrid(bag)).result().thenRun(() -> {
+            if (!bag.isViewed()) { bag.end(); } // the player left before the page was shown
+        }));
+```
+
+- 已有活动容器时直接返回，不调用加载函数。它可能处于 `COMMITTING` 或 `FAILED`，需要区分时请检查 `state()`。
+- 上一个容器还在保存时，会先等那个容器结束，再调用加载函数。
+- 如果那次保存已经超时，而存储仍未回答，返回的阶段会以 `CommitPendingException` 失败，也不调用加载函数。存储回答后，这个键就能再次打开。请提示玩家稍后再试。
+- 如果存储回答的是 `unknown(cause)`，仍会调用加载函数。加载函数须自行查明实际写入了什么。
+- 加载期间的其他调用共用同一个结果。加载失败时本次调用失败，下一次调用会重新加载。
+- 加载函数在服务器线程上运行，返回的阶段可以在任何线程完成。框架不限制加载时间。
+- `ui.findContainer(key)` 只返回活动容器，不会加载。
+
+键只属于一个模块或一个外部插件连接，并且只在一台服务器内有效。多台服务器共用数据库时，存储仍需拒绝过期的写入。
+
+#### 玩家退出时归还物品 {#return-items-while-the-player-is-quitting}
+
+默认情况下，欠退出玩家的物品会交给 `UndeliveredHandler`。自 v7.10.0 起，在 `RETURN_TO_CONTRIBUTORS` 容器上设置 `returnDuringQuit(true)`，物品会在 `PlayerQuitEvent` 中放回玩家的物品栏，赶在服务器保存玩家数据之前。模块作者和已连接的外部插件都可以使用。
+
+框架在 `LOWEST` 优先级关闭该玩家显示此容器的界面，并在那时完成会话结果。容器若在此时结束，会立即归还物品。这个选项不会结束仍有其他玩家查看的容器，也不会结束设置了 `endWhenUnviewed(false)` 的容器；这两种情况请在会话结果的回调中，或在自己优先级低于 `MONITOR` 的 `PlayerQuitEvent` 监听器中调用 `end()`。
+
+`UndeliveredHandler` 仍须正常工作。退出玩家的储物槽放不下的物品、玩家在死亡状态下退出时欠他的全部物品，以及欠其他离线玩家的物品，都会交给它。框架不会为退出的玩家把物品掉在地上。
 
 自 v7.3.0 起，若保护插件拒绝生成掉落物，相应物品计入 `Delivery.undelivered()` 而非 `Delivery.dropped()`。归还存储物品时，`UndeliveredHandler` 也会收到这些物品。
 
@@ -497,6 +567,44 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 
 在传输策略中，请通过 `GridSession.close()` 请求关闭界面。策略内不支持调用 Bukkit 的 `Player.closeInventory()`：Bukkit 会立即关闭界面。如果 Bukkit 仍在策略执行期间关闭或替换了界面，框架会先回滚当前手势，再清理容器，不会覆盖光标或 Paper 从光标归还的物品。
 
+### 从打开的网格提问 {#ask-from-grid}
+
+自 v7.10.0 起，`GridSession.ask(question)` 可以从打开的网格弹出 `Form`、`Choice`、`Confirm` 或 `Notice`，提问结束后网格会自动回来。模块作者和外部插件开发者都可以使用。如果用 `ui.show(...)` 弹出提问，网格会以 `REPLACED` 结束，你必须在每种结束方式里自己重新打开它。
+
+```java
+private void askPrice(GridClick click) {
+    GridSession sale = click.session();
+    TextInput price = TextInput.builder("price", Text.of(messages.key("sale.price"))).build();
+    Form form = Form.builder(Text.of(messages.key("sale.price-title"))).input(price).build();
+    sale.ask(form).result().thenAccept(result -> {
+        if (result instanceof UiResult.Completed<FormResponse> answer) {
+            sale.update(saleGrid(answer.value().get(price)));
+        }
+    });
+}
+```
+
+`ask(question, options)` 还可以为提问传入 `ShowOptions`。提问显示期间，网格自己的会话保持打开：它的结果不会完成，你为它设置的超时继续计时，`update(next)` 仍然有效。提问的结果完成之后，网格才带着最新的快照回来。因此上面这样的后续处理可以先更新网格、关闭网格或再次提问，玩家不会先看到旧画面。
+
+| 提问期间发生了什么 | 提问的结果 | 网格 |
+| --- | --- | --- |
+| 玩家作答 | `Completed` | 回来（例外见下文） |
+| 玩家点取消、提问超时，或代码关闭了提问 | `PLAYER`、`TIMED_OUT`、`CLOSED_BY_CODE` | 回来 |
+| 同一个网格又提了一个问题 | `REPLACED` | 第二个问题结束后回来 |
+| 没有后端支持这个提问 | `UNSUPPORTED` | 留在屏幕上 |
+| 玩家死亡、换了世界，或打开了另一个物品栏 | `INTERRUPTED` | 以 `INTERRUPTED` 结束 |
+| 网格结束：`close()`、网格自己的超时、玩家退出、`ui.show(...)` 或卸载 | 与网格的原因相同 | 结束 |
+
+网格回来时也可能被拒绝，例如其他插件取消了打开事件，或玩家已经死亡。这时网格以 `INTERRUPTED` 结束，即使提问已经有了回答。
+
+**要打开别的物品栏，先关闭网格。** 网格回来时会盖住当时打开的任何界面。如果提问结果的后续处理要绕过框架打开物品栏（例如其他插件的菜单），请先调用 `sale.close()`。
+
+**给提问设一个较短的超时。** 如果其他插件的对话框盖住了提问，服务器不会发出任何通知。提问会一直保持打开，直到它自己的超时（默认 10 分钟），真实物品在这段时间里也一直留在容器中。请传入更短的超时，例如 `sale.ask(form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build())`。
+
+**真实物品留在容器里。** 网格仍算作正在显示它绑定的容器，所以 `isViewed()` 保持 `true`，`endWhenUnviewed(true)` 不会结束容器，其他观看者可以继续编辑。如果网格在提问期间结束，每个容器照常释放，处置方式只执行一次。提问打开时，玩家光标上的物品会回到其物品栏，放不下的掉在脚下。
+
+玩家输入期间，余额、物品和其他玩家的状态都可能改变，收到回答后请重新检查。
+
 ## 卸载与停服 {#unload-and-server-stop}
 
 自 v7.0.0 起，`/upm uninstall <模块名>` 将卸载排到下次重启，不会卸载正在运行的模块或关闭它的界面。见[服务器上的模块变更](/zh/guide/advanced/module-versioning#在服务器上更新和卸载)。模块真正卸载时，例如服务器停止或取得界面服务后加载失败时，框架先结束它的界面，然后才取消模块的 `@Scheduled` 任务、运行 `onUnregister()`。在卸载线程上，框架依次执行待处理的发放，开始写入每个有改动的 `COMMIT` 容器，以 `Closed(OWNER_UNLOADED)`（或已经选定的结果）结束每个打开的会话，然后等待存储的回答。卸载期间或之后调用 `show`，返回的会话已经是 `Closed(OWNER_UNLOADED)`，不会打开任何界面。
@@ -522,6 +630,7 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 - 箱子物品栏里是展示副本。后端先取消点击与拖拽，再执行自己的转移。其他插件不得用 `setCancelled(false)` 或 `setResult(ALLOW)` 清掉取消状态，否则原版可能移动展示副本并复制物品。
 - 数字键交换与 Shift 移动依赖 Paper 根据展示副本算出的 `InventoryAction`。重绘尚未到达时这次输入可能不生效；请等重绘完成后重试。
 - 其他插件替换对话框时 Paper 不发出信号。如果其他插件在你的对话框之后显示了自己的对话框，你的对话框超时关闭时也会关掉那个对话框。
-- 不要为同一个存储键同时打开两个界面。某个键的界面仍开着、还有未保存的改动时，再为同一个键打开另一个界面，新界面读到的是旧数据；框架不会合并两份副本。请先结束旧界面、等它提交完成，再读取该键并重新显示。
+- 不要为同一个存储键同时打开两个界面。某个键的界面仍开着、还有未保存的改动时，再为同一个键打开另一个界面，新界面读到的是旧数据；框架不会合并两份副本。请先结束旧界面、等它提交完成，再读取该键并重新显示。自 v7.10.0 起，在单台服务器上可以直接[按键打开容器](#open-a-container-by-key)，由框架完成这些步骤。
+- 自 v7.10.0 起，如果存储始终没有完成一次已超时写入的阶段，那个容器的键要到模块卸载或外部插件断开后才能再次打开。请为每次写入设置自己的时限，确保阶段总会完成。
 - 框架拒绝某次点击时，客户端会先画出自己的预测，随后被服务器纠正，画面可能闪一下。这是游戏协议本身的特性。同一个容器的其他观看者比操作的玩家晚一个 tick 看到变化。
 - 在运行中的服务器上实际卸载或重载模块，或断开外部插件时，框架在服务器线程上等待未保存的存储界面，最多约 10 秒。这与 Paper 默认的 `watchdog.early-warning-delay`（10000 毫秒）相同，等满时 Paper 可能打印 `The server has not responded for 10 seconds! Creating thread dump` 和一段线程转储。这条预警并不表示服务器崩溃，请检查没有答复的存储。停服过程中 Paper 不打印这种预警。

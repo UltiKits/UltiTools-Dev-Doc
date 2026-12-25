@@ -20,7 +20,7 @@ public class ArenaScreens {
 
 The framework registers the service in the module's container before the component scan, so it is injected before any `@PostConstruct` method runs. The module's main class and its scanned beans receive the same instance.
 
-Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)`, which must be called on the server thread.
+Each loaded module instance has its own service. As of v7.2.0, each external plugin connection also has its own `UiService`, available to its managed beans before `@PostConstruct`. The framework does not use the name to identify the owner: replacing a module or reconnecting a plugin gives it a fresh service, and unloading or disconnecting one owner ends only its screens. `owner()` returns the module or plugin name for diagnostics only. Every method of `UiService` may be called from any thread, except `container(...)` and, as of v7.10.0, `findContainer(...)`, `canDeliver(...)` and `owns(...)`, which must be called on the server thread.
 
 ## Intents
 
@@ -104,7 +104,7 @@ A `Form` collects several inputs and submits them at once. It needs at least one
 
 | Input | Value | Created with |
 | --- | --- | --- |
-| `TextInput` | `String`, possibly empty | `TextInput.builder(key, label)`; `maxLength` 1 to 256 (default 32), `maxLines` (default 1), `initial` |
+| `TextInput` | `String`, possibly empty | `TextInput.builder(key, label)`; `maxLength` 1 to 8192 as of v7.10.0, 1 to 256 before (default 32), `maxLines` (default 1), `initial` |
 | `ToggleInput` | `Boolean` | `ToggleInput.of(key, label, initial)` |
 | `ChoiceInput<T>` | The picked option's value | `ChoiceInput.of(key, label, options)` or `ChoiceInput.of(key, label, options, initial)` |
 | `SliderInput` | `Double` | `SliderInput.builder(key, label, min, max)`; `step` (default 1), `initial` (default `min`) |
@@ -159,6 +159,20 @@ public final class HomeFormExample {
 
 Read values with the input handles of the form you showed. `FormResponse.get` matches handles by identity, so an equal handle from another form throws `IllegalArgumentException`.
 
+#### Long text {#long-text}
+
+As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
+
+```java
+TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
+```
+
+- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
+- When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
+- The box of an input above 256 characters is at most 16 lines high and scrolls.
+- `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`. Also write a number when the form has other text inputs: `MAX_LENGTH` plus another input is over the combined limit, so `build()` throws after you rebuild.
+- A form closes after 10 minutes by default, and the typed text is lost. Give long inputs more time with `ShowOptions`; see [Timeouts](#timeouts).
+
 ### Slider values and precision
 
 A slider value is `min + k * step` for a whole number `k`, computed in `double` arithmetic, or exactly `max` for the largest `k`. `max - min` must be a whole number of steps. A slider from 0 to 10 with step 0.1 therefore returns `7.300000000000001` at step 73, not `7.3`; round the value when you display it.
@@ -175,7 +189,7 @@ Paper's dialog carries slider numbers as `float`. The dialog backend accepts a f
 | `Closed(PLAYER)` | The player closed the screen: the cancel button of a form or choice, or closing a chest inventory. Also a dialog answer the framework rejects as invalid; it logs one WARNING with the owner |
 | `Closed(INTERRUPTED)` | The game or another plugin ended the screen rather than the player, or the framework could not open it. See [When each reason appears](#close-reasons) (as of v7.0.0) |
 | `Closed(DISCONNECTED)` | The player left the server, or was already offline when `show` was called |
-| `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session |
+| `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session, apart from a grid waiting behind [its own question](#ask-from-grid) |
 | `Closed(TIMED_OUT)` | The timeout elapsed |
 | `Closed(CLOSED_BY_CODE)` | Code called `session.close()` |
 | `Closed(OWNER_UNLOADED)` | The module was unloaded or, as of v7.2.0, the external plugin disconnected |
@@ -193,7 +207,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 | --- | --- | --- |
 | `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
-| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change |
+| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
 | `REPLACED` | The framework showed the player's next screen | The same |
 | `CLOSED_BY_CODE` | Code called `session.close()` | The same |
 | `OWNER_UNLOADED` | The module was unloaded or, as of v7.2.0, the external plugin disconnected | The same |
@@ -201,9 +215,9 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 On Paper 26.3 build 258, teleporting does not by itself close a chest screen. Paper does not emit the `TELEPORT` close reason, which was deprecated in Paper 1.21.10.
 
-A chest screen also ends at once with `INTERRUPTED` when its first open, or its reopen after a title change, is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
+A chest screen also ends at once with `INTERRUPTED` when its first open, its reopen after a title change, or its return after a [question](#ask-from-grid) is refused, for example because another plugin cancelled the open event. The storage commit still runs as usual (see below).
 
-As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread.
+As of v7.3.0, `show(...)` ends with `DISCONNECTED` for either backend if the viewer is already offline at the call or is offline when the scheduled first-open task runs. The quit listener runs at `MONITOR` priority and ends all of the player's sessions, including ones that have not opened. The first-open task can only find the viewer offline if `show` is called after that quit handler runs or races it on another thread. As of v7.10.0, sessions that show a container with `returnDuringQuit(true)` already end at `LOWEST` priority; see [Return items while the player is quitting](#return-items-while-the-player-is-quitting).
 
 As of v7.7.0, the dialog backend also checks the viewer immediately before preparing the inventory for display. An offline viewer closes the dialog session with `DISCONNECTED`; a dead viewer closes it with `INTERRUPTED`. Neither case prepares the inventory or presents the dialog.
 
@@ -219,10 +233,10 @@ As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialo
 | `CloseCause` | What happened |
 | --- | --- |
 | `DEATH` | The player died |
-| `WORLD_CHANGE` | The player changed worlds. Only dialogs end this way |
+| `WORLD_CHANGE` | The player changed worlds. This ends a dialog, and a grid whose [question](#ask-from-grid) is on screen |
 | `OTHER_SCREEN` | The game or another plugin opened another inventory |
 | `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
-| `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title: the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
+| `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title or to come back after a [question](#ask-from-grid): the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
 | `OTHER` | Anything else, including causes the server does not name |
 
 ```java
@@ -439,6 +453,21 @@ As of v7.0.0, before it shows a chest screen or a dialog, the framework checks t
 
 Players can pick up items from their own inventory in any chest grid, even one with no bindings. When the grid closes with an item on the cursor, vanilla returns it to the player's inventory and drops any overflow at their feet. The items in the chest inventory are display copies, never real items.
 
+### Recognizing your own screens {#own-screens}
+
+As of v7.10.0, `ui.owns(inventory)` tells whether an inventory is a chest screen shown by your own service. The answer is already right during `InventoryOpenEvent`, so a login or freeze feature can block every other screen:
+
+```java
+@EventHandler
+public void onOpen(InventoryOpenEvent event) {
+    if (isFrozen(event.getPlayer()) && !ui.owns(event.getInventory())) {
+        event.setCancelled(true);
+    }
+}
+```
+
+It returns `false` for the screens of other modules and plugins. Dialogs have no inventory and do not fire this event.
+
 ### Bound containers and storage
 
 Real items live in a `SlotContainer`, created with `ui.container(ContainerSpec)` on the server thread. A grid binds slots to container indexes with `bind(slot, container, index, mode)` or `bindRange(...)`. `BindingMode.EDITABLE` lets the player move items in and out, subject to the container's `TransferPolicy` and state; `BindingMode.VIEW` refuses every gesture. A container outlives its screens and can be shown by several screens at once.
@@ -450,7 +479,7 @@ As of v7.6.0, every bound-slot transfer checks that the player still has the sam
 | `ContainerSpec.storage(size)` | Real items. Requires a `Disposition` and an `UndeliveredHandler` |
 | `ContainerSpec.template(size)` | Copies for editing definitions, such as a kit; no disposition, store or handler |
 
-A storage container ends with its disposition: `COMMIT` writes the contents through a `ContainerStore` (required for `COMMIT`), and `RETURN_TO_CONTRIBUTORS` gives every item back to the player who put it in. By default a container ends when no screen shows it any more (`endWhenUnviewed(true)`).
+A storage container ends with its disposition: `COMMIT` writes the contents through a `ContainerStore` (required for `COMMIT`), and `RETURN_TO_CONTRIBUTORS` gives every item back to the player who put it in. By default a container ends when no screen shows it any more (`endWhenUnviewed(true)`). As of v7.10.0, a grid waiting behind a question [asked from it](#ask-from-grid) still shows its containers.
 
 ```java
 SlotContainer bag = ui.container(ContainerSpec.storage(27)
@@ -468,6 +497,47 @@ ui.show(player, Grid.builder(Text.of(messages.key("bag.title")), 3)
 As of v7.10.0, `owed` in this example is an injected [`OwedItems`](../essentials/items#owed-items). It stores the items that could not be returned and hands them to the player later. You can also write the handler yourself as `(playerId, items) -> …`.
 
 The store answers `StoreAnswer.written()`, `refused(current)` or `unknown(cause)`. An answer later than the spec's commit timeout (default 30 seconds, at most 10 minutes) counts as unknown; the container then becomes `FAILED`, refunds nothing and the store is responsible for the items. `ui.deliver(player, items)` gives items to a player's inventory and drops the rest at their feet. The full rules are in the Javadoc of `SlotContainer`, `ContainerSpec` and `ContainerStore`.
+
+As of v7.10.0, `ui.canDeliver(player, items)` tells beforehand whether `deliver` would put everything into the inventory without dropping anything. Ask right before you take payment, then deliver in the same handler:
+
+```java
+if (!ui.canDeliver(player, goods)) {
+    return; // tell the player to make room; nothing was charged
+}
+charge(player, price);
+ui.deliver(player, goods);
+```
+
+The answer counts deliveries your service has already accepted for this player but not yet made. It is not a reservation: another plugin or the player can change the inventory before the items arrive, so still handle `Delivery.dropped()` and `Delivery.undelivered()`.
+
+#### Open a container by key
+
+As of v7.10.0, module authors and connected external plugins can open a container by key. The call returns the live container for that key, or loads one if there is none, so two viewers never edit separate copies of the same items:
+
+```java
+ui.container("bag:" + ownerId + ":" + page, () -> loadPageSpec(ownerId, page)) // returns CompletionStage<ContainerSpec>
+        .thenAccept(bag -> ui.show(player, bagGrid(bag)).result().thenRun(() -> {
+            if (!bag.isViewed()) { bag.end(); } // the player left before the page was shown
+        }));
+```
+
+- A live container is returned without calling the loader. It can be `COMMITTING` or `FAILED`, so check `state()` if that matters to you.
+- While the previous container is still saving, the stage waits until that container has ended and only then calls the loader.
+- If that save timed out and the store has still not answered it, the stage fails with `CommitPendingException` and the loader is not called. The key opens again once the store answers. Tell the player to try again later.
+- If the store answered `unknown(cause)`, the loader is called. It must find out itself what was written.
+- Callers that ask during a load share its result. If the load fails, the stage fails and the next call loads again.
+- The loader runs on the server thread and can complete its stage on any thread. The framework sets no time limit on it.
+- `ui.findContainer(key)` returns the live container without loading one.
+
+Keys are private to one module or one external plugin connection. They only cover one server: servers that share a database still need a store that refuses outdated writes.
+
+#### Return items while the player is quitting
+
+By default, items owed to a player who quits go to the `UndeliveredHandler`. As of v7.10.0, `returnDuringQuit(true)` on a `RETURN_TO_CONTRIBUTORS` container puts them into the player's inventory inside `PlayerQuitEvent`, before the server saves the player. This works for module authors and connected external plugins.
+
+The framework closes the player's screens on that container at `LOWEST` priority and completes their results there. A container that ends at that point returns the items at once. The option does not end a container that another player still views or that uses `endWhenUnviewed(false)`; for those, call `end()` from the session's result or from your own `PlayerQuitEvent` listener below `MONITOR` priority.
+
+Keep the `UndeliveredHandler` working. It still receives what does not fit in the quitting player's storage slots, everything owed to a player who quits while dead, and items owed to other contributors who are offline. Nothing is dropped on the ground for the quitting player.
 
 As of v7.3.0, if a protection plugin refuses an overflow drop, that stack is in `Delivery.undelivered()`, not `Delivery.dropped()`. For storage returns, the `UndeliveredHandler` receives these items too.
 
@@ -497,6 +567,44 @@ As of v7.6.0, if an `onChange` listener drains the container after the gesture c
 
 Use `GridSession.close()` to request a close from a transfer policy. Calling Bukkit's `Player.closeInventory()` there is not supported: Bukkit closes the view immediately. If Bukkit still closes or replaces the view during the policy, the framework rolls back the current gesture before cleaning up the container. It does not overwrite the cursor or items Paper returned from it.
 
+### Asking from an open grid {#ask-from-grid}
+
+As of v7.10.0, `GridSession.ask(question)` shows a `Form`, `Choice`, `Confirm` or `Notice` from an open grid and brings the grid back when the question ends. Module authors and external plugin developers can both use it. With `ui.show(...)` the question would end the grid with `REPLACED`, and you would have to reopen it on every way out.
+
+```java
+private void askPrice(GridClick click) {
+    GridSession sale = click.session();
+    TextInput price = TextInput.builder("price", Text.of(messages.key("sale.price"))).build();
+    Form form = Form.builder(Text.of(messages.key("sale.price-title"))).input(price).build();
+    sale.ask(form).result().thenAccept(result -> {
+        if (result instanceof UiResult.Completed<FormResponse> answer) {
+            sale.update(saleGrid(answer.value().get(price)));
+        }
+    });
+}
+```
+
+`ask(question, options)` also takes `ShowOptions` for the question. The grid's own session stays open while the question is on screen: its result does not complete, a timeout you set on it keeps running, and `update(next)` works. The grid returns with the latest snapshot, after the question's result has completed. A dependent like the one above can therefore update the grid, close it or ask again before the old picture appears.
+
+| What happens during the question | Question ends with | Grid |
+| --- | --- | --- |
+| The player answers | `Completed` | Comes back (see the exception below) |
+| The player presses Cancel, the question times out, or code closes the question | `PLAYER`, `TIMED_OUT`, `CLOSED_BY_CODE` | Comes back |
+| The same grid asks another question | `REPLACED` | Comes back after the second question |
+| No backend supports the question | `UNSUPPORTED` | Stays on screen |
+| The player dies, changes worlds, or another inventory opens | `INTERRUPTED` | Ends with `INTERRUPTED` |
+| The grid ends: `close()`, its timeout, a quit, `ui.show(...)` or an unload | The grid's reason | Ends |
+
+The return itself can be refused, for example because another plugin cancels the open event or the player is dead. The grid then ends with `INTERRUPTED`, even though the question may already have an answer.
+
+**Close the grid before you open another inventory.** The returning grid covers whatever is open at that moment. If a dependent of the question's result opens an inventory without the framework, such as another plugin's menu, call `sale.close()` first.
+
+**Give the question a short timeout.** If another plugin's dialog covers the question, the server reports nothing. The question then stays open until its own timeout, 10 minutes by default, and the real items wait in their containers for that long. Pass a shorter one, for example `sale.ask(form, ShowOptions.builder().timeout(Duration.ofMinutes(2)).build())`.
+
+**Real items stay in their container.** The grid still counts as showing its bound containers, so `isViewed()` stays `true` and `endWhenUnviewed(true)` does not end them. Other viewers can keep editing them. If the grid ends during the question, each container is released as usual and its disposition runs once. An item on the player's cursor goes back to their inventory when the question opens, and any overflow drops at their feet.
+
+Check balances, items and other players again when the answer arrives, because they can change while the player types.
+
 ## Unload and server stop
 
 As of v7.0.0, `/upm uninstall <module>` queues removal for the next restart; it does not unload the running module or close its UI. See [module changes on a server](/guide/advanced/module-versioning#updating-and-uninstalling-on-a-server). When a module actually unloads, for example at server stop or after a load failure once the service was issued, the framework ends its UI before it cancels the module's `@Scheduled` tasks and before `onUnregister()` runs. On the unloading thread it runs pending deliveries, starts the write of every `COMMIT` container with changes, ends every open session with `Closed(OWNER_UNLOADED)` (or the outcome already chosen), and then waits for the store answers. `show` during or after the unload returns a session that is already `Closed(OWNER_UNLOADED)` and opens nothing.
@@ -522,6 +630,7 @@ Keep the connections and thread pools your `ContainerStore` uses open until `onU
 - Chest inventories contain display copies. The backend cancels clicks and drags before it applies its own transfers. Another plugin must not clear that cancellation with `setCancelled(false)` or `setResult(ALLOW)`, or vanilla can move the display copies and duplicate items.
 - Number-key swaps and Shift moves depend on the `InventoryAction` Paper computes from the displayed copy. While a redraw is pending the input may be ignored; wait for the redraw and retry.
 - Paper gives no signal when another plugin replaces a dialog. If another plugin shows its own dialog after yours, the timeout dismissal of yours also closes that dialog.
-- Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again.
+- Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again. As of v7.10.0, [opening the container by key](#open-a-container-by-key) does this for you on one server.
+- As of v7.10.0, if a store never completes the stage of a timed-out write, the key of that container cannot be opened again until the module unloads or the external plugin disconnects. Give each write its own time limit so that its stage always completes.
 - When the framework rejects a click, the client first draws its own prediction and the server then corrects it, so the picture can flicker. This is part of the game protocol. Other viewers of the same container see a change one tick later than the player who made it.
 - During an actual module unload or reload, or when an external plugin disconnects on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. This warning does not mean the server crashed; check the store that did not answer. Paper prints no such warning while the server is stopping.

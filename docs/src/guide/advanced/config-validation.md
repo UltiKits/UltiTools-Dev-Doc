@@ -134,6 +134,8 @@ private Map<String, OutputItem> recipes = new HashMap<>();
 
 A converter builds `OutputItem` from the file, and the framework validates only the setting `recipes` itself, never the fields of the values inside it. Validate such fields in your module's converter, where you can skip or refuse the one entry.
 
+As of v7.10.0, [records that need no converter](/guide/advanced/config-converters#records) are the exception. Their components are checked at any depth, for example `@Range` on `position` in a `Map<String, Button>`. The message names the component, such as `key 'buttons.shop.position': value 54 is out of range [0.0, 53.0]`. On a component, `USE_DEFAULT` replaces the whole setting, and `@NotEmpty` refuses an empty list or map as well as empty text. A `null` in a `@Nullable` component is not checked.
+
 ## Combining Annotations
 
 Constraints on an `Object` setting are checked together, not as alternatives selected by its runtime type. `@Range` with `@Pattern`, `@Size` or `@NotEmpty` refuses ordinary non-null built-in values whose kind cannot satisfy every annotation. Null still loads with `@Range + @Pattern` or `@Range + @Size`; `@NotEmpty` refuses null. An empty container held in an `Object` field under `@NotEmpty` is refused rather than replaced by its declared default: container-default substitution uses the declared container type, not the runtime value. Declare a list, set, map or array field when you need that substitution, and choose constraints appropriate to its value kind ([#635](https://github.com/UltiKits/UltiTools-Reborn/issues/635)).
@@ -148,6 +150,56 @@ You can use multiple validation annotations on the same field:
 private String displayName = "Default Name";
 ```
 
+## Using the Default Instead of Refusing
+
+As of v7.10.0, `@Range`, `@Size` and `@Pattern` accept `onViolation`. The default, `OnViolation.REFUSE`, is the behavior described above. With `OnViolation.USE_DEFAULT`, a value in the file that violates the constraint is replaced in memory by the field's declared default, and the module or plugin loads:
+
+```java
+@Range(min = 0, max = 1, onViolation = OnViolation.USE_DEFAULT)
+@ConfigEntry(path = "volume")
+private double volume = 0.5;
+```
+
+For `volume: 300`, the server logs one warning containing this text, and a reload also lists it in its report:
+
+```text
+File 'config/config.yml', key 'volume': value 300.0 is out of range [0.0, 1.0]; using the declared default 0.5 in memory (the file is not changed)
+```
+
+Choose per setting. For money or permissions, continuing with a different value can do more harm than refusing.
+
+- The file is not changed. A later `save()` leaves the setting out and logs a warning that names it.
+- While the default stands in for the value in the file, `saveOperatorChange`, `saveOperatorMapEntry`, `changeAndSave`, `putOperatorEntry` and `removeOperatorEntry` throw `ConfigWriteRefusedException` for that setting, because writing would lose what the operator wrote. Show the reason in your command. The operator corrects the file and reloads, or sets the whole setting to a valid value in the panel.
+- The fallback covers what the file holds. If the map in the file is valid but entries your code added in memory exceed its `@Size`, the reload is refused.
+- A panel edit that violates the constraint is still refused.
+- The declared default must exist and satisfy every constraint on the field. Otherwise the class is refused at load, whatever the file holds.
+- If the value also violates a constraint on the same field that refuses, it is refused.
+- `@NotEmpty` has no `onViolation`. To fall back from empty text, use `@Size(min = 1, onViolation = OnViolation.USE_DEFAULT)`.
+
+## Checking Settings Against Each Other
+
+As of v7.10.0, override `check` in a configuration class to compare settings. It runs after a load, a reload and a panel edit, and for `changeAndSave`, `putOperatorEntry` and `removeOperatorEntry` before they write, once every annotated constraint holds:
+
+```java
+@Override
+protected void check(ConfigProblems problems) {
+    if (!channels.contains(defaultChannel)) {
+        problems.refuse("default-channel '" + defaultChannel + "' is not one of channels");
+    }
+    if (!quietChannel.isEmpty() && !channels.contains(quietChannel)) {
+        problems.warn("quiet-channel '" + quietChannel + "' is not one of channels; no channel is quiet");
+    }
+}
+```
+
+`refuse` has the same outcome as a violated `@Range`. `warn` accepts the values, logs one warning and lists it in the reload report. The framework adds the file name to both. Do not put secret values in the text. If `check` refuses a change made with one of the three methods, the method throws `ConfigurationException`, and neither the file nor the running values change. Warnings are logged after the file was written.
+
+Only read this configuration's own settings in `check`. A field changed there counts as a change by your code, which a later `save()` may write to the file. `save()`, `saveOperatorChange` and `saveOperatorMapEntry` do not run `check`.
+
+When one panel edit or one `changeAndSave` changes several settings, they are judged together with the running values. If the file changed since it was last read, a class that overrides `check` refuses panel edits and those three methods until the configuration is reloaded. The methods then throw `ConfigWriteRefusedException`.
+
+Modules and connected external plugins can use both features.
+
 ## Complete Example
 
 <<< @/../examples/src/main/java/com/ultikits/docs/validation/PluginConfig.java
@@ -158,6 +210,7 @@ A single-file config entity supports either a public `(String)` constructor or a
 
 - **Startup refusal:** only the owning module is refused, and the file is unchanged. Fix the value and restart; `/ul reload` cannot load a module that was refused at startup.
 - **Reload refusal:** the failing config entity keeps its pre-reload values and its file is unchanged. Correct the value and reload again. Earlier files that already reloaded are not rolled back; see [Configuration file reload](/guide/essentials/config-file#configuration-file-reload).
+- **Values replaced on reload:** as of v7.10.0, a value that a reload skips or replaces by its default makes the reload partial. `/ul reload` and the `ReloadReport` then name the file, the key and the reason, for at most ten problems per file. This covers unreadable values, empty `@NotEmpty` containers, `USE_DEFAULT` and `check` warnings. Before v7.10.0 only the server log named them.
 - **Edit refusal:** `validateProposedProperties` and `updateProperties` report the declared key (such as `allowed-commands`), not the Java field name. Correct the proposed value and retry without restarting. An ordinary refusal changes neither the file nor the running values.
 
 Startup and reload details name the Java field. `@Range` reports the actual number, `@Size` the actual length or count, and `@Pattern` the actual value (redacted for a secret-shaped setting). Validation never silently repairs the file: the `@NotEmpty` container fallback described above happens during binding and changes only memory.

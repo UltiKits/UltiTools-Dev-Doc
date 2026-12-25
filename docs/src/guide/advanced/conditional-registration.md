@@ -51,6 +51,8 @@ Inject the conditional component through a type of your own, such as `PriceForma
 
 The annotation works in modules and in connected external plugins. List the plugin under `softdepend` in your `plugin.yml` as well, because the annotation does not make [other plugins' classes](./startup-phases#other-plugins-classes) visible. An external plugin with a `paper-plugin.yml` declares it under `dependencies.server` instead, with `load: BEFORE`, `required: false` and `join-classpath: true`. To refuse a whole module when a plugin is missing, use `depend` instead.
 
+Versions before 7.10.0 do not know the annotation and scan the class like any other component. A module that uses it must therefore declare `api-version: 71000`. An external plugin must check the UltiTools version itself.
+
 - With several names, such as `@ConditionalOnPlugin({"Vault", "WorldGuard"})`, all of them must be installed.
 - The condition also applies to `@Configuration`, `@ConfigEntity`, `@ConfigConverterFor` and `@Table` classes. The framework does not create a file from the defaults of a skipped configuration entity, but it still extracts a YAML file that the module JAR bundles.
 - Classes nested in the annotated class and its subclasses need the same plugins. If they have their own annotation, they need the plugins of both.

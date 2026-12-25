@@ -169,6 +169,8 @@ Items can be lost if another plugin replaces the inventory after the player join
 
 All records are in one framework table, `ultitools_owed_items`. It is created when the first module or plugin injects `OwedItems`, or when an administrator first runs `/ul owed`. Finished records are deleted after 30 days, when a server starts.
 
+If you go back to 7.9.0, items that were not delivered yet stay in this table and are not lost. They are delivered only after you install 7.10.0 or later again.
+
 A record belongs to the module or plugin that created it, by name. `deliver` hands over only the caller's own records. A join or respawn hands over the records of every owner, so players still receive their items after the owner was renamed or removed. At least one loaded module or plugin must inject `OwedItems` for that.
 
 ## Storing items
