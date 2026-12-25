@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.10.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.10.0 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.10.1 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.10.1 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.10.0 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.10.1 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -438,7 +438,7 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 
 ## Behavior changes in 7.1 through 7.10 {#later-changes}
 
-7.1.0 through 7.10.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.10.1 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -564,6 +564,18 @@ Review the [7.10.0 upgrade checks](../release-notes/7.10.0#checks-before-upgradi
 - If your code reads the arguments of a sensitive command from the server log, read them in the command itself. The log [now shows `***`](../release-notes/7.10.0#secret-commands-in-the-server-log).
 - Add a `default` branch to each `switch` over `Arg`. If a recompiled form uses `TextInput.MAX_LENGTH`, which rises from 256 to 8192, pass your own number when your storage holds less or the form has several text inputs.
 - Update code that compares the exact class or whole message of a `DataAccessException`, treats a partial `/ul reload` as a failure or checks exact message texts. The [changed texts and types](../release-notes/7.10.0#scripts-and-code-that-depend-on-changed-behaviour) are in the release notes.
+
+### 7.10.1
+
+To upgrade from 7.10.0, check the items below, stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call. See the [7.10.1 release notes](../release-notes/7.10.1).
+
+- Check that `plugins/UltiTools/config.yml` is valid. UltiTools [no longer starts](../essentials/data-storage#unreadable-config) if the file exists but its settings cannot be read. Edit the file on the server, because the panel can [no longer write it](./panel-integration#remote-file-api-boundary).
+- If UltiTools sends email over SSL or STARTTLS, set `email.smtp.host` to a DNS name that the mail server's certificate covers.
+- Check computed numbers with `Double.isFinite` before you store them. NaN and infinities are [refused on every storage type](../essentials/data-storage#non-finite-numbers).
+- Update code and tests that read the message of a [failed SQL statement](./exception-handling#failed-sql-statements). Check the exception type, SQLState or error code.
+- Give each external call in a `@UsageLimit` command body a time limit. The [lock now stays held](../essentials/cmd-executor#cooldown-and-execution-lock) after the player quits, until the body is done.
+- Update scripts that match the replies of [`/upm uninstall` and `/upm update`](./module-versioning#upm-names) or the log text of [`ULTI-6011` and `ULTI-6017`](./module-versioning#other-linkage-errors).
+- If a tab-completion provider joins the pieces of a quoted argument in the `String[]` array, [remove that code](../essentials/cmd-executor#values-that-contain-spaces).
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
