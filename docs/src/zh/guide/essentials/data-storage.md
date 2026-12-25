@@ -57,7 +57,7 @@ UltiTools 没有启动。config.yml 里 datasource.type 配置为 '<configured>'
 请修好 config.yml 或数据库，然后重启服务器。datasource.type 只能逐字写成 json、sqlite 或 mysql。确实要改用 json 存储启动时，把 datasource.allow-json-fallback 设为 true：json 里没有原来那个存储的数据，写进 json 的内容以后也不会合并回去。
 ```
 
-请修正 `config.yml` 或数据库，再重启服务器。如果这次启动时应用了模块更新，下次启动会回滚该更新，请重新执行 `/upm update`。对外部插件的影响见[连接与断开](/zh/guide/advanced/external-plugin-api#_3-连接与断开)。
+请修正 `config.yml` 或数据库，再重启服务器。如果这次启动时应用了模块的更新或新安装，下次启动会将其回滚，请重新执行 `/upm update` 或 `/upm install`。对外部插件的影响见[连接与断开](/zh/guide/advanced/external-plugin-api#_3-连接与断开)。
 
 如果要像更早的版本那样改用 JSON 启动，请在 UltiTools 的 `config.yml` 中将 `datasource.allow-json-fallback` 设为 `true`：
 

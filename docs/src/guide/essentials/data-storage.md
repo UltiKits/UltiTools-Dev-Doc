@@ -57,7 +57,7 @@ The server keeps running, but the modules and plugins that depend on UltiTools a
 Fix config.yml or the database, then restart the server. datasource.type must be exactly json, sqlite or mysql. To start on the json store instead, set datasource.allow-json-fallback to true: json does not contain the data of the configured store, and what is written to it is not merged back later.
 ```
 
-Correct `config.yml` or the database, then restart the server. A module update that was applied at the refused start is rolled back at the next start, so run `/upm update` again. For the effect on external plugins, see [Connection and disconnection](/guide/advanced/external-plugin-api#_3-connection-and-disconnection).
+Correct `config.yml` or the database, then restart the server. A module update or new install that was applied at the refused start is rolled back at the next start, so run `/upm update` or `/upm install` again. For the effect on external plugins, see [Connection and disconnection](/guide/advanced/external-plugin-api#_3-connection-and-disconnection).
 
 To start on JSON in this case, as earlier versions did, set `datasource.allow-json-fallback` to `true` in the UltiTools `config.yml`:
 
