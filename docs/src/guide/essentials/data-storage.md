@@ -999,7 +999,7 @@ private int tradeCount;
 
 The new class then reads the value stored last by either class. The old class reads the last value stored under its own field name. If the new version keeps the Java name and changes the column, both classes still share one value.
 
-The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#data-and-storage-7121) list the remaining limits of a table that two classes use.
+The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.1/COMPATIBILITY.md#data-and-storage-7121) list the remaining limits of a table that two classes use.
 
 ## Operating JSON Storage
 
