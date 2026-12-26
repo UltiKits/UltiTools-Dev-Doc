@@ -14,20 +14,23 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 
 | Key | Default | Framework behavior when enabled |
 |---|---|---|
-| `monitoring` | `true` | Sends server metrics and player, plugin and world snapshots. As of v7.9.0, also records minute readings and hourly totals in the local history. As of v7.11.0, also adds [performance readings](#performance-readings) and lets the panel read [all players](#player-directory), [bans](#player-bans) and [world settings](#world-settings). |
+| `monitoring` | `true` | Sends server metrics and player, plugin and world snapshots. As of v7.9.0, also records minute readings and hourly totals in the local history. As of v7.11.0, also adds [performance readings](#performance-readings) and lets the panel read [all players](#player-directory), [bans](#player-bans) and [world settings](#world-settings). As of v7.12.0, also covers [server and plugin information](#server-and-plugin-information), the [chunk scan](#chunk-scan) and reading the list of [scheduled tasks](./server-schedule). |
 | `logs` | `true` | Sends console log lines. As of v7.9.0, also records them and commands sent from the panel in the local history. |
 | `player-events` | `true` | Sends player join, leave and command events. As of v7.9.0, also records joins and leaves in the local history. |
-| `file-read` | `true` | Allows file reading and listing, and reading module configuration. |
-| `file-write` | `false` | Allows file and module configuration writes and, as of v7.11.0, [creating, moving and copying files](#file-changes), except for [UltiTools' own `config.yml`](#remote-file-api-boundary). |
+| `file-read` | `true` | Allows file reading and listing, and reading module configuration. As of v7.12.0, also allows [downloading files](#file-transfer) of up to 10 MiB. |
+| `file-write` | `false` | Allows file and module configuration writes and, as of v7.11.0, [creating, moving and copying files](#file-changes) and, as of v7.12.0, [uploading new files](#file-transfer) of up to 10 MiB, except for [UltiTools' own `config.yml`](#remote-file-api-boundary). |
 | `file-delete` | `false` | Allows remote file deletion, except of [UltiTools' own `config.yml`](#remote-file-api-boundary). |
-| `commands` | `false` | Allows remote commands and, as of v7.11.0, [command completion](#command-completion), subject to the command blocklist. |
+| `commands` | `false` | Allows remote commands and, as of v7.11.0, [command completion](#command-completion), subject to the command blocklist. As of v7.12.0, [scheduled tasks](./server-schedule#checks) that run commands need it too. |
 | `server-properties` | `false` | Allows reads and edits of permitted `server.properties` keys. |
-| `power-actions` | `false` | Allows structured stop and restart requests, separate from remote commands. |
+| `power-actions` | `false` | Allows structured stop and restart requests, separate from remote commands. As of v7.12.0, [scheduled tasks](./server-schedule#checks) that restart the server need it too. |
 | `player-actions` | `false` | Allows kick, game mode and teleport requests. |
 | `player-bans` | `false` | As of v7.11.0, allows [banning players and lifting bans](#player-bans). |
 | `world-settings` | `false` | As of v7.11.0, allows [changing world settings and saving a world](#world-settings). |
+| `schedule` | `false` | As of v7.12.0, allows [creating, changing, deleting and starting scheduled tasks](./server-schedule#create). Tasks that already exist keep running while it is off. |
 
-To change a switch, edit the file on the server and run `/ul reload`. The first start on v7.11.0 or later adds `player-bans: false` and `world-settings: false` with their comments to an existing `config.yml`. The rest of the file stays as it is. `file-write` and `commands` keep their values, so a server that already has one of them on also allows its new operations after the upgrade.
+To change a switch, edit the file on the server and run `/ul reload`. The first start on v7.11.0 or later adds `player-bans: false` and `world-settings: false` with their comments to an existing `config.yml`. v7.12.0 adds `schedule: false` in the same way. The rest of the file stays as it is. If the framework cannot add a line without changing other parts of the file, for example because values are aligned by hand, it leaves the file alone and logs a warning. The switch then counts as off, and you add the line yourself.
+
+Switches that already exist keep their values, so a server that has one of them on also allows its new operations after the upgrade. In v7.12.0 this includes downloads, because `file-read` is on by default.
 
 `player-bans` and `world-settings` are independent of remote commands. While `commands` is on, the panel can run commands such as `/ban` and `/gamerule` even if these two switches are off, because the default [blocklist](#remote-command-blocklist) does not contain them. The blocklist in turn does not limit what these two switches allow.
 
@@ -35,7 +38,7 @@ As of v7.9.0, a linked server keeps a recent history in `.ultikits/history` on i
 
 The framework checks applicable capabilities when admitting requests. If a capability was not accepted for the session or its switch is off, the framework returns a correlated `error` with code `capability_not_accepted` and the capability name in `details.capability`. Error reporting uses the separate `ultipanel.logging.error-reporting.enabled` switch (default `true`). `/ul reload` reloads the configuration; an established session reconnects if the set of capabilities it offered has changed. This includes changes to the advertised module capabilities. Reload does not re-read the command blocklist or apply pending module changes.
 
-In the few seconds in which the server stops, read-only requests that need the server thread get no answer or fail. The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.11.0/COMPATIBILITY.md#shutdown-window) list them.
+In the few seconds in which the server stops, read-only requests that need the server thread get no answer or fail. The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.0/COMPATIBILITY.md#shutdown-window) list them.
 
 ### Capabilities added in v7.11.0 {#capabilities-7-11}
 
@@ -53,6 +56,24 @@ The capabilities in this table are always declared, so their presence does not m
 | `files:manage` | `files.create`, `files.move`, `files.copy` | `file-write` |
 
 The two new switches also add the constants `PLAYER_BANS` and `WORLD_SETTINGS` to the public enum `Capability`. In a module or external plugin compiled against an earlier version, a `switch` expression over `Capability` without a `default` throws `MatchException` when it meets one of them. Add a `default` branch and recompile. Other code needs no change.
+
+### Capabilities added in v7.12.0 {#capabilities-7-12}
+
+These capabilities are always declared as well. While a switch is off, a request that needs it is answered `disabled_by_config`, with the full key in `details.setting`.
+
+| Capability | Requests | Switch |
+|---|---|---|
+| `schedule` | `schedule.list` | `monitoring` |
+| `schedule` | `schedule.save`, `schedule.delete`, `schedule.run` | `schedule` |
+| `files:transfer` | `files.download.open`, `files.download.chunk` | `file-read` |
+| `files:transfer` | `files.upload.open`, `files.upload.chunk`, `files.upload.commit` | `file-write` |
+| `files:transfer` | `files.transfer.abort` | None; also accepted with both switches off |
+| `server:info` | `server.info` | `monitoring` |
+| `telemetry:plugin-details` | None; adds `details` and `notLoaded` to `plugins.snapshot` | `monitoring` |
+| `server:scan` | `server.scan` | `monitoring` |
+| `commands:formatted` | None; adds `formatted` to `command.result` | `commands` |
+
+The new switch adds the constant `SCHEDULE` to the enum `Capability`. The advice above about `switch` expressions without a `default` applies to it as well.
 
 As of v7.8.0, periodic panel sampling stops while the connection is down or `monitoring` is off. When monitoring is enabled, each new connection takes a fresh sample on the server thread before sending the initial status and snapshots.
 
@@ -75,6 +96,17 @@ The framework hands panel command dispatch to its scheduler's `global()` context
 `command.result` contains the immediate feedback captured during dispatch in `data.output` on success. When dispatch is refused, captured feedback is returned in the `command_failed` error's `message` instead. Immediate feedback is not also echoed to the console. Later feedback from the capturing sender goes to the console for up to ten minutes after the result, not into that result. The framework logs a separate audit echo. The message body after the logger prefix is `[Remote command] > <command>` in English and `[远程命令] > <command>` in Chinese. With `language: auto`, framework command feedback uses `fallback-language` for panel senders.
 
 As of v7.0.0, synchronous framework command bodies run on the global tick thread. `@RunAsync` and `@AsyncCommand` bodies use the framework's `async()` context; their later replies are not part of dispatch's immediate result. The panel command handler trims the input before dispatch. If you dispatch commands yourself, trim the input as well: a literal with a trailing space can fail in the new parser before recovery runs.
+
+#### Colours, hover text and click actions {#command-output-formatted}
+
+As of v7.12.0, the result of a panel command keeps the colours, text decorations, hover text and click actions of what the command printed, in addition to the plain lines. Earlier versions send the plain lines only. Modules and external plugins need no change: whatever a command sends to its sender is carried over, as a component or as a string with `§` codes.
+
+- The plain lines come first. If both versions together exceed the output limit of the connection (65,536 bytes), or one line has more than 200 pieces of different style, the result has no colours at all.
+- Click actions that open an `http://` or `https://` address, run or suggest a command, or copy text are kept. Other actions are dropped, and so are values over 1,000 characters and addresses in which `http` or `https` is not in lower case. The text itself always stays.
+- Hover text is sent as plain text of at most 1,000 characters. For an item it is the ID and count, for an entity the name, type and UUID.
+- Obfuscated text, fonts and shadow colours are not carried over.
+
+If UltiCloud does not accept `commands:formatted`, the panel gets the plain lines as before. The console line about capabilities that were not accepted does not name it.
 
 ### Command completion {#command-completion}
 
@@ -148,6 +180,37 @@ As of v7.11.0, a linked server also reports how busy it is before the TPS drops:
 - A value the server cannot give is `null`, not 0. Tick times are `null` until the first tick is measured and once the server has been paused for a minute. A tick counts when it ends, so a freeze shows only after it is over.
 - Minutes stored before the upgrade have no such values. After a downgrade to 7.10.x, the stored minutes are still read in full and the new values are ignored.
 
+## Server and plugin information {#server-and-plugin-information}
+
+As of v7.12.0, the panel can show what a linked server runs on, what its plugins depend on, and which files in the plugin folder did not load. Earlier versions report only the name, version, description and state of each plugin. The `monitoring` switch covers this.
+
+**Server.** The answer contains the Java version, vendor and garbage collectors, the operating system, the number of processors, and the server software with its Minecraft version, build and channel. It also names the Paper build that this UltiTools version was compiled and tested against. The start parameters of the server can contain passwords, so the framework neither reads nor sends them.
+
+**Loaded plugins.** For each plugin the panel gets the authors, the website, the required and optional dependencies, and the required ones that are not loaded. They come from the plugin's own `plugin.yml` or `paper-plugin.yml`. Only a website that starts with `http://` or `https://` is sent.
+
+**Files that did not load.** The panel gets the name of each JAR directly in the server's `plugins/` folder that no loaded plugin came from, never its path. The reason is one of the following:
+
+| Reason | Meaning |
+|---|---|
+| `missing_dependency` | A required plugin is not loaded. The answer names it. |
+| `invalid_descriptor` | The descriptor is missing, is not valid YAML or lacks a required entry. |
+| `api_version` | The server does not accept the `api-version` of the plugin. |
+| `unknown` | The reason cannot be told. This is always the case for a file that was added or changed after the server started. |
+
+UltiTools modules in `plugins/UltiTools/plugins/` are not Paper plugins and appear in neither list. Modules and external plugins need no change. If UltiCloud does not accept `telemetry:plugin-details`, the plugin list is sent as before.
+
+## Entities by chunk {#chunk-scan}
+
+As of v7.12.0, the panel can ask which loaded chunks hold the most entities and block entities, and of which types. This shows where the load comes from when the [tick times](#performance-readings) are high. The `monitoring` switch covers this.
+
+- Nothing runs until a request arrives. A scan uses about 2 ms of each tick and answers after 20 seconds at the latest. If it is not finished by then, the answer holds what was counted so far and has `complete: false`. Requests that arrive during a scan get its result.
+- One tick of a scan is longer, because the server lists all loaded chunks of a world in a single call. With 10,000 loaded chunks this takes about 7 ms, at most some 15 ms, in the first scan after a server start, and about 1 to 2 ms in later ones.
+- Only loaded chunks are counted. A scan never loads a chunk.
+- The world keeps changing during a scan. An entity that moves to another chunk can be counted twice or not at all. A chunk that unloads before its turn counts as scanned and empty.
+- The entities include online players, dropped items and other entities that are not animals or monsters.
+
+Modules and external plugins need no change.
+
 ## Pending module changes {#pending-module-changes}
 
 As of v7.0.0, `/upm install`, `/upm update` and `/upm uninstall` queue changes for the next start instead of modifying running modules. The framework handles requests to list pending changes and revoke eligible entries individually on a connected session. It advertises `upm:pending` without a separate configuration switch. Failed, unfinished or manual-attention entries cannot be revoked through this interface.
@@ -186,6 +249,25 @@ A crash or power failure can leave traces:
 - On a file system without hard links, a crash at the moment a file gets its new name can leave an empty file of that name. What another program writes into that file at that moment is lost.
 - After a power failure, a file that was just copied can be incomplete, because a copy is not forced to the disk.
 
+### Downloading and uploading files {#file-transfer}
+
+As of v7.12.0, the panel can download a file of up to 10 MiB (10,485,760 bytes) inside the editable roots, and upload one there as a new file. Protected files are refused in both directions. UltiTools' own `config.yml` can be downloaded but not uploaded. Downloads need `file-read`, which is on by default. Uploads need `file-write`, which is off by default. To refuse a direction, set its switch to `false` and run `/ul reload`. This also turns off everything else the switch covers.
+
+- An upload never replaces a file. If the target name exists when the upload starts or when it ends, the answer is `already_exists` and nothing changes.
+- The target of an upload follows the same rules as the target of a [copy](#file-changes). A `.jar` or another protected file, UltiTools' own `config.yml` and names that the framework cleans up are refused (`path_not_allowed`).
+- An upload is kept in memory until the panel ends it. The framework then checks its length and SHA-256 and writes the file, which appears complete or not at all. The exception is a crash on a file system without hard links, described below.
+- A download is the file as it was when the download started.
+- At most two transfers run at a time for one server. A third is answered `rate_limited`. The two together hold up to 20 MiB of memory.
+- A transfer ends when it is aborted, after 60 seconds without a request, and when the connection or the framework stops. Nothing is left then, and it cannot be continued.
+
+Each upload that the panel ends is one entry `files.upload.commit` in the remote action log, refused or not. Downloads, and uploads that never get that far, are not recorded. Modules and external plugins need no change. They are not told about an uploaded file and see it when they next look.
+
+Uploads have these known limitations:
+
+- A crash while a finished upload is being written leaves the file `.ultitools-copy-<number>.tmp` beside the target. It is never deleted by itself. Delete it once no upload or copy is running.
+- On a file system without hard links, a crash at the moment a file gets its new name can leave an empty file of that name. What another program writes into that file at that moment is lost.
+- When 64 file requests of the panel are already waiting, the request that ends an upload is refused (`rate_limited`). The upload stays open and can be ended again within 60 seconds.
+
 ### Module configuration {#module-configuration}
 
 Module configuration edits are distinct from raw file writes. The module configuration handler hands its work to `global()` and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
@@ -195,6 +277,8 @@ As of v7.7.2, when a setting and a key inside it both pass validation in one pan
 ## Remote action log and live logs {#live-log-stream}
 
 The framework records remote command decisions in the remote action log, separate from the command's reply and the live log stream. The active file is `plugins/UltiTools/security/action.log.0`, relative to the server root. The bundled action log rotation settings are `ultipanel.logging.action-log.max-size-bytes: 1048576` and `ultipanel.logging.action-log.max-files: 5`; there is no disable switch for the action log. As of v7.7.1, `/ul reload` applies changes to both rotation settings without a server restart.
+
+As of v7.12.0, [scheduled tasks](./server-schedule#log) write to this log too: `schedule.run` with the actor `schedule`, and one entry with the actor `schedule:<task name>` for each of their commands.
 
 As of v7.7.0, a remote teleport that exceeds its 25-second reply deadline is recorded as `UNKNOWN` in the action log. The deadline does not cancel the teleport. Its eventual success or failure is logged separately and does not produce a second panel reply.
 
@@ -241,6 +325,17 @@ As of v7.10.0, you can also inject `SensitiveCommandRegistry` into a managed bea
 As of v7.9.0, the framework recognizes a registered command in spellings that earlier versions missed. A longer name, such as `/privateactions`, is still a different command. This applies to commands registered by modules and by external plugins.
 
 As of v7.9.0, if a remote-console command throws and the framework redacts its arguments, the log and the panel's reply keep the exception types without the exception messages, because a message can repeat an argument. The log also keeps the stack frames. If you need more detail for diagnosis, log it in the command yourself without its arguments.
+
+### Output of sensitive commands {#sensitive-command-output}
+
+As of v7.12.0, when the panel runs a registered command, every argument of that command is also replaced with `***` in the output lines, in the reply of a refused command, and in hover text and click values. Earlier versions send the output as printed. The output of other commands does not change. Commands that modules and external plugins have already registered are covered without a change.
+
+- Every word after the registered name counts, including a subcommand or a player name. After `logadmin reset Steve pw`, the panel shows `*** password of ***`. The framework registers `ulticloud` itself, so `ulticloud help` shows `***` wherever its output says `help`.
+- An argument of one or two characters is hidden together with the whole word it is in. For `pin 7`, the output `PIN7 is 7, not 17` becomes `*** is ***, not ***`.
+- Arguments are recognized as they were typed, with or without quotes around them. If the command prints an argument in another form, such as upper case, only a part of it, encoded or without its escaped quotes, it is not recognized.
+- Lines that the command prints after it returned go to the server console and the log stream. There, only text after a registered `/command` is redacted.
+
+A command should still not print a secret.
 
 ### The server's own log {#server-command-log}
 
@@ -295,6 +390,8 @@ This example assumes the module identifier is `example`; `CompletableFuture` is 
 
 As of v7.11.0, the framework also owns the types `files.create`, `files.move`, `files.copy`, `command.complete`, `server.info`, `server.scan`, `players.search`, `players.get`, `bans.list`, `bans.add`, `bans.remove`, `world.settings.get`, `world.settings.update` and `world.save`, and each of these names followed by `.result`. Registering a responder under one of these exact names throws `ULTI-7003`, for modules and external plugins alike. If the exception leaves `registerSelf()`, the module is not loaded. If it leaves an external plugin's `onEnable()`, Paper disables that plugin. Rename the action, and have the panel side send the new name. Other actions under the same prefix keep working.
 
+As of v7.12.0, the same applies to ten more types and their `.result` names: `files.download.open`, `files.download.chunk`, `files.upload.open`, `files.upload.chunk`, `files.upload.commit`, `files.transfer.abort`, `schedule.list`, `schedule.save`, `schedule.delete` and `schedule.run`. For example, a module with the identifier `schedule` registers `schedule.list-entries` instead of `schedule.list`.
+
 The responder receives a copy of `params`, with `actor` replaced by the request's separate, validated actor object. Return a future of a JSON value; completion with `null` is success with `data: null`, while returning no future, throwing or failing the future is an error. A missing responder yields `module_not_found`; a missed deadline yields `deadline_exceeded`. A result is sent only on the admitting connection, not redirected after reconnect.
 
 Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state.
@@ -303,12 +400,13 @@ As of v7.8.0, the connection thread encodes and sends replies for both modules a
 
 ### Limit on capability names {#capability-name-limit}
 
-A connection declares at most 64 capability names. The framework's own names come first, followed by one for each module or external plugin that answers panel requests. As of v7.11.0, the framework uses six more names than in v7.10.1:
+A connection declares at most 64 capability names. The framework's own names come first, followed by one for each module or external plugin that answers panel requests. The framework uses six more names in v7.11.0 than in v7.10.1, and again six more in v7.12.0:
 
 | Framework version | Names left with the default switches | Names left with every switch on |
 |---|---|---|
 | 7.10.1 | 53 | 46 |
 | 7.11.0 | 47 | 40 |
+| 7.12.0 | 41 | 34 |
 
 Modules and external plugins that no longer fit have no panel functions. These are the last in alphabetical order of their identifiers, and the log does not say which they are.
 
@@ -331,7 +429,7 @@ This example assumes `name: Example-Plugin`. UltiTools trims the name and conver
 
 As of v7.2.0, the handshake offers `modules:<identifier>@<X.Y.Z>` using the connected plugin's own descriptor version, normalized to `X.Y.Z`. While connected, UltiTools checks the offered capability set every five seconds. Two consecutive checks of the same changed set trigger one reconnect, usually within about ten seconds of the change plus the normal reconnect delay. This covers late registration and disconnect without `/ul reload`. Adding another responder for an already declared capability does not trigger a reconnect.
 
-An external plugin can observe [PanelMessageEvent](#observing-every-message-panelmessageevent) with a `@ModuleEventHandler` method on a managed bean. The panel's Plugins page lists Bukkit plugins, including external plugins. It does not list responders: the module web feature is not available yet.
+An external plugin can observe [PanelMessageEvent](#observing-every-message-panelmessageevent) with a `@ModuleEventHandler` method on a managed bean. The panel's Plugins page lists Bukkit plugins, including external plugins. As of v7.12.0, it can also show the [authors, website and dependencies](#server-and-plugin-information) in your plugin's descriptor. It does not list responders: the module web feature is not available yet.
 
 #### Player links {#external-plugin-player-links}
 

@@ -143,6 +143,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/panel-integration'
             },
             {
+                text: '服务器定时任务',
+                link: 'advanced/server-schedule'
+            },
+            {
                 text: '经济系统',
                 link: 'advanced/economy'
             },
@@ -270,6 +274,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布说明',
         items: [
+            {
+                text: '7.12.0',
+                link: 'release-notes/7.12.0'
+            },
             {
                 text: '7.11.0',
                 link: 'release-notes/7.11.0'

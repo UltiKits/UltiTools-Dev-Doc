@@ -145,6 +145,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/panel-integration'
             },
             {
+                text: 'Server Scheduled Tasks',
+                link: 'advanced/server-schedule'
+            },
+            {
                 text: 'Economy',
                 link: 'advanced/economy'
             },
@@ -286,6 +290,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.12.0',
+                link: 'release-notes/7.12.0'
+            },
             {
                 text: '7.11.0',
                 link: 'release-notes/7.11.0'

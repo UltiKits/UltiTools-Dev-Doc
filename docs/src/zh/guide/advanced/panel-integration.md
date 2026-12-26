@@ -14,20 +14,23 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 | 键 | 默认值 | 启用后的框架行为 |
 |---|---|---|
-| `monitoring` | `true` | 发送服务器指标以及玩家、插件和世界快照。自 v7.9.0 起，还在本地历史中记录每分钟读数和每小时总计。自 v7.11.0 起，还附带[性能读数](#performance-readings)，并允许面板读取[所有玩家](#player-directory)、[封禁](#player-bans)和[世界设置](#world-settings)。 |
+| `monitoring` | `true` | 发送服务器指标以及玩家、插件和世界快照。自 v7.9.0 起，还在本地历史中记录每分钟读数和每小时总计。自 v7.11.0 起，还附带[性能读数](#performance-readings)，并允许面板读取[所有玩家](#player-directory)、[封禁](#player-bans)和[世界设置](#world-settings)。自 v7.12.0 起，还包括[服务器与插件信息](#server-and-plugin-information)、[区块扫描](#chunk-scan)，以及读取[定时任务](./server-schedule)列表。 |
 | `logs` | `true` | 发送控制台日志行。自 v7.9.0 起，还在本地历史中记录这些日志行和面板发送的命令。 |
 | `player-events` | `true` | 发送玩家进服、离服和命令事件。自 v7.9.0 起，还在本地历史中记录进服和离服。 |
-| `file-read` | `true` | 允许读取和列出文件，以及读取模块配置。 |
-| `file-write` | `false` | 允许写入文件和模块配置，自 v7.11.0 起还允许[新建、移动和复制文件](#file-changes)，但 [UltiTools 自己的 `config.yml`](#远程文件-api-边界) 除外。 |
+| `file-read` | `true` | 允许读取和列出文件，以及读取模块配置。自 v7.12.0 起，还允许[下载](#file-transfer) 10 MiB 以内的文件。 |
+| `file-write` | `false` | 允许写入文件和模块配置，自 v7.11.0 起还允许[新建、移动和复制文件](#file-changes)，自 v7.12.0 起还允许[上传](#file-transfer) 10 MiB 以内的新文件，但 [UltiTools 自己的 `config.yml`](#远程文件-api-边界) 除外。 |
 | `file-delete` | `false` | 允许远程删除文件，但 [UltiTools 自己的 `config.yml`](#远程文件-api-边界) 除外。 |
-| `commands` | `false` | 允许远程执行命令，自 v7.11.0 起还允许[补全命令](#command-completion)，两者都受命令黑名单限制。 |
+| `commands` | `false` | 允许远程执行命令，自 v7.11.0 起还允许[补全命令](#command-completion)，两者都受命令黑名单限制。自 v7.12.0 起，执行命令的[定时任务](./server-schedule#checks)也需要它。 |
 | `server-properties` | `false` | 允许读写 `server.properties` 中准许操作的键。 |
-| `power-actions` | `false` | 允许结构化的停服和重启请求，不经过远程命令。 |
+| `power-actions` | `false` | 允许结构化的停服和重启请求，不经过远程命令。自 v7.12.0 起，重启服务器的[定时任务](./server-schedule#checks)也需要它。 |
 | `player-actions` | `false` | 允许踢出玩家、修改游戏模式和传送请求。 |
 | `player-bans` | `false` | 自 v7.11.0 起，允许[封禁和解封玩家](#player-bans)。 |
 | `world-settings` | `false` | 自 v7.11.0 起，允许[修改世界设置和保存世界](#world-settings)。 |
+| `schedule` | `false` | 自 v7.12.0 起，允许[新建、修改、删除和手动运行定时任务](./server-schedule#create)。关闭后，已有的任务照常运行。 |
 
-要更改开关，请在服务器上编辑该文件，然后执行 `/ul reload`。首次以 v7.11.0 或更高版本启动时，框架会在已有的 `config.yml` 中加入 `player-bans: false` 和 `world-settings: false` 及其注释，文件的其余内容不变。`file-write` 和 `commands` 保留原值，因此已经开启其中一项的服务器，升级后也会允许该项的新操作。
+要更改开关，请在服务器上编辑该文件，然后执行 `/ul reload`。首次以 v7.11.0 或更高版本启动时，框架会在已有的 `config.yml` 中加入 `player-bans: false` 和 `world-settings: false` 及其注释。v7.12.0 以同样的方式加入 `schedule: false`。文件的其余内容不变。如果不改动其他部分就无法加入某一行（例如各项的值是手工对齐的），框架不会修改文件，并记录一条警告。此时该开关视为关闭，需要你自行添加这一行。
+
+已有的开关保留原值，因此已经开启某个开关的服务器，升级后也会允许该开关的新操作。在 v7.12.0 中，这包括下载文件，因为 `file-read` 默认开启。
 
 `player-bans` 和 `world-settings` 与远程命令互不影响。`commands` 开启时，即使这两个开关关闭，面板也可以执行 `/ban`、`/gamerule` 等命令，因为默认的[黑名单](#远程命令黑名单)不包含它们。反过来，黑名单也不限制这两个开关允许的操作。
 
@@ -35,7 +38,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 框架接收请求时检查适用的能力。如果会话未接受某项能力，或该能力的开关已关闭，框架会返回与原请求关联的 `error`，错误码为 `capability_not_accepted`，`details.capability` 给出能力名称。错误上报使用独立开关 `ultipanel.logging.error-reporting.enabled`，默认 `true`。`/ul reload` 会重载配置；已建立的会话在声明的能力集合改变后会重新连接，模块能力也包含在这个集合内。重载不会重读命令黑名单，也不会应用待生效的模块变更。
 
-在停服的几秒内，需要服务器线程的只读请求得不到回复，或者会失败。具体有哪些请求见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.11.0/COMPATIBILITY.md#shutdown-window)。
+在停服的几秒内，需要服务器线程的只读请求得不到回复，或者会失败。具体有哪些请求见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.0/COMPATIBILITY.md#shutdown-window)。
 
 ### v7.11.0 新增的能力 {#capabilities-7-11}
 
@@ -53,6 +56,24 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 | `files:manage` | `files.create`、`files.move`、`files.copy` | `file-write` |
 
 这两个新开关还为公开枚举 `Capability` 增加了常量 `PLAYER_BANS` 和 `WORLD_SETTINGS`。在按旧版本编译的模块或外部插件中，针对 `Capability` 且没有 `default` 的 `switch` 表达式遇到它们时会抛出 `MatchException`。请添加 `default` 分支并重新编译。其他代码无须改动。
+
+### v7.12.0 新增的能力 {#capabilities-7-12}
+
+这些能力同样始终会声明。开关关闭时，需要该开关的请求回复 `disabled_by_config`，`details.setting` 给出完整的键。
+
+| 能力 | 请求 | 开关 |
+|---|---|---|
+| `schedule` | `schedule.list` | `monitoring` |
+| `schedule` | `schedule.save`、`schedule.delete`、`schedule.run` | `schedule` |
+| `files:transfer` | `files.download.open`、`files.download.chunk` | `file-read` |
+| `files:transfer` | `files.upload.open`、`files.upload.chunk`、`files.upload.commit` | `file-write` |
+| `files:transfer` | `files.transfer.abort` | 无；两个开关都关闭时也接受 |
+| `server:info` | `server.info` | `monitoring` |
+| `telemetry:plugin-details` | 无；在 `plugins.snapshot` 中加入 `details` 和 `notLoaded` | `monitoring` |
+| `server:scan` | `server.scan` | `monitoring` |
+| `commands:formatted` | 无；在 `command.result` 中加入 `formatted` | `commands` |
+
+新开关为枚举 `Capability` 增加了常量 `SCHEDULE`。上文对没有 `default` 的 `switch` 表达式的建议同样适用。
 
 自 v7.8.0 起，面板连接断开或关闭 `monitoring` 时，框架会暂停为面板定期采样。启用监控后，每次建立连接时，框架都会先在服务端主线程采样，再发送首批状态和快照。
 
@@ -75,6 +96,17 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 成功时，`command.result` 的 `data.output` 包含分派期间捕获的即时反馈。分派被拒绝时，捕获的反馈改放在 `command_failed` 错误的 `message` 中。即时反馈不会同时回显到控制台。捕获式发送者收到的后续反馈会在结果发出后最多十分钟内转发给控制台，不会补到命令结果里。框架另写审计回显。日志前缀之后的消息正文在英文中为 `[Remote command] > <command>`，在中文中为 `[远程命令] > <command>`。在 `language: auto` 下，面板发送者收到的框架命令反馈使用 `fallback-language`。
 
 自 v7.0.0 起，框架的同步命令方法体在全局 tick 线程上运行。`@RunAsync` 和 `@AsyncCommand` 方法体使用框架的 `async()` 上下文，之后的回复不属于分派的即时结果。面板命令处理器会在分派前去掉输入两端的空白。如果你自行分派命令，也应先去掉这些空白：带尾随空格的字面量命令可能在进入恢复逻辑之前就被新解析器拒绝。
+
+#### 颜色、悬停文字与点击动作 {#command-output-formatted}
+
+自 v7.12.0 起，面板命令的结果除纯文本行外，还保留命令输出中的颜色、文字样式、悬停文字和点击动作。更早的版本只发送纯文本行。模块和外部插件无须改动：命令发给发送者的内容都会保留，无论是组件还是带 `§` 代码的字符串。
+
+- 优先发送纯文本行。两种版本合计超过连接的输出上限（65,536 字节），或某一行包含超过 200 段不同样式的文字时，整个结果都不带颜色。
+- 保留打开 `http://` 或 `https://` 地址、执行或建议命令，以及复制文字的点击动作。其他动作会被去掉，超过 1,000 个字符的值以及 `http`、`https` 不是小写的地址也会被去掉。文字本身始终保留。
+- 悬停文字以纯文本发送，最多 1,000 个字符。物品显示 ID 和数量，实体显示名称、类型和 UUID。
+- 不保留随机字符样式、字体和阴影颜色。
+
+UltiCloud 未接受 `commands:formatted` 时，面板仍收到纯文本行。控制台中列出未接受能力的那一行不会包含它。
 
 ### 命令补全 {#command-completion}
 
@@ -148,6 +180,37 @@ Paper 先修改内存中的封禁名单，再写入 `banned-players.json`，因�
 - 服务器无法给出的值为 `null`，不是 0。测得第一个 tick 之前，以及服务器暂停满一分钟之后，每刻耗时为 `null`。tick 在结束时才计入，因此卡顿要在结束之后才会显示。
 - 升级之前保存的每分钟读数没有这些值。降级到 7.10.x 后，已保存的读数仍可完整读取，新增的值会被忽略。
 
+## 服务器与插件信息 {#server-and-plugin-information}
+
+自 v7.12.0 起，面板可以显示已绑定服务器的运行环境、各插件的依赖，以及插件目录中没有加载的文件。更早的版本只报告每个插件的名称、版本、描述和状态。该功能由 `monitoring` 开关控制。
+
+**服务器。** 回复包含 Java 的版本、供应商和垃圾回收器，操作系统，处理器数量，以及服务端软件及其 Minecraft 版本、构建号和发布通道，还会列出当前 UltiTools 版本编译和测试时所用的 Paper 构建。服务器的启动参数可能包含密码，因此框架既不读取，也不发送。
+
+**已加载的插件。** 面板会收到每个插件的作者、网站、必需依赖和可选依赖，以及其中未加载的必需依赖。这些内容来自插件自己的 `plugin.yml` 或 `paper-plugin.yml`。只发送以 `http://` 或 `https://` 开头的网站。
+
+**没有加载的文件。** 对于直接位于服务器 `plugins/` 目录下、但没有对应已加载插件的 JAR，面板会收到文件名，不会收到路径。原因是以下之一：
+
+| 原因 | 含义 |
+|---|---|
+| `missing_dependency` | 必需的插件没有加载，回复中会列出它的名称。 |
+| `invalid_descriptor` | 缺少描述文件、描述文件不是有效的 YAML，或缺少必需的条目。 |
+| `api_version` | 服务器不接受该插件的 `api-version`。 |
+| `unknown` | 无法判断原因。服务器启动后新增或改动的文件始终属于这一类。 |
+
+`plugins/UltiTools/plugins/` 中的 UltiTools 模块不是 Paper 插件，两份列表都不包含它们。模块和外部插件无须改动。UltiCloud 未接受 `telemetry:plugin-details` 时，插件列表的内容与以前相同。
+
+## 各区块的实体 {#chunk-scan}
+
+自 v7.12.0 起，面板可以查询哪些已加载区块中的实体和方块实体最多，以及它们的类型。[每刻耗时](#performance-readings)较高时，可以据此找出负载的来源。该功能由 `monitoring` 开关控制。
+
+- 收到请求后才会扫描。扫描每刻约占用 2 毫秒，最迟 20 秒后回复。届时尚未完成的，回复包含已统计的部分，并带有 `complete: false`。扫描期间收到的请求会得到同一份结果。
+- 扫描中有一个 tick 耗时较长，因为服务器在一次调用中列出一个世界的全部已加载区块。有 10,000 个已加载区块时，服务器启动后的第一次扫描约需 7 毫秒，最多约 15 毫秒，之后的扫描约需 1 至 2 毫秒。
+- 只统计已加载的区块，扫描不会加载区块。
+- 扫描期间世界仍在变化。移动到其他区块的实体可能被统计两次，也可能没有统计到。轮到之前就已卸载的区块按已扫描、内容为空计算。
+- 实体包括在线玩家、掉落物，以及动物和怪物以外的其他实体。
+
+模块和外部插件无须改动。
+
 ## 待生效的模块变更 {#pending-module-changes}
 
 自 v7.0.0 起，`/upm install`、`/upm update` 和 `/upm uninstall` 将变更排到下次启动，不改动正在运行的模块。框架在已连接的会话中处理列出待生效变更以及逐项撤销符合条件条目的请求。`upm:pending` 能力没有独立配置开关。上次启动中失败、未完成或需要在服务器上手动处理的条目不能通过这个接口撤销。
@@ -186,6 +249,25 @@ Paper 先修改内存中的封禁名单，再写入 `banned-players.json`，因�
 - 在没有硬链接的文件系统上，如果恰好在文件获得新名称时崩溃，可能留下一个同名的空文件。其他程序在那一刻写入该文件的内容会丢失。
 - 断电之后，刚复制完的文件可能不完整，因为框架不会强制把副本写入磁盘。
 
+### 下载和上传文件 {#file-transfer}
+
+自 v7.12.0 起，面板可以下载可编辑根目录内 10 MiB（10,485,760 字节）以内的文件，也可以把这一大小以内的文件作为新文件上传到其中。两个方向都会拒绝受保护的文件。UltiTools 自己的 `config.yml` 可以下载，但不能上传。下载需要 `file-read`，默认开启。上传需要 `file-write`，默认关闭。如果不允许某个方向，请把对应的开关设为 `false`，再执行 `/ul reload`。该开关控制的其他功能也会一并关闭。
+
+- 上传不会替换已有文件。上传开始或结束时目标名称已存在的，回复为 `already_exists`，不做任何改动。
+- 上传目标与[复制](#file-changes)的目标遵守相同的规则。`.jar` 和其他受保护的文件、UltiTools 自己的 `config.yml`，以及框架会清理的名称都会被拒绝（`path_not_allowed`）。
+- 在面板结束上传之前，内容保存在内存中。结束时框架先检查长度和 SHA-256，再写入文件。文件要么完整出现，要么不出现，唯一的例外是下文所述没有硬链接的文件系统上的崩溃。
+- 下载得到的是开始下载时的文件内容。
+- 一台服务器最多同时进行两个传输，第三个会收到 `rate_limited`。两个传输合计最多占用 20 MiB 内存。
+- 传输在被放弃、60 秒没有请求，以及连接断开或框架停止时结束。此时不会留下任何文件，也无法继续传输。
+
+面板每结束一次上传，无论是否被拒绝，都会在远程操作日志中记一条 `files.upload.commit`。下载和没有进行到这一步的上传不记录。模块和外部插件无须改动。它们不会收到文件上传的通知，下次查看时才会看到。
+
+上传有以下已知限制：
+
+- 写入已完成的上传时崩溃，会在目标旁边留下 `.ultitools-copy-<数字>.tmp` 文件，它不会自动删除。请在没有上传或复制正在进行时删除它。
+- 在没有硬链接的文件系统上，如果恰好在文件获得新名称时崩溃，可能留下一个同名的空文件。其他程序在那一刻写入该文件的内容会丢失。
+- 面板已有 64 个文件请求在等待时，结束上传的请求会被拒绝（`rate_limited`）。该上传仍保持打开，可以在 60 秒内再次结束。
+
 ### 模块配置 {#module-configuration}
 
 编辑模块配置不同于直接写文件。模块配置处理器通过 `global()` 执行，并遵守框架的配置写入规则。配置验证、写入被拒绝的情形和变更生效时机，见[配置文件](/zh/guide/essentials/config-file)。
@@ -195,6 +277,8 @@ Paper 先修改内存中的封禁名单，再写入 `banned-players.json`，因�
 ## 远程操作日志与实时日志 {#实时日志流}
 
 框架把远程命令的准入结果记入远程操作日志，与命令回复和实时日志流分开。当前写入的文件是服务器根目录下的 `plugins/UltiTools/security/action.log.0`。随附的日志轮转配置为 `ultipanel.logging.action-log.max-size-bytes: 1048576` 和 `ultipanel.logging.action-log.max-files: 5`；远程操作日志没有关闭开关。自 v7.7.1 起，`/ul reload` 可应用这两项轮转设置，无需重启服务器。
+
+自 v7.12.0 起，[定时任务](./server-schedule#log)也会写入该日志：任务记为 `schedule.run`，操作者为 `schedule`；其中每条命令另记一条，操作者为 `schedule:<任务名>`。
 
 自 v7.7.0 起，远程传送超过 25 秒回复期限时，操作日志先记为 `UNKNOWN`。超时不会取消传送。传送最终完成或失败时，框架会另记一条操作日志，不再向面板回复。
 
@@ -241,6 +325,17 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 自 v7.9.0 起，框架能识别早期版本漏掉的已注册命令写法。更长的命令名（如 `/privateactions`）仍是另一条命令。模块和外部插件注册的命令都适用。
 
 自 v7.9.0 起，如果远程控制台执行的命令抛出异常，且框架会对其参数脱敏，那么日志和返回面板的回复只保留异常类型，不含异常消息，因为消息可能重复参数内容。日志还会保留堆栈帧。如果排查问题需要更多信息，请在命令中自行记录，并且不要包含参数。
+
+### 敏感命令的输出 {#sensitive-command-output}
+
+自 v7.12.0 起，从面板执行已注册的命令时，该命令的每个参数在输出行、命令被拒绝时的回复，以及悬停文字和点击动作的值中，也会被替换为 `***`。更早的版本按原样发送输出。其他命令的输出不变。模块和外部插件已经注册的命令无须改动即可生效。
+
+- 注册的命令名之后的每个词都算参数，包括子命令和玩家名。执行 `logadmin reset Steve pw` 后，面板显示 `*** password of ***`。框架自己注册了 `ulticloud`，因此 `ulticloud help` 的输出中，凡是 `help` 都显示为 `***`。
+- 只有一两个字符的参数，会连同它所在的整个词一起隐藏。对于 `pin 7`，输出 `PIN7 is 7, not 17` 变为 `*** is ***, not ***`。
+- 框架按输入时的写法识别参数，两侧有无引号均可。如果命令以其他形式输出参数，例如改为大写、只输出一部分、经过编码，或去掉了其中的转义引号，则无法识别。
+- 命令返回之后才输出的行会进入服务器控制台和日志流，那里只对已注册的 `/命令` 之后的文字脱敏。
+
+命令仍然不应输出敏感内容。
 
 ### 服务器自己的日志 {#server-command-log}
 
@@ -295,6 +390,8 @@ public boolean registerSelf() {
 
 自 v7.11.0 起，框架还保留以下类型：`files.create`、`files.move`、`files.copy`、`command.complete`、`server.info`、`server.scan`、`players.search`、`players.get`、`bans.list`、`bans.add`、`bans.remove`、`world.settings.get`、`world.settings.update` 和 `world.save`，以及在这些名称后加 `.result` 的类型。以完全相同的名称注册响应器会抛出 `ULTI-7003`，模块和外部插件都是如此。如果异常传出 `registerSelf()`，该模块不会加载；如果传出外部插件的 `onEnable()`，Paper 会禁用该插件。请更改动作名称，并让面板一侧发送新名称。同一前缀下的其他动作不受影响。
 
+自 v7.12.0 起，以下十个类型及其 `.result` 名称同样由框架保留：`files.download.open`、`files.download.chunk`、`files.upload.open`、`files.upload.chunk`、`files.upload.commit`、`files.transfer.abort`、`schedule.list`、`schedule.save`、`schedule.delete` 和 `schedule.run`。例如，标识符为 `schedule` 的模块应注册 `schedule.list-entries`，而不是 `schedule.list`。
+
 响应器收到 `params` 的副本，其中 `actor` 由请求中单独提供并经校验的操作者对象替换。返回一个包含 JSON 值的 future；以 `null` 完成表示成功，结果为 `data: null`，而不返回 future、抛出异常或以异常完成都算失败。找不到响应器时返回 `module_not_found`，超过期限时返回 `deadline_exceeded`。响应只在接收该请求的连接上发出，不会在重连后转发到新连接。
 
 响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。
@@ -303,12 +400,13 @@ public boolean registerSelf() {
 
 ### 能力名的数量上限 {#capability-name-limit}
 
-一条连接最多声明 64 个能力名。框架自己的能力名排在前面，之后每个响应面板请求的模块或外部插件各占一个。自 v7.11.0 起，框架比 v7.10.1 多用 6 个：
+一条连接最多声明 64 个能力名。框架自己的能力名排在前面，之后每个响应面板请求的模块或外部插件各占一个。框架在 v7.11.0 中比 v7.10.1 多用 6 个，在 v7.12.0 中又多用 6 个：
 
 | 框架版本 | 默认开关下剩余的名额 | 开关全部打开时剩余的名额 |
 |---|---|---|
 | 7.10.1 | 53 | 46 |
 | 7.11.0 | 47 | 40 |
+| 7.12.0 | 41 | 34 |
 
 超出名额的模块和外部插件没有面板功能。被排除的是标识符按字母顺序排在最后的那些，日志不会写明是哪些。
 
@@ -331,7 +429,7 @@ private void registerPanelResponders() {
 
 自 v7.2.0 起，握手使用已连接外部插件自己的描述文件版本来声明 `modules:<identifier>@<X.Y.Z>`，版本统一为 `X.Y.Z`。连接建立后，UltiTools 每五秒检查一次声明的能力集合。连续两次观察到相同的变更后集合会触发一次重连，通常在变更后约十秒内触发，另加正常的重连等待。晚注册和断开连接都会纳入检查，不必执行 `/ul reload`。为已经声明的能力增加响应器不会触发重连。
 
-外部插件可以在托管 Bean 上用 `@ModuleEventHandler` 方法接收 [PanelMessageEvent](#观察每一条消息-panelmessageevent)。面板的「插件」页列出 Bukkit 插件，其中包括外部插件。模块网页功能尚未上线，该页面不列出响应器。
+外部插件可以在托管 Bean 上用 `@ModuleEventHandler` 方法接收 [PanelMessageEvent](#观察每一条消息-panelmessageevent)。面板的「插件」页列出 Bukkit 插件，其中包括外部插件。自 v7.12.0 起，还可以显示插件描述文件中的[作者、网站和依赖](#server-and-plugin-information)。模块网页功能尚未上线，该页面不列出响应器。
 
 #### 玩家链接 {#external-plugin-player-links}
 
