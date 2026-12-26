@@ -203,7 +203,7 @@ On Linux, with storage that honours flushes, a completed commit survives power l
 
 Back up the journal with the tables; never delete it to clear a warning. It is at `plugins/UltiTools/data/<module name>/.ultitools-journal` for a module and `<plugin data folder>/data/.ultitools-journal` for a connected standalone plugin. A damaged committed record keeps the affected plugin's JSON data closed. The error names the record; recovery does not skip it. Move it aside only if you accept losing its changes. If the module failed to load while opening its data, restart after moving the record aside. See [Operating JSON storage](/guide/essentials/data-storage#operating-json-storage).
 
-Use one entity class per `@Table` value in a plugin. Two classes mapped to one table can have separate caches and locks; the guarantees above do not cover access through both classes.
+Use one entity class per `@Table` value in a plugin. As of v7.12.1, all classes mapped to one JSON table share its rows, its lock and the staged changes of a transaction, [with some limits](/guide/essentials/data-storage#json-shared-tables). In earlier versions they can have separate caches and locks, and the guarantees above do not cover access through both classes.
 
 ### JSON Entity Ids
 
@@ -312,7 +312,7 @@ Example with `REQUIRES_NEW`:
 
 As of v7.7.2, SQLite requests write-ahead logging (WAL) when it opens a database. In WAL mode an independent write can commit while the outer reader is suspended. The reader retains its old snapshot and may need to end that transaction before writing. If SQLite refuses WAL, the warning names the database and its active journal mode; a suspended reader can still block an independent write in rollback-journal mode.
 
-As of v7.8.0, when SQLite can retry a lock held by another thread, it waits 1, 2, 4 and 8 ms, then up to 10 ms per retry. The total budget remains three seconds. This does not guarantee writer ordering. A suspended outer transaction keeps its connection. Work under `REQUIRES_NEW` or `NOT_SUPPORTED` may need another one. If all ten connections for that file are in use, borrowing can take up to 30 seconds. See [Data Storage](../essentials/data-storage) for WAL durability and the `FULL` setting.
+When SQLite can retry a lock held by another thread, it does so at short intervals for up to three seconds. As of v7.12.1, the intervals no longer grow while it waits. This does not guarantee writer ordering. A suspended outer transaction keeps its connection. Work under `REQUIRES_NEW` or `NOT_SUPPORTED` may need another one. If all ten connections for that file are in use, borrowing can take up to 30 seconds. See [Data Storage](../essentials/data-storage) for WAL durability and the `FULL` setting.
 
 As of v7.7.2, a same-thread `REQUIRES_NEW` or `NOT_SUPPORTED` write that conflicts with its suspended caller fails immediately on SQLite, even on a different table in the same database. Use `REQUIRED` if the audit and business changes should commit or roll back together. For a separate outcome, call the managed audit service after the outer transaction ends and releases its locks.
 
@@ -330,6 +330,8 @@ For JDBC, non-default values are passed to `Connection.setTransactionIsolation`;
 |-------|---------------|
 | `DEFAULT`, `READ_UNCOMMITTED`, `READ_COMMITTED` | Reads see committed data and the transaction's own staged changes. The first write locks the table. |
 | `REPEATABLE_READ`, `SERIALIZABLE` | The first read or write locks the table until the transaction ends. Both levels use the same table-lock behavior, not database-wide SQL serializability. |
+
+While the old copy of a [module that is being replaced](/guide/advanced/player-cache#player-data-replacement) has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to five seconds.
 
 A new programmatic JSON transaction locks at first read. Joining an existing transaction does not change its isolation.
 

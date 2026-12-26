@@ -137,6 +137,8 @@ As of v7.0.0, if `bootstrap()` throws, the framework discards all of that hook's
 
 ### Start-up log and content record
 
+As of v7.12.1, a warning that UltiTools logs before the server starts is also in `logs/latest.log`, for example the reason why a module's `plugin.yml` cannot be read. Earlier versions write such a line to the console only.
+
 As of v7.0.0, bootstrap logs an English declaration count for each contributing module, for example `[UltiTools] Module 'MyModule-1.0.0.jar' declared custom content: 1 enchantment(s), 2 tag change(s), 1 data pack(s).` During enable, the server log shows a count in the server's configured language for each contributing module that did not fail during bootstrap. With `language: en`, the default message for the example is:
 
 ```text

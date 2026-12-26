@@ -61,6 +61,8 @@ The v7.7.3 documentation clarifies the replacement order in place since v6.3.0. 
 
 As of v7.10.1, commands that both versions register themselves with `CommandManager#register` keep working during a replacement. The old instance's commands answer until it is unloaded, and the new instance's commands answer from then on. If the new instance does not start, the old commands stay. A command whose labels, arguments or permission differ from the old version becomes available the next time Paper rebuilds its commands, and a warning is logged. In earlier versions, the new registration was refused with `ULTI-4017`, and the command disappeared when the old instance was unloaded.
 
+For the stored data of both copies during a replacement, see [Replacing a Running Module](./player-cache#player-data-replacement).
+
 `/upm update` takes effect at restart. External plugins calling `UltiToolsAPI.connect(this)` do not trigger live module replacement.
 
 The first two rows of the table above do not apply to two JARs of the same module in the modules folder. All module JARs share one class loader, so both copies resolve to the same class and are never loaded side by side. Among API-admitted copies, which copy supplies the classes is decided by file name, not by version, as described in [Two copies of one module](#two-copies-of-one-module).

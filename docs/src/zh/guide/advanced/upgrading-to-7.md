@@ -600,6 +600,15 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果 `plugin.yml` 反复引用较大的 YAML 锚点，请改为只写一次。描述文件展开后[超过 100,000 个值](../release-notes/7.12.0#插件描述文件)的模块会被拒绝。
 - 如果一台服务器上有超过 34 个模块和插件响应面板请求，请查看[能力名的数量上限](./panel-integration#capability-name-limit)。可用的名额比以前少。
 
+### 7.12.1
+
+从 7.12.0 升级时，停服、替换框架 JAR 并重启即可。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。需要改动的全部内容见 [7.12.1 发布说明](../release-notes/7.12.1#可能需要你调整的地方)。
+
+- 模块或插件的新版本启动时，不要就地换算已有字段的值。[在运行中替换](./player-cache#player-data-replacement)期间，旧副本可能再次保存旧值。
+- 不要在实体的 [`onUpdate` 或 `onCreate`](./player-cache#player-data-change) 中等待另一次 `PlayerData` 修改或服务器线程。
+- 如果你的校验器会计数或占用资源，请注意：覆盖的 `executeCommand` [在调用 `super.executeCommand` 之前抛出异常](../essentials/cmd-executor#冷却与执行锁)时，也会执行 `onRefused`。
+- 如果日志过滤规则匹配 UltiTools 在服务器启动之前记录的警告，请更新规则。这些日志行现在使用[服务器日志的格式](../release-notes/7.12.1#模块加载)。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。

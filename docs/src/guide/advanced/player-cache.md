@@ -99,6 +99,8 @@ A failed read logs one warning and is repeated after 5 seconds, then less often,
 - Calls for one player run in the order you made them. Do not wait for a second call for the same player inside the function.
 - A change that fails, or ends `CONTENDED`, is logged as a warning and is not repeated. The future reports it too. `CONTENDED` means that other writers kept changing the row. That can be another server, or a write through a `DataOperator`.
 - As of v7.12.1, while other code or another program holds the write lock of the SQLite file, the change is repeated from its read on for about 30 seconds, so your function can run again. It fails only after that, with nothing stored. Earlier versions fail after about 3 seconds. Later changes of the same player wait meanwhile, so do not wait for a change on the server thread.
+- On SQLite as of v7.12.1, do not wait for another change, or for the server thread, in `onUpdate` or `onCreate` of the entity. No other player data of the module or plugin is stored meanwhile, for up to 30 seconds. The function that you pass to `change` can still wait for a change of another player.
+- SQLite does not queue those who wait for the write lock. If another writer takes the lock again almost at once each time, a change can still fail after 30 seconds. Leave a pause of a few milliseconds between long transactions.
 - `change` does not join a transaction that you have open.
 
 ### Several Servers on One Database {#player-data-servers}
@@ -107,7 +109,7 @@ The copy does not see writes from another server, or writes you make with a `Dat
 
 ### Unload and Server Stop {#player-data-unload}
 
-Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. As of v7.12.1, this includes a change that is being repeated because the SQLite file is locked. Earlier versions lose it after about 3 seconds. What has not started when the 10 seconds are over is dropped and logged, and its future fails with `RejectedExecutionException`. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`. As of v7.11.0, a refused `change` also logs a warning with the entity and the player's UUID.
+Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. As of v7.12.1, this includes a change that is being repeated because the SQLite file is locked. Earlier versions lose it after about 3 seconds. If the file is still locked when the 10 seconds are over, each change that has begun makes one last try. A direct read or write of the same database in `@PreDestroy` or `unregisterSelf()` can then wait a few seconds. What has not started when the 10 seconds are over is dropped and logged, and its future fails with `RejectedExecutionException`. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`. As of v7.11.0, a refused `change` also logs a warning with the entity and the player's UUID.
 
 As of v7.11.0, `load` and `change` still work while the unload waits, and the unload also waits for these changes within the same 10 seconds. You can therefore give something back with `change` in these places:
 
@@ -126,9 +128,21 @@ Follow these rules in such code:
 
 Tasks that a [serial queue](./scheduled-tasks#ordered-background-work) accepted before the unload run first, so the changes they make are stored too. The queues are closed by then: work that you submit to one when such a change completes is refused. Do that work in the queued task itself, which can wait for its change.
 
-:::warning Replacing a running module on JSON storage
-With the storage type `json`, do not replace a running module through `PluginManager#register` with a copy from another class loader: the old copy's last changes can be lost ([#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)). Restart the server instead. Updates installed through `/upm` take effect at a restart and are not affected.
+### Replacing a Running Module {#player-data-replacement}
+
+A module can be replaced while the server runs through `PluginManager#register` with a copy from another class loader. As of v7.12.1, both copies work on one set of rows for each table with the storage type `json`, as they already do with SQLite and MySQL. Each copy sees what the other one has saved. In earlier versions the last changes of the old copy can be lost on `json` ([#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)), so restart the server instead there. Updates installed through `/upm` take effect at a restart and are not affected.
+
+With `json`, three things are different during a replacement as of v7.12.1:
+
+- What the new copy changes during its start can be overwritten. If the old copy saves a row while it unloads, the values that it still holds replace what the new copy stored in the same fields.
+- What the new copy has stored stays, even if the new copy then fails to start. The old copy sees it at once.
+- While the old copy has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to 5 seconds. After that the call throws `DataAccessException`, and the new copy may fail to start. The old copy keeps running. Try the update again later, or restart the server.
+
+::: warning Values of an existing field
+Do not convert the values of an existing field in place. The old copy can save the old value again while it unloads, although the new copy has marked the row as converted. Store the new format in a field with a new name, or stop the server for the update.
 :::
+
+This warning applies to every storage type, and to module authors and external plugin developers alike. For renamed fields and the rows of a shared table, see [JSON tables with several entity classes](/guide/essentials/data-storage#json-shared-tables).
 
 ### When the Time Runs Out {#player-data-unload-timeout}
 
