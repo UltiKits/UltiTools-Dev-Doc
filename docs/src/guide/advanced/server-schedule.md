@@ -127,7 +127,7 @@ There is a known limitation. If `/ul schedule disable all` could not be saved an
 
 ## The task file {#file}
 
-The tasks are kept in `.ultikits/schedule.json` in the server root. The file belongs to the framework, and the panel's file manager cannot open it. Do not edit it.
+The tasks are kept in `.ultikits/schedule.json` in the server root. The file belongs to the framework, and the panel's file manager cannot open it. Do not edit it. When the server stops, the framework waits up to 3 seconds for changes to the tasks to be saved.
 
 If the file cannot be read at startup, no task runs and none can be changed. One warning in the log names the file, and the framework leaves it unchanged. `/ul schedule list` and the panel report the problem as well.
 

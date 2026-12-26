@@ -241,7 +241,7 @@ As of v7.11.0, the panel can create an empty file or a directory, move or rename
 
 Each request that is decided is one entry in the remote action log. For a move or copy, its target is `<from> -> <to>`. Modules and external plugins need no change. They are not told about these changes and see them when they next read the file.
 
-A copy keeps the permissions of its source. It is first written to a file named `.ultitools-copy-<number>.tmp` beside the target and gets its name when it is complete. The copy is given up after 25 seconds, when the server stops, when there is not enough free space, or when the source changes meanwhile, and nothing is left then. A source above the panel's file limit may grow, as a log does: the copy ends where the file ended when copying began. Until a copy has ended, other file requests of the panel wait, and so do requests for `server.properties` and for [pending module changes](#pending-module-changes).
+A copy keeps the permissions of its source. It is first written to a file named `.ultitools-copy-<number>.tmp` beside the target and gets its name when it is complete. The copy is given up after 25 seconds, when the server stops, when there is not enough free space, or when the source changes meanwhile, and nothing is left then. A source above the panel's file limit may grow, as a log does: the copy ends where the file ended when copying began. Until a copy has ended, other file requests of the panel wait, and so do requests for `server.properties` and for [pending module changes](#pending-module-changes) and, as of v7.12.0, requests to manage [scheduled tasks](./server-schedule). The tasks themselves run on time.
 
 A crash or power failure can leave traces:
 
@@ -268,7 +268,7 @@ Uploads have these known limitations:
 
 - A crash while a finished upload is being written leaves the file `.ultitools-copy-<number>.tmp` beside the target. It is never deleted by itself. Delete it once no upload or copy is running.
 - On a file system without hard links, a crash at the moment a file gets its new name can leave an empty file of that name. What another program writes into that file at that moment is lost.
-- When 64 file requests of the panel are already waiting, the request that ends an upload is refused (`rate_limited`). The upload stays open and can be ended again within 60 seconds.
+- The panel's requests for files, `server.properties`, pending module changes and scheduled tasks are handled one after the other, so they also wait during a transfer. When 64 of them are already waiting, the next is refused (`rate_limited`). If it was the one that ends an upload, the upload stays open and can be ended again within 60 seconds.
 
 ### Module configuration {#module-configuration}
 
