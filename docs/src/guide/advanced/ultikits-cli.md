@@ -597,7 +597,7 @@ For example, if you pass `--module-version 1.2.0`, it overrides the version in `
 
 As of CLI 4.0.0, `publish` checks these values even when the module already exists. If one is invalid, the command exits with status 2 without sending a request:
 
-- The name and description must be text. If `plugin.yml` or `ultikits.json` contains a number there, quote it or override it with `--name` or `--short-description`. Remove the field if it is empty or `null`.
+- The name and description must be text. If `plugin.yml` or `ultikits.json` contains a number there, quote it or override it with `--name` or `--short-description`. Remove the field if it has no value or is `null`.
 - The name must not exceed 128 characters.
 - `categoryId` in `ultikits.json` must be a positive integer without quotes.
 - `--id` and `identifyString` must contain the module identifier shown by `ultikits modules list`. CLI 3.x also accepts the 26-character module ID.

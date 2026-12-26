@@ -597,7 +597,7 @@ CLI 从多个来源解析元数据，优先级如下：
 
 自 CLI 4.0.0 起，`publish` 会检查以下各项，模块已存在时也是如此。任何一项不符合要求时，命令以状态码 2 退出，不发送请求：
 
-- 名称和简介必须是文本。如果 `plugin.yml` 或 `ultikits.json` 中写的是数字，请加上引号，或用 `--name`、`--short-description` 覆盖。值为空或 `null` 时，请删除该字段。
+- 名称和简介必须是文本。如果 `plugin.yml` 或 `ultikits.json` 中写的是数字，请加上引号，或用 `--name`、`--short-description` 覆盖。只写了键而没有值，或值为 `null` 时，请删除该字段。
 - 名称不得超过 128 个字符。
 - `ultikits.json` 中的 `categoryId` 必须是不带引号的正整数。
 - `--id` 和 `identifyString` 必须填写 `ultikits modules list` 显示的模块标识符。CLI 3.x 还接受 26 位的模块 ID。
