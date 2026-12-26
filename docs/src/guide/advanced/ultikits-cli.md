@@ -595,7 +595,12 @@ The CLI resolves metadata from multiple sources in this priority order:
 
 For example, if you pass `--module-version 1.2.0`, it overrides the version in `plugin.yml`.
 
-As of CLI 4.0.0, the name and description must be text, even when the module already exists. If `plugin.yml` or `ultikits.json` contains a number there, quote it or override it with `--name` or `--short-description`. Otherwise the command exits with status 2 without sending a request.
+As of CLI 4.0.0, `publish` checks these values even when the module already exists. If one is invalid, the command exits with status 2 without sending a request:
+
+- The name and description must be text. If `plugin.yml` or `ultikits.json` contains a number there, quote it or override it with `--name` or `--short-description`. Remove the field if it is empty or `null`.
+- The name must not exceed 128 characters.
+- `categoryId` in `ultikits.json` must be a positive integer without quotes.
+- `--id` and `identifyString` must contain the module identifier shown by `ultikits modules list`. CLI 3.x also accepts the 26-character module ID.
 
 ### Failed uploads and retries
 
@@ -615,7 +620,7 @@ Server requests use `minApiLevel=700`, and `/upm install` and `/upm update` acce
 
 The scaffold generates a level from the selected version. By joining the version parts, it gives the right level for releases before 7.10.0. For 7.10.0 or later, set the level from the table in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level) yourself. The framework refuses to load a module whose declared level exceeds the framework’s own level.
 
-A JAR whose root `plugin.yml` does not declare an integer `api-version` is refused when it is uploaded: the version is not published and stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
+A JAR whose root `plugin.yml` does not declare an integer `api-version` cannot be published. CLI 4.0.0 reports most of these cases before it sends a request. If the server refuses the upload instead, the version stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
 
 ## Managing Modules
 
@@ -877,13 +882,13 @@ CLI 4.0.0 reports this when `target/` contains several publishable JARs and no p
 
 When the server refuses the upload, `ultikits publish` reports one of two codes: `upload_api_level_missing` or `upload_jar_invalid`.
 
-As of CLI 4.0.0, the CLI checks the level before it sends anything, so no pending version is left behind:
+As of CLI 4.0.0, the CLI first checks that the root `plugin.yml` declares an integer from 1 to 99999. If this check fails, it sends no request and leaves no pending version:
 
 ```
 Set an integer api-version from 1 to 99999 (1-5 decimal digits) in the root plugin.yml and rebuild the JAR. No request was sent.
 ```
 
-If the server still refuses the file, CLI 4.0.0 shows the same two codes with an English message. CLI 3.x shows:
+The server also checks the file, for example for a level it does not support. If it refuses the upload, CLI 4.0.0 shows the same two codes with an English message. CLI 3.x shows:
 
 ```
 JAR 里的 plugin.yml 需要整数 api-version：补上后重新构建再发布。 [upload_api_level_missing]

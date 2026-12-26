@@ -595,7 +595,12 @@ CLI 从多个来源解析元数据，优先级如下：
 
 例如，如果你传入 `--module-version 1.2.0`，它会覆盖 `plugin.yml` 中的版本号。
 
-自 CLI 4.0.0 起，名称和简介必须是文本，模块已存在时也是如此。如果 `plugin.yml` 或 `ultikits.json` 中写的是数字，请加上引号，或用 `--name`、`--short-description` 覆盖，否则命令以状态码 2 退出，不发送请求。
+自 CLI 4.0.0 起，`publish` 会检查以下各项，模块已存在时也是如此。任何一项不符合要求时，命令以状态码 2 退出，不发送请求：
+
+- 名称和简介必须是文本。如果 `plugin.yml` 或 `ultikits.json` 中写的是数字，请加上引号，或用 `--name`、`--short-description` 覆盖。值为空或 `null` 时，请删除该字段。
+- 名称不得超过 128 个字符。
+- `ultikits.json` 中的 `categoryId` 必须是不带引号的正整数。
+- `--id` 和 `identifyString` 必须填写 `ultikits modules list` 显示的模块标识符。CLI 3.x 还接受 26 位的模块 ID。
 
 ### 上传失败与重试
 
@@ -615,7 +620,7 @@ api-version: 700
 
 脚手架会根据你选择的版本生成级别。它直接拼接版本号各段，得到的级别适用于 7.10.0 之前的版本。面向 7.10.0 或更高版本时，请按[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)中的表格自行填写级别。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
 
-根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 会在上传时被拒绝：版本不会发布，仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
+根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 无法发布。CLI 4.0.0 会在发送请求之前报告其中多数情况。如果是服务器拒绝上传，该版本仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
 
 ## 模块管理
 
@@ -877,13 +882,13 @@ gh secret list --repo YourOrg/YourPlugin
 
 服务器拒绝上传时，`ultikits publish` 会报 `upload_api_level_missing` 或 `upload_jar_invalid`。
 
-自 CLI 4.0.0 起，CLI 在发送请求之前检查级别，因此不会留下待上传版本：
+自 CLI 4.0.0 起，CLI 先检查根目录 `plugin.yml` 是否声明了 1 至 99999 的整数。未通过这项检查时，它不发送请求，也不会留下待上传版本：
 
 ```
 Set an integer api-version from 1 to 99999 (1-5 decimal digits) in the root plugin.yml and rebuild the JAR. No request was sent.
 ```
 
-如果服务器仍然拒绝该文件，CLI 4.0.0 会显示同样的两种代码和英文消息。CLI 3.x 显示：
+服务器也会检查文件，例如级别是否受支持。如果服务器拒绝上传，CLI 4.0.0 会显示同样的两种代码和英文消息。CLI 3.x 显示：
 
 ```
 JAR 里的 plugin.yml 需要整数 api-version：补上后重新构建再发布。 [upload_api_level_missing]
