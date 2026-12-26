@@ -20,13 +20,13 @@
     "@nolebase/vitepress-plugin-git-changelog": "^2.21.1",
     "@nolebase/vitepress-plugin-highlight-targeted-heading": "^2.21.1",
     "@nolebase/vitepress-plugin-inline-link-preview": "^2.21.1",
-    "@types/node": "26.6.11",
-    "@vite-pwa/vitepress": "^2.0.6",
+    "@types/node": "26.6.12",
+    "@vite-pwa/vitepress": "^2.0.7",
     "@viteplus/versions": "^2.3.0",
     "micromark": "^4.0.3",
     "rollup": "4.70.1",
     "sass": "^1.109.0",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitepress": "^2.0.0-alpha.21",
     "vitepress-plugin-group-icons": "^1.8.1",
     "vitepress-plugin-llms": "1.15.0"
@@ -39,7 +39,7 @@
     "vitepress-plugin-image-viewer": "^1.1.3",
     "vitepress-plugin-nprogress": "^0.1.1",
     "vitepress-plugin-tabs": "^0.9.1",
-    "vue": "^3.5.47"
+    "vue": "^3.5.48"
   },
   "overrides": {
     "react": "^18.3.1",
