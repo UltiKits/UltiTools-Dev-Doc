@@ -4,6 +4,8 @@
 
 用 `@Scheduled` 声明托管 Bean 的定时任务。需要直接提交任务时，注入 `com.ultikits.ultitools.scheduling.Scheduler`。
 
+本页面向模块和插件的代码。服主在面板中设置的任务（例如每天重启）见[服务器定时任务](./server-schedule)。
+
 ## 基本用法
 
 在任意受容器管理的 Bean（如 `@Service`）中，给 `void`、无参方法添加 `@Scheduled`（自 v7.10.0 起，也可以接收一个[停止信号](#stop-signal)）：

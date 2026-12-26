@@ -587,6 +587,18 @@ Review the [7.11.0 upgrade checks](../release-notes/7.11.0#checks-before-upgradi
 - If you give something back while a module or plugin unloads, prefer `PlayerData#change`, which [now works there](./player-cache#player-data-unload). `DataOperator#modify` can now run before earlier changes of the player are stored.
 - If more than 40 modules and plugins on one server answer panel requests, check the [limit on capability names](./panel-integration#capability-name-limit). It leaves room for fewer of them than before.
 
+### 7.12.0
+
+Review the [7.12.0 upgrade checks](../release-notes/7.12.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.12.0 should set `api-version: 71200`. External plugins should document their minimum framework version separately.
+
+- On a server linked to UltiCloud, check the switches under `ultipanel.capabilities`. `file-read`, which is on by default, now [covers downloads](./panel-integration#file-transfer), and `file-write` covers uploads. The [scheduled tasks](./server-schedule) of the server have their own switch, which is off by default.
+- Check the names of your panel responders. The framework now owns [20 more names](../release-notes/7.12.0#reserved-panel-message-names) and refuses a responder under one of them with `ULTI-7003`.
+- Add a `default` branch to each `switch` expression over the enum `Capability` and recompile. It has [one more constant](./panel-integration#capabilities-7-12), `SCHEDULE`.
+- If a script or a panel page reads the output of a [sensitive command](./panel-integration#sensitive-command-output), change it. The output now shows `***` for each argument it repeats.
+- If your code compares the message `ul.help` exactly, or a message override replaces it, add the two lines for [`/ul schedule`](./server-schedule#commands).
+- If a `plugin.yml` repeats large YAML anchors, write the values once. A module whose descriptor holds [more than 100,000 values](../release-notes/7.12.0#plugin-descriptors) when written out is refused.
+- If more than 34 modules and plugins on one server answer panel requests, check the [limit on capability names](./panel-integration#capability-name-limit). It leaves room for fewer of them than before.
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).

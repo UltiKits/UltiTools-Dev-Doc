@@ -588,6 +588,18 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 在模块或插件卸载期间退还时，请优先使用 `PlayerData#change`，它[现在可以在此时使用](./player-cache#player-data-unload)。`DataOperator#modify` 现在可能在该玩家之前的修改写入完成之前执行。
 - 如果一台服务器上有超过 40 个模块和插件响应面板请求，请查看[能力名的数量上限](./panel-integration#capability-name-limit)。可用的名额比以前少。
 
+### 7.12.0
+
+先核对 [7.12.0 升级注意事项](../release-notes/7.12.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.12.0 的模块应设置 `api-version: 71200`。外部插件应单独说明最低框架版本。
+
+- 服务器已绑定 UltiCloud 时，请检查 `ultipanel.capabilities` 下的开关。默认开启的 `file-read` 现在[包含下载](./panel-integration#file-transfer)，`file-write` 包含上传。服务器的[定时任务](./server-schedule)有单独的开关，默认关闭。
+- 检查面板响应器的名称。框架新占用了 [20 个名称](../release-notes/7.12.0#保留的面板消息名称)，用其中的名称注册响应器会以 `ULTI-7003` 被拒绝。
+- 为每个针对枚举 `Capability` 的 `switch` 表达式添加 `default` 分支并重新编译。该枚举新增了[一个常量](./panel-integration#capabilities-7-12) `SCHEDULE`。
+- 如果脚本或面板页面会读取[敏感命令](./panel-integration#sensitive-command-output)的输出，请修改。输出中出现的每个参数现在都显示为 `***`。
+- 如果代码逐字比较消息 `ul.help`，或有消息覆盖文件替换了它，请补上 [`/ul schedule`](./server-schedule#commands) 的两行。
+- 如果 `plugin.yml` 反复引用较大的 YAML 锚点，请改为只写一次。描述文件展开后[超过 100,000 个值](../release-notes/7.12.0#插件描述文件)的模块会被拒绝。
+- 如果一台服务器上有超过 34 个模块和插件响应面板请求，请查看[能力名的数量上限](./panel-integration#capability-name-limit)。可用的名额比以前少。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。

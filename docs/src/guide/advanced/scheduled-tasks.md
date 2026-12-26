@@ -4,6 +4,8 @@ This guide describes scheduling as of v7.0.0. For 6.x examples, see the [archive
 
 Use `@Scheduled` for tasks attached to managed beans. Use an injected `com.ultikits.ultitools.scheduling.Scheduler` to submit work directly.
 
+This page is for code in modules and plugins. For tasks that a server owner sets up in the panel, such as a daily restart, see [Server Scheduled Tasks](./server-schedule).
+
 ## Basic Usage
 
 Add `@Scheduled` to any `void`, no-argument method inside a managed bean (such as a `@Service`). As of v7.10.0, the method can also take one [stop signal](#stop-signal):
