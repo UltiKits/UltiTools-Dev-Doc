@@ -603,7 +603,7 @@ Review the [7.12.0 upgrade checks](../release-notes/7.12.0#checks-before-upgradi
 
 To upgrade from 7.12.0, stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call. The [7.12.1 release notes](../release-notes/7.12.1#what-you-may-need-to-change) name everything that can need a change.
 
-- Do not convert the values of an existing field in place when a new version of your module or plugin starts. During a [replacement at runtime](./player-cache#player-data-replacement) the old copy can save the old value again.
+- If a new version of your module converts stored values, stop the server for the update. During a [replacement at runtime](./player-cache#player-data-replacement) the old copy saves its last values after the new copy has started. This applies to every storage type.
 - Do not wait for another `PlayerData` change, or for the server thread, in [`onUpdate` or `onCreate`](./player-cache#player-data-change) of an entity.
 - If a validator of yours counts calls or holds a resource, note that `onRefused` also runs when an `executeCommand` override [throws before it calls `super.executeCommand`](../essentials/cmd-executor#cooldown-and-execution-lock).
 - If a log filter matches warnings that UltiTools logs before the server starts, update it. These lines now have the [format of the server log](../release-notes/7.12.1#module-loading).

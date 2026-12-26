@@ -331,7 +331,7 @@ JDBC 会把非默认隔离级别传给 `Connection.setTransactionIsolation`；`D
 | `DEFAULT`、`READ_UNCOMMITTED`、`READ_COMMITTED` | 读取看见已提交的数据及本事务暂存的改动。第一次写入时锁表。 |
 | `REPEATABLE_READ`、`SERIALIZABLE` | 首次读写时锁表，直到事务结束。两者采用相同的表锁行为，不等于数据库范围的 SQL 可串行化。 |
 
-[替换运行中的模块](/zh/guide/advanced/player-cache#player-data-replacement)时，如果旧副本在某张表上有未结束的事务，新副本打开或写入这张表会等待该事务，最多五秒。
+存储类型为 `json` 时，在[替换运行中的模块](/zh/guide/advanced/player-cache#player-data-replacement)期间，如果旧副本在某张表上有未结束的事务，新副本打开或写入这张表会等待该事务，最多五秒。
 
 新开启的编程式 JSON 事务从首次读取起加锁。加入已有事务不会改变其隔离级别。
 

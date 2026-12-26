@@ -604,7 +604,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 从 7.12.0 升级时，停服、替换框架 JAR 并重启即可。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。需要改动的全部内容见 [7.12.1 发布说明](../release-notes/7.12.1#可能需要你调整的地方)。
 
-- 模块或插件的新版本启动时，不要就地换算已有字段的值。[在运行中替换](./player-cache#player-data-replacement)期间，旧副本可能再次保存旧值。
+- 如果模块的新版本会换算已存储的值，请停服后再更新。[在运行中替换](./player-cache#player-data-replacement)时，旧副本会在新副本启动之后才保存最后的值。所有存储类型都适用。
 - 不要在实体的 [`onUpdate` 或 `onCreate`](./player-cache#player-data-change) 中等待另一次 `PlayerData` 修改或服务器线程。
 - 如果你的校验器会计数或占用资源，请注意：覆盖的 `executeCommand` [在调用 `super.executeCommand` 之前抛出异常](../essentials/cmd-executor#冷却与执行锁)时，也会执行 `onRefused`。
 - 如果日志过滤规则匹配 UltiTools 在服务器启动之前记录的警告，请更新规则。这些日志行现在使用[服务器日志的格式](../release-notes/7.12.1#模块加载)。

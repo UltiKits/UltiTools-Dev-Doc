@@ -138,11 +138,11 @@ With `json`, three things are different during a replacement as of v7.12.1:
 - What the new copy has stored stays, even if the new copy then fails to start. The old copy sees it at once.
 - While the old copy has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to 5 seconds. After that the call throws `DataAccessException`, and the new copy may fail to start. The old copy keeps running. Try the update again later, or restart the server.
 
-::: warning Values of an existing field
-Do not convert the values of an existing field in place. The old copy can save the old value again while it unloads, although the new copy has marked the row as converted. Store the new format in a field with a new name, or stop the server for the update.
+::: warning Conversion of stored values
+Do not convert stored values while a running module is replaced; stop the server for an update that converts them. The old copy saves its last values after the new copy has started. A field converted in place can get its old value back, and a converted value in a new field lacks what the old copy saved last.
 :::
 
-This warning applies to every storage type, and to module authors and external plugin developers alike. For renamed fields and the rows of a shared table, see [JSON tables with several entity classes](/guide/essentials/data-storage#json-shared-tables).
+This warning applies to every storage type. It concerns modules only: an external plugin of the same name can connect only after the old connection has ended. For renamed fields and the rows of a shared table, see [JSON tables with several entity classes](/guide/essentials/data-storage#json-shared-tables).
 
 ### When the Time Runs Out {#player-data-unload-timeout}
 

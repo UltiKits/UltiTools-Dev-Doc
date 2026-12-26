@@ -331,7 +331,7 @@ For JDBC, non-default values are passed to `Connection.setTransactionIsolation`;
 | `DEFAULT`, `READ_UNCOMMITTED`, `READ_COMMITTED` | Reads see committed data and the transaction's own staged changes. The first write locks the table. |
 | `REPEATABLE_READ`, `SERIALIZABLE` | The first read or write locks the table until the transaction ends. Both levels use the same table-lock behavior, not database-wide SQL serializability. |
 
-While the old copy of a [module that is being replaced](/guide/advanced/player-cache#player-data-replacement) has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to five seconds.
+With the storage type `json`, while the old copy of a [module that is being replaced](/guide/advanced/player-cache#player-data-replacement) has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to five seconds.
 
 A new programmatic JSON transaction locks at first read. Joining an existing transaction does not change its isolation.
 
