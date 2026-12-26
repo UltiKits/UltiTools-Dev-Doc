@@ -27,11 +27,16 @@
 // 别名 import 是必须的：本组件会以 NolebaseGitChangelog 这个名字全局注册，
 // 模板里若直接写原名会解析到全局注册的自己，变成无限递归。<script setup> 里的
 // 局部绑定优先于全局组件，所以取别名即可。
+import { useData } from 'vitepress'
 import { NolebaseGitChangelog as NolebaseGitChangelogInner } from '@nolebase/vitepress-plugin-git-changelog/client'
+
+// 页面没有日期，说明构建时不知道它的最近一次提交（见 config/page-history.mts）。
+// 插件此时会显示「No recent changes」，而那不是事实，所以整块不渲染。
+const { page } = useData()
 </script>
 
 <template>
   <ClientOnly>
-    <NolebaseGitChangelogInner />
+    <NolebaseGitChangelogInner v-if="page.lastUpdated" />
   </ClientOnly>
 </template>

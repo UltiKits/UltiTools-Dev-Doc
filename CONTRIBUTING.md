@@ -154,6 +154,10 @@ npm run dev
 
 构建将验证通过的框架 JAR 缓存在 `.vitepress/cache/framework-bundles/`。正式版 JAR 不会过期；SNAPSHOT 每次构建都会解析 Maven 元数据，只复用时间戳版本匹配的 JAR。需要重新下载时，删除 `.vitepress/cache/framework-bundles/` 后重新构建。`docs-ci.yml` 用 `actions/cache` 按正式版本号缓存该目录，只有 `build` job 保存，其余 job 只恢复。
 
+### 页面的最后更新时间
+
+页脚的时间取页面文件最近一次提交的提交时间，等于 `git log -1 --format=%cI -- <文件>`。Cloudflare Pages 使用浅克隆，`npm run build` 会先运行 `scripts/restore-git-history.mjs` 补全历史；补全失败时构建继续，页面不显示时间。GitHub Actions 的浅克隆不补全，其构建产物不含时间。SNAPSHOT 页面，以及正文从框架 JAR 引入的错误码参考和 7.x 迁移指南，也不显示时间。
+
 ### 机器易读文档
 
 两种构建都在 `.vitepress/dist/` 为站上保留页面的版本生成单页 Markdown、中英文 `llms.txt` 索引和 `llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如 `v7.7.0` 的中文全文地址是 `/zh/v7.7.0/llms-full.txt`；注入构建才生成 `/v7.7.1-SNAPSHOT/llms-full.txt` 这类地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。

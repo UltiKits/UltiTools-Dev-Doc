@@ -5,7 +5,8 @@ import type { PageData } from 'vitepress'
 import { pwaConfig } from "./config/pwa.mjs";
 import { localeZH } from "./config/locale.zh.mjs";
 import { localeEN } from "./config/locale.en.mjs";
-import { viteConfig } from "./config/vite.mjs";
+import { siteContributor, viteConfig } from "./config/vite.mjs";
+import { pageHistory } from "./config/page-history.mjs";
 import { markdownConfig } from "./config/markdown.mjs";
 import { themeConfig } from "./config/theme.mjs";
 import { snapshotVersion } from "./config/sidebar-snapshot.generated.mjs";
@@ -46,10 +47,14 @@ export default withPwa(
         // PWA 2 从站点配置读取 outDir；绝对路径避免相对 srcDir 再解析一层 docs/。
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         lastUpdated: true,
-        transformPageData({ relativePath, frontmatter }: PageData) {
+        async transformPageData({ relativePath, filePath, frontmatter }: PageData) {
             if (/(^|\/)guide\/reference\/errors\.md$/.test(relativePath)) {
                 frontmatter.outline ??= [2, 2];
             }
+            if (!SNAPSHOT_SEGMENT.test(relativePath)) frontmatter.authors ??= [siteContributor];
+            // Replaces the date VitePress found: that one is the author date, and
+            // in a shallow clone it is the date of the deployed commit.
+            return { lastUpdated: (await pageHistory.pageCommit(`docs/${filePath}`))?.time };
         },
         // /api/ is proxied at request time by the Cloudflare Pages Function
         // (functions/api/[[path]].js) and is never a VitePress-rendered page —
