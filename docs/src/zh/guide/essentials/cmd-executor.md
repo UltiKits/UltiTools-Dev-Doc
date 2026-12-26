@@ -536,7 +536,7 @@ public WorldCheckCommand() {
 }
 ```
 
-这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。自 v7.10.1 起，排队中的方法体在开始前被取消时，也会执行 `onRefused`。
+这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。自 v7.10.1 起，排队中的方法体在开始前被取消时，也会执行 `onRefused`。自 v7.12.1 起，覆盖的 `executeCommand` [在调用 `super.executeCommand` 之前抛出异常](#冷却与执行锁)时，也会执行 `onRefused`。
 
 `ValidationResult.failure(Text, String)` 接收延迟渲染的文本和诊断码。先读取 `getErrorText()`；由 `Text` 构造的失败，其 `getErrorMessage()` 为 `null`。现有的 `failure(String)` 与 `failure(String, String)` 通过 `getErrorMessage()` 读取。校验链返回首个失败。自定义字符串失败原样发送，不做消息目录翻译。
 
@@ -549,6 +549,10 @@ public WorldCheckCommand() {
 自 v7.9.0 起，在模块和已连接的外部插件中，锁属于取得它的那次命令调用，也只由那次调用释放。自 v7.10.1 起，玩家退出时锁会继续保留，直到方法体返回或抛出异常、在开始前被拒绝或取消，或所属模块、插件卸载。在 v7.9.0 至 v7.10.0 中，玩家退出会释放锁，而方法体仍在运行。永远不返回的方法体会一直占用锁，直到卸载或你的代码调用 `UsageLockValidator#clearPlayerLocks`；使用 `ALL` 时，所有玩家都无法执行该命令，因此请为方法体中的每个外部调用设置时限。直接调用 `UsageLockValidator` 时，请把取得锁的 `CommandContext`（或由它派生的上下文）传给 `releaseLock`，并为每次调用用 `CommandContext.builder()` 新建上下文。由同一个模板派生的上下文算作同一次调用。
 
 如果覆盖 `executeCommand`，请把收到的校验结果传给 `super.executeCommand`，锁属于这个结果。如果从不调用 `super.executeCommand`、把该结果传为 `null`，或在玩家退出之后才调用，玩家退出时仍会释放锁。如果继承 `UsageLockValidator`，请在 `onComplete`、`onRefused` 和 `releaseLock` 中调用 `super`。
+
+自 v7.12.1 起，如果覆盖的方法在调用 `super.executeCommand` 之前抛出异常，锁会释放，不记录冷却，异常照常抛出。模块和已连接的外部插件都适用。更早的版本会一直占用锁，直到玩家退出、模块或插件卸载，或你的代码清除它。在调用 `super.executeCommand` 之后抛出异常时没有变化：锁在方法体结束时释放。
+
+要在覆盖的方法中放弃一次调用，请抛出异常。正常返回但没有调用 `super.executeCommand` 时，锁仍会保留。如果覆盖的方法把这次调用留给其他线程或之后的任务，并在调用发生之前抛出异常，方法体仍会执行，但不持有锁。这时校验器先收到 `onRefused`，方法体结束后再收到 `onComplete`，冷却也会记录。
 
 ### 执行前确认 {#confirmation}
 

@@ -314,6 +314,7 @@ Set `api-version` to the API level of the oldest framework release your module r
 | 7.10.1 | `71001` |
 | 7.11.0 | `71100` |
 | 7.12.0 | `71200` |
+| 7.12.1 | `71201` |
 | 8.0.0 | `80000` |
 
 A later release always has a higher level, so a module that declares `790` still loads on 7.10.0, and one that declares `71000` is refused by 7.9.x. Do not write `710` for 7.10.0: it is the level of 7.1.0, so 7.1.0 through 7.9.x would load the module and it could fail later. Do not write `800` for 8.0.0: 7.10.0 is at `71000` and would load that module. Minor and patch numbers go up to 99; before 7.10.0 there are no two-digit ones, so there is no 7.9.10.
@@ -367,10 +368,11 @@ As of v7.0.0, operators (OPs) and the server console can run these commands. The
 
 #### Names that `/upm` accepts {#upm-names}
 
-As of v7.10.1, `/upm uninstall` and `/upm update` accept a module's runtime name, the `name` in its `plugin.yml` or its `identify-string`. If no name matches exactly, upper and lower case are ignored. `/upm uninstall` also finds modules that are not loaded; `/upm update` finds only loaded ones. In earlier versions, `/upm update` accepted only the exact runtime name.
+As of v7.10.1, `/upm uninstall` and `/upm update` accept a module's runtime name, the `name` in its `plugin.yml` or its `identify-string`. If no name matches exactly, upper and lower case are ignored. `/upm uninstall` also finds modules that are not loaded; `/upm update` finds only loaded modules and modules with a pending change. In earlier versions, `/upm update` accepted only the exact runtime name.
 
 - If the name fits several modules, neither command changes anything. For `/upm update`, an exact runtime name comes first, then the declared name, then the identifier. `/upm uninstall` lists the modules, with a command for each one that has a name or identifier of its own, for example `/upm uninstall Amber` and `/upm uninstall blue`. To remove a module without one, stop the server and delete its JAR from the modules folder.
 - `/upm update` answers an unknown name, a name that fits several loaded modules and a module without an `identify-string` with separate messages. `No updates available.` now means only that the check found nothing newer.
+- As of v7.12.1, `/upm update` looks at the loaded modules and the pending changes together. If the name fits different modules, it lists their names and identifiers and changes nothing. Retry with a name, identifier or JAR file name that only one of them has. Earlier versions refresh the pending change of the other module without saying so. A pending change of the loaded module itself is refreshed as before.
 - `/upm uninstall` treats JARs that declare the same main class as one module. Otherwise, both the name and the `identify-string` must agree. A JAR that shares only one of them is another module, and uninstalling the first module does not remove it. A JAR without an identifier counts as a copy of the only other module with its name. If two modules share that name, the JAR is kept and listed as not identified. Module authors should declare an `identify-string` of their own.
 - When you uninstall a module that is not loaded, the reply no longer says that it keeps running, and `/upm pending` shows the version its JAR declares.
 
@@ -382,9 +384,11 @@ To cancel a pending uninstall before restarting, run `/upm revoke <module>`. If 
 
 Uninstall replaces a pending update. If a module is only waiting to be installed, uninstall cancels the install without queuing a deletion. Uninstall also cancels an in-progress download for the module, even if an uninstall is already queued. An ordinary update does not override a pending uninstall: revoke it first, or use `install` to specify the version to keep.
 
+As of v7.12.1, `/upm uninstall` says that a module is already waiting to be uninstalled only if the pending uninstall covers its JARs. If that uninstall belongs to another module with the same identifier, or a JAR was added or replaced since, the reply names the JARs that were not added and the next steps. As before, nothing more is queued. If a running module has no JAR that can be identified, the reply says so.
+
 When changes are pending, each OP gets one reminder on joining per server run. Adding or replacing a change can trigger another reminder the next time that OP joins; it does not notify OPs who stay online. At each OP's first join after a restart, they also get a summary if changes were handled at that start. Run `/upm pending` for the individual results.
 
-As of v7.7.2, two modules with different known identifiers keep separate pending changes even if their names match. If `/upm revoke` matches several pending changes, it revokes none and lists the matches. Retry with a unique name, identifier or staged JAR filename. Likewise, if `/upm uninstall` matches multiple modules that are waiting to install, it leaves all installs and downloads intact. Retry with a unique name or identifier. Tab suggestions for `/upm revoke` may be empty on first use or briefly show older names while a worker refreshes them.
+As of v7.7.2, two modules with different known identifiers keep separate pending changes even if their names match. If `/upm revoke` matches several pending changes, it revokes none and lists the matches. Retry with a unique name, identifier or staged JAR filename. As of v7.12.1, `/upm revoke` ignores upper and lower case if no pending change matches the name exactly. Likewise, if `/upm uninstall` matches multiple modules that are waiting to install, it leaves all installs and downloads intact. Retry with a unique name or identifier. Tab suggestions for `/upm revoke` may be empty on first use or briefly show older names while a worker refreshes them.
 
 As of v7.9.0, `/upm uninstall` also refuses when a name selects a loaded module and matches another module that is waiting to install or still downloading. It changes nothing, lists both modules and gives a command for each, such as `/upm uninstall blue` for the loaded module and `/upm revoke twin` for the pending install. If no other name selects only the loaded module, revoke the listed installs first, then repeat the uninstall. The loaded module’s own pending update does not count as a second match.
 
@@ -403,6 +407,8 @@ As of v7.0.0, install and update stage downloads in `.ultikits/upm-transactions/
 On restart, the framework processes removals before applying installs and updates in the [bootstrap phase](/guide/advanced/startup-phases), before building the module class loader. If a JAR queued for deletion no longer matches the recorded file, the framework leaves it in place, drops its deletion and asks you in the start-up log to run `/upm uninstall` again if needed. The JAR can still load.
 
 As of v7.3.0, the restart check compares the JAR's byte size and SHA-256. Queuing the uninstall reads the JAR without changing its modification time. Changing only the timestamp, for example with `touch` or by restoring a byte-identical copy, does not cancel the uninstall. If the framework cannot read the metadata or contents needed to check the JAR, it leaves the file in place and retries on the next start.
+
+As of v7.12.1, the start-up log warns if a JAR queued for deletion is not found. If another JAR in the modules folder has the same size and SHA-256, for example because you renamed the file, the warning names it, the file is kept, and `/upm pending` says that the change could not be applied. The same holds for a JAR of that size that cannot be read. The module can still load, so run `/upm uninstall` again to remove the file. If you deleted the JAR yourself, no action is needed. Earlier versions count the JAR as deleted without a warning.
 
 As of v7.7.0, `/upm uninstall` scans and hashes the installed JARs on a worker thread, then replies on the server thread. As of v7.7.1, `/upm update all` announces each module when it starts staging its update. The ordered results still appear together after staging finishes.
 

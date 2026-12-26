@@ -98,6 +98,7 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 - 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。调度器也可能接受了任务却始终没有开始：玩家先退出或停在死亡界面，模块被卸载，或外部插件断开连接。这时该 stage 永远不会完成。如果这次修改从玩家那里扣除了什么，请改用 [`runOrElse`](./scheduled-tasks#run-or-else) 提交，这些情况它都会通知，然后在其中再调用一次 `change` 退还。自 v7.11.0 起，原因为 `OWNER_UNLOADED` 时也可以这样做。更早的版本会在此时拒绝 `change`，需要同时兼容它们时，见[卸载与停服](#player-data-unload)。
 - 同一名玩家的调用按你调用的顺序执行。不要在函数里等待同一名玩家的另一次调用。
 - 修改失败或以 `CONTENDED` 结束时，会记录一条警告，不会自动重试，future 也会给出这个结果。`CONTENDED` 表示其他写入者一直在修改这一行，可能是另一台服务器，也可能是通过 `DataOperator` 的写入。
+- 自 v7.12.1 起，其他代码或其他程序占用 SQLite 文件的写锁时，修改会从读取开始重做，最多约 30 秒，因此你的函数可能再次运行。超过这个时间才会失败，且不写入任何内容。更早的版本约 3 秒后失败。在此期间，同一名玩家之后的修改也要等待，所以不要在服务器线程上等待修改完成。
 - `change` 不会加入你已经打开的事务。
 
 ### 多台服务器共用一个数据库 {#player-data-servers}
@@ -106,7 +107,7 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 
 ### 卸载与停服 {#player-data-unload}
 
-调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。到时仍未开始的修改会被丢弃并记录日志，其 future 以 `RejectedExecutionException` 失败。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。自 v7.11.0 起，被拒绝的 `change` 还会记录一条警告，写明实体和玩家的 UUID。
+调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。自 v7.12.1 起，因 SQLite 文件被锁定而正在重做的修改也在等待之列，更早的版本约 3 秒后就会丢失它。10 秒用完时仍未开始的修改会被丢弃并记录日志，其 future 以 `RejectedExecutionException` 失败。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。自 v7.11.0 起，被拒绝的 `change` 还会记录一条警告，写明实体和玩家的 UUID。
 
 自 v7.11.0 起，卸载等待期间 `load` 和 `change` 仍然可用，卸载也会在同一个 10 秒内等待这些修改完成。因此可以在以下位置用 `change` 退还：
 

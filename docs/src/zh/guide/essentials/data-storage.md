@@ -18,7 +18,7 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 
 启动日志用 `数据存储方式：<store>` 显示实际使用的后端，按控制台语言输出。自 v7.10.0 起，如果配置的后端无法使用，UltiTools 不会启动，见[后端不可用](#unavailable-backend)。
 
-SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
+SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。自 v7.12.1 起，写锁被别处占用时，[`PlayerData#change`](../advanced/player-cache#player-data-change) 会重做修改，最多约 30 秒；上述等待时间和直接的 `DataOperator` 调用不变。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。修改这两个设置中的任意一个都需要重启服务器，因为 `/ul reload` 不会重建连接池。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
