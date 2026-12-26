@@ -110,7 +110,7 @@ A panel ban is an ordinary server ban with the source `UltiPanel`. It stays in f
 
 Each ban or lift, made or refused, is recorded in the remote action log.
 
-Paper builds no profile for an offline player whose name is longer than 16 characters, has a space or has other characters outside printable ASCII, such as Chinese characters. Offline-mode servers let such players join. The ban then uses the name the server still remembers in `usercache.json`, or the UUID alone if it remembers none. The panel lists every such ban and can lift it, but shows no name unless the UUID is the offline-mode one of the name.
+Paper 26.3 does not let a player join whose name is longer than 16 characters, has a space or has other characters outside printable ASCII, such as Chinese characters. This also applies on offline-mode servers. Older records (`usercache.json`, player files and `banned-players.json`) can still hold such names, and Paper builds no profile for them. A ban then uses the name the server still remembers in `usercache.json`, or the UUID alone if it remembers none. The panel lists every such ban and can lift it, but shows no name unless the UUID is the offline-mode one of the name.
 
 #### A ban that could not be saved {#ban-not-saved}
 
