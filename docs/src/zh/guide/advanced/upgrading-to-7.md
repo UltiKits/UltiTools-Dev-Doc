@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.10.1，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.10.1 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.11.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.11.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.10.1 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.11.0 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.10 的行为变化 | [7.1 至 7.10 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.11 的行为变化 | [7.1 至 7.11 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -437,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.10 的行为变化 {#later-changes}
+## 7.1 至 7.11 的行为变化 {#later-changes}
 
-7.1.0 至 7.10.1 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.11.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -577,6 +577,16 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 请为 `@UsageLimit` 命令方法体中的每个外部调用设置时限。玩家退出后，[锁会继续保留](../essentials/cmd-executor#冷却与执行锁)，直到方法体结束。
 - 如果脚本匹配 [`/upm uninstall` 和 `/upm update`](./module-versioning#upm-names) 的回复，或 [`ULTI-6011` 和 `ULTI-6017`](./module-versioning#其它链接错误) 的日志文字，请更新脚本。
 - 如果 Tab 补全提供者会拼接 `String[]` 数组中带引号参数的片段，请[删除这些代码](../essentials/cmd-executor#含空格的候选值)。
+
+### 7.11.0
+
+先核对 [7.11.0 升级注意事项](../release-notes/7.11.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.11.0 的模块应设置 `api-version: 71100`。外部插件应单独说明最低框架版本。
+
+- 服务器已绑定 UltiCloud 时，请检查 `ultipanel.capabilities` 下的开关。`file-write`、`commands` 和 `monitoring` 现在[包含更多请求](./panel-integration#capabilities-7-11)。封禁玩家和修改世界各有单独的开关，默认关闭。
+- 检查面板响应器的名称。框架新占用了 [28 个名称](../release-notes/7.11.0#保留的面板消息名称)，用其中的名称注册响应器会以 `ULTI-7003` 被拒绝。
+- 为每个针对枚举 `Capability` 的 `switch` 表达式添加 `default` 分支并重新编译。该枚举新增了[两个常量](./panel-integration#capabilities-7-11)，没有 `default` 的旧构建遇到它们时会抛出 `MatchException`。
+- 在模块或插件卸载期间退还时，请优先使用 `PlayerData#change`，它[现在可以在此时使用](./player-cache#player-data-unload)。`DataOperator#modify` 现在可能在该玩家之前的修改写入完成之前执行。
+- 如果一台服务器上有超过 40 个模块和插件响应面板请求，请查看[能力名的数量上限](./panel-integration#capability-name-limit)。可用的名额比以前少。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

@@ -1,6 +1,6 @@
 # Exception Handling
 
-This guide describes exception handling in UltiTools-API 7.x (examples target 7.10). See the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
+This guide describes exception handling in UltiTools-API 7.x (examples target 7.11). See the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 Use `@ExceptionCatch` when a method on a managed bean can return a useful fallback after an expected failure. The framework intercepts the call through the bean's proxy. The annotation does not change Java's checked-exception rules.
 

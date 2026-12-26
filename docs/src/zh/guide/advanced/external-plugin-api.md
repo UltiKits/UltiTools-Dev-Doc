@@ -1,6 +1,6 @@
 # 外部插件 API
 
-本指南介绍 UltiTools 7.x（示例面向 7.10）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
+本指南介绍 UltiTools 7.x（示例面向 7.11）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
 
 外部插件仍是普通 `JavaPlugin`，由 Paper 从 `plugins/` 目录加载，不由 UltiTools 作为模块加载。连接后，插件组件可以使用 UltiTools 的依赖注入、命令、数据等功能，无需继承 `UltiToolsPlugin`。
 
@@ -8,7 +8,7 @@
 
 如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。在 CLI 3.1.0 中，该模板仅支持 UltiTools 7.0.x 和 7.1.x，参见[模板选择](./ultikits-cli#模板选择)。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.10.1`）。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.11.0`）。
 
 ### 1. 构建依赖
 
@@ -16,7 +16,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.10.1</version>
+    <version>7.11.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -89,7 +89,7 @@ Paper 通常在服务器线程触发 `PluginDisableEvent`。如果自定义插�
 
 不要在插件自己的注册代码中调用 `disconnect`。自 v7.3.0 起，`connect` 仍在注册插件时，`disconnect` 不执行任何操作，也不会取消注册。请在 `connect` 成功返回后再调用 `disconnect`。
 
-显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后结束该连接的 `UiService` 界面会话。自 v7.10.0 起，接着在同一限额内完成其[串行队列](./scheduled-tasks#有序后台任务)已接受的任务，再等待[玩家数据的修改](./player-cache#player-data-unload)完成（最多 10 秒）。然后退役其 `Scheduler` 调度器、撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](./scheduled-tasks#run-or-else) 除外，它会把原因传给回调；重连会获得新的调度器和界面服务。自 v7.10.0 起，断开连接还会移除通过该连接的 [`RecipeService`](../essentials/items#注册配方) 注册的配方。
+显式断开或禁用时自动断开，UltiTools 都会在[命令等待限额](../essentials/cmd-executor#执行线程与卸载)内等待框架已开始执行的异步命令。随后结束该连接的 `UiService` 界面会话。自 v7.10.0 起，接着在同一限额内完成其[串行队列](./scheduled-tasks#有序后台任务)已接受的任务。然后退役其 `Scheduler` 调度器，并等待[玩家数据的修改](./player-cache#player-data-unload)完成（最多 10 秒），被取消任务的回调所做的修改也包括在内。v7.11.0 之前，调度器在这段等待之后才退役。最后撤销注册，并运行托管 Bean 的 `@PreDestroy`。向已退役的调度器提交任务会抛出 `RejectedExecutionException`，[`runOrElse`](./scheduled-tasks#run-or-else) 除外，它会把原因传给回调；重连会获得新的调度器和界面服务。自 v7.10.0 起，断开连接还会移除通过该连接的 [`RecipeService`](../essentials/items#注册配方) 注册的配方。
 
 Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因此在其中调用 `UiService#deliver` 不会发放任何物品，全部物品都报告为未送达。请提前发放，或用 [`OwedItems`](../essentials/items#owed-items) 保存。
 
@@ -293,13 +293,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.10.1 依赖。7.10 测试包不能与 7.9.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.11.0 依赖。7.11 测试包不能与 7.10.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.10.1</version>
+    <version>7.11.0</version>
     <scope>test</scope>
 </dependency>
 ```

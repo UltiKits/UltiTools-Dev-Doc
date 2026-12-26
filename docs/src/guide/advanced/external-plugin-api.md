@@ -1,6 +1,6 @@
 # External Plugin API
 
-This guide describes the API for UltiTools 7.x (examples target 7.10) on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
+This guide describes the API for UltiTools 7.x (examples target 7.11) on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
 
 An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plugins/`; UltiTools does not load it as a module. Connecting gives its components access to UltiTools dependency injection, commands, data and other services without extending `UltiToolsPlugin`.
 
@@ -8,7 +8,7 @@ An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plu
 
 To generate a project instead of setting it up by hand, run `ultikits create --template external-plugin`. In CLI 3.1.0, the template supports only UltiTools 7.0.x and 7.1.x. See [Template Selection](./ultikits-cli#template-selection).
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.10.1`).
+For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.11.0`).
 
 ### 1. Build dependency
 
@@ -16,7 +16,7 @@ For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.10.1</version>
+    <version>7.11.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -89,7 +89,7 @@ Paper normally fires `PluginDisableEvent` on the server thread. If a custom plug
 
 Do not call `disconnect` from your own registration code. As of v7.3.0, while `connect` is still registering the plugin, `disconnect` is a no-op and does not cancel registration. Call `disconnect` after `connect` returns successfully.
 
-On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions. As of v7.10.0, it next finishes the work its [serial queues](./scheduled-tasks#ordered-background-work) have accepted, within the same allowance, and then waits up to 10 seconds for [player data changes](./player-cache#player-data-unload). After that it retires its `Scheduler`, releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`, except [`runOrElse`](./scheduled-tasks#run-or-else), which reports the reason to its callback; reconnecting gives the plugin a new scheduler and UI service. As of v7.10.0, disconnecting also removes the recipes registered with the connection's [`RecipeService`](../essentials/items#registering-recipes).
+On explicit disconnect or automatic disconnect at disable, UltiTools waits for in-flight framework async command bodies within the [command wait allowance](../essentials/cmd-executor#execution-threads-and-unload). It then ends the connection's `UiService` sessions. As of v7.10.0, it next finishes the work its [serial queues](./scheduled-tasks#ordered-background-work) have accepted, within the same allowance. It then retires its `Scheduler` and waits up to 10 seconds for [player data changes](./player-cache#player-data-unload), including those that callbacks of the cancelled tasks make. Before v7.11.0, it retired the scheduler only after that wait. Finally it releases registrations and runs `@PreDestroy` on managed beans. The retired scheduler rejects new submissions with `RejectedExecutionException`, except [`runOrElse`](./scheduled-tasks#run-or-else), which reports the reason to its callback; reconnecting gives the plugin a new scheduler and UI service. As of v7.10.0, disconnecting also removes the recipes registered with the connection's [`RecipeService`](../essentials/items#registering-recipes).
 
 UltiTools disconnects a plugin before Paper calls its `onDisable()`, so `UiService#deliver` gives nothing there and reports every item as undelivered. Deliver items earlier, or store them with [`OwedItems`](../essentials/items#owed-items).
 
@@ -293,13 +293,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.10.1 dependency shown above. A 7.10 kit cannot be paired with a 7.9.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.11.0 dependency shown above. A 7.11 kit cannot be paired with a 7.10.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.10.1</version>
+    <version>7.11.0</version>
     <scope>test</scope>
 </dependency>
 ```

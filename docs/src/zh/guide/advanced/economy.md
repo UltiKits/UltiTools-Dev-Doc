@@ -1,7 +1,7 @@
 # 经济系统
 
 ::: info 自 v7.0.0 起
-本页介绍 UltiTools-API 7.x（示例面向 7.10） 的经济系统。6.x 用户请参阅[归档的 v6.5.0 经济系统指南](/zh/v6.5.0/guide/advanced/economy.html)。
+本页介绍 UltiTools-API 7.x（示例面向 7.11） 的经济系统。6.x 用户请参阅[归档的 v6.5.0 经济系统指南](/zh/v6.5.0/guide/advanced/economy.html)。
 :::
 
 请使用 `com.ultikits.ultitools.utils.EconomyUtils` 的静态方法。Vault 是 `paper-plugin.yml` 中的可选服务器依赖（`required: false`），因此不装 Vault 也能启动 UltiTools。经济操作仍需要 Vault 和已注册的经济提供者。
@@ -86,7 +86,7 @@ EconomyUtils.purchase(scheduler, player, 100, FailedDelivery.REFUND, () -> giveK
 
 ### 服务器停止与崩溃
 
-服务器正常停止时，等待中的购买会在模块或插件卸载期间退款。如果经济插件此前已被禁用，结果为 `REFUND_UNCONFIRMED`。外部插件在 `softdepend` 中列出经济插件即可避免，因为服务器会先禁用依赖方。模块无法控制这一顺序。卸载期间，处理购买结果的回调不能使用 [`PlayerData#change`](./player-cache#player-data-unload)。请用卸载前取得的 `DataOperator` 调用 `modify` 写入已存储的行。
+服务器正常停止时，等待中的购买会在模块或插件卸载期间退款。如果经济插件此前已被禁用，结果为 `REFUND_UNCONFIRMED`。外部插件在 `softdepend` 中列出经济插件即可避免，因为服务器会先禁用依赖方。模块无法控制这一顺序。自 v7.11.0 起，卸载期间处理购买结果的回调仍可用 [`PlayerData#change`](./player-cache#player-data-unload) 写入已存储的行。更早的版本会拒绝它，请改用卸载前取得的 `DataOperator` 调用 `modify`。
 
 崩溃不在保证范围内。如果服务器进程在扣款之后、发货完成之前终止，不会退款，也没有记录。如果需要处理这种情况，请自行记录贵重物品的购买。
 

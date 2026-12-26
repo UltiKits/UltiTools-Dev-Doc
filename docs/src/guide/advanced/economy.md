@@ -1,7 +1,7 @@
 # Economy
 
 ::: info As of v7.0.0
-This page describes the economy API in UltiTools-API 7.x (examples target 7.10). For 6.x, see the [archived v6.5.0 economy guide](/v6.5.0/guide/advanced/economy.html).
+This page describes the economy API in UltiTools-API 7.x (examples target 7.11). For 6.x, see the [archived v6.5.0 economy guide](/v6.5.0/guide/advanced/economy.html).
 :::
 
 Use the static methods on `com.ultikits.ultitools.utils.EconomyUtils`. Vault is an optional server dependency in `paper-plugin.yml` (`required: false`), so UltiTools can start without it. Economy operations still need Vault and a registered economy provider.
@@ -86,7 +86,7 @@ A delivery that starts and throws may already have handed something over. The fr
 
 ### Server stop and crash
 
-At a normal stop, waiting purchases are refunded while the module or plugin is unloaded. If the economy plugin was disabled earlier, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`, because the server disables dependents first. A module cannot control this order. During an unload, code that depends on the result cannot use [`PlayerData#change`](./player-cache#player-data-unload). Write stored rows with `DataOperator#modify`, on an operator you got before the unload.
+At a normal stop, waiting purchases are refunded while the module or plugin is unloaded. If the economy plugin was disabled earlier, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`, because the server disables dependents first. A module cannot control this order. As of v7.11.0, code that depends on the result can still write stored rows with [`PlayerData#change`](./player-cache#player-data-unload) during an unload. Earlier versions refuse it. There, use `DataOperator#modify` on an operator you got before the unload.
 
 A crash is not covered. If the server process dies between the charge and the end of the delivery, nothing is refunded or recorded. Keep your own record of valuable purchases if you need to resolve that case.
 
