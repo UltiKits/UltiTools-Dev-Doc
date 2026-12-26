@@ -536,7 +536,7 @@ public WorldCheckCommand() {
 }
 ```
 
-Here the class is `WorldCheckCommand`. To supply your own chain, build it with `ValidatorChain.builder().add(...).build()` and pass it to `super(...)`. Keep `PermissionValidator` and `SenderTypeValidator` if you rely on those annotations at execution time; a shared node in the tree is not a substitute for validating the selected mapping. If your validator acquires resources, release them in `onComplete` after the body and in `onRefused` if dispatch fails after your validator passes. As of v7.10.1, `onRefused` also runs if a queued body is cancelled before it starts.
+Here the class is `WorldCheckCommand`. To supply your own chain, build it with `ValidatorChain.builder().add(...).build()` and pass it to `super(...)`. Keep `PermissionValidator` and `SenderTypeValidator` if you rely on those annotations at execution time; a shared node in the tree is not a substitute for validating the selected mapping. If your validator acquires resources, release them in `onComplete` after the body and in `onRefused` if dispatch fails after your validator passes. As of v7.10.1, `onRefused` also runs if a queued body is cancelled before it starts. As of v7.12.1, it also runs if an `executeCommand` override [throws before it calls `super.executeCommand`](#cooldown-and-execution-lock).
 
 `ValidationResult.failure(Text, String)` accepts deferred text and a diagnostic code. Read `getErrorText()` first; for a text-backed failure `getErrorMessage()` is `null`. Use `getErrorMessage()` for the existing `failure(String)` and `failure(String, String)` factories. The chain exposes the first failure. A custom string failure goes out unchanged, without catalogue translation.
 
@@ -549,6 +549,10 @@ Here the class is `WorldCheckCommand`. To supply your own chain, build it with `
 As of v7.9.0, in modules and connected external plugins, a lock belongs to the command call that acquired it, and only that call releases it. As of v7.10.1, the lock stays held when the player quits, until the body returns or throws, is refused or cancelled before it starts, or its module or plugin unloads. In v7.9.0 to v7.10.0, quitting released the lock while the body kept running. A body that never returns keeps its lock until the unload or until your code calls `UsageLockValidator#clearPlayerLocks`; with `ALL` that blocks the command for every player, so give each external call in the body a time limit. If you call `UsageLockValidator` directly, pass `releaseLock` the `CommandContext` that acquired the lock, or one derived from it, and build a new one with `CommandContext.builder()` for each call. Contexts derived from one shared template count as the same call.
 
 If you override `executeCommand`, pass the validation result you received to `super.executeCommand`; the lock belongs to it. If you never call `super.executeCommand`, pass `null` as that result, or call it only after the player has quit, quitting still releases the lock. If you extend `UsageLockValidator`, call `super` in `onComplete`, `onRefused` and `releaseLock`.
+
+As of v7.12.1, if your override throws before it calls `super.executeCommand`, the lock is released, no cooldown is recorded and the exception is still thrown on. This applies to modules and connected external plugins. Earlier versions keep the lock until the player quits, the module or plugin unloads, or your code clears it. An exception after the call to `super.executeCommand` changes nothing: the lock is released when the body is done.
+
+To give up a call in your override, throw an exception. An override that returns normally without calling `super.executeCommand` still keeps the lock. If the override leaves that call to another thread or a later task and throws before the call is made, the body still runs, without the lock. Validators then receive `onRefused` first and `onComplete` when the body is done, and a cooldown is recorded.
 
 ### Confirmation {#confirmation}
 

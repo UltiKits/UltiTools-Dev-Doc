@@ -40,6 +40,12 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 在停服的几秒内，需要服务器线程的只读请求得不到回复，或者会失败。具体有哪些请求见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.0/COMPATIBILITY.md#shutdown-window)。
 
+### 空服暂停期间的请求 {#paused-server}
+
+自 v7.12.1 起，Paper 因无人在线而暂停服务器（`server.properties` 中的 `pause-when-empty-seconds`）时，需要服务器线程的面板请求仍会执行并得到回复。这包括命令及其补全、玩家目录、玩家操作、封禁、世界设置与保存、模块配置、请求的快照，以及停服和重启。在更早的版本中，这些请求要等到服务器恢复运行，例如有玩家进服。
+
+模块和外部插件无须改动。由面板触发的命令、配置修改和 [`PanelMessageEvent`](#观察每一条消息-panelmessageevent) 处理器，现在在暂停期间也会运行。它们交给 `scheduler.global()` 的工作仍要等服务器恢复运行，与在控制台输入的命令一样。
+
 ### v7.11.0 新增的能力 {#capabilities-7-11}
 
 下表中的能力始终会声明，因此声明了某项能力不代表对应的开关已打开。开关关闭时，请求的回复是 `disabled_by_config`，`details.setting` 给出完整的键。面板也必须支持该能力；在此之前，它不会发送这些请求。
@@ -91,7 +97,7 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 ### 远程命令的结果 {#远程命令的结果}
 
-框架通过自身调度器的 `global()` 上下文分派面板命令。Paper 的捕获式发送者有控制台权限，但不是控制台发送者本身。要求实际控制台发送者的命令可以拒绝它；框架不会改用控制台重试。
+框架在服务器线程上分派面板命令，自 v7.12.1 起[空服暂停期间](#paused-server)也是如此。Paper 的捕获式发送者有控制台权限，但不是控制台发送者本身。要求实际控制台发送者的命令可以拒绝它；框架不会改用控制台重试。
 
 成功时，`command.result` 的 `data.output` 包含分派期间捕获的即时反馈。分派被拒绝时，捕获的反馈改放在 `command_failed` 错误的 `message` 中。即时反馈不会同时回显到控制台。捕获式发送者收到的后续反馈会在结果发出后最多十分钟内转发给控制台，不会补到命令结果里。框架另写审计回显。日志前缀之后的消息正文在英文中为 `[Remote command] > <command>`，在中文中为 `[远程命令] > <command>`。在 `language: auto` 下，面板发送者收到的框架命令反馈使用 `fallback-language`。
 
@@ -272,7 +278,7 @@ Paper 先修改内存中的封禁名单，再写入 `banned-players.json`，因�
 
 ### 模块配置 {#module-configuration}
 
-编辑模块配置不同于直接写文件。模块配置处理器通过 `global()` 执行，并遵守框架的配置写入规则。配置验证、写入被拒绝的情形和变更生效时机，见[配置文件](/zh/guide/essentials/config-file)。
+编辑模块配置不同于直接写文件。模块配置处理器在服务器线程上执行，并遵守框架的配置写入规则。配置验证、写入被拒绝的情形和变更生效时机，见[配置文件](/zh/guide/essentials/config-file)。
 
 自 v7.7.2 起，如果面板的一次保存同时修改某项设置及其下的键，且两项编辑均通过校验，框架会拒绝整次保存，不写入文件。未通过校验的子项编辑不会阻止原本有效的父项编辑。同一个键有多次编辑时，仍以最后一个通过校验的值为准。
 
@@ -369,7 +375,7 @@ logging:
 
 框架把交给响应器的 `module.request` 作为 `com.ultikits.ultitools.events.PanelMessageEvent` 发布到[模块事件总线](/zh/guide/advanced/module-eventbus)。`getType()`、`getData()` 和 `getRawMessage()` 分别提供解析后的类型、响应器输入和请求信封；JSON 对象是副本。没有匹配响应器的请求，以及不走模块请求路径的框架协议消息，不会产生此事件。
 
-用 `@ModuleEventHandler` 订阅。自 v7.0.0 起，框架通过自身调度器的 `global()` 上下文，在服务器的全局 tick 线程上发布事件。处理器不应长时间占用线程。该事件用于观察，不能取消；事件送达时响应器不一定已经完成。
+用 `@ModuleEventHandler` 订阅。框架在服务器线程上发布事件，自 v7.12.1 起[空服暂停期间](#paused-server)也是如此。此时处理器交给 `scheduler.global()` 的工作要等服务器恢复运行。处理器不应长时间占用线程。该事件用于观察，不能取消；事件送达时响应器不一定已经完成。
 
 ### 响应器注册：`PanelResponderRegistry` {#拥有一个请求-响应类型-panelresponderregistry}
 
@@ -396,7 +402,7 @@ public boolean registerSelf() {
 
 响应器收到 `params` 的副本，其中 `actor` 由请求中单独提供并经校验的操作者对象替换。返回一个包含 JSON 值的 future；以 `null` 完成表示成功，结果为 `data: null`，而不返回 future、抛出异常或以异常完成都算失败。找不到响应器时返回 `module_not_found`，超过期限时返回 `deadline_exceeded`。响应只在接收该请求的连接上发出，不会在重连后转发到新连接。
 
-响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。
+响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。空服暂停期间，`scheduler.global()` 不执行任务，等待这类任务的响应器会超过期限。
 
 自 v7.8.0 起，模块和外部插件的响应器完成 future 后，框架在连接线程上编码并发送回复。请在完成 future 前构造好整个 JSON 结果，完成后不要再修改它。并发请求的回复可能乱序到达，请用 `replyTo` 匹配请求。
 

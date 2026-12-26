@@ -18,7 +18,7 @@ MySQL 连接池可选项也在 `mysql` 下：`connectionTimeout`（`3000`）、`
 
 启动日志用 `数据存储方式：<store>` 显示实际使用的后端，按控制台语言输出。自 v7.10.0 起，如果配置的后端无法使用，UltiTools 不会启动，见[后端不可用](#unavailable-backend)。
 
-SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
+SQLite 默认等待写入锁最多 3000 毫秒，按单调时钟计时；读锁升级可能立即以 `SQLITE_BUSY` 失败。自 v7.10.0 起，可用 [`writeTransaction(...)`](../advanced/transactions#先读后写) 在第一次读取之前取得写锁。自 v7.12.1 起，写锁被别处占用时，[`PlayerData#change`](../advanced/player-cache#player-data-change) 会重做修改，最多约 30 秒；上述等待时间仍为 3000 毫秒，直接的 `DataOperator` 调用不会重做。请缩短事务，不要由多个服务器共用或从外部修改运行中的 SQLite 文件。
 
 自 v7.7.2 起，`mysql.connectionTimeout` 默认是 3,000 毫秒；已有配置值继续生效。连续两次获取连接失败后，新请求会在 `mysql.failFastMillis` 指定的时段内立即失败（默认 5,000 毫秒，设为 `0` 可关闭）。时段结束后允许一个调用方尝试重连。修改这两个设置中的任意一个都需要重启服务器，因为 `/ul reload` 不会重建连接池。验证超时为获取超时的一半，最短 250 毫秒，最长 5,000 毫秒。获取连接和验证都可能耗时，因此获取超时并不是整个调用的硬性时限。此机制覆盖框架的数据操作器、事务及 `MysqlDataStore.getDataSource(DataScope)`，不覆盖直接使用无参 `getDataSource()` 返回的原始连接池。
 
@@ -87,6 +87,8 @@ datasource:
 UltiTools 会在加载模块之前停用自身，服务器继续运行，与[后端不可用](#unavailable-backend)时相同。控制台会用英文和中文列出文件和原因。YAML 无效时还会给出行号和列号，错误就在该处或更前面。UltiTools 不会改动这个文件。
 
 请修正文件或从备份恢复，再重启服务器。要使用默认设置，请删除该文件再重启。文件不存在时，UltiTools 会按默认设置创建；只有注释或空行的文件仍按默认设置启动。
+
+如果文件不存在又无法创建（例如目录是只读的），UltiTools 仍按默认设置启动。自 v7.12.1 起，它会记录一条警告，列出文件、原因和正在使用的数据存储类型。请让运行服务器的用户可以写入该目录，或从备份恢复文件，再重启服务器。
 
 执行 `/ul reload` 时如果无法读取该文件，UltiTools 会保留运行中的设置并报告原因，模块和外部插件仍会重载。请修正文件，再重新执行 `/ul reload`。
 
@@ -974,9 +976,30 @@ if (account == null) {
 
 按 ID 查找时可以使用上面的检查。集合中是字符串 ID，如果你的 ID 是 `UUID` 等其他类型，请用 `id.toString()` 比较；`contains(uuid)` 可以编译，但始终返回 `false`。如果按其他列查找，例如单独保存在一个字段中的玩家 UUID，仅凭 ID 无法判断文件属于哪个玩家。此时只要 `unreadableIds()` 不为空，就不要新建记录。
 
-UltiTools 只在首次获取数据操作器时读取一次数据表。服主停服、修复或移走文件并重启之前，该 ID 会一直保留在集合中。在此期间，以该 ID 插入会抛出 `DataAccessException`，删除该 ID 也不会移除文件。SQLite、MySQL 以及未覆盖此方法的自定义数据操作器始终返回空集合，这不表示所有行都能读取。
+UltiTools 只在首次获取数据操作器时读取一次数据表。服主停服、修复或移走文件并重启之前，该 ID 会一直保留在集合中。自 v7.12.1 起，[同一张表的另一个实体类](#json-shared-tables)修复或删除该行后，该 ID 也会从集合中移除。在此期间，以该 ID 插入会抛出 `DataAccessException`，删除该 ID 也不会移除文件。SQLite、MySQL 以及未覆盖此方法的自定义数据操作器始终返回空集合，这不表示所有行都能读取。
 
 模块和通过 `UltiToolsAPI.connect(this)` 连接的外部插件都可以在各自的数据操作器上调用此方法。模块必须声明 `api-version` 至少为 `790`。连接的外部插件需要服务器安装 UltiTools 7.9.0 或更高版本。
+
+### 多个实体类共用一张表 {#json-shared-tables}
+
+一个 `@Table` 值应只映射到一个实体类。用模块的副本[替换运行中的模块](/zh/guide/advanced/player-cache#player-data-replacement)时，每个副本都有自己的类，因此会有两个类使用同一张表。自 v7.12.1 起，无论有多少个实体类使用，模块或已连接外部插件的一张 JSON 表都只有一份行数据。在更早的版本中，每个类各有一份。
+
+- 保存整行时，写入的是执行保存的类所拥有的字段。只有另一个类拥有的字段保持不变。两个类存储同一个字段时，以最后存储的值为准。
+- `update(column, value, id)` 只修改该字段。如果路径更深，例如 `settings.color`，整个顶层字段 `settings` 会换成执行保存的类所看到的内容，其中只有另一个类认识的内层成员会丢失。
+- 删除后重新插入的行，不包含另一个类的字段。
+- 重启后只有一个类使用这张表。它首次保存某一行时，会去掉自己没有的字段。
+
+JSON 按 Java 字段名存储，不按列名存储。如果新版本改了 Java 字段名而列名不变，两个类就不共用这个值。请让新字段同时声明两个名称：
+
+```java
+@Column("trades")
+@SerializedName(value = "tradeCount", alternate = "trades")
+private int tradeCount;
+```
+
+这样，新类读到的是两个类中最后存储的值，旧类读到的是最后以它自己的字段名存储的值。如果新版本保留 Java 字段名而改了列名，两个类仍共用同一个值。
+
+两个类共用一张表时的其他限制，见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#data-and-storage-7121)。
 
 ## JSON 存储的运维
 

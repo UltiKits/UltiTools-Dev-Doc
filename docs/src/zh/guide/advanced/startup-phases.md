@@ -137,6 +137,8 @@ public final class MyModuleBootstrap implements ModuleBootstrap {
 
 ### 启动日志与内容台账
 
+自 v7.12.1 起，UltiTools 在服务器启动之前记录的警告也会写入 `logs/latest.log`，例如模块的 `plugin.yml` 无法读取的原因。更早的版本只输出到控制台。
+
 自 v7.0.0 起，引导阶段会为每个声明了内容的模块输出一行英文计数，例如 `[UltiTools] Module 'MyModule-1.0.0.jar' declared custom content: 1 enchantment(s), 2 tag change(s), 1 data pack(s).` 启用阶段会为引导未失败且有内容声明的模块，按服务器配置的语言输出一行汇总。上述示例在 `language: zh` 时的默认文案为：
 
 ```text
