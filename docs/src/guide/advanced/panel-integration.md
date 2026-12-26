@@ -35,6 +35,8 @@ As of v7.9.0, a linked server keeps a recent history in `.ultikits/history` on i
 
 The framework checks applicable capabilities when admitting requests. If a capability was not accepted for the session or its switch is off, the framework returns a correlated `error` with code `capability_not_accepted` and the capability name in `details.capability`. Error reporting uses the separate `ultipanel.logging.error-reporting.enabled` switch (default `true`). `/ul reload` reloads the configuration; an established session reconnects if the set of capabilities it offered has changed. This includes changes to the advertised module capabilities. Reload does not re-read the command blocklist or apply pending module changes.
 
+In the few seconds in which the server stops, read-only requests that need the server thread get no answer or fail. The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.11.0/COMPATIBILITY.md#shutdown-window) list them.
+
 ### Capabilities added in v7.11.0 {#capabilities-7-11}
 
 The capabilities in this table are always declared, so their presence does not mean that the switch is on. While the switch is off, a request is answered `disabled_by_config`, and `details.setting` contains the full key. The panel has to support a capability as well. Until it does, it sends none of these requests.
@@ -49,6 +51,8 @@ The capabilities in this table are always declared, so their presence does not m
 | `telemetry:performance` | None; adds `performance` to `status` and to the stored minutes | `monitoring` |
 | `commands:complete` | `command.complete` | `commands` |
 | `files:manage` | `files.create`, `files.move`, `files.copy` | `file-write` |
+
+The two new switches also add the constants `PLAYER_BANS` and `WORLD_SETTINGS` to the public enum `Capability`. In a module or external plugin compiled against an earlier version, a `switch` expression over `Capability` without a `default` throws `MatchException` when it meets one of them. Add a `default` branch and recompile. Other code needs no change.
 
 As of v7.8.0, periodic panel sampling stops while the connection is down or `monitoring` is off. When monitoring is enabled, each new connection takes a fresh sample on the server thread before sending the initial status and snapshots.
 
@@ -132,7 +136,7 @@ A plugin that cancels or replaces a change of a game rule, the time or the weath
 
 ### Saving a world {#world-save}
 
-A save is answered `ok` when the server has finished the save call. A write error, for example on a full disk, appears only in the console. While automatic saving is on, the server logs its warning about a manual save the first time.
+A save is answered `ok` when the server has finished the save call. A write error, for example on a full disk, appears only in the console. While automatic saving is on, the server logs the following warning the first time. It is expected and does not affect the save: `A manual (plugin-induced) save has been detected while server is configured to auto-save`.
 
 The save occupies the server thread. How long it takes depends on how much of the world is loaded and changed. After 25 seconds the panel is told that the save did not finish in time, but the save continues. If it takes longer than `timeout-time` in `spigot.yml` (60 seconds by default), the server's watchdog treats the server as hung and shuts it down.
 
@@ -167,6 +171,7 @@ As of v7.11.0, the panel can create an empty file or a directory, move or rename
 - Nothing is overwritten. If the target name exists, the answer is `already_exists` and nothing changes. On a file system that ignores case, a rename that changes only the case is refused the same way.
 - Source and target are both checked against the editable roots and the protected files, so `a.txt` cannot become `a.jar`.
 - A directory cannot be moved or copied (`is_directory`), and a symbolic link cannot be moved. A copy of a link inside the roots is a copy of the file it leads to.
+- A move needs only `file-write`. Setting `file-delete` to `false` does not keep the panel from moving a file to another place in the editable roots. Its content is kept.
 - A move to another file system is refused. Copy the file, then delete the original.
 - Nothing new can be put where the framework deletes files by their name (`path_not_allowed`). This covers names that end in `.jar.part` or in `.tmp-` and 16 hexadecimal digits, the directories `plugins/UltiTools/bootstrap` and `messages/reference`, and directories whose name ends in `.ultitools-journal`.
 - UltiTools' own `config.yml`, and any file beside it whose name starts with `config.yml.`, cannot be created, moved or replaced this way. It can still be copied.
@@ -295,6 +300,17 @@ The responder receives a copy of `params`, with `actor` replaced by the request'
 Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state.
 
 As of v7.8.0, the connection thread encodes and sends replies for both modules and external plugins. Build the complete JSON result before completing the future and leave it unchanged afterwards. Replies to concurrent requests can arrive out of order. Use `replyTo` to match each reply to its request.
+
+### Limit on capability names {#capability-name-limit}
+
+A connection declares at most 64 capability names. The framework's own names come first, followed by one for each module or external plugin that answers panel requests. As of v7.11.0, the framework uses six more names than in v7.10.1:
+
+| Framework version | Names left with the default switches | Names left with every switch on |
+|---|---|---|
+| 7.10.1 | 53 | 46 |
+| 7.11.0 | 47 | 40 |
+
+Modules and external plugins that no longer fit have no panel functions. These are the last in alphabetical order of their identifiers, and the log does not say which they are.
 
 ### External plugins {#external-plugins}
 

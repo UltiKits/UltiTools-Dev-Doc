@@ -35,6 +35,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 
 框架接收请求时检查适用的能力。如果会话未接受某项能力，或该能力的开关已关闭，框架会返回与原请求关联的 `error`，错误码为 `capability_not_accepted`，`details.capability` 给出能力名称。错误上报使用独立开关 `ultipanel.logging.error-reporting.enabled`，默认 `true`。`/ul reload` 会重载配置；已建立的会话在声明的能力集合改变后会重新连接，模块能力也包含在这个集合内。重载不会重读命令黑名单，也不会应用待生效的模块变更。
 
+在停服的几秒内，需要服务器线程的只读请求得不到回复，或者会失败。具体有哪些请求见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.11.0/COMPATIBILITY.md#shutdown-window)。
+
 ### v7.11.0 新增的能力 {#capabilities-7-11}
 
 下表中的能力始终会声明，因此声明了某项能力不代表对应的开关已打开。开关关闭时，请求的回复是 `disabled_by_config`，`details.setting` 给出完整的键。面板也必须支持该能力；在此之前，它不会发送这些请求。
@@ -49,6 +51,8 @@ UltiTools 6.3.1 引入设备码登录与协议 2.1.0。协议变更见 [6.5.0 �
 | `telemetry:performance` | 无；在 `status` 和保存的每分钟读数中加入 `performance` | `monitoring` |
 | `commands:complete` | `command.complete` | `commands` |
 | `files:manage` | `files.create`、`files.move`、`files.copy` | `file-write` |
+
+这两个新开关还为公开枚举 `Capability` 增加了常量 `PLAYER_BANS` 和 `WORLD_SETTINGS`。在按旧版本编译的模块或外部插件中，针对 `Capability` 且没有 `default` 的 `switch` 表达式遇到它们时会抛出 `MatchException`。请添加 `default` 分支并重新编译。其他代码无须改动。
 
 自 v7.8.0 起，面板连接断开或关闭 `monitoring` 时，框架会暂停为面板定期采样。启用监控后，每次建立连接时，框架都会先在服务端主线程采样，再发送首批状态和快照。
 
@@ -132,7 +136,7 @@ Paper 先修改内存中的封禁名单，再写入 `banned-players.json`，因�
 
 ### 保存世界 {#world-save}
 
-服务器完成保存调用后，回复为 `ok`。写入错误（例如磁盘已满）只出现在控制台。自动保存开启时，服务器会在第一次手动保存时输出它自己的警告。
+服务器完成保存调用后，回复为 `ok`。写入错误（例如磁盘已满）只出现在控制台。自动保存开启时，服务器会在第一次手动保存时输出以下警告。这属于正常现象，不影响保存：`A manual (plugin-induced) save has been detected while server is configured to auto-save`。
 
 保存期间会占用服务器线程，用时取决于该世界加载和改动的内容多少。超过 25 秒时，框架会告知面板保存没有按时完成，但保存仍会继续。如果用时超过 `spigot.yml` 中的 `timeout-time`（默认 60 秒），服务器的看门狗会认为服务器已经卡死并将其关闭。
 
@@ -167,6 +171,7 @@ Paper 先修改内存中的封禁名单，再写入 `banned-players.json`，因�
 - 不会覆盖任何内容。目标名称已存在时，回复为 `already_exists`，不做任何改动。在不区分大小写的文件系统上，只改变大小写的重命名也会这样被拒绝。
 - 来源和目标都要通过可编辑根目录和受保护文件的检查，因此 `a.txt` 不能改名为 `a.jar`。
 - 不能移动或复制目录（`is_directory`），不能移动符号链接。复制根目录内的链接时，得到的是它所指向文件的副本。
+- 移动只需要 `file-write`。把 `file-delete` 设为 `false`，不能阻止面板把文件移到可编辑根目录内的其他位置。文件内容会保留。
 - 不能移动到另一个文件系统。请先复制文件，再删除原文件。
 - 不能在框架会按名称删除文件的位置放入新内容（`path_not_allowed`）。这包括以 `.jar.part` 结尾，或以 `.tmp-` 加 16 位十六进制数字结尾的名称，`plugins/UltiTools/bootstrap` 和 `messages/reference` 目录，以及名称以 `.ultitools-journal` 结尾的目录。
 - UltiTools 自己的 `config.yml`，以及同目录下文件名以 `config.yml.` 开头的文件，不能通过这些操作新建、移动或替换，但仍可复制。
@@ -295,6 +300,17 @@ public boolean registerSelf() {
 响应器在注册表的工作线程上运行，不占用全局 tick 线程或连接读取线程。同一类型的多次调用也可能重叠。注册表允许四个工作线程同时调用响应器、最多 64 个请求等待；三秒期限包括排队、调用和等待 future 完成。超时不会中断被阻塞的工作线程。需要调用服务端 API 时，用模块注入的 `Scheduler` 切换到拥有该状态的上下文，例如全局状态用 `scheduler.global().supply(...)`，玩家状态用 `scheduler.entity(player)`。
 
 自 v7.8.0 起，模块和外部插件的响应器完成 future 后，框架在连接线程上编码并发送回复。请在完成 future 前构造好整个 JSON 结果，完成后不要再修改它。并发请求的回复可能乱序到达，请用 `replyTo` 匹配请求。
+
+### 能力名的数量上限 {#capability-name-limit}
+
+一条连接最多声明 64 个能力名。框架自己的能力名排在前面，之后每个响应面板请求的模块或外部插件各占一个。自 v7.11.0 起，框架比 v7.10.1 多用 6 个：
+
+| 框架版本 | 默认开关下剩余的名额 | 开关全部打开时剩余的名额 |
+|---|---|---|
+| 7.10.1 | 53 | 46 |
+| 7.11.0 | 47 | 40 |
+
+超出名额的模块和外部插件没有面板功能。被排除的是标识符按字母顺序排在最后的那些，日志不会写明是哪些。
 
 ### 外部插件 {#external-plugins}
 
