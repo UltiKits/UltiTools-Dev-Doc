@@ -2,17 +2,17 @@
 
 `@ultikits/cli` 是官方命令行工具，用于将 UltiTools 插件模块发布到 [UltiCloud](https://panel.ultikits.com/) 市场。开发者可以使用它进行身份验证、初始化项目元数据、上传 JAR 文件，以及管理已发布的模块和版本。
 
-本页对应 `@ultikits/cli` 3.0.0 和 3.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
+本页对应 `@ultikits/cli` 3.0.0 至 4.0.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
-`ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），两者都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
+`ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 及以上版本的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），这些版本都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
 后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
 
 如果要手工创建 7.12 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
-`ultikits create [directory]` 的可选参数指定输出目录。CLI 3.1.0 中，`--template <module|external-plugin>` 选择模板（默认 `module`）。`create` 始终通过交互提示收集项目信息，没有其他非交互选项。
+`ultikits create [directory]` 的可选参数指定输出目录。自 CLI 3.1.0 起，`--template <module|external-plugin>` 选择模板（默认 `module`）。自 CLI 4.0.0 起，`create` 还可以用[命令行参数](#命令行参数)接收项目信息；更早的版本始终通过交互提示收集。
 
 ::: tip 推荐：本地发布
 将测试过的 JAR 附加到 GitHub Release，再用 CLI 将同一个文件发布到 UltiCloud。
@@ -81,15 +81,15 @@ ultikits logout     # 删除已保存的凭据
 
 ## 创建新模块
 
-`ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
+`ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 及以上版本只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.12.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 及以上版本为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.12.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ```bash
 ultikits create
 ```
 
-项目目录默认与模块同名。要指定其他目录名，可运行 `ultikits create my-plugin-dir`。CLI 3.1.0 也接受绝对路径。目标目录已存在时，命令不会改动它，并以状态码 2 退出。
+项目目录默认与模块同名。要指定其他目录名，可运行 `ultikits create my-plugin-dir`。CLI 3.1.0 及以上版本也接受绝对路径。目标目录已存在时，命令不会改动它，并以状态码 2 退出。
 
 ### 模板选择
 
@@ -109,7 +109,26 @@ ultikits create --template external-plugin
 | `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
-| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，命令不会拒绝。换算出的 API 级别不得超出 32 位有符号整数的范围。CLI 3.1.0 会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入。 |
+| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，CLI 3.x 不会拒绝。CLI 4.0.0 对两条版本线都只接受 `X.Y.Z` 和 `X.Y.Z-SNAPSHOT`，后缀须为大写。换算出的 API 级别不得超出 32 位有符号整数的范围。自 CLI 3.1.0 起，命令会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入。 |
+
+### 命令行参数
+
+自 CLI 4.0.0 起，`create` 的每项项目信息都可以用参数传入，命令只提示输入缺少的项。五个参数都给出时不再提示，可以在脚本或 CI 中运行：
+
+```bash
+ultikits create --name MyModule --package-name com.example.mymodule \
+  --description "Example module" --author "Example Team" --api-version 7.1.0
+```
+
+| 参数 | 代替的提示 |
+|------|------------|
+| `--name <name>` | `Module name` 或 `Plugin name` |
+| `--package-name <package>` | `Java package name` |
+| `--description <text>` | `Short description` |
+| `--author <author>` | `Author` |
+| `--api-version <version>` | `UltiTools-API version` |
+
+两种模板都接受这些参数，输入要求与提示相同。值不符合要求时，命令以状态码 2 退出，不会提示，也不会写入文件。这些参数没有默认值：缺少任何一个而又没有终端时，命令无法完成。
 
 ### 生成的工程
 
@@ -171,7 +190,7 @@ public class UltiHome extends UltiToolsPlugin {
 
 自 v7.1.0 起，选择 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT` 格式的 7.1.x 框架版本时，模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。选择 `7.0.x` 时仍生成原有工程，不增加这些文件。
 
-POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。选择 `-SNAPSHOT` 框架版本时，POM 还会把 Maven 插件固定为尚未发布的 `2.1.0-SNAPSHOT`，请改为 `2.1.0`。选择正式版 `7.1.0` 时，Maven 从 Central 解析测试包 `7.1.0` 和 Maven 插件 `2.1.0`。POM 绑定了插件的[文档与迁移目标](./maven-plugin#docs-and-migration) `docs` 和 `check-migration`。
+POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。选择正式版 `7.1.0` 时，Maven 从 Central 解析测试包 `7.1.0` 和 Maven 插件 `2.1.0`。选择 `-SNAPSHOT` 框架版本时，CLI 4.0.0 同样使用 Maven 插件 `2.1.0`；CLI 3.1.0 会把它固定为尚未发布的 `2.1.0-SNAPSHOT`，请改为 `2.1.0`。POM 绑定了插件的[文档与迁移目标](./maven-plugin#docs-and-migration) `docs` 和 `check-migration`。
 
 使用 JDK 25 运行 `mvn verify` 会执行进程内测试；Failsafe 默认 `skipITs=true`，不会启动真服务器。只有你本人阅读并同意 [Mojang EULA](https://aka.ms/MinecraftEULA) 后，才运行 `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`。也可自行设置 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`，再运行 `mvn verify -DskipITs=false`。脚手架不会代为同意。
 
@@ -491,7 +510,7 @@ ultikits init
 
 标识符须符合 `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`。可用的示例有 `x`、`ab`、`my.plugin` 和 `my-module`；`my_plugin`、`a..b` 和 `a.b.` 均无效。Java 包名使用[交互提示](#交互提示)中的命名规则。
 
-CLI 3.0.0 和 3.1.0 的 `ultikits init` 提示要求 3 至 64 个字符，接受下划线，但不接受连字符。使用该提示时，请填写同时符合 UltiCloud 规则的标识符，例如 `my.plugin`。如果标识符只有一两个字符或含连字符，请直接在 `ultikits.json` 中设置 `identifyString`，或通过 `ultikits publish --id` 指定。
+自 CLI 4.0.0 起，`ultikits init` 提示采用上述规则。CLI 3.0.0 和 3.1.0 的提示要求 3 至 64 个字符，接受下划线，但不接受连字符。使用该提示时，请填写同时符合 UltiCloud 规则的标识符，例如 `my.plugin`。如果标识符只有一两个字符或含连字符，请直接在 `ultikits.json` 中设置 `identifyString`，或通过 `ultikits publish --id` 指定。
 
 ### 分类
 
@@ -517,7 +536,7 @@ ultikits publish target/MyPlugin-1.2.0.jar \
   --changelog "CHANGELOG.md 中 1.2.0 节的正文"
 ```
 
-未指定 JAR 路径时，CLI 在 `./target/` 中查找文件（跳过 `-sources.jar` 和 `-javadoc.jar`）。选定 JAR 后，CLI 自动完成以下操作：
+未指定 JAR 路径时，CLI 在 `./target/` 中查找文件。[有多个 JAR 时须写明路径](#several-jars-in-target)。选定 JAR 后，CLI 自动完成以下操作：
 1. 使用这个文件上传
 2. 从 JAR 中读取 `plugin.yml` 获取名称和版本
 3. 读取 `ultikits.json` 获取标识符、描述和分类
@@ -551,10 +570,22 @@ ultikits publish target/MyPlugin-1.2.0.jar \
 在 CI/CD 中使用 `--yes` 跳过提示，配合 `ULTIKITS_TOKEN` 进行身份验证：
 
 ```bash
-ULTIKITS_TOKEN=ucd_... ultikits publish --yes \
+ULTIKITS_TOKEN=ucd_... ultikits publish target/MyPlugin-1.2.0.jar --yes \
   --module-version "1.2.0" \
   --changelog "CHANGELOG.md 中 1.2.0 节的正文"
 ```
+
+### `target/` 中有多个 JAR {#several-jars-in-target}
+
+只要 `target/` 中可能有多个可发布的 JAR，就要写明 JAR 路径，例如构建前没有 `clean` 而留下旧版本，或另外生成了 `-shaded` JAR：
+
+```bash
+ultikits publish target/MyPlugin-1.2.0.jar --yes
+```
+
+未指定路径时，CLI 4.0.0 会跳过 `original-*` 备份，以及以 `-original.jar`、`-tests.jar`、`-sources.jar` 或 `-javadoc.jar` 结尾的文件。如果仍有多个 JAR，它会列出这些文件并以状态码 1 退出，不发送请求，使用 `--yes` 时也是如此。CLI 3.x 会自行选择其中一个，可能选中旧的构建。
+
+`publish` 只接受一个路径。`target/*.jar` 这样的通配符展开成多个路径时，CLI 4.0.0 以状态码 2 退出，CLI 3.x 只发布第一个。
 
 ### 元数据优先级
 
@@ -563,6 +594,8 @@ CLI 从多个来源解析元数据，优先级如下：
 **CLI 参数** > **ultikits.json** > **JAR 中的 plugin.yml**
 
 例如，如果你传入 `--module-version 1.2.0`，它会覆盖 `plugin.yml` 中的版本号。
+
+自 CLI 4.0.0 起，名称和简介必须是文本，模块已存在时也是如此。如果 `plugin.yml` 或 `ultikits.json` 中写的是数字，请加上引号，或用 `--name`、`--short-description` 覆盖，否则命令以状态码 2 退出，不发送请求。
 
 ### 上传失败与重试
 
@@ -836,9 +869,21 @@ gh secret list --repo YourOrg/YourPlugin
 
 该 Secret 必须是开发者密钥（`ucd_…`）。`[key_scope_insufficient]` 表示模块不存在，而上传作用域的密钥无法创建它。
 
+### "Multiple JARs in ./target/"
+
+`target/` 中有多个可发布的 JAR 而未指定路径时，CLI 4.0.0 会报告此错误。请写明要发布的 JAR 路径，见[`target/` 中有多个 JAR](#several-jars-in-target)。
+
 ### 因 API 级别被拒绝上传
 
-`ultikits publish` 会报以下两种代码之一：
+服务器拒绝上传时，`ultikits publish` 会报 `upload_api_level_missing` 或 `upload_jar_invalid`。
+
+自 CLI 4.0.0 起，CLI 在发送请求之前检查级别，因此不会留下待上传版本：
+
+```
+Set an integer api-version from 1 to 99999 (1-5 decimal digits) in the root plugin.yml and rebuild the JAR. No request was sent.
+```
+
+如果服务器仍然拒绝该文件，CLI 4.0.0 会显示同样的两种代码和英文消息。CLI 3.x 显示：
 
 ```
 JAR 里的 plugin.yml 需要整数 api-version：补上后重新构建再发布。 [upload_api_level_missing]
