@@ -36,7 +36,7 @@ With `schedule` off, the panel can still show the list if `monitoring` is on. Ta
 A server has at most 50 tasks. There are three kinds of action:
 
 - **Command:** one command of at most 1,000 characters. It runs with the same kind of sender as a [command from the panel](./panel-integration#remote-command-results) and obeys the same [blocklist](./panel-integration#remote-command-blocklist).
-- **Announcement:** one line of at most 1,000 characters for all players and the console. It is shown as plain text, without colour codes or tags.
+- **Announcement:** one line of at most 1,000 characters for all players and the console. It is shown as plain text, and `&` codes and MiniMessage tags appear as you typed them.
 - **Restart:** a restart after a countdown of 0 to 30 minutes. It has to be the last action.
 
 The commands and announcements of one task together have at most 4,096 characters.
@@ -55,7 +55,7 @@ Times are in the time zone of the server. An interval is counted from the moment
 - If daylight saving skips the time, the task runs at the first moment after the gap. If the time occurs twice, the task runs once.
 - If the clock is set back by up to one day, a run is not repeated. After a larger step, the schedule starts again from the new time.
 - If the previous run of the task has not finished, for example because its countdown is still running, the new run is skipped.
-- Tasks also run while Paper has paused an empty server (`pause-when-empty-seconds`).
+- Tasks also run while Paper has paused an empty server (`pause-when-empty-seconds`). The world and the framework scheduler stand still then. If a command needs later ticks to take effect, that happens only after a player joins, even though the task already counts as successful.
 
 ## Checks before each run {#checks}
 
@@ -66,6 +66,8 @@ Before the first action, the framework checks the following. If one check fails,
 - `power-actions` is on, if the task restarts the server.
 - The script named by `settings.restart-script` in `spigot.yml` exists, if the task restarts the server.
 - No player is online, if the task runs only when the server is empty.
+
+For the script, the framework only checks that the file exists, not that it can start the server. Before you schedule a restart, run `/restart` once and confirm that the server comes back.
 
 A switch counts as it is after the last `/ul reload`. A change of the blocklist needs a server restart. The blocklist entries `stop` and `restart` do not affect the restart action, which has its own switch.
 
@@ -78,6 +80,8 @@ If a command is refused or fails while the task runs, the remaining actions are 
 Players and the console see how much time is left when the countdown starts, then at 10, 5, 3, 2 and 1 minutes and at 30 and 10 seconds. A countdown of 0 minutes restarts at once without a warning. Players who join during the countdown do not stop it, even if the task runs only on an empty server.
 
 The framework saves the result of the task before it restarts the server. If the result cannot be saved, the server does not restart, and the log says why.
+
+Right before the restart, the framework checks `power-actions` and the script again. If the switch is off or the script is missing by then, the server does not restart, and the result is `failed`.
 
 If the restart does not happen after it was announced, the players are told that it was cancelled. If the server process dies during a countdown, that run leaves no result and is not made up.
 
@@ -137,6 +141,8 @@ The [remote action log](./panel-integration#live-log-stream) records each change
 
 A run is recorded as `schedule.run` with the actor `schedule`, or `panel` if it was started by hand. Each command has its own entry with the actor `schedule:<task name>`. Arguments of [sensitive commands](./panel-integration#sensitive-commands) are hidden there, as for commands from the panel.
 
+These entries share the log's space with all other panel actions, 5 MiB by default, so frequent tasks push out older entries sooner. To keep more, raise `ultipanel.logging.action-log.max-size-bytes` or `max-files`.
+
 ## Notes for developers {#developers}
 
-Module authors and external plugin developers do not need to change anything. A scheduled command can reach your command at any time, possibly with nobody online. Its sender has the console's permissions but is neither a `Player` nor the actual console sender.
+Module authors and external plugin developers do not need to change anything. A scheduled command can reach your command at any time, possibly with nobody online. Its sender has the console's permissions but is neither a `Player` nor the actual console sender. While Paper has paused an empty server, work that your command puts off to a later tick with `scheduler.global()` waits until a player joins.

@@ -253,6 +253,8 @@ A crash or power failure can leave traces:
 
 As of v7.12.0, the panel can download a file of up to 10 MiB (10,485,760 bytes) inside the editable roots, and upload one there as a new file. Protected files are refused in both directions. UltiTools' own `config.yml` can be downloaded but not uploaded. Downloads need `file-read`, which is on by default. Uploads need `file-write`, which is off by default. To refuse a direction, set its switch to `false` and run `/ul reload`. This also turns off everything else the switch covers.
 
+Downloads include files that the panel cannot open as text, such as a database under `plugins/` or a compressed old log under `logs/`, and they leave no entry in the remote action log. With `file-read` off, the panel also cannot list directories, open files or show module configuration.
+
 - An upload never replaces a file. If the target name exists when the upload starts or when it ends, the answer is `already_exists` and nothing changes.
 - The target of an upload follows the same rules as the target of a [copy](#file-changes). A `.jar` or another protected file, UltiTools' own `config.yml` and names that the framework cleans up are refused (`path_not_allowed`).
 - An upload is kept in memory until the panel ends it. The framework then checks its length and SHA-256 and writes the file, which appears complete or not at all. The exception is a crash on a file system without hard links, described below.
