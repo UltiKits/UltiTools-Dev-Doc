@@ -130,7 +130,7 @@ v7.11.0 之前，`change` 在这些位置会被拒绝。需要同时兼容这些
 
 ### 替换运行中的模块 {#player-data-replacement}
 
-服务器运行时，可以通过 `PluginManager#register` 用来自另一个类加载器的副本替换模块。自 v7.12.1 起，存储类型为 `json` 时，两个副本在每张表上使用同一份行数据，与 SQLite 和 MySQL 一致。每个副本都能看到另一个副本保存的内容。以前不要在 `json` 存储上替换运行中模块的建议不再适用。在更早的版本中，旧副本最后的修改在 `json` 上可能丢失（[#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)），请改为重启服务器。通过 `/upm` 安装的更新在重启时生效，不受影响。
+服务器运行时，可以通过 `PluginManager#register` 用来自另一个类加载器的副本替换模块。自 v7.12.1 起，存储类型为 `json` 时，两个副本在每张表上使用同一份行数据，与 SQLite 和 MySQL 一致。每个副本都能看到另一个副本保存的内容。以前的说明建议使用 `json` 存储时不要替换运行中的模块，这条建议不再适用。在更早的版本中，旧副本最后的修改在 `json` 上可能丢失（[#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)），请改为重启服务器。通过 `/upm` 安装的更新在重启时生效，不受影响。
 
 自 v7.12.1 起，使用 `json` 时，替换期间有三处不同：
 
