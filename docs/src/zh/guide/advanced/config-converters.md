@@ -122,7 +122,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-5007.md in the UltiTools-API 
 
 ## 转换器示例
 
-在模块扫描包 `example.config` 中分别创建 `TokenConfig.java` 和 `TokenConverter.java`。第一个文件定义配置实体和不可变值；第二个文件定义公开顶层转换器。示例面向 7.11，映射只接受一个值为文本或 `null` 的 `text` 键。
+在模块扫描包 `example.config` 中分别创建 `TokenConfig.java` 和 `TokenConverter.java`。第一个文件定义配置实体和不可变值；第二个文件定义公开顶层转换器。示例面向 7.11，映射只接受一个值为文本或 `null` 的 `text` 键。自 v7.10.0 起，这样的 record 只有在需要与[上文](#records)不同的规则时才需要转换器；本例会拒绝带有多余键的映射。
 
 ```java
 package example.config;
