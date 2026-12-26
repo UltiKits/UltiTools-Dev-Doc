@@ -985,7 +985,7 @@ Both modules and external plugins connected through `UltiToolsAPI.connect(this)`
 Map each `@Table` value to one entity class. Two classes use one table when a copy of a module [replaces the running one](/guide/advanced/player-cache#player-data-replacement), because each copy has its own class. As of v7.12.1, a JSON table of a module or connected external plugin has one set of rows, however many entity classes use it. In earlier versions each class has its own rows.
 
 - A save of a whole row writes the fields of the saving class. Fields that only the other class has stay as they are. If both classes store the same field, the value stored last counts.
-- `update(column, value, id)` changes only that field.
+- `update(column, value, id)` changes only that field. With a deeper path such as `settings.color`, the whole top-level field `settings` is replaced with what the saving class sees. Members inside it that only the other class knows are lost.
 - A row that is deleted and inserted again starts without the fields of the other class.
 - After a restart only one class uses the table. Its first save of a row drops the fields that it does not have.
 

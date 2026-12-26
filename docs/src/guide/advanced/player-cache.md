@@ -136,7 +136,7 @@ With `json`, three things are different during a replacement as of v7.12.1:
 
 - What the new copy changes during its start can be overwritten. If the old copy saves a row while it unloads, the values that it still holds replace what the new copy stored in the same fields.
 - What the new copy has stored stays, even if the new copy then fails to start. The old copy sees it at once.
-- While the old copy has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to 5 seconds. After that the call throws `DataAccessException`, and the new copy may fail to start. The old copy keeps running. Try the update again later, or restart the server.
+- While the old copy has a transaction open on a table, opening that table or writing to it from the new copy waits for that transaction, for up to 5 seconds. After that the call throws `DataAccessException`, and the new copy may fail to start. The old copy keeps running. Try the update again later, or restart the server. In the same way, if a transaction of the new copy holds a table for more than 5 seconds, a write of the old copy to that table throws `DataAccessException` and is not stored. This includes its last save during the unload. Do not keep a transaction open for long while a new version starts.
 
 ::: warning Conversion of stored values
 Do not convert stored values while a running module is replaced; stop the server for an update that converts them. The old copy saves its last values after the new copy has started. A field converted in place can get its old value back, and a converted value in a new field lacks what the old copy saved last.
