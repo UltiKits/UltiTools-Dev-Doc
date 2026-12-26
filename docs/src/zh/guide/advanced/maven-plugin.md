@@ -6,7 +6,7 @@ Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上
 
 新建 7.x 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 及以上版本（7.1 模板需要 3.1.0 及以上）的 `ultikits create` 生成项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.11.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.12.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ## 插件配置
 
