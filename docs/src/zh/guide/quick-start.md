@@ -12,13 +12,13 @@ footer: false
 
 自 v7.0.0 起，使用 JDK 25 和 Maven 构建模块。在符合[框架目标环境](/zh/guide/introduction#运行环境)的服务器上运行 UltiTools 7.12 来测试模块。将 UltiTools 框架 JAR 放在服务器的 `plugins/` 目录；模块 JAR 的安装目录不同，见下文。[Paper 下载页](https://papermc.io/downloads/paper)提供最新构建；如需复现 Paper 26.3 build 258 环境，请打开[官方构建记录](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258)，按 `downloads.server:default.url` 下载 JAR。启动框架时需要联网解析运行库，除非这些库已缓存。
 
-从 [GitHub 的 v7.12.0 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.12.0)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.12.0/UltiTools-API-7.12.0.jar)下载框架 JAR。这个 JAR 是 Paper 插件。声明 API 级别 `770` 的模块需要 UltiTools 7.7.0 或更高版本。
+从 [GitHub 的 v7.12.1 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.12.1)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.12.1/UltiTools-API-7.12.1.jar)下载框架 JAR。这个 JAR 是 Paper 插件。声明 API 级别 `770` 的模块需要 UltiTools 7.7.0 或更高版本。
 
 ## 项目创建
 
-新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0](./advanced/ultikits-cli) 可生成 7.0 和 7.1 的项目；构建 7.12 项目也可以按下文手动创建。
+新建 `HelloModule` 目录，并在其中创建下列文件。[UltiKits CLI 3.1.0 及以上版本](./advanced/ultikits-cli)可生成 7.0 和 7.1 的项目；构建 7.12 项目也可以按下文手动创建。
 
-使用 CLI 3.1.0 为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.12.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+使用 CLI 3.1.0 及以上版本为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.12.1`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
 
 ### 初始目录结构
 
@@ -36,7 +36,7 @@ src/main/
 
 ### Maven 构建配置
 
-使用下面的 `pom.xml` 对 UltiTools-API 7.12.0 构建模块。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
+使用下面的 `pom.xml` 对 UltiTools-API 7.12.1 构建模块。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -47,7 +47,7 @@ src/main/
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.12.0</ultitools.version>
+    <ultitools.version>7.12.1</ultitools.version>
   </properties>
   <repositories>
     <repository>

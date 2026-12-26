@@ -40,6 +40,12 @@ The framework checks applicable capabilities when admitting requests. If a capab
 
 In the few seconds in which the server stops, read-only requests that need the server thread get no answer or fail. The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.0/COMPATIBILITY.md#shutdown-window) list them.
 
+### Requests while an empty server is paused {#paused-server}
+
+As of v7.12.1, panel requests that need the server thread are carried out and answered while Paper has paused an empty server (`pause-when-empty-seconds` in `server.properties`). This covers commands and their suggestions, the player directory, player actions, bans, world settings and saves, module configuration, requested snapshots, and stop and restart. In earlier versions these requests wait until the server runs again, for example until a player joins.
+
+Modules and external plugins need no change. Their commands, configuration changes and [`PanelMessageEvent`](#observing-every-message-panelmessageevent) handlers that the panel triggers now also run during the pause. Work that they give to `scheduler.global()` still waits until the server runs again, as it does for a command typed at the console.
+
 ### Capabilities added in v7.11.0 {#capabilities-7-11}
 
 The capabilities in this table are always declared, so their presence does not mean that the switch is on. While the switch is off, a request is answered `disabled_by_config`, and `details.setting` contains the full key. The panel has to support a capability as well. Until it does, it sends none of these requests.
@@ -91,7 +97,7 @@ Synchronous nested calls entering the framework's command executor are checked a
 
 ### Remote command results {#remote-command-results}
 
-The framework hands panel command dispatch to its scheduler's `global()` context. Paper's capturing sender has console permissions but is not the actual console sender. Commands that require the actual console can refuse it; the framework does not retry as the console.
+The framework dispatches panel commands on the server thread, as of v7.12.1 also [while an empty server is paused](#paused-server). Paper's capturing sender has console permissions but is not the actual console sender. Commands that require the actual console can refuse it; the framework does not retry as the console.
 
 `command.result` contains the immediate feedback captured during dispatch in `data.output` on success. When dispatch is refused, captured feedback is returned in the `command_failed` error's `message` instead. Immediate feedback is not also echoed to the console. Later feedback from the capturing sender goes to the console for up to ten minutes after the result, not into that result. The framework logs a separate audit echo. The message body after the logger prefix is `[Remote command] > <command>` in English and `[远程命令] > <command>` in Chinese. With `language: auto`, framework command feedback uses `fallback-language` for panel senders.
 
@@ -272,7 +278,7 @@ Uploads have these known limitations:
 
 ### Module configuration {#module-configuration}
 
-Module configuration edits are distinct from raw file writes. The module configuration handler hands its work to `global()` and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
+Module configuration edits are distinct from raw file writes. The module configuration handler does its work on the server thread and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
 
 As of v7.7.2, when a setting and a key inside it both pass validation in one panel save, the framework rejects the whole save without writing. A child edit that fails validation does not block an otherwise valid parent edit. For repeated edits to the same key, the last accepted value wins.
 
@@ -369,7 +375,7 @@ To keep a secret out of commands altogether, ask for it in a [`Form`](./ui-servi
 
 The framework publishes `com.ultikits.ultitools.events.PanelMessageEvent` on the [module event bus](/guide/advanced/module-eventbus) for a `module.request` handed off to a responder. `getType()`, `getData()` and `getRawMessage()` expose its resolved type, its responder input and its request envelope; the JSON objects are copies. A request with no matching responder and framework protocol messages outside the module request path do not produce this event.
 
-Subscribe with `@ModuleEventHandler`. As of v7.0.0, the framework publishes through its scheduler's `global()` context on the server's global tick thread. Keep handlers short. The event is observational and cannot be cancelled; the responder need not have finished when the event is delivered.
+Subscribe with `@ModuleEventHandler`. The framework publishes the event on the server thread, as of v7.12.1 also [while an empty server is paused](#paused-server). Work that a handler gives to `scheduler.global()` then waits until the server runs again. Keep handlers short. The event is observational and cannot be cancelled; the responder need not have finished when the event is delivered.
 
 ### Responder registration: `PanelResponderRegistry` {#owning-a-request-response-type-panelresponderregistry}
 
@@ -396,7 +402,7 @@ As of v7.12.0, the same applies to ten more types and their `.result` names: `fi
 
 The responder receives a copy of `params`, with `actor` replaced by the request's separate, validated actor object. Return a future of a JSON value; completion with `null` is success with `data: null`, while returning no future, throwing or failing the future is an error. A missing responder yields `module_not_found`; a missed deadline yields `deadline_exceeded`. A result is sent only on the admitting connection, not redirected after reconnect.
 
-Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state.
+Responders run on registry workers, not the global tick thread or the connection reader. Calls may overlap, even for the same type. The registry allows four worker calls and 64 waiting requests; the three-second deadline includes queueing, the call and future completion. A timeout does not interrupt a blocked worker. For server API calls, switch through the module's injected `Scheduler` to the context that owns the state, for example `scheduler.global().supply(...)` for global state or `scheduler.entity(player)` for player state. While an empty server is paused, `scheduler.global()` does not run its tasks, so a responder that waits for one misses the deadline.
 
 As of v7.8.0, the connection thread encodes and sends replies for both modules and external plugins. Build the complete JSON result before completing the future and leave it unchanged afterwards. Replies to concurrent requests can arrive out of order. Use `replyTo` to match each reply to its request.
 

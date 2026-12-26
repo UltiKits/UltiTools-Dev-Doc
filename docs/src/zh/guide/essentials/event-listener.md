@@ -67,4 +67,4 @@ listener.register();
 
 `EventBus.publish(event)` 在发布者的线程上同步调用处理方法，该线程不一定是主线程。自 v7.8.0 起，`publishAsync(event)` 最多使用 4 个工作线程。已有 256 个事件排队时，主线程继续排队，其他线程在调用时直接执行处理方法。`publishAsync` 仍会拒绝 `Cancellable` 事件并抛出 `IllegalArgumentException`。
 
-自 v7.0.0 起，到达已注册响应器的模块请求由面板桥接层通过框架调度器的 `global()` 上下文发布 `PanelMessageEvent`。事件处理方法在 Paper 主线程上运行，响应器本身仍在工作线程上运行。这是该发布者的行为，不是事件总线的一般规则。见[框架调度的工作](../advanced/scheduled-tasks#框架调度的工作)。
+对于到达已注册响应器的模块请求，面板桥接层会发布 `PanelMessageEvent`。事件处理方法在 Paper 主线程上运行，响应器本身仍在工作线程上运行。这是该发布者的行为，不是事件总线的一般规则。自 v7.12.1 起，[空服暂停期间](../advanced/panel-integration#paused-server)也会送达该事件，此时处理方法交给 `scheduler.global()` 的工作要等服务器恢复运行。见[框架调度的工作](../advanced/scheduled-tasks#框架调度的工作)。

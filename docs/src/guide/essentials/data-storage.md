@@ -18,7 +18,7 @@ The shipped MySQL pool settings under `mysql` are `connectionTimeout` (`3000`), 
 
 The startup log names the backend in use as `Data Storage Method: <store>`, in the console language. As of v7.10.0, UltiTools does not start if it cannot use the backend you configured. See [Unavailable Backend](#unavailable-backend).
 
-SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. As of v7.10.0, [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) takes the write lock before the first read. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
+SQLite's default busy wait is 3000 ms, measured against a monotonic clock. An upgrade from a read to a write lock can still fail immediately with `SQLITE_BUSY`. As of v7.10.0, [`writeTransaction(...)`](../advanced/transactions#reading-before-writing) takes the write lock before the first read. As of v7.12.1, [`PlayerData#change`](../advanced/player-cache#player-data-change) repeats a change for about 30 seconds while the write lock is held elsewhere. The busy wait stays at 3000 ms, and direct `DataOperator` calls are not repeated. Keep transactions short and do not share a live SQLite file across servers or modify it externally.
 
 As of v7.7.2, `mysql.connectionTimeout` defaults to 3,000 ms. An existing configured value is retained. After two consecutive acquisition failures, new attempts fail immediately for `mysql.failFastMillis` (5,000 ms by default; `0` disables the guard). One caller can probe the database after that interval. Restart the server after changing either setting because `/ul reload` does not rebuild the connection pool. The validation timeout is half the acquisition timeout, with a minimum of 250 ms and a maximum of 5,000 ms. Acquisition and validation can both take time, so the acquisition setting is not a hard wall-clock deadline. The guard covers framework operators and transactions and `MysqlDataStore.getDataSource(DataScope)`, not calls directly on the raw pool returned by `getDataSource()`.
 
@@ -87,6 +87,8 @@ As of v7.10.1, UltiTools does not start if `plugins/UltiTools/config.yml` exists
 UltiTools disables itself before it loads modules, and the server keeps running, as with an [unavailable backend](#unavailable-backend). The console names the file and the reason in English and Chinese. For invalid YAML it also gives the line and column; the mistake is there or above it. UltiTools does not change the file.
 
 Fix the file or restore it from a backup, then restart the server. For the default settings, delete the file and restart. A missing file is created from the defaults, and a file with only comments or blank lines still starts on them.
+
+If the missing file cannot be created, for example because the folder is read-only, UltiTools still starts on the default settings. As of v7.12.1, it logs a warning with the file, the reason and the data store type in use. Let the server's user write to the folder, or restore the file from a backup, then restart the server.
 
 If the file cannot be read during `/ul reload`, UltiTools keeps the settings it is running with and reports the reason. Modules and external plugins are still reloaded. Fix the file, then run `/ul reload` again.
 
@@ -974,9 +976,30 @@ if (account == null) {
 
 This check works when you look rows up by id. The set holds string ids, so if your id is another type, such as a `UUID`, compare with `id.toString()`; `contains(uuid)` compiles but is always `false`. If you look them up by another column, such as a player UUID stored in its own field, the ids do not tell you which player a file belongs to. In that case, do not create a row while `unreadableIds()` is not empty.
 
-UltiTools reads a table once, when its operator is first obtained. An id stays in the set until the server owner stops the server, repairs or moves the file, and restarts. Until then, inserting under that id throws `DataAccessException`, and deleting it leaves the file in place. SQLite, MySQL and custom operators that do not override the method always return an empty set, which does not mean that every row was readable.
+UltiTools reads a table once, when its operator is first obtained. An id stays in the set until the server owner stops the server, repairs or moves the file, and restarts. As of v7.12.1, it also leaves the set when [another entity class of the same table](#json-shared-tables) repairs or deletes the row. Until then, inserting under that id throws `DataAccessException`, and deleting it leaves the file in place. SQLite, MySQL and custom operators that do not override the method always return an empty set, which does not mean that every row was readable.
 
 Both modules and external plugins connected through `UltiToolsAPI.connect(this)` can call it on their own data operators. Module authors must declare `api-version` of at least `790`. Connected external plugins need UltiTools 7.9.0 or later installed on the server.
+
+### Several Entity Classes on One Table {#json-shared-tables}
+
+Map each `@Table` value to one entity class. Two classes use one table when a copy of a module [replaces the running one](/guide/advanced/player-cache#player-data-replacement), because each copy has its own class. As of v7.12.1, a JSON table of a module or connected external plugin has one set of rows, however many entity classes use it. In earlier versions each class has its own rows.
+
+- A save of a whole row writes the fields of the saving class. Fields that only the other class has stay as they are. If both classes store the same field, the value stored last counts.
+- `update(column, value, id)` changes only that field. With a deeper path such as `settings.color`, the whole top-level field `settings` is replaced with what the saving class sees. Members inside it that only the other class knows are lost.
+- A row that is deleted and inserted again starts without the fields of the other class.
+- After a restart only one class uses the table. Its first save of a row drops the fields that it does not have.
+
+JSON stores a field under its Java name, not under its column name. If a new version renames the Java field and keeps the column, the two classes do not share the value. Give the new field both names:
+
+```java
+@Column("trades")
+@SerializedName(value = "tradeCount", alternate = "trades")
+private int tradeCount;
+```
+
+The new class then reads the value stored last by either class. The old class reads the last value stored under its own field name. If the new version keeps the Java name and changes the column, both classes still share one value.
+
+The [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.1/COMPATIBILITY.md#data-and-storage-7121) list the remaining limits of a table that two classes use.
 
 ## Operating JSON Storage
 
