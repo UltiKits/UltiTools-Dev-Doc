@@ -95,7 +95,7 @@ A failed read logs one warning and is repeated after 5 seconds, then less often,
 `change` runs on an async thread and uses [`modify`](/guide/essentials/data-storage#modify), so it starts from the stored row and never writes an old copy back. If the player has no row, your function receives a new entity. It also works for offline players.
 
 - Only read and edit the row in the function. It can run more than once, and it is not on the server thread. Send messages or give items after the future completes with `WRITTEN`, on the player's scheduler: `thenAcceptAsync(..., scheduler.entity(player))`.
-- If the player has quit by then, that scheduler takes no more tasks, and the stage that `thenAcceptAsync` returns fails with `RejectedExecutionException`. The scheduler can also accept the work and never start it: the player quits first or is on the death screen, the module unloads, or the external plugin disconnects. Then that stage never completes. If the change took something from the player, submit the work with [`runOrElse`](./scheduled-tasks#run-or-else) instead, which reports all these cases, and give it back there with a second `change`. For `OWNER_UNLOADED`, use `DataOperator#modify`, because `change` is refused; see [Unload and Server Stop](#player-data-unload).
+- If the player has quit by then, that scheduler takes no more tasks, and the stage that `thenAcceptAsync` returns fails with `RejectedExecutionException`. The scheduler can also accept the work and never start it: the player quits first or is on the death screen, the module unloads, or the external plugin disconnects. Then that stage never completes. If the change took something from the player, submit the work with [`runOrElse`](./scheduled-tasks#run-or-else) instead, which reports all these cases, and give it back there with a second `change`. As of v7.11.0, this also works for `OWNER_UNLOADED`. Earlier versions refuse `change` there, so use `DataOperator#modify` if you support them; see [Unload and Server Stop](#player-data-unload).
 - Calls for one player run in the order you made them. Do not wait for a second call for the same player inside the function.
 - A change that fails, or ends `CONTENDED`, is logged as a warning and is not repeated. The future reports it too. `CONTENDED` means that other writers kept changing the row. That can be another server, or a write through a `DataOperator`.
 - `change` does not join a transaction that you have open.
@@ -106,7 +106,28 @@ The copy does not see writes from another server, or writes you make with a `Dat
 
 ### Unload and Server Stop {#player-data-unload}
 
-Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`. It also includes a [`runOrElse`](./scheduled-tasks#run-or-else) callback that receives `OWNER_UNLOADED`, and code that depends on an [`EconomyUtils.purchase`](./economy#purchases-with-refund) that the unload ends. To give something back there, call `DataOperator#modify` on an operator you got before the unload. It writes the row directly, and player data does not overwrite it.
+Changes are stored when you call `change`, so there is nothing to save at the end. Module unload and external plugin disconnect wait up to 10 seconds for changes that were already called. A server stop does so for each module and plugin, one after another. What has not started by then is dropped and logged, and its future fails with `RejectedExecutionException`. After that, `load` and `change` throw `RejectedExecutionException`. This includes calls from `@PreDestroy` and `unregisterSelf()`. As of v7.11.0, a refused `change` also logs a warning with the entity and the player's UUID.
+
+As of v7.11.0, `load` and `change` still work while the unload waits, and the unload also waits for these changes within the same 10 seconds. You can therefore give something back with `change` in these places:
+
+- a [`runOrElse`](./scheduled-tasks#run-or-else) callback that receives `OWNER_UNLOADED`;
+- code that depends on an [`EconomyUtils.purchase`](./economy#purchases-with-refund) that the unload ends;
+- a stage added without `Async` to the future of a change that is still being stored.
+
+Before v7.11.0, `change` is refused there. Code that also supports those versions calls `DataOperator#modify` on an operator it got before the unload.
+
+Follow these rules in such code:
+
+- Open the data before the unload, for example in a constructor. Once the unload has started, the first `PlayerDataService#of` for an entity class is refused.
+- Do not wait for the change, for example with `join()`. The callback can run inside a stage of the change before it. The wait then lasts until the 10 seconds are over, and the refund is dropped.
+- As of v7.11.0, prefer `change` over `DataOperator#modify`. Earlier changes of the player may still be stored at that moment. `change` queues behind them, but `modify` does not: it can return `MISSING` while the change that creates the row is being stored, and an earlier change that sets an absolute value can overwrite it. A refund that follows a payment that has succeeded is not affected.
+- Do not use a stage added with `Async`. The unload does not wait for other thread pools, and your own schedulers already refuse tasks. The future of that stage then fails with `RejectedExecutionException`, which is not logged. Submit work that must not be missed with `runOrElse`, in a stage without `Async`.
+
+### When the Time Runs Out {#player-data-unload-timeout}
+
+If a callback is still running when the 10 seconds are over, the future of a change that is being stored fails with `TimeoutException` as of v7.11.0. Nobody knows then whether the change was stored. Do not refund or repeat it automatically, because a refund for a payment that was never stored gives money away. Log it and check the row. A `thenRun` stage does not run after this failure, so a refund that follows from there does not happen, although the payment may still be stored.
+
+The unload does not wait for the stages of futures that fail at the limit. They run on other threads and can still be running after `@PreDestroy` or after storage has closed. The warning about unfinished storage names the players concerned as of v7.11.0.
 
 Tasks that a [serial queue](./scheduled-tasks#ordered-background-work) accepted before the unload run first, so the changes they make are stored too. The queues are closed by then: work that you submit to one when such a change completes is refused. Do that work in the queued task itself, which can wait for its change.
 

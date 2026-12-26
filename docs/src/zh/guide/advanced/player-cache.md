@@ -95,7 +95,7 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 `change` 在异步线程上运行，并使用 [`modify`](/zh/guide/essentials/data-storage#modify)，所以它从已存储的行开始修改，不会把旧副本写回。玩家没有行时，你的函数会收到一个新实体。它也可用于离线玩家。
 
 - 在函数里只读取和修改这一行。函数可能运行多次，而且不在服务器线程上。发送消息或给予物品，要等 future 以 `WRITTEN` 完成之后，在该玩家的调度器上执行：`thenAcceptAsync(..., scheduler.entity(player))`。
-- 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。调度器也可能接受了任务却始终没有开始：玩家先退出或停在死亡界面，模块被卸载，或外部插件断开连接。这时该 stage 永远不会完成。如果这次修改从玩家那里扣除了什么，请改用 [`runOrElse`](./scheduled-tasks#run-or-else) 提交，这些情况它都会通知，然后在其中再调用一次 `change` 退还。原因为 `OWNER_UNLOADED` 时 `change` 会被拒绝，请用 `DataOperator#modify` 退还，见[卸载与停服](#player-data-unload)。
+- 如果玩家此时已经退出，该调度器不再接受任务，`thenAcceptAsync` 返回的 stage 会以 `RejectedExecutionException` 失败。调度器也可能接受了任务却始终没有开始：玩家先退出或停在死亡界面，模块被卸载，或外部插件断开连接。这时该 stage 永远不会完成。如果这次修改从玩家那里扣除了什么，请改用 [`runOrElse`](./scheduled-tasks#run-or-else) 提交，这些情况它都会通知，然后在其中再调用一次 `change` 退还。自 v7.11.0 起，原因为 `OWNER_UNLOADED` 时也可以这样做。更早的版本会在此时拒绝 `change`，要兼容它们请用 `DataOperator#modify` 退还，见[卸载与停服](#player-data-unload)。
 - 同一名玩家的调用按你调用的顺序执行。不要在函数里等待同一名玩家的另一次调用。
 - 修改失败或以 `CONTENDED` 结束时，会记录一条警告，不会自动重试，future 也会给出这个结果。`CONTENDED` 表示其他写入者一直在修改这一行，可能是另一台服务器，也可能是通过 `DataOperator` 的写入。
 - `change` 不会加入你已经打开的事务。
@@ -106,7 +106,28 @@ ID 即 `player.getUniqueId().toString()`。如果表使用其他 ID，每名玩�
 
 ### 卸载与停服 {#player-data-unload}
 
-调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。到时仍未开始的修改会被丢弃并记录日志。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。收到 `OWNER_UNLOADED` 的 [`runOrElse`](./scheduled-tasks#run-or-else) 回调，以及卸载所结束的 [`EconomyUtils.purchase`](./economy#带退款的购买) 的后续回调也一样。要在这些地方退还，请用卸载前取得的 `DataOperator` 调用 `modify`。它直接写入该行，玩家数据不会再覆盖它。
+调用 `change` 时就会写入，所以结束时没有需要保存的内容。卸载模块和断开外部插件时，最多等待 10 秒，让已经调用的修改完成。停服时依次对每个模块和插件这样等待。到时仍未开始的修改会被丢弃并记录日志，其 future 以 `RejectedExecutionException` 失败。此后 `load` 和 `change` 抛出 `RejectedExecutionException`，在 `@PreDestroy` 和 `unregisterSelf()` 中调用也是如此。自 v7.11.0 起，被拒绝的 `change` 还会记录一条警告，写明实体和玩家的 UUID。
+
+自 v7.11.0 起，卸载等待期间 `load` 和 `change` 仍然可用，卸载也会在同一个 10 秒内等待这些修改完成。因此可以在以下位置用 `change` 退还：
+
+- 收到 `OWNER_UNLOADED` 的 [`runOrElse`](./scheduled-tasks#run-or-else) 回调；
+- 卸载所结束的 [`EconomyUtils.purchase`](./economy#带退款的购买) 的后续代码；
+- 给仍在写入的修改的 future 添加的、不带 `Async` 的 stage。
+
+v7.11.0 之前，`change` 在这些位置会被拒绝。需要兼容这些版本的代码，请用卸载前取得的 `DataOperator` 调用 `modify`。
+
+在这类代码中请遵守以下规则：
+
+- 在卸载之前打开数据，例如在构造方法中。卸载开始后，首次对某个实体类调用 `PlayerDataService#of` 会被拒绝。
+- 不要等待这次修改，例如调用 `join()`。回调可能就运行在前一次修改的 stage 中，这时会一直等到 10 秒用完，退款随之被丢弃。
+- 自 v7.11.0 起，优先使用 `change`，而不是 `DataOperator#modify`。此时该玩家之前的修改可能仍在写入。`change` 会排在它们之后，`modify` 不会：创建该行的修改仍在写入时，`modify` 可能返回 `MISSING`；之前的修改如果写入的是绝对值，也可能覆盖它的结果。在付款成功之后进行的退款不受影响。
+- 不要使用带 `Async` 的 stage。卸载不等待其他线程池，你自己的调度器此时也已拒绝任务。该 stage 的 future 会以 `RejectedExecutionException` 失败，且不会记录日志。不能遗漏的工作，请在不带 `Async` 的 stage 中用 `runOrElse` 提交。
+
+### 时限用完时 {#player-data-unload-timeout}
+
+自 v7.11.0 起，如果 10 秒用完时仍有回调在运行，正在写入的修改的 future 会以 `TimeoutException` 失败。此时无法确定这次修改是否已经写入。不要自动退款或重做，因为给从未写入的付款退款等于白送。请记录日志并检查该行。`thenRun` 的 stage 在这种失败之后不会运行，因此写在其中的退款不会执行，而付款仍可能已经写入。
+
+对于在时限用完时失败的 future，卸载不等待它们的 stage。这些 stage 在其他线程上运行，在 `@PreDestroy` 之后或存储关闭之后仍可能在运行。自 v7.11.0 起，存储未完成的警告会列出相关玩家。
 
 卸载前已被[串行队列](./scheduled-tasks#有序后台任务)接受的任务会先执行，所以它们所做的修改也会写入。这时队列已经关闭：在这样的修改完成后再向队列提交的工作会被拒绝。请在队列任务本身里做这些工作，它可以等待自己的修改完成。
 

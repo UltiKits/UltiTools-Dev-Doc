@@ -86,7 +86,7 @@ EconomyUtils.purchase(scheduler, player, 100, FailedDelivery.REFUND, () -> giveK
 
 ### 服务器停止与崩溃
 
-服务器正常停止时，等待中的购买会在模块或插件卸载期间退款。如果经济插件此前已被禁用，结果为 `REFUND_UNCONFIRMED`。外部插件在 `softdepend` 中列出经济插件即可避免，因为服务器会先禁用依赖方。模块无法控制这一顺序。卸载期间，处理购买结果的回调不能使用 [`PlayerData#change`](./player-cache#player-data-unload)。请用卸载前取得的 `DataOperator` 调用 `modify` 写入已存储的行。
+服务器正常停止时，等待中的购买会在模块或插件卸载期间退款。如果经济插件此前已被禁用，结果为 `REFUND_UNCONFIRMED`。外部插件在 `softdepend` 中列出经济插件即可避免，因为服务器会先禁用依赖方。模块无法控制这一顺序。自 v7.11.0 起，卸载期间处理购买结果的回调仍可用 [`PlayerData#change`](./player-cache#player-data-unload) 写入已存储的行。更早的版本会拒绝它，请改用卸载前取得的 `DataOperator` 调用 `modify`。
 
 崩溃不在保证范围内。如果服务器进程在扣款之后、发货完成之前终止，不会退款，也没有记录。如果需要处理这种情况，请自行记录贵重物品的购买。
 

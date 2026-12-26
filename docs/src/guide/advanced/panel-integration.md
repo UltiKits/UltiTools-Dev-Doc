@@ -14,20 +14,39 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 
 | Key | Default | Framework behavior when enabled |
 |---|---|---|
-| `monitoring` | `true` | Sends server metrics and player, plugin and world snapshots. As of v7.9.0, also records minute readings and hourly totals in the local history. |
+| `monitoring` | `true` | Sends server metrics and player, plugin and world snapshots. As of v7.9.0, also records minute readings and hourly totals in the local history. As of v7.11.0, also adds [performance readings](#performance-readings) and lets the panel read [all players](#player-directory), [bans](#player-bans) and [world settings](#world-settings). |
 | `logs` | `true` | Sends console log lines. As of v7.9.0, also records them and commands sent from the panel in the local history. |
 | `player-events` | `true` | Sends player join, leave and command events. As of v7.9.0, also records joins and leaves in the local history. |
 | `file-read` | `true` | Allows file reading and listing, and reading module configuration. |
-| `file-write` | `false` | Allows file and module configuration writes, except to [UltiTools' own `config.yml`](#remote-file-api-boundary). |
+| `file-write` | `false` | Allows file and module configuration writes and, as of v7.11.0, [creating, moving and copying files](#file-changes), except for [UltiTools' own `config.yml`](#remote-file-api-boundary). |
 | `file-delete` | `false` | Allows remote file deletion, except of [UltiTools' own `config.yml`](#remote-file-api-boundary). |
-| `commands` | `false` | Allows remote commands subject to the command blocklist. |
+| `commands` | `false` | Allows remote commands and, as of v7.11.0, [command completion](#command-completion), subject to the command blocklist. |
 | `server-properties` | `false` | Allows reads and edits of permitted `server.properties` keys. |
 | `power-actions` | `false` | Allows structured stop and restart requests, separate from remote commands. |
 | `player-actions` | `false` | Allows kick, game mode and teleport requests. |
+| `player-bans` | `false` | As of v7.11.0, allows [banning players and lifting bans](#player-bans). |
+| `world-settings` | `false` | As of v7.11.0, allows [changing world settings and saving a world](#world-settings). |
+
+To change a switch, edit the file on the server and run `/ul reload`. The first start on v7.11.0 or later adds `player-bans: false` and `world-settings: false` with their comments to an existing `config.yml`. The rest of the file stays as it is. `file-write` and `commands` keep their values, so a server that already has one of them on also allows its new operations after the upgrade.
 
 As of v7.9.0, a linked server keeps a recent history in `.ultikits/history` on its own disk, whether or not the panel is connected. Turning off `monitoring`, `logs` or `player-events` also stops recording that data. The [7.9.0 release notes](../release-notes/7.9.0#uploads-to-ulticloud-only-while-someone-is-watching) list what is kept and for how long.
 
 The framework checks applicable capabilities when admitting requests. If a capability was not accepted for the session or its switch is off, the framework returns a correlated `error` with code `capability_not_accepted` and the capability name in `details.capability`. Error reporting uses the separate `ultipanel.logging.error-reporting.enabled` switch (default `true`). `/ul reload` reloads the configuration; an established session reconnects if the set of capabilities it offered has changed. This includes changes to the advertised module capabilities. Reload does not re-read the command blocklist or apply pending module changes.
+
+### Capabilities added in v7.11.0 {#capabilities-7-11}
+
+The capabilities in this table are always declared, so their presence does not mean that the switch is on. While the switch is off, a request is answered `disabled_by_config`, and `details.setting` contains the full key. The panel has to support a capability as well. Until it does, it sends none of these requests.
+
+| Capability | Requests | Switch |
+|---|---|---|
+| `players:directory` | `players.search`, `players.get` | `monitoring` |
+| `players:bans` | `bans.list` | `monitoring` |
+| `players:bans` | `bans.add`, `bans.remove` | `player-bans` |
+| `worlds:settings` | `world.settings.get` | `monitoring` |
+| `worlds:settings` | `world.settings.update`, `world.save` | `world-settings` |
+| `telemetry:performance` | None; adds `performance` to `status` and to the stored minutes | `monitoring` |
+| `commands:complete` | `command.complete` | `commands` |
+| `files:manage` | `files.create`, `files.move`, `files.copy` | `file-write` |
 
 As of v7.8.0, periodic panel sampling stops while the connection is down or `monitoring` is off. When monitoring is enabled, each new connection takes a fresh sample on the server thread before sending the initial status and snapshots.
 
@@ -51,6 +70,78 @@ The framework hands panel command dispatch to its scheduler's `global()` context
 
 As of v7.0.0, synchronous framework command bodies run on the global tick thread. `@RunAsync` and `@AsyncCommand` bodies use the framework's `async()` context; their later replies are not part of dispatch's immediate result. The panel command handler trims the input before dispatch. If you dispatch commands yourself, trim the input as well: a literal with a trailing space can fail in the new parser before recovery runs.
 
+### Command completion {#command-completion}
+
+As of v7.11.0, the panel console can complete a command as the server console does with Tab. The `commands` switch covers this.
+
+A command on the blocklist gets no suggestions and is not suggested, in any spelling that the list also refuses to run. The command after `execute ... run` or `return run` is checked too. As when a command is run, a Brigadier redirect such as `tp` for `teleport` has to be listed itself. Suggestions that another plugin supplies through an event for the command after `run` are not checked.
+
+Completers of modules and external plugins, and their `AsyncTabCompleteEvent` and `TabCompleteEvent` listeners, need no change. They are asked with the same sender that runs panel commands. It has the console's permissions and is not a `Player`.
+
+- An answer holds at most 100 suggestions of at most 256 characters each.
+- If a completer or listener takes longer than 2.5 seconds, the panel gets no suggestions. A completer runs on the server thread and cannot be interrupted.
+- When a listener handles or cancels `AsyncTabCompleteEvent`, the panel shows only what the event holds, or nothing. Paper's own console then still adds Brigadier's suggestions, unless that is switched off in Paper's configuration.
+
+The typed text can hold a password. The framework never writes it to the log, the remote action log, the command history or an error report. When a completer or listener fails or an answer takes too long, the framework logs at most one line a minute, with the command or plugin and the exception type. A failing `@CmdParam(suggest = ...)` method is logged each time, with the method name and the exception type only. A plugin that logs the text itself still does so.
+
+## Players and bans {#players-and-bans}
+
+### All players {#player-directory}
+
+As of v7.11.0, the panel can list everyone who ever played on the server, search them by name and open one player's details: first and last visit, play time, deaths, kills, visits, whether they are an operator, and the ban in force. Earlier versions report only the players online. The `monitoring` switch covers this and is on by default. IP addresses and locations are never sent.
+
+The first request reads each file in `players/data` of the main world once, on a background thread. Until that is done, the panel is told that the list is incomplete. After that, joins and quits keep it current.
+
+The list has these limits:
+
+- Players are told apart by UUID. On an offline-mode server a new name is a new UUID, so that person is listed twice.
+- Player files that are added or deleted by hand while the server runs show up after a restart, or once that player joins.
+- The list keeps its order while the panel pages through it. Someone who joins meanwhile appears when it is reloaded.
+- The number of visits is what the server counted as finished (`LEAVE_GAME`), plus the current one. A crash loses one.
+- Deaths, play time and the other counters of someone who has not joined since Minecraft 1.12 are unknown until they do.
+
+### Player bans {#player-bans}
+
+As of v7.11.0, the panel can read the server's own player ban list, ban online and offline players, and lift bans. Reading needs `monitoring`. Banning and lifting need `player-bans`, which is off by default.
+
+A panel ban is an ordinary server ban with the source `UltiPanel`. It stays in force without UltiCloud, and `/pardon` lifts it. The panel can also lift bans made in game. Bans that modules and external plugins make through Bukkit's ban list appear with the source they were given. IP bans, the whitelist and ban lists that other plugins keep themselves are neither read nor changed. If a plugin cancels the kick, the player stays online until they disconnect. The ban is in force, and the panel is told `kicked: false`.
+
+Each ban or lift, made or refused, is recorded in the remote action log.
+
+Paper builds no profile for an offline player whose name is longer than 16 characters, has a space or has other characters outside printable ASCII, such as Chinese characters. Offline-mode servers let such players join. The ban then uses the name the server still remembers in `usercache.json`, or the UUID alone if it remembers none. The panel lists every such ban and can lift it, but shows no name unless the UUID is the offline-mode one of the name.
+
+#### A ban that could not be saved {#ban-not-saved}
+
+Paper changes its ban list in memory before it writes `banned-players.json`, so a ban or lift takes effect even if the write fails, as with `/ban`. The framework reads the file back after each panel change. If the change is not there, the panel shows a failure whose message says that the change is in force but not saved. Trying again answers `already_banned` or `not_banned`. The remote action log records the change as made.
+
+A restart undoes such a change. A full disk can also leave the file cut short, and a restart then loses every ban in it. Before you restart, free disk space or make the file writable, then ban or lift any one player. That write saves the whole list, earlier changes included.
+
+## World settings {#world-settings}
+
+As of v7.11.0, the panel can read and change a world's game rules, difficulty, PvP, time and weather, and save one world. Reading needs `monitoring`. Changing and saving need `world-settings`, which is off by default.
+
+- The panel lists the true/false and whole-number rules that the server has registered, with their defaults. It shows the range of a whole-number rule if the server limits it.
+- A world without a clock, such as the Nether, has no time setting. A world in which the server runs no weather has no weather setting. In a hardcore world the only accepted difficulty is `hard`.
+- Each change of a request is applied on its own. A refused change does not stop the others and keeps its old value, unless another plugin replaced the value with its own.
+- While `time.affects-all-worlds` is on in Paper's `config/paper-global.yml`, changing the time of one world also changes it in every world that uses the same clock.
+- Changes, saves and refused attempts are recorded in the remote action log with the world and the names of the settings, without the values. Rule ids that the server does not know are only counted. Reads are not recorded.
+
+A plugin that cancels or replaces a change of a game rule, the time or the weather is respected. The panel then shows the change as refused by another plugin (`managed_by_plugin`). This covers listeners of modules and of external plugins, and neither needs a change. The events are the server's own, such as `WorldGameRuleChangeEvent`, `TimeSkipEvent`, `WeatherChangeEvent` and `ThunderChangeEvent`. They are called on the server thread.
+
+### Saving a world {#world-save}
+
+A save is answered `ok` when the server has finished the save call. A write error, for example on a full disk, appears only in the console. While automatic saving is on, the server logs its warning about a manual save the first time.
+
+The save occupies the server thread. How long it takes depends on how much of the world is loaded and changed. After 25 seconds the panel is told that the save did not finish in time, but the save continues. If it takes longer than `timeout-time` in `spigot.yml` (60 seconds by default), the server's watchdog treats the server as hung and shuts it down.
+
+## Performance readings {#performance-readings}
+
+As of v7.11.0, a linked server also reports how busy it is before the TPS drops: the average and the longest tick time of the last minute, and how many entities and loaded chunks all worlds have together. Earlier versions report 20 TPS both for 10 ms and for 48 ms a tick. The values are part of the live status and of the minute readings behind the panel's 7-day curves. The `monitoring` switch decides whether they are recorded and sent.
+
+- If the panel does not support these values, they are not sent. The console line about capabilities that the cloud did not accept then names `telemetry:performance`.
+- A value the server cannot give is `null`, not 0. Tick times are `null` until the first tick is measured and once the server has been paused for a minute. A tick counts when it ends, so a freeze shows only after it is over.
+- Minutes stored before the upgrade have no such values. After a downgrade to 7.10.x, the stored minutes are still read in full and the new values are ignored.
+
 ## Pending module changes {#pending-module-changes}
 
 As of v7.0.0, `/upm install`, `/upm update` and `/upm uninstall` queue changes for the next start instead of modifying running modules. The framework handles requests to list pending changes and revoke eligible entries individually on a connected session. It advertises `upm:pending` without a separate configuration switch. Failed, unfinished or manual-attention entries cannot be revoked through this interface.
@@ -64,6 +155,31 @@ As of v7.7.0, new failure reasons use the server's configured language and inclu
 `ultipanel.files.editable-roots` defaults to `plugins` and `logs`, relative to the server root. The file capabilities still apply, and widening the roots does not expose the framework's private state or remote action log. The saved cloud credential is in `<server root>/.ultikits/credentials.json`, outside every default editable root, and the remote file API also refuses that file by name. Directory listings are capped at 2,000 entries and marked as truncated when they exceed that limit. The remote file API does not delete directories. A request refused by path policy returns `path_not_allowed`; the `message` gives the reason. A successful directory listing omits children that the path policy refuses.
 
 As of v7.10.1, the panel cannot write or delete UltiTools' own `config.yml`, whatever the editable roots and capabilities are. It can still read the file when `file-read` is on. The same applies to files beside it whose name starts with `config.yml.`, such as a backup. These requests return `path_not_allowed`. Edit the file on the server, then run `/ul reload` or restart; a changed `ultipanel.commands.blocklist` needs a restart. The configuration of other plugins and modules is not affected.
+
+As of v7.11.0, reading, writing and deleting a file check the name the file has on disk as well as the name in the request. If the server may not list the directory of a file, it cannot determine that name and refuses the request with `path_not_allowed`. A path that the server's file system cannot represent gets the same answer and is recorded in the remote action log. Earlier versions answer `internal_error` and do not record it.
+
+### Creating, moving and copying files {#file-changes}
+
+As of v7.11.0, the panel can create an empty file or a directory, move or rename a file, and copy a file inside the editable roots. The `file-write` switch covers this. If it is already on, the panel can do this after the upgrade. To keep the panel from changing files, set it to `false` and run `/ul reload`.
+
+- Nothing is overwritten. If the target name exists, the answer is `already_exists` and nothing changes. On a file system that ignores case, a rename that changes only the case is refused the same way.
+- Source and target are both checked against the editable roots and the protected files, so `a.txt` cannot become `a.jar`.
+- A directory cannot be moved or copied (`is_directory`), and a symbolic link cannot be moved. A copy of a link inside the roots is a copy of the file it leads to.
+- A move to another file system is refused. Copy the file, then delete the original.
+- Nothing new can be put where the framework deletes files by their name (`path_not_allowed`). This covers names that end in `.jar.part` or in `.tmp-` and 16 hexadecimal digits, the directories `plugins/UltiTools/bootstrap` and `messages/reference`, and directories whose name ends in `.ultitools-journal`.
+- UltiTools' own `config.yml`, and any file beside it whose name starts with `config.yml.`, cannot be created, moved or replaced this way. It can still be copied.
+
+Each request that is decided is one entry in the remote action log. For a move or copy, its target is `<from> -> <to>`. Modules and external plugins need no change. They are not told about these changes and see them when they next read the file.
+
+A copy keeps the permissions of its source. It is first written to a file named `.ultitools-copy-<number>.tmp` beside the target and gets its name when it is complete. The copy is given up after 25 seconds, when the server stops, when there is not enough free space, or when the source changes meanwhile, and nothing is left then. A source above the panel's file limit may grow, as a log does: the copy ends where the file ended when copying began. Other file requests of the panel wait until a copy has ended.
+
+A crash or power failure can leave traces:
+
+- A crash during a copy leaves its temporary file, which is never deleted by itself. Delete it once no copy is running.
+- On a file system without hard links, a crash at the moment a file gets its new name can leave an empty file of that name. What another program writes into that file at that moment is lost.
+- After a power failure, a file that was just copied can be incomplete, because a copy is not forced to the disk.
+
+### Module configuration {#module-configuration}
 
 Module configuration edits are distinct from raw file writes. The module configuration handler hands its work to `global()` and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
 
@@ -169,6 +285,8 @@ public boolean registerSelf() {
 ```
 
 This example assumes the module identifier is `example`; `CompletableFuture` is from `java.util.concurrent` and `JsonPrimitive` is from `com.google.gson`. The third argument is the owner module name; the fourth explicitly binds the registration to this instance. The three-argument form uses the current load scope on the calling thread or the loaded instance matching the owner name, if one exists. Avoid name-only registration in the constructor. The framework releases instance-owned responders on unload; framework-reserved types and duplicate registrations are refused.
+
+As of v7.11.0, the framework also owns the types `files.create`, `files.move`, `files.copy`, `command.complete`, `server.info`, `server.scan`, `players.search`, `players.get`, `bans.list`, `bans.add`, `bans.remove`, `world.settings.get`, `world.settings.update` and `world.save`, and each of these names followed by `.result`. Registering a responder under one of these exact names throws `ULTI-7003`, for modules and external plugins alike. If the exception leaves `registerSelf()`, the module is not loaded. If it leaves an external plugin's `onEnable()`, Paper disables that plugin. Rename the action, and have the panel side send the new name. Other actions under the same prefix keep working.
 
 The responder receives a copy of `params`, with `actor` replaced by the request's separate, validated actor object. Return a future of a JSON value; completion with `null` is success with `data: null`, while returning no future, throwing or failing the future is an error. A missing responder yields `module_not_found`; a missed deadline yields `deadline_exceeded`. A result is sent only on the admitting connection, not redirected after reconnect.
 
