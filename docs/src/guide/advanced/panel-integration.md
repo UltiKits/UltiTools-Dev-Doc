@@ -29,6 +29,8 @@ The framework reads these switches under `ultipanel.capabilities` in `plugins/Ul
 
 To change a switch, edit the file on the server and run `/ul reload`. The first start on v7.11.0 or later adds `player-bans: false` and `world-settings: false` with their comments to an existing `config.yml`. The rest of the file stays as it is. `file-write` and `commands` keep their values, so a server that already has one of them on also allows its new operations after the upgrade.
 
+`player-bans` and `world-settings` are independent of remote commands. While `commands` is on, the panel can run commands such as `/ban` and `/gamerule` even if these two switches are off, because the default [blocklist](#remote-command-blocklist) does not contain them. The blocklist in turn does not limit what these two switches allow.
+
 As of v7.9.0, a linked server keeps a recent history in `.ultikits/history` on its own disk, whether or not the panel is connected. Turning off `monitoring`, `logs` or `player-events` also stops recording that data. The [7.9.0 release notes](../release-notes/7.9.0#uploads-to-ulticloud-only-while-someone-is-watching) list what is kept and for how long.
 
 The framework checks applicable capabilities when admitting requests. If a capability was not accepted for the session or its switch is off, the framework returns a correlated `error` with code `capability_not_accepted` and the capability name in `details.capability`. Error reporting uses the separate `ultipanel.logging.error-reporting.enabled` switch (default `true`). `/ul reload` reloads the configuration; an established session reconnects if the set of capabilities it offered has changed. This includes changes to the advertised module capabilities. Reload does not re-read the command blocklist or apply pending module changes.
@@ -171,7 +173,7 @@ As of v7.11.0, the panel can create an empty file or a directory, move or rename
 
 Each request that is decided is one entry in the remote action log. For a move or copy, its target is `<from> -> <to>`. Modules and external plugins need no change. They are not told about these changes and see them when they next read the file.
 
-A copy keeps the permissions of its source. It is first written to a file named `.ultitools-copy-<number>.tmp` beside the target and gets its name when it is complete. The copy is given up after 25 seconds, when the server stops, when there is not enough free space, or when the source changes meanwhile, and nothing is left then. A source above the panel's file limit may grow, as a log does: the copy ends where the file ended when copying began. Other file requests of the panel wait until a copy has ended.
+A copy keeps the permissions of its source. It is first written to a file named `.ultitools-copy-<number>.tmp` beside the target and gets its name when it is complete. The copy is given up after 25 seconds, when the server stops, when there is not enough free space, or when the source changes meanwhile, and nothing is left then. A source above the panel's file limit may grow, as a log does: the copy ends where the file ended when copying began. Until a copy has ended, other file requests of the panel wait, and so do requests for `server.properties` and for [pending module changes](#pending-module-changes).
 
 A crash or power failure can leave traces:
 
