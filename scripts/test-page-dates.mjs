@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -108,4 +108,12 @@ test('untracked pages and pages filled from the framework JAR have no date', asy
   assert.equal(await history.pageCommit('docs/src/injected.md'), undefined);
   assert.equal(await history.pageCommit(bundledPage), undefined);
   assert.deepEqual((await history.allPageCommits('docs')).map(({ file }) => file), [newPage, oldPage]);
+});
+
+test('a tracked page that is missing from the working tree is skipped', async () => {
+  const dir = clone();
+  renameSync(path.join(dir, oldPage), path.join(dir, 'docs/src/renamed.md'));
+  const history = createPageHistory(dir);
+  assert.equal(await history.pageCommit('docs/src/renamed.md'), undefined);
+  assert.deepEqual((await history.allPageCommits('docs')).map(({ file }) => file), [newPage]);
 });

@@ -23,16 +23,19 @@ function pageChangelog() {
             hash: commit.hash,
             date_timestamp: commit.time,
             message: commit.subject,
-            authors: [],
-            repo_url: repoURL,
-            hash_url: `${repoURL}/commit/${commit.hash}`,
         }));
         const authors = [{
             name: siteContributor,
             url: 'https://github.com/wisdommen',
             avatarUrl: 'https://github.com/wisdommen.png',
         }];
-        return `export default ${JSON.stringify({ commits, authors })}`;
+        // The fields every commit shares are added in the browser, so that the
+        // theme script does not repeat them. The plugin builds the commit link.
+        return `const shared = ${JSON.stringify({ repo_url: repoURL, authors: [] })};
+export default {
+    commits: ${JSON.stringify(commits)}.map((commit) => ({ ...shared, ...commit })),
+    authors: ${JSON.stringify(authors)},
+};`;
     }
 
     return {
