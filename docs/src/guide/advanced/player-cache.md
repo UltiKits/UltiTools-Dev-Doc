@@ -132,7 +132,7 @@ Tasks that a [serial queue](./scheduled-tasks#ordered-background-work) accepted 
 
 A module can be replaced while the server runs through `PluginManager#register` with a copy from another class loader. As of v7.12.1, both copies work on one set of rows for each table with the storage type `json`, as they already do with SQLite and MySQL. Each copy sees what the other one has saved. The earlier advice not to replace a running module with `json` storage no longer applies. In earlier versions the last changes of the old copy can be lost on `json` ([#1981](https://github.com/UltiKits/UltiTools-Reborn/issues/1981)), so restart the server instead there. Updates installed through `/upm` take effect at a restart and are not affected.
 
-With `json`, three things are different during a replacement as of v7.12.1:
+With `json`, three things are different from earlier versions during a replacement as of v7.12.1. The first two have always been so with SQLite and MySQL:
 
 - What the new copy changes during its start can be overwritten. If the old copy saves a row while it unloads, the values that it still holds replace what the new copy stored in the same fields.
 - What the new copy has stored stays, even if the new copy then fails to start. The old copy sees it at once.
