@@ -999,7 +999,7 @@ private int tradeCount;
 
 这样，新类读到的是两个类中最后存储的值，旧类读到的是最后以它自己的字段名存储的值。如果新版本保留 Java 字段名而改了列名，两个类仍共用同一个值。
 
-两个类共用一张表时的其他限制，见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#data-and-storage-7121)。
+两个类共用一张表时的其他限制，见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/v7.12.1/COMPATIBILITY.md#data-and-storage-7121)。
 
 ## JSON 存储的运维
 

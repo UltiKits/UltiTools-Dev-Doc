@@ -12,13 +12,13 @@ If you are building a regular Paper `JavaPlugin` instead of a module, start with
 
 As of v7.0.0, use JDK 25 and Maven to build the module. Test it on a server running UltiTools 7.12 in the [framework's target environment](/guide/introduction#runtime-requirements). Put the UltiTools framework JAR in the server's `plugins/` directory; the module JAR goes in a different directory, described below. The [Paper downloads page](https://papermc.io/downloads/paper) offers the latest builds; to reproduce the exact Paper 26.3 build 258 target, use its [official build record](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) and follow the JAR URL in `downloads.server:default.url`. Starting the framework requires network access to resolve its runtime libraries unless they are already cached.
 
-Download the framework JAR from the [v7.12.0 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.12.0) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.12.0/UltiTools-API-7.12.0.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
+Download the framework JAR from the [v7.12.1 release on GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.12.1) or from [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.12.1/UltiTools-API-7.12.1.jar). This JAR is the Paper plugin. A module that declares API level `770` requires UltiTools 7.7.0 or later.
 
 ## Project Setup
 
-Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1. You can also set up 7.12 manually as shown below.
+Create the files below in a new `HelloModule` directory. [UltiKits CLI 3.1.0 or later](./advanced/ultikits-cli) scaffolds projects for 7.0 and 7.1. You can also set up 7.12 manually as shown below.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.12.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0 or later. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.12.1`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ### Initial Project Layout
 
@@ -36,7 +36,7 @@ src/main/
 
 ### Maven Build
 
-Use this `pom.xml` to build against UltiTools-API 7.12.0. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
+Use this `pom.xml` to build against UltiTools-API 7.12.1. The `provided` dependencies are not bundled in the module JAR; UltiTools and Paper supply their APIs on the server.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -47,7 +47,7 @@ Use this `pom.xml` to build against UltiTools-API 7.12.0. The `provided` depende
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.12.0</ultitools.version>
+    <ultitools.version>7.12.1</ultitools.version>
   </properties>
   <repositories>
     <repository>
