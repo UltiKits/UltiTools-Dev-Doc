@@ -141,7 +141,7 @@ The [remote action log](./panel-integration#live-log-stream) records each change
 
 A run is recorded as `schedule.run` with the actor `schedule`, or `panel` if it was started by hand. Each command has its own entry with the actor `schedule:<task name>`. Arguments of [sensitive commands](./panel-integration#sensitive-commands) are hidden there, as for commands from the panel.
 
-These entries share the log's space with all other panel actions, 5 MiB by default, so frequent tasks push out older entries sooner. To keep more, raise `ultipanel.logging.action-log.max-size-bytes` or `max-files`.
+Skipped runs are recorded too. These entries share the log's space with all other panel actions, 5 MiB by default, so frequent tasks push out older entries sooner. To keep more, raise `ultipanel.logging.action-log.max-size-bytes` or `max-files`.
 
 ## Notes for developers {#developers}
 

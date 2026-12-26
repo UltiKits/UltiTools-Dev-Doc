@@ -141,7 +141,7 @@ ultipanel:
 
 每次运行记为 `schedule.run`，操作者为 `schedule`；手动运行时为 `panel`。每条命令另有一条记录，操作者为 `schedule:<任务名>`。与面板命令相同，[敏感命令](./panel-integration#敏感命令)的参数会被隐藏。
 
-这些记录与其他面板操作共用日志空间，默认共 5 MiB，因此任务频繁运行时，较早的记录会更快被清除。需要保留更多记录时，请调大 `ultipanel.logging.action-log.max-size-bytes` 或 `max-files`。
+跳过的运行也会记录。这些记录与其他面板操作共用日志空间，默认共 5 MiB，因此任务频繁运行时，较早的记录会更快被清除。需要保留更多记录时，请调大 `ultipanel.logging.action-log.max-size-bytes` 或 `max-files`。
 
 ## 开发者须知 {#developers}
 
