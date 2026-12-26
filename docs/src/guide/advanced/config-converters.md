@@ -1,6 +1,6 @@
 # Config Converters
 
-This guide targets UltiTools-API 7.x (examples target 7.11). For 6.x, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/config-converters.html).
+This guide targets UltiTools-API 7.x (examples target 7.12). For 6.x, see the [archived v6.5.0 guide](/v6.5.0/guide/advanced/config-converters.html).
 
 `ConfigConverter<T>` converts a declared Java value to plain configuration data and back. Register a converter with `@ConfigConverterFor` in the scan packages of your module or connected plugin before configuration construction. The storage document and registry coordination bridges are internal, not a module transaction API.
 
@@ -122,7 +122,7 @@ A whole-field conversion failure uses the initially declared default; invalid el
 
 ## Converter example
 
-Create `TokenConfig.java` and `TokenConverter.java` in `example.config`, a package your module scans. The first file declares the config entity and immutable value; the second contains the public top-level converter. The example targets 7.11. The map accepts exactly one `text` key holding text or null. As of v7.10.0, a record like this needs a converter only if you want rules other than those [above](#records); here, a map with an extra key is refused.
+Create `TokenConfig.java` and `TokenConverter.java` in `example.config`, a package your module scans. The first file declares the config entity and immutable value; the second contains the public top-level converter. The example targets 7.12. The map accepts exactly one `text` key holding text or null. As of v7.10.0, a record like this needs a converter only if you want rules other than those [above](#records); here, a map with an extra key is refused.
 
 ```java
 package example.config;

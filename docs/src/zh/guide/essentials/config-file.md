@@ -16,7 +16,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-下面是一个完整的 7.11 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
+下面是一个完整的 7.12 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
 
 ```java
 package com.example.mymodule.config;

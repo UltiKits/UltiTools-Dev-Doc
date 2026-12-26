@@ -313,6 +313,7 @@ Set `api-version` to the API level of the oldest framework release your module r
 | 7.10.0 | `71000` |
 | 7.10.1 | `71001` |
 | 7.11.0 | `71100` |
+| 7.12.0 | `71200` |
 | 8.0.0 | `80000` |
 
 A later release always has a higher level, so a module that declares `790` still loads on 7.10.0, and one that declares `71000` is refused by 7.9.x. Do not write `710` for 7.10.0: it is the level of 7.1.0, so 7.1.0 through 7.9.x would load the module and it could fail later. Do not write `800` for 8.0.0: 7.10.0 is at `71000` and would load that module. Minor and patch numbers go up to 99; before 7.10.0 there are no two-digit ones, so there is no 7.9.10.

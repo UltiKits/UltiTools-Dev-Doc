@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.11.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.11.0 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.12.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.12.0 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.11.0 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.12.0 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.11 | [Behavior changes in 7.1 through 7.11](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.12 | [Behavior changes in 7.1 through 7.12](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -436,9 +436,9 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.11 {#later-changes}
+## Behavior changes in 7.1 through 7.12 {#later-changes}
 
-7.1.0 through 7.11.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.12.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -586,6 +586,18 @@ Review the [7.11.0 upgrade checks](../release-notes/7.11.0#checks-before-upgradi
 - Add a `default` branch to each `switch` expression over the enum `Capability` and recompile. It has [two new constants](./panel-integration#capabilities-7-11), and an old build without a `default` throws `MatchException` when it meets one of them.
 - If you give something back while a module or plugin unloads, prefer `PlayerData#change`, which [now works there](./player-cache#player-data-unload). `DataOperator#modify` can now run before earlier changes of the player are stored.
 - If more than 40 modules and plugins on one server answer panel requests, check the [limit on capability names](./panel-integration#capability-name-limit). It leaves room for fewer of them than before.
+
+### 7.12.0
+
+Review the [7.12.0 upgrade checks](../release-notes/7.12.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.12.0 should set `api-version: 71200`. External plugins should document their minimum framework version separately.
+
+- On a server linked to UltiCloud, check the switches under `ultipanel.capabilities`. `file-read`, which is on by default, now [covers downloads](./panel-integration#file-transfer), and `file-write` covers uploads. The [scheduled tasks](./server-schedule) of the server have their own switch, which is off by default.
+- Check the names of your panel responders. The framework now owns [20 more names](../release-notes/7.12.0#reserved-panel-message-names) and refuses a responder under one of them with `ULTI-7003`.
+- Add a `default` branch to each `switch` expression over the enum `Capability` and recompile. It has [one more constant](./panel-integration#capabilities-7-12), `SCHEDULE`.
+- If a script or a panel page reads the output of a [sensitive command](./panel-integration#sensitive-command-output), change it. The output now shows `***` for each argument it repeats.
+- If your code compares the message `ul.help` exactly, or a message override replaces it, add the two lines for [`/ul schedule`](./server-schedule#commands).
+- If a `plugin.yml` repeats large YAML anchors, write the values once. A module whose descriptor holds [more than 100,000 values](../release-notes/7.12.0#plugin-descriptors) when written out is refused.
+- If more than 34 modules and plugins on one server answer panel requests, check the [limit on capability names](./panel-integration#capability-name-limit). It leaves room for fewer of them than before.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
