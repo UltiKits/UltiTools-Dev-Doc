@@ -2,17 +2,17 @@
 
 `@ultikits/cli` is the official command-line tool for publishing UltiTools plugin modules to the [UltiCloud](https://panel.ultikits.com/) marketplace. Developers can use it to authenticate, initialize project metadata, upload JAR files, and manage published modules and versions.
 
-This page covers `@ultikits/cli` 3.0.0 and 3.1.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
+This page covers `@ultikits/cli` 3.0.0 to 4.0.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
 
 ::: info Module template (as of v7.0.0)
-`ultikits create` scaffolds a module for Paper 26.3 and JDK 25. CLI 3.1.0 defaults to framework version `7.1.0` (CLI 3.0.0 defaulted to `7.0.0`) and both reject versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
+`ultikits create` scaffolds a module for Paper 26.3 and JDK 25. CLI 3.1.0 and later default to framework version `7.1.0` (CLI 3.0.0 defaulted to `7.0.0`), and all of them reject versions below `7.0.0`. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
 For later 7.x releases, start with the 7.1 template and adjust the generated POM.
 
 To create a 7.12 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
-The optional argument to `ultikits create [directory]` selects the output directory. In CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). `create` always prompts for the project details and has no other non-interactive options.
+The optional argument to `ultikits create [directory]` selects the output directory. As of CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). As of CLI 4.0.0, `create` also accepts the project details as [command-line options](#command-line-options); earlier versions always prompt for them.
 
 ::: tip Recommended: local publishing
 Attach the tested JAR to your GitHub release and publish the same file to UltiCloud with the CLI.
@@ -81,15 +81,15 @@ ultikits logout     # Remove stored credentials
 
 ## Scaffolding a New Module
 
-`ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 accepts only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
+`ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 and later accept only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.12.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0 or later. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.12.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ```bash
 ultikits create
 ```
 
-The project directory defaults to the module name. To specify another name, use `ultikits create my-plugin-dir`. CLI 3.1.0 also accepts an absolute path. If the target directory already exists, the command leaves it untouched and exits with status 2.
+The project directory defaults to the module name. To specify another name, use `ultikits create my-plugin-dir`. CLI 3.1.0 and later also accept an absolute path. If the target directory already exists, the command leaves it untouched and exits with status 2.
 
 ### Template Selection
 
@@ -109,7 +109,26 @@ The first prompt is `Plugin name (e.g., MyPlugin):`. It follows the module name 
 | `Java package name:` | Derived from the module name, e.g. `com.ultikits.plugins.home` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
 | `Short description:` | None | A short description. It must not be blank after trimming. |
 | `Author:` | `git config user.name`, if available | An author name. It must not be blank after trimming. |
-| `UltiTools-API version:` | `7.1.0` (CLI 3.0.0: `7.0.0`) | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; the prompt does not reject other suffixes. The derived API level must fit in a signed 32-bit integer. In CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again. |
+| `UltiTools-API version:` | `7.1.0` (CLI 3.0.0: `7.0.0`) | Three numeric parts (`X.Y.Z`), with optional hyphen-separated ASCII alphanumeric suffixes on 7.0.x, e.g. `7.0.0-SNAPSHOT`. For 7.1.x, only release versions and the `-SNAPSHOT` suffix are supported; CLI 3.x does not reject other suffixes. CLI 4.0.0 accepts only `X.Y.Z` and `X.Y.Z-SNAPSHOT` for both lines, with the suffix in uppercase. The derived API level must fit in a signed 32-bit integer. As of CLI 3.1.0, versions below `7.0.0` and lines newer than 7.1 (for example 7.2.0) are rejected and the prompt is shown again. |
+
+### Command-Line Options
+
+As of CLI 4.0.0, `create` accepts each project detail as an option and prompts only for the ones you leave out. With all five options it does not prompt, so it can run in a script or CI job:
+
+```bash
+ultikits create --name MyModule --package-name com.example.mymodule \
+  --description "Example module" --author "Example Team" --api-version 7.1.0
+```
+
+| Option | Prompt it replaces |
+|--------|--------------------|
+| `--name <name>` | `Module name` or `Plugin name` |
+| `--package-name <package>` | `Java package name` |
+| `--description <text>` | `Short description` |
+| `--author <author>` | `Author` |
+| `--api-version <version>` | `UltiTools-API version` |
+
+Both templates accept these options, with the same rules as the prompts. If a value is invalid, the command exits with status 2 without prompting or writing files. The options have no defaults: when one is missing and no terminal is available, the command cannot finish.
 
 ### Generated Project
 
@@ -171,7 +190,7 @@ The 7.1 template requires CLI 3.1.0 or later. CLI 3.0.0 accepts framework versio
 
 As of v7.1.0, selecting a 7.1.x framework version in `X.Y.Z` or `X.Y.Z-SNAPSHOT` format also generates a greeting command (`ScaffoldExampleCommand`), an in-process test that dispatches it, a headless Paper test of module loading (`*ServerIT`), and an editable, removable [`AGENTS.md`](./ai-agents). Selecting `7.0.x` keeps the original scaffold without these files.
 
-In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the [experimental test kit](./testing) (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. A `-SNAPSHOT` framework selection also pins Maven plugin `2.1.0-SNAPSHOT`, which is not published; change it to `2.1.0`. Selecting release `7.1.0` resolves test kit `7.1.0` and Maven plugin `2.1.0` from Maven Central. The POM binds the plugin’s [documentation and migration goals](./maven-plugin#docs-and-migration), `docs` and `check-migration`.
+In the POM, `ultitools.version` pins the compile-time framework (`provided`); `ultitools.testkit.version` separately pins the [experimental test kit](./testing) (`test`). Snapshots default to the exact selected version; for releases the kit defaults to `.0` on the same major/minor line. Selecting release `7.1.0` resolves test kit `7.1.0` and Maven plugin `2.1.0` from Maven Central. CLI 4.0.0 also uses Maven plugin `2.1.0` for a `-SNAPSHOT` framework selection. CLI 3.1.0 pins `2.1.0-SNAPSHOT` there, which is not published; change it to `2.1.0`. The POM binds the plugin’s [documentation and migration goals](./maven-plugin#docs-and-migration), `docs` and `check-migration`.
 
 With JDK 25, `mvn verify` runs the in-process tests. Failsafe defaults to `skipITs=true` and does not start a real server. Only after you have read and personally agreed to the [Mojang EULA](https://aka.ms/MinecraftEULA), run `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`. Alternatively, set `ULTITOOLS_ACCEPT_MOJANG_EULA=true` yourself and run `mvn verify -DskipITs=false`. The scaffold does not agree on your behalf.
 
@@ -491,7 +510,7 @@ This creates an `ultikits.json` file with interactive prompts:
 
 The identifier must match `^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$`. Valid examples include `x`, `ab`, `my.plugin` and `my-module`. The identifiers `my_plugin`, `a..b` and `a.b.` are invalid. For Java package names, follow the rules in [Interactive Prompts](#interactive-prompts).
 
-In CLI 3.0.0 and 3.1.0, the `ultikits init` prompt requires 3 to 64 characters, accepts underscores and rejects hyphens. At the prompt, use an identifier that also meets the UltiCloud rules, such as `my.plugin`. For an identifier with one or two characters or a hyphen, set `identifyString` directly in `ultikits.json` or pass it with `ultikits publish --id`.
+As of CLI 4.0.0, the `ultikits init` prompt applies these rules. In CLI 3.0.0 and 3.1.0, it requires 3 to 64 characters, accepts underscores and rejects hyphens. At the prompt, use an identifier that also meets the UltiCloud rules, such as `my.plugin`. For an identifier with one or two characters or a hyphen, set `identifyString` directly in `ultikits.json` or pass it with `ultikits publish --id`.
 
 ### Categories
 
@@ -517,7 +536,7 @@ ultikits publish target/MyPlugin-1.2.0.jar \
   --changelog "The body of the 1.2.0 section in CHANGELOG.md"
 ```
 
-If no JAR path is supplied, the CLI searches `./target/` (skipping `-sources.jar` and `-javadoc.jar`). With a selected JAR, it automatically:
+If no JAR path is supplied, the CLI searches `./target/`. [If several JARs remain there, specify the path](#several-jars-in-target). With a selected JAR, it automatically:
 1. Uses that file for the upload
 2. Reads `plugin.yml` from the JAR for name and version
 3. Reads `ultikits.json` for identifyString, description, and category
@@ -551,10 +570,22 @@ Available flags:
 For CI/CD, use `--yes` to skip prompts and `ULTIKITS_TOKEN` for auth:
 
 ```bash
-ULTIKITS_TOKEN=ucd_... ultikits publish --yes \
+ULTIKITS_TOKEN=ucd_... ultikits publish target/MyPlugin-1.2.0.jar --yes \
   --module-version "1.2.0" \
   --changelog "The body of the 1.2.0 section in CHANGELOG.md"
 ```
+
+### Several JARs in `target/` {#several-jars-in-target}
+
+Pass the JAR path whenever `target/` can hold more than one publishable JAR, for example an older version left by a build without `clean`, or a separate `-shaded` JAR:
+
+```bash
+ultikits publish target/MyPlugin-1.2.0.jar --yes
+```
+
+Without a path, CLI 4.0.0 skips `original-*` backups and files ending in `-original.jar`, `-tests.jar`, `-sources.jar` or `-javadoc.jar`. If several JARs remain, it lists them and exits with status 1 without sending a request, even with `--yes`. CLI 3.x selects one of them, which can be an older build.
+
+`publish` takes one path. If a wildcard such as `target/*.jar` expands to several, CLI 4.0.0 exits with status 2. CLI 3.x publishes only the first.
 
 ### Metadata Resolution
 
@@ -563,6 +594,13 @@ The CLI resolves metadata from multiple sources in this priority order:
 **CLI flags** > **ultikits.json** > **plugin.yml from JAR**
 
 For example, if you pass `--module-version 1.2.0`, it overrides the version in `plugin.yml`.
+
+As of CLI 4.0.0, `publish` checks these values even when the module already exists. If one is invalid, the command exits with status 2 without sending a request:
+
+- The name and description must be text. If `plugin.yml` or `ultikits.json` contains a number there, quote it or override it with `--name` or `--short-description`. Remove the field if it has no value or is `null`.
+- The name must not exceed 128 characters.
+- `categoryId` in `ultikits.json` must be a positive integer without quotes.
+- `--id` and `identifyString` must contain the module identifier shown by `ultikits modules list`. CLI 3.x also accepts the 26-character module ID.
 
 ### Failed uploads and retries
 
@@ -582,7 +620,7 @@ Server requests use `minApiLevel=700`, and `/upm install` and `/upm update` acce
 
 The scaffold generates a level from the selected version. By joining the version parts, it gives the right level for releases before 7.10.0. For 7.10.0 or later, set the level from the table in [Module Versioning](/guide/advanced/module-versioning#version-selection-by-api-level) yourself. The framework refuses to load a module whose declared level exceeds the framework’s own level.
 
-A JAR whose root `plugin.yml` does not declare an integer `api-version` is refused when it is uploaded: the version is not published and stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
+A JAR whose root `plugin.yml` does not declare an integer `api-version` cannot be published. CLI 4.0.0 reports most of these cases before it sends a request. If the server refuses the upload instead, the version stays pending with the declared file. See [Upload refused for the API level](#upload-refused-for-the-api-level).
 
 ## Managing Modules
 
@@ -836,9 +874,21 @@ gh secret list --repo YourOrg/YourPlugin
 
 The secret must be a developer key (`ucd_…`). `[key_scope_insufficient]` means the module does not exist and the key's upload scope cannot create it.
 
+### "Multiple JARs in ./target/"
+
+CLI 4.0.0 reports this when `target/` contains several publishable JARs and no path was given. Pass the path of the JAR to publish, as shown in [Several JARs in `target/`](#several-jars-in-target).
+
 ### Upload refused for the API level
 
-`ultikits publish` reports one of two codes:
+When the server refuses the upload, `ultikits publish` reports one of two codes: `upload_api_level_missing` or `upload_jar_invalid`.
+
+As of CLI 4.0.0, the CLI first checks that the root `plugin.yml` declares an integer from 1 to 99999. If this check fails, it sends no request and leaves no pending version:
+
+```
+Set an integer api-version from 1 to 99999 (1-5 decimal digits) in the root plugin.yml and rebuild the JAR. No request was sent.
+```
+
+The server also checks the file, for example for a level it does not support. If it refuses the upload, CLI 4.0.0 shows the same two codes with an English message. CLI 3.x shows:
 
 ```
 JAR 里的 plugin.yml 需要整数 api-version：补上后重新构建再发布。 [upload_api_level_missing]
