@@ -20,7 +20,7 @@
     "@nolebase/vitepress-plugin-git-changelog": "^2.21.1",
     "@nolebase/vitepress-plugin-highlight-targeted-heading": "^2.21.1",
     "@nolebase/vitepress-plugin-inline-link-preview": "^2.21.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vite-pwa/vitepress": "^2.0.6",
     "@viteplus/versions": "^2.3.0",
     "micromark": "^4.0.3",
