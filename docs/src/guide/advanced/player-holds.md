@@ -140,7 +140,7 @@ While you hold an inventory, deliveries of other modules and plugins wait or cou
 
 ## Calls in Events {#events}
 
-In a `PlayerInteractEvent`, call `setCancelled(true)` before `take` or `giveBack`. Otherwise the server finishes the interaction with the wrong item.
+In a `PlayerInteractEvent`, `PlayerInteractEntityEvent` or `PlayerInteractAtEntityEvent`, call `setCancelled(true)` before `take` or `giveBack`. Otherwise the server finishes the interaction with the wrong item.
 
 In every other event about an item or an open inventory, such as dropping, placing, consuming, shooting, picking up, clicking, dragging or closing, call `take` or `giveBack` on the next tick. Cancel the event as well if it should have no effect. Otherwise the server can finish the event with the wrong inventory, also after it was cancelled.
 

@@ -140,7 +140,7 @@ holds.giveBack(winner);
 
 ## 在事件中调用 {#events}
 
-在 `PlayerInteractEvent` 中，先调用 `setCancelled(true)`，再调用 `take` 或 `giveBack`。否则服务器会用错的物品做完这次交互。
+在 `PlayerInteractEvent`、`PlayerInteractEntityEvent` 和 `PlayerInteractAtEntityEvent` 中，先调用 `setCancelled(true)`，再调用 `take` 或 `giveBack`。否则服务器会用错的物品做完这次交互。
 
 在其他与物品或打开的界面有关的事件中，例如丢弃、放置、食用、射击、拾取、点击、拖拽和关闭，请在下一 tick 再调用 `take` 或 `giveBack`。如果事件不应生效，还要取消它。否则服务器可能用错的背包做完这个事件，取消之后也一样。
 
