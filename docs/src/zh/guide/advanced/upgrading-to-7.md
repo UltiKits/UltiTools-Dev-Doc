@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.12.2，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.12.2 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.13.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.13.0 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.12.2 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.13.0 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`；7.13.0 给 `@ConfigEntry` 增加了 `bareNumber()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.12 的行为变化 | [7.1 至 7.12 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.13 的行为变化 | [7.1 至 7.13 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -141,7 +141,7 @@ api-version: 700
 
 自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。留在配置文件里的文字见[旧式颜色码和占位符](../essentials/messages#legacy-text)与[配置文件中的文字](../essentials/messages#configuration-texts)。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。转换旧文字的方法见[旧式颜色码和占位符](../essentials/messages#legacy-text)。留在配置文件里的文字见[配置文件中的文字](../essentials/messages#configuration-texts)；自 v7.13.0 起，`ConfigText` 设置可以读取 `§` 和 `&` 颜色码。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。
@@ -437,9 +437,9 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.12 的行为变化 {#later-changes}
+## 7.1 至 7.13 的行为变化 {#later-changes}
 
-7.1.0 至 7.12.2 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.13.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -619,12 +619,23 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果 `InventoryClickEvent` 监听器使用 `ignoreCancelled = true`，它不再收到框架[箱子界面外的空点击](./ui-service#icons-and-clicks)。
 - 如果模块版本号带有 `+`，新构建需要替换运行中的构建时，请提高版本号本身。`+` 之后的内容[不再参与比较](./module-versioning#与框架版本号的区别)。
 
+### 7.13.0
+
+先核对 [7.13.0 升级注意事项](../release-notes/7.13.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.13.0 的模块应设置 `api-version: 71300`。外部插件应单独说明最低框架版本。除了部分对 `Text` 使用 `switch` 的代码（见最后一项），现有代码不需要修改。第一项适用于所有服务器，其余各项只在使用新功能时适用。
+
+- 如果脚本读取 `/ul list` 的输出，请只取[已加载模块的行](./startup-phases#did-not-start)。该命令现在还会显示外部插件和没有启动的内容。
+- 命令开始抛出 [`Refusal`](../essentials/cmd-executor#refusals) 之前，请检查它的校验器。它们会在方法运行之后收到 [`onRefused`](../essentials/cmd-executor#校验、冷却与执行锁)，不再收到 `onComplete`。
+- 把数值设置改为 `Duration` 时，请用 [`bareNumber`](../essentials/config-file#bare-numbers) 声明原来的单位。否则该设置会忽略已有文件中的数字，使用默认值。
+- 如果希望 `@ExceptionCatch` 捕获 `Refusal`，请在 `value` 中[写出这个类](./exception-handling#refusals)，并保留 `Exception.class`。
+- 把 `String` 设置改为 `ConfigText` 之前，请核对[不同之处](../essentials/config-file#config-texts)：已有的颜色码、标签和 `{name}` 会生效，没有值的键是空文字而不是 `null`，面板不显示含有换行的文字，带有 `@Size`、`@Pattern` 或 `@NotEmpty` 时会在加载时被拒绝。
+- 如果代码对 `Text` 使用了没有 `default` 分支的 `switch`，请添加 `default` 分支并重新构建。`ConfigText` 是新的一种 `Text`：不添加就无法编译，已编译的 `switch` 收到它时会抛出 `MatchException`。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。
 2. 打开构建后的 JAR，检查根目录 `plugin.yml` 中的 `main`、模块 `version` 和整数 `api-version` 是否符合预期。确认新的语言文件位于 `messages/<语言>.yml`，需要自行提供的私有库已打包，框架和 Paper API 未被打进产物。
 3. 按[检查产物](./module-versioning#检查产物)对照你声明支持的 UltiTools 版本检查字节码中的符号引用，不要只对照编译版本。手动检查工具不是已移除的加载器审计，也不能证明运行时兼容。
-4. 在匹配新基准的测试服务器验证功能：按适用情况用玩家和控制台运行命令，检查本地化输出、界面和确认操作、定时任务及有代表性的旧存储数据。也要查看启动日志；通过准入不代表所有调用路径都能正常运行。
+4. 在匹配新基准的测试服务器验证功能：按适用情况用玩家和控制台运行命令，检查本地化输出、界面和确认操作、定时任务及有代表性的旧存储数据。也要查看启动日志；通过准入不代表所有调用路径都能正常运行。自 v7.13.0 起，[`/ul list`](./startup-phases#did-not-start) 会列出没有启动的模块和外部插件。
 
 ## 在服务器上应用与恢复 {#apply-and-recover}
 

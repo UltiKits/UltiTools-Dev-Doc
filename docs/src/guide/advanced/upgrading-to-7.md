@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.12.2 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.12.2 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.13.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.13.0 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.12.2 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.13.0 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way, and 7.13.0 adds `bareNumber()` to `@ConfigEntry`.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.12 | [Behavior changes in 7.1 through 7.12](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.13 | [Behavior changes in 7.1 through 7.13](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -141,7 +141,7 @@ Argument input also differs from 6.x in these ways:
 
 As of v7.0.0, `Messages` is the only text system and `messages/<locale>.yml` is the only message catalogue. Ship new catalogues with the module and migrate operator edits by hand.
 
-- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files. For texts that stay in configuration files, see [Legacy color codes and placeholders](../essentials/messages#legacy-text) and [Texts in configuration files](../essentials/messages#configuration-texts).
+- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files. To convert old texts, see [Legacy color codes and placeholders](../essentials/messages#legacy-text). For texts that stay in configuration files, see [Texts in configuration files](../essentials/messages#configuration-texts); as of v7.13.0, a `ConfigText` setting reads `§` and `&` codes.
 - Source language: declare `source-language` in the module's `plugin.yml` if the module's own texts are not English; it defaults to `en`.
 - Sending text: inject `com.ultikits.ultitools.text.Messages` with `@Autowired`, build keys with `messages.key(path)` and send with `messages.send(...)`, to resolve the recipient's language. This follows the client language by default, subject to the operator's language settings and the fallback rules. Pass player or operator input as `Arg.string`, never as part of a template. Use `messages.shared(Text)` for entity names, text displays and shared boss bars.
 - Defaults: new installations ship `language: auto` and `fallback-language: auto`; on a host whose time zone is not a China zone, the console and the fallback are English. See [Language selection](../essentials/messages#language-selection).
@@ -436,9 +436,9 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.12 {#later-changes}
+## Behavior changes in 7.1 through 7.13 {#later-changes}
 
-7.1.0 through 7.12.2 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.13.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -618,12 +618,23 @@ To upgrade from 7.12.1, stop the server, replace the framework JAR and restart. 
 - If a listener for `InventoryClickEvent` uses `ignoreCancelled = true`, it no longer receives [empty clicks outside a chest screen](./ui-service#icons-and-clicks) of the framework.
 - If your module version has a `+`, raise the version number itself for a build that must replace a running one. The text after the `+` is [no longer compared](./module-versioning#differences-from-the-framework-s-version).
 
+### 7.13.0
+
+Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.13.0 should set `api-version: 71300`. External plugins should document their minimum framework version separately. Existing code keeps working, except for some code that switches over `Text`; see the last point. The first point applies to every server, the others only when you use the new features.
+
+- If a script reads the output of `/ul list`, take only [the lines of the loaded modules](./startup-phases#did-not-start). The command now also shows external plugins and what did not start.
+- Before a command throws a [`Refusal`](../essentials/cmd-executor#refusals), check its validators. They receive [`onRefused`](../essentials/cmd-executor#validation-cooldown-and-execution-locks) after the method has run, instead of `onComplete`.
+- When you change a numeric setting to `Duration`, declare the old unit with [`bareNumber`](../essentials/config-file#bare-numbers). Otherwise the setting ignores the numbers in existing files and runs on its default.
+- If you want `@ExceptionCatch` to catch a `Refusal`, [name the class](./exception-handling#refusals) in `value`, beside `Exception.class`.
+- Before you change a `String` setting to `ConfigText`, check [what differs](../essentials/config-file#config-texts): existing color codes, tags and `{name}` take effect, an empty key is an empty text instead of `null`, the panel does not show a text with a line break, and `@Size`, `@Pattern` and `@NotEmpty` on it are refused at load.
+- If your code has a `switch` over `Text` without a `default` branch, add one and rebuild. `ConfigText` is a new kind of `Text`: the code no longer compiles without it, and a `switch` that is already compiled throws `MatchException` when it receives one.
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).
 2. Open the built JAR. Check its root `plugin.yml` for the intended `main`, module `version` and integer `api-version`. Check that newly bundled catalogues are under `messages/<locale>.yml` and that required private libraries are packaged without bundling the framework or Paper APIs.
 3. Use [Checking an artifact](./module-versioning#checking-an-artifact) to compare bytecode references against the UltiTools version you claim to support, not simply the one you compiled against. The manual tool is not the removed loader audit and does not prove runtime compatibility.
-4. On a test server matching the new baseline, exercise commands with both player and console senders where applicable, localized output, screens and confirmations, scheduled tasks and reads of representative saved data. Check the start-up log as well as the features: admission is not proof that every call site works.
+4. On a test server matching the new baseline, exercise commands with both player and console senders where applicable, localized output, screens and confirmations, scheduled tasks and reads of representative saved data. Check the start-up log as well as the features: admission is not proof that every call site works. As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows what did not start.
 
 ## Apply and recover on the server {#apply-and-recover}
 

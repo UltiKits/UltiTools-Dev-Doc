@@ -86,7 +86,7 @@ The bar starts full and empties over the given `Duration`, then disappears. The 
 
 Each `Text` is rendered for the recipient through the text engine, so the player sees the message in their own language. Keys from any module's namespace can be used. The rules of [Messages and Languages](/guide/essentials/messages) apply unchanged.
 
-Pass player or operator input as an argument, normally `Arg.string`, and write the placeholder in the catalogue, for example `<player>`. The engine never interprets MiniMessage tags in an argument, so no escaping is needed. Do not join such input into a template. For fixed text use `Text.plain(string)`, and for an already built component `Text.literal(component)`. See [Text from players and operators](/guide/essentials/messages#text-from-players-and-operators).
+Pass player or operator input as an argument, normally `Arg.string`, and write the placeholder in the catalogue, for example `<player>`. The engine never interprets MiniMessage tags in an argument, so no escaping is needed. Do not join such input into a template. As of v7.13.0, a whole notification that an operator writes in a configuration file is a [`ConfigText`](/guide/essentials/messages#config-text). For fixed text use `Text.plain(string)`, and for an already built component `Text.literal(component)`. See [Text from players and operators](/guide/essentials/messages#text-from-players-and-operators).
 
 ## Threads
 

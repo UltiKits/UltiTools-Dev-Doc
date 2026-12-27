@@ -84,6 +84,31 @@ The failure lasts only for this start. The next start calls the hook again.
 
 As of v7.3.0, if discovery refuses a module after the framework accepted its early hook's contributions, the refusal names the JAR and warns that anything it registered remains until the next server restart. Declaring `bootstrapper:` alone, throwing from `bootstrap(...)`, or declaring a conflicting key that prevents acceptance does not trigger this warning. If Paper fails while registering entries, its own failure message explains that entries already registered remain until restart.
 
+## Modules that did not start {#did-not-start}
+
+As of v7.13.0, `/ul list` shows server owners what did not start and why. It needs operator status and works in the console. The loaded modules come first. Below them, if there are any, come the connected external plugins, the modules and external plugins that did not start, and the `/upm` changes that did not work at the last start:
+
+```text
+HelloModule 1.0.0
+StatsPlugin 2.1.0 (connected external plugin)
+Did not start (1):
+  Shop 1.0.0 (Shop-1.0.0.jar)
+    Reason: [ULTI-6003] Module 'Shop' requires Vault, which is not installed or not enabled; the module is not loaded.
+    How to fix: first install the module or plugin the reason names and make sure it starts, then restart the server.
+```
+
+A reason is the first line of the refusal or of the exception text, at most 400 characters long. The start-up log has the full error.
+
+Module authors and external plugin developers: the server owner reads the text of your exception here, so write a sentence that says what to do. In a module, throw an exception from [`registerSelf()`](./ulti-tools-plugin#method-summary) instead of returning `false`.
+
+The framework masks the login in an address, the value after a name such as `password=` or `token:`, the server folder and the home folder. It cannot recognize a password that is in neither place, so do not put one in an exception message.
+
+::: warning Remove passwords before you share a log
+Server owners: before you send an error from the start-up log to an author, delete any passwords and addresses in it.
+:::
+
+A script that reads the output should take only the lines of the loaded modules, `<name> <version>`. Every other line is indented or contains parentheses, which are full-width in Chinese. The wording of the other lines depends on the language and can change.
+
 ## Declaring custom content {#bootstrap-content}
 
 As of v7.0.0, use the three content channels inside `ModuleBootstrap#bootstrap(ModuleBootstrapContext)` in the class named by your module's `bootstrapper:`. They let you add new custom enchantments, change tags, and declare data packs bundled in your module JAR. The tag channel only supports `RegistryKey.ITEM` and `RegistryKey.ENCHANTMENT`. The framework does not expose other registries for direct writes or let you replace existing enchantments through the enchantment channel.

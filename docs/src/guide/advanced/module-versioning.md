@@ -258,6 +258,8 @@ How to fix: Install or rebuild a module compatible with the running UltiTools AP
 Where to read: META-INF/ultitools-docs/errors/ULTI-6011.md in the UltiTools-API JAR
 ```
 
+As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows such a module, and every other one that did not start, with the reason and how to fix it.
+
 As of v6.3.0, a module refused this way is counted in the `Failed` number of the start-up summary `[UltiTools-API] Succeeded loaded <s>, Failed <f>.`, as is every other module JAR of that start that did not load: one refused while its main class is read, one excluded for a missing required plugin or a dependency cycle, and one whose registration failed. A second API-admitted copy of a module that did load is not counted; as of v7.0.0, an API-refused copy still counts once in `Failed`. When every JAR in the modules folder is refused, the summary reads `Succeeded loaded 0, Failed <n>.`; `No UltiTools plugin found.` appears only when the folder holds no module JAR. Before v6.3.0 the summary counted only modules that reached registration, so a start that refused a module could still print `Failed 0`.
 
 As of v6.3.0, a module whose main class still overrides `unregisterSelf()` or `reloadSelf()`, both `final` since 6.3.0, is refused whole at load with the `[ULTI-6011]` message above, and a module that names it in `@PluginDependency(depends = ...)` is refused too, as for any missing hard dependency. A module that lists it only under `softDepends`, `loadBefore` or `loadAfter` still loads, and so does every unrelated module. The fix is a release of the module built for the current UltiTools-API version; module authors move the override's work to `onUnregister()` or `onReload()`.
@@ -318,6 +320,7 @@ Set `api-version` to the API level of the oldest framework release your module r
 | 7.12.0 | `71200` |
 | 7.12.1 | `71201` |
 | 7.12.2 | `71202` |
+| 7.13.0 | `71300` |
 | 8.0.0 | `80000` |
 
 A later release always has a higher level, so a module that declares `790` still loads on 7.10.0, and one that declares `71000` is refused by 7.9.x. Do not write `710` for 7.10.0: it is the level of 7.1.0, so 7.1.0 through 7.9.x would load the module and it could fail later. Do not write `800` for 8.0.0: 7.10.0 is at `71000` and would load that module. Minor and patch numbers go up to 99; before 7.10.0 there are no two-digit ones, so there is no 7.9.10.

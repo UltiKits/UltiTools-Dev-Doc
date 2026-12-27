@@ -1,6 +1,6 @@
 # Exception Handling
 
-This guide describes exception handling in UltiTools-API 7.x (examples target 7.12). See the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
+This guide describes exception handling in UltiTools-API 7.x (examples target 7.13). See the [release notes](../release-notes/7.0.0) and [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 Use `@ExceptionCatch` when a method on a managed bean can return a useful fallback after an expected failure. The framework intercepts the call through the bean's proxy. The annotation does not change Java's checked-exception rules.
 
@@ -10,7 +10,7 @@ Add `@ExceptionCatch` to an overridable instance method on a managed bean (such 
 
 <<< @/../examples/src/main/java/com/ultikits/docs/exception/FileService.java
 
-By default, the advice catches `Exception` and its subclasses, not `Error`. It logs the caught exception at `WARNING`, submits it to the error-report collector if available, and returns the default for the declared return type. In this example, that default is `null`.
+By default, the advice catches `Exception` and its subclasses, not `Error`. As of v7.13.0, it lets a [`Refusal`](#refusals) pass. It logs the caught exception at `WARNING`, submits it to the error-report collector if available, and returns the default for the declared return type. In this example, that default is `null`.
 
 ## Annotation Attributes
 
@@ -32,6 +32,40 @@ The helper methods are placeholders. With real file or database code, declare an
 ::: tip Exception Hierarchy
 When you specify an exception type, the framework also catches its subclasses. For example, `@ExceptionCatch(IOException.class)` will catch `FileNotFoundException`, `EOFException`, and other subclasses of `IOException`.
 :::
+
+## Refusals and Failures {#refusals}
+
+As of v7.13.0, throw `Refusal.of(text)` when the answer is no, for example because a player already has the maximum number of homes. Throw any other exception when something broke, for example a lost database connection. A `Refusal` cannot carry a cause, because it is not meant for failures. It works the same way in modules and in connected external plugins.
+
+| Thrown in | `Refusal` | Other exception |
+|---|---|---|
+| Command method, or a service it calls | The sender reads the text. No error log, no error report, no cooldown | The sender reads an error message. It is logged and reported, and the cooldown starts |
+| Action of a chest icon | The viewer reads the text in chat, and the screen stays open | It is logged, and the viewer sees nothing |
+| `@Transactional` method | Rolls back, unless `noRollbackFor` names `Refusal.class` | Follows the [rollback rules](./transactions#custom-rollback-rules) |
+| `@ExceptionCatch` method | Passes to the caller, unless `value` names `Refusal.class` | Is caught if `value` matches |
+
+A refusal that passes `@ExceptionCatch` causes no log entry and does not reach the handler, also with the default `value`. To catch it, name `Refusal.class` itself. Keep `Exception.class` beside it, because `value` replaces the default. The method then also catches a refusal that a future passed on with `join()`, and every other exception:
+
+```java
+@ExceptionCatch(value = {Exception.class, Refusal.class}, defaultValue = "false")
+public boolean tryCreate(Player player, String name) {
+    // ...
+}
+```
+
+In scheduled tasks, event listeners, the callbacks on [`UiSession#result()`](./ui-service#threads) and the callbacks of a `SlotContainer` that store or take items, a `Refusal` is an ordinary exception. Catch it there and send its text yourself:
+
+```java
+try {
+    homes.create(player, name);
+} catch (Refusal refusal) {
+    messages.send(player, refusal.getText());
+}
+```
+
+A `catch (Exception e)` of your own also catches a `Refusal`. If the refusal should reach the sender, put `catch (Refusal refusal) { throw refusal; }` before it. If another failure is attached to a refusal, for example because the rollback failed, the framework logs that failure.
+
+For the rules of commands, see [Refusing with a reason](../essentials/cmd-executor#refusals).
 
 ## Silent Mode
 

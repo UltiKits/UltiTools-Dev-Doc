@@ -17,7 +17,7 @@ the `AbstractConfigEntity` class.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-This complete 7.12 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
+This complete 7.13 example declares one YAML file. `@ConfigEntry` names the key and its comment, and the field initializer supplies the default. The class declares its own accessors and does not need Lombok.
 
 ```java
 package com.example.mymodule.config;
@@ -141,7 +141,82 @@ Changing an override or the fallback language can leave behind an old comment th
 
 Primitives and boxed numeric fields use the same conversion rules. Panel JSON integers within the long range use `Long`; integers beyond the long range are kept exactly as `BigInteger`. Fractional panel numbers use `Double`. Integral narrowing must be exact and within range; numeric text such as `'30'` can bind to an integer. A decimal binds to `float`/`Float` only when the parsed float's shortest printable decimal has the same numeric value: `0.03` and `1.50` pass, `0.100000001` does not. Invalid fields keep their declared defaults with a located warning. Use `double` when more decimal precision is required; float acceptance is not exact binary representation.
 
-An `int`, `long`, `Integer` or `Long` field can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
+An `int`, `long`, `Integer` or `Long` field and, as of v7.13.0, a [`Duration`](#durations) of whole seconds can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
+
+#### Lengths of time (`Duration`) {#durations}
+
+As of v7.13.0, a setting can be declared as `java.time.Duration`, so that the operator writes the unit in the file. A list element, a map value and a component of a [record](/guide/advanced/config-converters#records) can be a `Duration` too. This works in modules and in connected external plugins. A module that uses it must declare `api-version: 71300`; an external plugin needs UltiTools 7.13.0 or later on the server.
+
+```java
+@ConfigEntry(path = "teleport.warmup", comment = "Time to stand still before a teleport, such as 5s or 1m30s")
+private Duration warmup = Duration.ofSeconds(5);
+```
+
+```yaml
+teleport:
+  warmup: 5s
+```
+
+The units are `w`, `d`, `h`, `m` (minutes), `s` and `ms`, in lower case. Use each unit at most once, largest first, without spaces, such as `1h30m`. `0` needs no unit. When your code changes the setting, the framework writes the length in days and smaller units, so one week becomes `7d`.
+
+If the text is not a length, or the key has no value (`warmup:`), the setting runs on its declared default, and one warning shows how to write it. An unusable list element or map value is skipped. The file is not changed. To make a setting optional, declare its default as `null`; a key without a value then gives `null`.
+
+A length must not be negative and must be whole milliseconds. Shorten a computed length with `length.truncatedTo(ChronoUnit.MILLIS)` before you assign it. Otherwise `save()` and a reload of that file fail with `ULTI-5009`, and the file is not changed.
+
+[`@Range`](/guide/advanced/config-validation#range) does not apply to a `Duration`. To limit the length, [override `check`](/guide/advanced/config-validation#checking-settings-against-each-other).
+
+#### Numbers without a unit {#bare-numbers}
+
+If a setting was an `int` of seconds and becomes a `Duration`, existing files hold a number such as `30`. The framework does not know its unit, so by default the setting runs on its declared default with one warning. Name the unit that the number had with `bareNumber`:
+
+```java
+@ConfigEntry(path = "teleport.cooldown", bareNumber = BareNumber.SECONDS)
+private Duration cooldown = Duration.ofSeconds(30);
+```
+
+`cooldown: 30` still means 30 seconds, and operators can now also write `1m`. The number stays in the file until the setting is changed. The units are `MILLISECONDS`, `TICKS` (50 ms each), `SECONDS`, `MINUTES`, `HOURS` and `DAYS`.
+
+These old values are read differently than before:
+
+- A fraction such as `30.5` is a length of its own if `bareNumber` is declared. An `int` setting ran on its declared default. A setting that is [bound](/guide/advanced/scheduled-tasks#config-bound-timing) to a task or cooldown takes whole seconds, so the module or plugin is then refused at load, and the message names the key and the value.
+- A key without a value runs on the declared default with a warning, as for an `int`. An `Integer` or `Long` setting was `null` there; declare the default as `null` to keep that.
+
+`bareNumber` is allowed only on a setting declared as `Duration` itself, not on a list, a map or a record component. It cannot be combined with [your own converter](/guide/advanced/config-converters#registration-and-lookup) for `Duration`. Both are refused at load.
+
+In a list, a map or a record, no declaration makes old numbers usable, so tell operators to add the unit in the file. Until they do, a list element or map value such as `30` is skipped. One such number in a record makes the whole record unusable: a setting then runs on its declared default, and a record in a list or map is skipped.
+
+#### Texts with colors and placeholders (`ConfigText`) {#config-texts}
+
+As of v7.13.0, a setting that holds a text from the operator can be declared as `com.ultikits.ultitools.text.ConfigText`. A list element, a map value and a component of a [record](/guide/advanced/config-converters#records) can be a `ConfigText` too. This works in modules and in connected external plugins. A module that uses it must declare `api-version: 71300`; an external plugin needs UltiTools 7.13.0 or later on the server.
+
+```java
+@ConfigEntry(path = "join-message", comment = "You can use {player}")
+private ConfigText joinMessage = ConfigText.of("&aWelcome {player}!");
+
+@ConfigEntry(path = "rules", comment = "One line of chat for each item")
+private List<ConfigText> rules = List.of(ConfigText.of("&7Be kind"), ConfigText.of("<gold>No griefing"));
+```
+
+```yaml
+join-message: '{player} joined'
+rules:
+- '&7Be kind'
+- '<gold>No griefing'
+```
+
+The file holds ordinary text. See [Texts written by operators](/guide/essentials/messages#config-text) for sending it, and for the colors, tags and placeholders that operators can use.
+
+- Tell operators to put every text in single quotes. Many characters that are common in such texts, such as `{`, `&`, `[` and `:`, have a meaning of their own in YAML. For a single quote inside the text, write two (`'It''s {player}'`), or use double quotes inside a tag (`'<price:"#,##0.00"> coins'`).
+- A key without a value (`join-message:`) is an empty text, never `null`. See [Texts left empty](/guide/essentials/messages#config-text-empty).
+- For a text of several lines, declare a `List<ConfigText>` with one line in each item. The [panel](/guide/advanced/panel-integration#module-configuration) does not show a text that contains a line break.
+- [`@Size`, `@Pattern` and `@NotEmpty`](/guide/advanced/config-validation#size) cannot be declared on a single `ConfigText`.
+
+You can change a `String` setting to `ConfigText` without changing existing files. These points differ from a `String`:
+
+- Color codes, tags and `{name}` in existing files take effect when the text is sent. Remove your own code that replaced them, and pass the values with `with`.
+- A key without a value is an empty text, while a `String` setting is `null`. A setting whose declared default is `null` also starts as an empty text, and a new file holds `''`.
+- An empty item (a line that holds only `-`) in a list is an empty text. In a `List<String>` it is skipped, and [operator commands that would delete it are refused](#unread-entries).
+- The panel does not show a `ConfigText` that contains a line break, while it does show such a `String`. This includes a text written with `|`, even if it has one line.
 
 #### Enums and registry values
 
@@ -167,7 +242,7 @@ The supported types are `Sound`, `PotionEffectType`, `Enchantment`, `Attribute`,
 
 Full inherited generic types drive lists, sets, queues, maps, arrays and enums. Invalid collection/map elements are skipped with a warning; a wrongly shaped whole field uses its initially declared default. Warnings identify the file, key, position and type and redact secret-shaped values. As of v6.3.2, skipped-value warnings render the raw value and reason on one log line; secret-shaped values remain redacted and configuration binding does not repair those values on disk. An unknown declared type refuses module load before any config file is read or created; register a converter rather than accepting raw maps into a custom class. As of v7.10.0, a [record](/guide/advanced/config-converters#records) needs no converter.
 
-Explicit null whole fields and null map values still round-trip; primitive null is invalid. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field. A null element of a typed collection read from the file is likewise skipped with a located warning; plain data in a declared `Object` slot remains plain. UUIDs and enums use plain text, and registered Bukkit `ConfigurationSerializable` values use alias-tagged maps. A Bukkit value read into an `Object` slot stays a plain map. Unknown runtime Java objects refuse a save without touching the file.
+Explicit null whole fields and null map values still round-trip; primitive null is invalid. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field. A null element of a typed collection read from the file is likewise skipped with a located warning; plain data in a declared `Object` slot remains plain. As of v7.13.0, null is an empty text where the declared type is [`ConfigText`](#config-texts), also in a typed collection. UUIDs and enums use plain text, and registered Bukkit `ConfigurationSerializable` values use alias-tagged maps. A Bukkit value read into an `Object` slot stays a plain map. Unknown runtime Java objects refuse a save without touching the file.
 
 #### Saved locations (`Location`) {#saved-locations}
 
@@ -363,7 +438,7 @@ As of v7.12.2, an operator command no longer deletes such an entry. Earlier vers
 - `saveOperatorMapEntry`, `putOperatorEntry` and `removeOperatorEntry` still write the other entries of a map. They can also replace or remove an entry whose key was read but whose value was not. They refuse an entry if something inside it could not be read, for example one location in its list.
 - If the key itself could not be read, such as a misspelled material used as a key, correct it in the file. For such a key, `putOperatorEntry` and `removeOperatorEntry` throw `IllegalArgumentException`, and `saveOperatorMapEntry` removes the entry from the file.
 - The last load decides. If the world loads later, the write is still refused until a reload, because the value in memory still lacks the entry.
-- An empty list item (a line that holds only `-`) counts as an entry that could not be read, unless the element type is `Object`. Delete the line or give it a value, then reload.
+- An empty list item (a line that holds only `-`) counts as an entry that could not be read, unless the element type is `Object` or, as of v7.13.0, [`ConfigText`](#config-texts). Delete the line or give it a value, then reload.
 - If your code puts a new value for the unread entry into the map in memory, writing the whole map is refused. Write that entry with `saveOperatorMapEntry` instead, or do not put the value into the map first and pass the new object to `putOperatorEntry`. After that, the whole map can be written again.
 
 A setting whose value could not be read as a whole is written as before. `save()` and panel edits have not changed: `save()` leaves such an entry alone, and the panel shows and writes what the file holds.
@@ -392,7 +467,7 @@ When appending missing keys, the framework can keep an unchanged block scalar (`
 
 A 0-byte file, a file of blank lines and a file of comments at the start of their lines count as empty: start-up inserts the declared keys. A file of spaces, a comment-only file with an indented comment and a file holding only a byte-order mark are refused as layouts.
 
-Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string. To leave a text setting blank, write `key: ''`.
+Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string; as of v7.13.0, a [`ConfigText`](#config-texts) reads it as an empty text. To leave a text setting blank, write `key: ''`.
 
 In a separate `@ConfigEntity` startup test on UltiTools 7.7.0 and Paper 26.3 build 258, the file began with only `c:\n`. Startup appended the missing sibling and its declared comment, leaving the original line unchanged.
 

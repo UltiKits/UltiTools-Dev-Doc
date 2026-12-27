@@ -1,6 +1,6 @@
 # 配置转换器
 
-本页以 UltiTools-API 7.x（示例面向 7.12） 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-converters.html)。
+本页以 UltiTools-API 7.x（示例面向 7.13） 为准；使用 6.x 时，请参阅[归档的 v6.5.0 指南](/zh/v6.5.0/guide/advanced/config-converters.html)。
 
 `ConfigConverter<T>` 在声明 Java 值与普通配置数据之间双向转换。通过模块或已连接外部插件的扫描包内的 `@ConfigConverterFor` 在配置构造前注册。文档存储和注册表协调桥接是内部实现，不是模块事务 API。
 
@@ -32,7 +32,7 @@ buttons:
 |---|---|
 | 键名 | 组件名，须完全一致。在组件上写 `@ConfigEntry(path = "...")` 可以换一个名字。它是一个完整的键：含点号时加载会被拒绝，组件上写 `comment`、两个组件使用同一个键也会被拒绝。 |
 | 缺少键 | 拒绝该 record；组件标了 `@Nullable` 时取 `null`。不会用设置的声明默认值补上单个组件。 |
-| 空值（`item: ~`） | 与缺少键相同。 |
+| 空值（`item: ~`） | 与缺少键相同。自 v7.13.0 起，[`ConfigText`](/zh/guide/essentials/config-file#config-texts) 为空文字。 |
 | 类型不对 | 拒绝该 record。数值不会被截断：组件是 `int` 时，`2.5` 或过大的数会被拒绝。`double` 可以接受整数。文字按下文列出的内置转换处理。 |
 | record 内的列表或映射 | 有一个元素无法读取，就拒绝整个 record。record 内部的元素不会被跳过。 |
 | 约束注解 | 对组件进行检查。违反时拒绝加载、重载或面板编辑；设为 `onViolation = USE_DEFAULT` 时，整个设置改用声明默认值。参阅[配置校验](/zh/guide/advanced/config-validation)。 |
@@ -80,7 +80,7 @@ public interface ConfigConverter<T> {
 
 ## 普通数据与往返
 
-普通数据是 null、`String`、`Boolean`、`Integer`、`Long`、`BigInteger`、`Double`、这些数据组成的列表和字符串键映射。不能返回 Bukkit `MemorySection` 或任意 Java Bean。UUID、枚举、`BigDecimal` 由内置转换器用文字表示。注册的 Bukkit `ConfigurationSerializable` 使用序列化别名和普通映射；读入 `Object` 字段的值保持普通数据，不自动构造 Bukkit 对象。
+普通数据是 null、`String`、`Boolean`、`Integer`、`Long`、`BigInteger`、`Double`、这些数据组成的列表和字符串键映射。不能返回 Bukkit `MemorySection` 或任意 Java Bean。UUID、枚举、`BigDecimal` 由内置转换器用文字表示。自 v7.13.0 起，[`Duration`](/zh/guide/essentials/config-file#durations) 和 [`ConfigText`](/zh/guide/essentials/config-file#config-texts) 也是如此。注册的 Bukkit `ConfigurationSerializable` 使用序列化别名和普通映射；读入 `Object` 字段的值保持普通数据，不自动构造 Bukkit 对象。
 
 转换器对声明类型中集合和数组均无 null 元素的每个值 `x` 必须满足正向相等。类型化集合（包括 `List<Object>`）和引用数组（包括 `Object[]`）写入时省略 null 元素，每个字段记录一条定位警告；从文件读取时，类型化集合里的 null 元素被跳过并给出定位警告。映射的 null 值与整个 null 字段仍可往返。声明为 `Object` 的普通数据槽保持原样。反向相等适用于转换器输出的规范普通值 `p`（`p = toPlain(x)`）：
 
@@ -106,7 +106,7 @@ fromPlain(toPlain(fromPlain(q))) equals fromPlain(q)
 查找顺序为：
 
 1. 模块注册表：精确类、非 exact 父类链、非 exact 接口。
-2. 框架注册表，同样顺序。自 v7.10.0 起包含 `Sound` 等 [Bukkit 注册表类型](/zh/guide/essentials/config-file#枚举与注册表值)；你为这些类型注册的转换器仍然优先。
+2. 框架注册表，同样顺序。自 v7.10.0 起包含 `Sound` 等 [Bukkit 注册表类型](/zh/guide/essentials/config-file#枚举与注册表值)；你为这些类型注册的转换器仍然优先。自 v7.13.0 起还包含 `Duration` 和 `ConfigText`。你自己的 `Duration` 转换器仍然优先，已有转换器时行为不变，但使用它的设置不能声明 [`bareNumber`](/zh/guide/essentials/config-file#bare-numbers)。
 3. 泛型集合、映射、数组、枚举、`Object` 转换。
 4. 有注册别名的 Bukkit `ConfigurationSerializable` 后备转换。
 5. 自 v7.10.0 起，不是集合或映射的 [record](#records)。
@@ -124,7 +124,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-5007.md in the UltiTools-API 
 
 ## 转换器示例
 
-在模块扫描包 `example.config` 中分别创建 `TokenConfig.java` 和 `TokenConverter.java`。第一个文件定义配置实体和不可变值；第二个文件定义公开顶层转换器。示例面向 7.12，映射只接受一个值为文本或 `null` 的 `text` 键。自 v7.10.0 起，这样的 record 只有在需要与[上文](#records)不同的规则时才需要转换器；本例会拒绝带有多余键的映射。
+在模块扫描包 `example.config` 中分别创建 `TokenConfig.java` 和 `TokenConverter.java`。第一个文件定义配置实体和不可变值；第二个文件定义公开顶层转换器。示例面向 7.13，映射只接受一个值为文本或 `null` 的 `text` 键。自 v7.10.0 起，这样的 record 只有在需要与[上文](#records)不同的规则时才需要转换器；本例会拒绝带有多余键的映射。
 
 ```java
 package example.config;
