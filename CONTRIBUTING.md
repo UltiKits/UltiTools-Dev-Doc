@@ -1,5 +1,7 @@
 # 参与本仓库
 
+**外部贡献者请先看[组织的贡献说明](https://github.com/UltiKits/.github/blob/main/CONTRIBUTING.md)（英文），再看本页。** 那里写了提 PR 前要有一个开着的议题、新功能要先等设计被接受、怎么写明用了 AI，以及 PR 提交以后会怎样。本页写的是本仓库自己的分支、写法和构建要求。
+
 本仓库是 UltiTools 开发文档站的源码：VitePress 站点本身，加上它承载的中英双语文档内容。
 
 这两样东西由不同的流程负责，改动前先确定自己在做哪一类。
@@ -35,7 +37,7 @@
 
 ## 分支
 
-`master` 是**已发布**内容，dev.ultikits.com 从它部署。`alpha` 是**未发布**内容，对应框架仓库的 `alpha`。
+`master` 是**已发布**内容，dev.ultikits.com 从它部署。`alpha` 是**未发布**内容，对应框架仓库的 `main`。
 
 文档仓库的默认分支是 `alpha`。用 `gh pr create` 时显式指定目标：未发布内容用 `--base alpha`，站点工具链和正式发布用 `--base master`。指向 `master` 的 PR 不会自动关闭 `Closes` 引用的议题，合并后手动关闭。
 
@@ -58,7 +60,9 @@
 
 本节有意只用英文撰写（English-first），与框架仓库发布脚本的英文说明保持一致；其余各节仍为中文。
 
-The framework's release entry point is [`.github/scripts/release.sh`](https://github.com/UltiKits/UltiTools-Reborn/blob/alpha/.github/scripts/release.sh) in UltiTools-Reborn. Run the following commands from the framework checkout, not this documentation repository. Publication requires an explicit maintainer decision; passing UAT does not authorize a release.
+The framework's release entry point is [`.github/scripts/release.sh`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/.github/scripts/release.sh) in UltiTools-Reborn. Run the following commands from the framework checkout, not this documentation repository. Publication requires an explicit maintainer decision; passing UAT does not authorize a release.
+
+These steps describe the 6.3.0 release. The framework repository no longer has an `alpha` branch: version changes reach `main` through pull requests, and the `alpha` → `main` promotion in step 1 no longer exists.
 
 1. Finalize the framework version as `6.3.0` through a feature PR into `alpha`, including the release metadata, before a single `alpha` → `main` promotion. The promotion is a one-way change to the released-layer source and default-branch workflow registration: it needs its own explicit maintainer decision for that exact `alpha` head, separate from and before the later publication decision. Passing checks alone does not authorize it. Complete the configured checks and use a merge commit, not squash, for the authorized promotion. There is no initial content promotion followed by a second version-bump promotion.
 2. Keep japicmp's baseline at the published `6.2.5`, with exactly the removal exclusions registered in the removal ledger. Do not empty the exclusions for the formal release, disable japicmp, skip the registry generator, or substitute an unpublished baseline. Unregistered binary incompatibilities still fail `mvn verify`. Only after Central serves 6.3.0 does the next development cycle advance the baseline and retire the old exclusions.
@@ -71,7 +75,7 @@ The framework's release entry point is [`.github/scripts/release.sh`](https://gi
    The retention directory must not exist and must be outside the checkout, with an existing parent directory. The script runs `mvn -B clean verify` and retains the primary shaded JAR, flattened POM, sources JAR, javadoc JAR, and a GitHub Packages POM derived from the flattened POM, alongside a release manifest recording source, version, byte sizes and SHA-256 digests. It creates no tag or release.
 4. Give independent real-machine UAT the retained JAR and manifest, including the JAR path, semantic version, byte size, SHA-256 and source commit. UAT must accept those retained bytes before any publication. An earlier candidate, incidental build or dry-run hash is not acceptance evidence. A changed source or artifact needs a newly prepared and accepted candidate.
 
-   `--uat-receipt` takes the full JSON gates record, not just a UAT verdict. The binding checks in [`release_artifacts.py`](https://github.com/UltiKits/UltiTools-Reborn/blob/alpha/.github/scripts/release_artifacts.py) require:
+   `--uat-receipt` takes the full JSON gates record, not just a UAT verdict. The binding checks in [`release_artifacts.py`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/.github/scripts/release_artifacts.py) require:
 
    - `schema: "phase21-gates/1"`, `evidence_state: "observed"`, and `release_authorized: false`; `repo` and `source_head` must match the manifest (the prepared `main` commit), `candidate_sha256` must match the retained primary JAR's SHA-256, and `manifest_sha256` must match the manifest file's SHA-256.
    - A non-empty `gates` array of objects keyed by `gate` (each entry is `{"gate": <name>, "status": ...}`), containing exactly one entry for each of `ci`, `codacy`, `codex-review`, `own-review`, `tests`, `uat`, and `verification`, with no unknown or repeated gate names. Each passing entry has `status: "pass"`, `head` equal to the manifest's `source_head`, and `evidence: {path, sha256}` referencing a retained, non-empty regular file (not a symbolic link) whose bytes match that digest. Relative evidence paths resolve beside the receipt.
