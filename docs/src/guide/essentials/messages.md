@@ -143,7 +143,7 @@ shop:
 
 Text that a player typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. `Text.plain` and `Arg.string` show their characters as they are.
 
-The Minecraft client applies `§` color codes inside plain text too. `Arg.string` and `Text.plain` keep that character, so remove it from a value that can come from a file, a database or a website. As of v7.13.0, a value in a [`ConfigText`](#config-text-values) needs no such step.
+The Minecraft client applies `§` color codes inside plain text too. `Arg.string` and `Text.plain` keep that character, so remove it from a value that can come from a file, a database or a website. As of v7.13.0, a value that you give to a [`ConfigText`](#config-text-values) with `with` or `orMessage` needs no such step.
 
 A text that an operator writes in a configuration file, with colors and placeholders, is declared as [`ConfigText`](#config-text) as of v7.13.0. Pass an operator's text that should show without formatting, such as a server name, as `Arg.string`.
 
@@ -326,6 +326,7 @@ Operators can use color codes, MiniMessage tags and placeholders in one text. In
 These rules also apply:
 
 - Codes are `&` or `§` with `0-9`, `a-f`, `k-o` or `r`, in upper or lower case. Any other `&` is a plain character, and any other `§` is dropped. `&r` is the same as `<reset>`: it ends all colors and formats, also those of tags.
+- If tags for the same format are inside each other, such as `<b>` and `<!b>`, the innermost one counts.
 - The case of `{player}` does not matter. A built-in tag comes before a placeholder of the same name, so `{gold}` shows your value but `<gold>` is the color. In a message file the argument comes first.
 - `&` codes and `{player}` have no effect inside a tag. In the text of a hover event and in a number choice, write tags and `<player>`: `<hover:show_text:"<red><player> is online">`, `<count:choice:"0#nothing|1#one item|1<<count> items">`. The command or address of a click event takes no placeholders.
 - Tags that are not supported are shown as ordinary text. These include `<selector>`, `<nbt>`, `<score>`, a hover event that shows anything but text, a click event that opens a file, and a click event with an address that is not `http` or `https`. If the address has no protocol, `https://` is added.
@@ -334,7 +335,7 @@ These rules also apply:
 
 ### Values from players {#config-text-values}
 
-Pass everything that a player can control as `Arg.string`. The value is shown as it is. In a `ConfigText`, `§` and the color letter after it are removed from the value.
+Pass everything that a player can control as `Arg.string`. The value is shown as it is. `with` and `orMessage` remove `§` and the color letter after it from the value, also when `orMessage` shows a message of your message files.
 
 | Value for `{player}` in `&a{player}` | What players see |
 | --- | --- |

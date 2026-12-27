@@ -143,7 +143,7 @@ shop:
 
 玩家输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。`Text.plain` 与 `Arg.string` 按原样显示字符。
 
-Minecraft 客户端在纯文字里也会解析 `§` 颜色码。`Arg.string` 和 `Text.plain` 会保留这个字符，如果值可能来自文件、数据库或网站，请先删除它。自 v7.13.0 起，[`ConfigText`](#config-text-values) 中的值不需要这一步。
+Minecraft 客户端在纯文字里也会解析 `§` 颜色码。`Arg.string` 和 `Text.plain` 会保留这个字符，如果值可能来自文件、数据库或网站，请先删除它。自 v7.13.0 起，用 `with` 或 `orMessage` 传给 [`ConfigText`](#config-text-values) 的值不需要这一步。
 
 自 v7.13.0 起，服主在配置文件中书写的、带颜色和占位符的文字声明为 [`ConfigText`](#config-text)。不需要格式的服主文字，例如服务器名称，请用 `Arg.string` 传入。
 
@@ -326,6 +326,7 @@ Steve 看到金色的 `Welcome back, Steve! Day 3`，其中名字为粗体。
 还有以下规则：
 
 - 颜色码是 `&` 或 `§` 加上 `0-9`、`a-f`、`k-o` 或 `r`，不区分大小写。其他 `&` 是普通字符，其他 `§` 会被去掉。`&r` 等同于 `<reset>`，会结束所有颜色和格式，包括标签的颜色和格式。
+- 同一种格式的标签互相嵌套时（例如 `<b>` 和 `<!b>`），以最里面的标签为准。
 - `{player}` 不区分大小写。内置标签优先于同名的占位符，因此 `{gold}` 显示你的值，`<gold>` 则是颜色。在语言文件中，参数优先。
 - `&` 颜色码和 `{player}` 在标签内部不起作用。在悬停文字和数字的 `choice` 中，请使用标签和 `<player>`：`<hover:show_text:"<red><player> is online">`、`<count:choice:"0#nothing|1#one item|1<<count> items">`。点击事件的命令或网址不支持占位符。
 - 不支持的标签按普通文字显示，包括 `<selector>`、`<nbt>`、`<score>`、显示文字以外内容的悬停事件、打开文件的点击事件，以及网址不是 `http` 或 `https` 的点击事件。网址没有写协议时会补上 `https://`。
@@ -334,7 +335,7 @@ Steve 看到金色的 `Welcome back, Steve! Day 3`，其中名字为粗体。
 
 ### 来自玩家的值 {#config-text-values}
 
-玩家能够控制的内容一律用 `Arg.string` 传入，值会按原样显示。在 `ConfigText` 中，值里的 `§` 及其后的颜色字母会被去掉。
+玩家能够控制的内容一律用 `Arg.string` 传入，值会按原样显示。`with` 和 `orMessage` 会去掉值里的 `§` 及其后的颜色字母，`orMessage` 改为显示语言文件中的消息时也一样。
 
 | `&a{player}` 中 `{player}` 的值 | 玩家看到的内容 |
 | --- | --- |
