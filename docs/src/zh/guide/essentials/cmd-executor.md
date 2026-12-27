@@ -524,7 +524,7 @@ public class MailCommand extends BaseCommandExecutor {
 
 通常，框架在解析参数后按 `getOrder()` 从小到大执行校验器。默认有 `SenderTypeValidator`（100）、`PermissionValidator`（200）、`UsageLockValidator`（250）和 `CooldownValidator`（300）。自定义校验器的默认顺序值为 `0`。用 `addValidator(...)` 可保留默认链；`super(chain)` 会替换默认链，但不会绕过命令树的条件。声明了 `@CmdCD` 或启用了 `@UsageLimit` 而没有相应校验器时，加载会被拒绝。
 
-自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 的映射先运行链中上述四类内置校验器及其子类，此时玩家参数尚未赋值。需要玩家对象时请直接实现 `CommandValidator`。这类校验器以前默认以顺序值 `0` 排在内置校验器之前，现在等查询完成后才运行。每组内部顺序不变。异步查询每个发送者最多同时一个，全服最多四个，控制台和面板分别按一个发送者计。超额时立即提示重试。框架在提交方法体前再次检查冷却。自 v7.12.2 起，带有 `@CmdCD` 的映射在查询期间已经开始[冷却](#冷却与执行锁)，因此只要冷却还在计时，并且映射没有 `@UsageLimit`，玩家重复调用就会收到冷却提示。查询和方法体合计比冷却更长时，若要防止方法体重叠执行，请使用 `@UsageLimit`。
+自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 的映射先运行链中上述四类内置校验器及其子类，此时玩家参数尚未赋值。需要玩家对象时请直接实现 `CommandValidator`。这类校验器以前默认以顺序值 `0` 排在内置校验器之前，现在等查询完成后才运行。每组内部顺序不变。异步查询每个发送者最多同时一个，全服最多四个，控制台和面板分别按一个发送者计。超额时立即提示重试。框架在提交方法体前再次检查冷却。自 v7.12.2 起，带有 `@CmdCD` 的映射在查询期间已经开始[冷却](#冷却与执行锁)，因此映射没有 `@UsageLimit` 且冷却还在计时时，玩家重复调用会收到冷却提示。有 `@UsageLimit` 时先检查锁，提示不变。查询和方法体合计比冷却更长时，若要防止方法体重叠执行，请使用 `@UsageLimit`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/WorldRestrictionValidator.java
 

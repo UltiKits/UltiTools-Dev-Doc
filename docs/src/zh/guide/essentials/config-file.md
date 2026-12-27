@@ -359,7 +359,8 @@ try {
 自 v7.12.2 起，服主命令不再删除这样的条目。更早的版本按模块持有的值写入设置，该条目会从文件中消失，且没有任何提示，只有含 [record](/zh/guide/advanced/config-converters#records) 的设置受到保护。以下规则对模块和已连接的外部插件都适用：
 
 - 对该设置调用 `saveOperatorChange` 和 `changeAndSave` 会抛出 `ConfigWriteRefusedException`，文件不变。
-- `saveOperatorMapEntry`、`putOperatorEntry` 和 `removeOperatorEntry` 仍可写入映射中的其他条目，也可以替换或删除本身无法读取的条目，前提是它的键能读取。如果问题出在键上（例如用作键的材料名写错了），请在文件中改正。如果指定条目的内部有无法读取的内容（例如其列表中的一个位置），写入会被拒绝。
+- `saveOperatorMapEntry`、`putOperatorEntry` 和 `removeOperatorEntry` 仍可写入映射中的其他条目，也可以替换或删除键已读取、值无法读取的条目。如果指定条目的内部有无法读取的内容（例如其列表中的一个位置），写入会被拒绝。
+- 如果键本身无法读取（例如用作键的材料名写错了），请在文件中改正。对这样的键，`putOperatorEntry` 和 `removeOperatorEntry` 抛出 `IllegalArgumentException`，`saveOperatorMapEntry` 则会从文件中删除该条目。
 - 以上次加载的结果为准。即使世界随后加载，在重载之前写入仍会被拒绝，因为内存中的值仍缺少该条目。
 - 空的列表项（只写了 `-` 的一行）也算无法读取的条目，元素类型为 `Object` 时除外。请删除这一行或填上值，再重载。
 - 如果代码在内存的映射中为无法读取的条目放入了新值，写入整个映射会被拒绝。请改用 `saveOperatorMapEntry` 写入该条目；或者不要先把值放进映射，直接把新对象传给 `putOperatorEntry`。之后就可以再写入整个映射。
