@@ -54,6 +54,8 @@ File 'config/menu.yml', key 'buttons.shop.position', declared as int: found Doub
 - 对该设置调用 `saveOperatorChange` 和 `changeAndSave` 会抛出 `ConfigWriteRefusedException`，因为写入整个设置会删掉服主写的内容。
 - 仍可用 `saveOperatorMapEntry`、`putOperatorEntry` 和 `removeOperatorEntry` 写入映射中的其他条目。条目本身就是这样的 record 时，可以替换或删除；条目内部含有这样的 record（例如在列表里）时，写入会被拒绝。
 
+自 v7.12.2 起，同样的规则适用于[其他所有类型的条目](/zh/guide/essentials/config-file#unread-entries)，并以上次加载的结果为准，直到下次重载。
+
 另请注意：
 
 - 以后版本中新增的组件，在已有文件里都没有对应的键，会导致已有的 record 全部被拒绝。请将它标为 `@Nullable`，并在代码中取默认值。

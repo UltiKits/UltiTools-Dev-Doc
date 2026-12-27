@@ -60,7 +60,7 @@ private List<String> lines = new ArrayList<>(Arrays.asList("Welcome", "Online: %
 
 声明的默认值本身必须满足该字段的约束：不能为空，并且若字段带 `@Size` 则必须在其范围内。不满足的类无论文件中写的是什么，都会在加载时被拒绝。面板编辑如果会让该值变空，会和其他违规一样被拒绝。
 
-默认值生效期间，面板仍显示文件中的值（`[]`）。服主命令通过 `saveOperatorChange` 写这个设置时，写入的是运行中的值，即默认值加上服主的改动，替换掉 `[]`，因为服主明确要求修改这个键。
+默认值生效期间，面板仍显示文件中的值（`[]`）。服主命令通过 `saveOperatorChange` 写这个设置时，写入的是运行中的值，即默认值加上服主的改动，替换掉 `[]`，因为服主明确要求修改这个键。自 v7.12.2 起，如果文件中有条目但全都无法读取，命令[会被拒绝](/zh/guide/essentials/config-file#unread-entries)，因为写入会删除这些条目。
 
 ### @Size
 
@@ -213,4 +213,6 @@ protected void check(ConfigProblems problems) {
 - **重载时被替换的值**：自 v7.10.0 起，如果重载跳过了某个值或改用了默认值，这次重载会报告为部分完成。`/ul reload` 和 `ReloadReport` 会写明文件、键和原因，每个文件最多列出十条。这包括无法读取的值、为空的 `@NotEmpty` 容器、`USE_DEFAULT` 以及 `check` 的警告。v7.10.0 之前只有服务器日志会写明。
 - **编辑被拒绝**：`validateProposedProperties` 和 `updateProperties` 的校验错误报告声明键（如 `allowed-commands`），不是 Java 字段名。修正拟写入的值后重试，不用重启。普通拒绝不会改变文件或运行值。
 
-启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值（形似密钥时隐藏）。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。
+启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值。设置形似密钥时，`@Range` 和 `@Pattern` 改为显示 `<redacted>`。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。
+
+设置的键或 Java 字段名包含 `password`、`secret`、`token`、`credential`、`key`、`auth`、`private` 或 `cert`（不分大小写）时，该设置形似密钥。自 v7.12.2 起，启动或重载被拒绝时会检查这两个名称，与面板编辑被拒绝时一致。如果拒绝原因中显示 `<redacted>`，请到文件中查看该值。模块和已连接的外部插件都适用。

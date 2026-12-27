@@ -376,6 +376,8 @@ private void buy(GridClick click) {
 
 As of v7.3.0, while the displayed grid has a storage container bound, the chest backend cancels drops from bound slots and drops of the cursor stack outside the window. Dropping from the player's inventory slots still works. A grid with only template bindings or no bindings still allows outside cursor drops. Closing a grid follows the [normal cursor cleanup](#cursor-on-close) instead.
 
+As of v7.12.2, the chest backend also cancels a click outside the window with an empty cursor, in every grid. The click does nothing in the unmodified game, so players notice no difference. An `InventoryClickEvent` listener registered with `ignoreCancelled = true` no longer receives it; leave that setting out if your listener needs the click. This applies to the screens of modules and connected external plugins, not to inventories opened with `Bukkit.createInventory`.
+
 Icons are rendered for each viewer through the [item renderer](/guide/essentials/items#rendering), so names and lore appear in the viewer's language; the title is rendered for the viewer as well.
 
 ### Redrawing
@@ -466,7 +468,7 @@ public void onOpen(InventoryOpenEvent event) {
 }
 ```
 
-It returns `false` for the screens of other modules and plugins. Dialogs have no inventory and do not fire this event.
+It returns `false` for the screens of other modules and plugins. Do not compare the class or the class name of the inventory's holder instead: the class is internal, and its name changed in v7.12.2. Dialogs have no inventory and do not fire this event.
 
 ### Bound containers and storage
 

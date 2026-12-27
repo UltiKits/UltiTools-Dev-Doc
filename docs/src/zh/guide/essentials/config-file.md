@@ -292,7 +292,7 @@ try {
 }
 ```
 
-用 `saveOperatorChange` 指定整个映射设置会整体写入，并丢掉服主手加的条目；只改一个条目的命令应使用 `saveOperatorMapEntry`。被拒绝时抛出 `com.ultikits.ultitools.config.ConfigWriteRefusedException`，它是 `IOException`，`getReason()` 说明原因、不含任何值：请回复服主未保存及原因，并撤回内存中的改动，使运行状态与文件一致。路径不是已声明的配置项时抛 `IllegalArgumentException`。两个方法都在服务器线程执行。
+用 `saveOperatorChange` 指定整个映射设置会整体写入，并丢掉服主手加的条目；只改一个条目的命令应使用 `saveOperatorMapEntry`。自 v7.12.2 起，上次加载时无法读取的条目不会因此丢失，[这次写入会被拒绝](#unread-entries)。被拒绝时抛出 `com.ultikits.ultitools.config.ConfigWriteRefusedException`，它是 `IOException`，`getReason()` 说明原因、不含任何值：请回复服主未保存及原因，并撤回内存中的改动，使运行状态与文件一致。路径不是已声明的配置项时抛 `IllegalArgumentException`。两个方法都在服务器线程执行。
 
 自 v7.7.4 起，模块和已接入的外部插件都可以逐条向空映射设置添加条目。空映射在文件中仍写成 `rules: {}`。当本次写入可以修改整个空映射时，`saveOperatorMapEntry` 和 `save()` 会把第一条写在下一行并缩进，之后就可以继续添加。
 
@@ -351,6 +351,28 @@ try {
 条件在写入闸门据以校验这次写入的同一次读取上判断；此后保存的改动会让闸门以文件已被改动为由拒绝写入。条目存在，指它的完整键路径在框架读取该设置的位置上存在：嵌套键或扁平的带点键，再接映射键，每个都是一个完整的键。值为 `null` 的条目（`name: ~`）算存在；上级键缺失、为 `null`、为空映射（`{}`）或不是映射时，条目算不存在；缺失或只有注释的文件不含任何条目。
 
 条件不成立时不写入，并抛出 `com.ultikits.ultitools.config.ConfigEntryPresenceException`。它是 `ConfigWriteRefusedException`：`getRequired()` 给出不成立的条件，`getReason()` 给出条目的键路径。框架对此只记 FINE 级日志，由你的命令告诉服主。条件为 `null` 时抛 `IllegalArgumentException`。不传 `EntryPresence` 时，`saveOperatorMapEntry` 不要求条目必须存在或缺失。
+
+### 无法读取的条目 {#unread-entries}
+
+列表、集合、映射或数组中有无法读取的条目时，加载会跳过它并记录警告，例如写错的材料名，或位于尚未加载的世界中的位置。该条目仍在文件中，但内存中的值没有它。
+
+自 v7.12.2 起，服主命令不再删除这样的条目。更早的版本按模块持有的值写入设置，该条目会从文件中消失，且没有任何提示，只有含 [record](/zh/guide/advanced/config-converters#records) 的设置受到保护。以下规则对模块和已连接的外部插件都适用：
+
+- 对该设置调用 `saveOperatorChange` 和 `changeAndSave` 会抛出 `ConfigWriteRefusedException`，文件不变。
+- `saveOperatorMapEntry`、`putOperatorEntry` 和 `removeOperatorEntry` 仍可写入映射中的其他条目，也可以替换或删除本身无法读取的条目。如果指定条目的内部有无法读取的内容（例如其列表中的一个位置），写入会被拒绝。
+- 以上次加载的结果为准。即使世界随后加载，在重载之前写入仍会被拒绝，因为内存中的值仍缺少该条目。
+- 空的列表项（只写了 `-` 的一行）也算无法读取的条目，元素类型为 `Object` 时除外。请删除这一行或填上值，再重载。
+- 如果代码在内存的映射中为无法读取的条目放入了新值，写入整个映射会被拒绝。请改用 `putOperatorEntry` 或 `saveOperatorMapEntry` 指定该条目，之后就可以再写入整个映射。
+
+整个值都无法读取的设置，写入方式与以前相同。`save()` 和面板编辑没有变化：`save()` 不会改动这样的条目，面板显示和写入的是文件中的内容。
+
+`getReason()` 列出设置和条目，不含任何值。列表条目用从 0 开始的位置表示：
+
+```text
+'warps.1' in the file could not be read when it was last loaded, and writing setting 'warps' would delete it; correct the file (or load the world it names), then run /ul reload and try again
+```
+
+请在命令中显示这个原因。如果忽略该异常，发送者不会知道内容没有保存。
 
 ### 被拒绝的写入
 

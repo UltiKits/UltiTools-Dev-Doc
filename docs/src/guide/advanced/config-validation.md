@@ -60,7 +60,7 @@ As of v7.1.0, the warning for `lines: []` starts with:
 
 The declared default has to satisfy the field's constraints itself: it must not be empty, and it must lie inside the field's `@Size` if there is one. A class whose default does not is refused at load, whatever the file holds. A panel edit that would empty the value is refused like any other violation.
 
-While the default runs, the panel still shows the file's value (`[]`). An operator command that writes this setting through `saveOperatorChange` writes the running value, the default plus the operator's change, in place of `[]`, because the operator asked for that key to change.
+While the default runs, the panel still shows the file's value (`[]`). An operator command that writes this setting through `saveOperatorChange` writes the running value, the default plus the operator's change, in place of `[]`, because the operator asked for that key to change. As of v7.12.2, if the file holds entries but none of them could be read, the command [is refused](/guide/essentials/config-file#unread-entries), because the write would delete them.
 
 ### @Size
 
@@ -213,4 +213,6 @@ A single-file config entity supports either a public `(String)` constructor or a
 - **Values replaced on reload:** as of v7.10.0, a value that a reload skips or replaces by its default makes the reload partial. `/ul reload` and the `ReloadReport` then name the file, the key and the reason, for at most ten problems per file. This covers unreadable values, empty `@NotEmpty` containers, `USE_DEFAULT` and `check` warnings. Before v7.10.0 only the server log named them.
 - **Edit refusal:** `validateProposedProperties` and `updateProperties` report the declared key (such as `allowed-commands`), not the Java field name. Correct the proposed value and retry without restarting. An ordinary refusal changes neither the file nor the running values.
 
-Startup and reload details name the Java field. `@Range` reports the actual number, `@Size` the actual length or count, and `@Pattern` the actual value (redacted for a secret-shaped setting). Validation never silently repairs the file: the `@NotEmpty` container fallback described above happens during binding and changes only memory.
+Startup and reload details name the Java field. `@Range` reports the actual number, `@Size` the actual length or count, and `@Pattern` the actual value. For a secret-shaped setting, `@Range` and `@Pattern` show `<redacted>` instead. Validation never silently repairs the file: the `@NotEmpty` container fallback described above happens during binding and changes only memory.
+
+A setting is secret-shaped if its key or its Java field name contains `password`, `secret`, `token`, `credential`, `key`, `auth`, `private` or `cert`, in any letter case. As of v7.12.2, a refused startup or reload checks both names, as a refused panel edit does. If a refusal says `<redacted>`, look up the value in the file. This applies to modules and connected external plugins.

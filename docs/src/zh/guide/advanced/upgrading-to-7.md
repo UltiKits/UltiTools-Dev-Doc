@@ -609,6 +609,15 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果你的校验器会计数或占用资源，请注意：覆盖的 `executeCommand` [在调用 `super.executeCommand` 之前抛出异常](../essentials/cmd-executor#冷却与执行锁)时，也会执行 `onRefused`。
 - 如果日志过滤规则匹配 UltiTools 在服务器启动之前记录的警告，请更新规则。这些日志行现在使用[服务器日志的格式](../release-notes/7.12.1#模块加载)。
 
+### 7.12.2
+
+从 7.12.1 升级时，停服、替换框架 JAR 并重启即可。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。需要改动的全部内容见 [7.12.2 发布说明](../release-notes/7.12.2#可能需要你调整的地方)。
+
+- 如果覆盖的 `executeCommand` 不调用 `super.executeCommand` 就返回，同时带有 `@CmdCD` 和 `@RunAsync` 或 `@AsyncCommand` 的映射现在会[留下一次冷却](../essentials/cmd-executor#冷却与执行锁)。请改用 `CommandValidator` 或抛出异常。
+- 如果继承、包装或直接调用 `CooldownValidator`，请为每次不应留下冷却的调用执行或转发 [`onRefused`](../essentials/cmd-executor#冷却与执行锁)。
+- 如果命令会保存设置，请向发送者显示 `ConfigWriteRefusedException#getReason()`。会删除[无法读取的条目](../essentials/config-file#unread-entries)的写入现在会被拒绝。
+- 如果 `InventoryClickEvent` 监听器使用 `ignoreCancelled = true`，它不再收到框架[箱子界面外的空点击](./ui-service#icons-and-clicks)。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。

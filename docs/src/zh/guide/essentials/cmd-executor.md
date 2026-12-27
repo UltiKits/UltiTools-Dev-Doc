@@ -217,7 +217,7 @@ public void visit(@CmdSender Player player,
 
 在 v7.7.4 中，未缓存的名字可能在冷却检查前阻塞主线程，即使方法带有异步注解。如果命令需要解析未缓存的名字，可在 v7.8.0 起使用 `@RunAsync` 或 `@AsyncCommand`。框架在异步线程调用 `Bukkit.getOfflinePlayer(name)`，解析成功后回到主线程完成校验，再异步执行方法体。只有提交方法体时才开始处理提示和超时计时。若方法体需要操作世界或实体，请将相应操作交给调度器。
 
-即使开启在线验证，名字不存在或网络请求失败时，Paper 也可能返回带离线 UUID 的玩家对象。此时方法体照常执行，冷却照常生效。转账或封禁前，请用 `hasPlayedBefore()` 检查玩家是否来过本服，或在自己的数据中核实 UUID。Bukkit 返回空值或抛出异常时，框架会跳过方法体、释放使用锁且不开始冷却。查询期间玩家下线、插件停用或命令被替换时，框架会丢弃结果。已提交的方法体沿用原有的卸载规则。
+即使开启在线验证，名字不存在或网络请求失败时，Paper 也可能返回带离线 UUID 的玩家对象。此时方法体照常执行，冷却照常生效。转账或封禁前，请用 `hasPlayedBefore()` 检查玩家是否来过本服，或在自己的数据中核实 UUID。Bukkit 返回空值或抛出异常时，框架会跳过方法体、释放使用锁，且不留下冷却。查询期间玩家下线、插件停用或命令被替换时，框架会丢弃结果。已提交的方法体沿用原有的卸载规则。
 
 在线玩家和缓存都按完整名字匹配，忽略大小写。Paper 默认最多保存 1,000 条缓存到磁盘（`spigot.yml` 中的 `settings.user-cache-size`），重启后曾登录的玩家也可能不在缓存中。离线模式（`online-mode=false` 且不使用代理转发）下，异步查询不在线的玩家时按输入的原始大小写计算 UUID。输入 `alex`，同步查询可能命中缓存中的 `Alex`，异步查询却得到另一个 UUID。
 
@@ -524,7 +524,7 @@ public class MailCommand extends BaseCommandExecutor {
 
 通常，框架在解析参数后按 `getOrder()` 从小到大执行校验器。默认有 `SenderTypeValidator`（100）、`PermissionValidator`（200）、`UsageLockValidator`（250）和 `CooldownValidator`（300）。自定义校验器的默认顺序值为 `0`。用 `addValidator(...)` 可保留默认链；`super(chain)` 会替换默认链，但不会绕过命令树的条件。声明了 `@CmdCD` 或启用了 `@UsageLimit` 而没有相应校验器时，加载会被拒绝。
 
-自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 的映射先运行链中上述四类内置校验器及其子类，此时玩家参数尚未赋值。需要玩家对象时请直接实现 `CommandValidator`。这类校验器以前默认以顺序值 `0` 排在内置校验器之前，现在等查询完成后才运行。每组内部顺序不变。异步查询每个发送者最多同时一个，全服最多四个，控制台和面板分别按一个发送者计。超额时立即提示重试。框架在提交方法体前再次检查冷却。若要防止方法体重叠执行，请使用 `@UsageLimit`。
+自 v7.8.0 起，带有 `OfflinePlayer` 或 `OfflinePlayer[]` 的映射先运行链中上述四类内置校验器及其子类，此时玩家参数尚未赋值。需要玩家对象时请直接实现 `CommandValidator`。这类校验器以前默认以顺序值 `0` 排在内置校验器之前，现在等查询完成后才运行。每组内部顺序不变。异步查询每个发送者最多同时一个，全服最多四个，控制台和面板分别按一个发送者计。超额时立即提示重试。框架在提交方法体前再次检查冷却。自 v7.12.2 起，带有 `@CmdCD` 的映射在查询期间已经开始[冷却](#冷却与执行锁)，因此玩家重复调用会收到冷却提示。查询和方法体合计比冷却更长时，若要防止方法体重叠执行，请使用 `@UsageLimit`。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/WorldRestrictionValidator.java
 
@@ -542,7 +542,9 @@ public WorldCheckCommand() {
 
 ### 冷却与执行锁
 
-`@CmdCD(60)` 对玩家启用 60 秒冷却，按执行器实例与映射区分。方法注解优先于类级默认值（包括声明该映射的基类默认值）。方法体抛出异常仍开始冷却，未进入方法体的拒绝不开始冷却。显示的剩余时间是剩余整秒数加一，因此 `@CmdCD(5)` 可能显示 6 秒。要查询默认校验器上某个映射的冷却，用 `getCooldownValidator().getRemainingCooldown(playerId, this, method.toString())`；若替换了校验链，查询链中实际使用的校验器。在该校验器上调用 `clearCooldown(playerId, this, method.toString())` 可清除当前执行器的冷却。双参数重载 `clearCooldown(playerId, method.toString())` 会清除该校验器所服务的所有执行器上此方法的冷却。
+`@CmdCD(60)` 对玩家启用 60 秒冷却，按执行器实例与映射区分。方法注解优先于类级默认值（包括声明该映射的基类默认值）。方法体结束时开始冷却，抛出异常也一样。方法体运行之前被拒绝或取消的调用不留下冷却。显示的剩余时间是剩余整秒数加一，因此 `@CmdCD(5)` 可能显示 6 秒。要查询默认校验器上某个映射的冷却，用 `getCooldownValidator().getRemainingCooldown(playerId, this, method.toString())`；若替换了校验链，查询链中实际使用的校验器。在该校验器上调用 `clearCooldown(playerId, this, method.toString())` 可清除当前执行器的冷却。双参数重载 `clearCooldown(playerId, method.toString())` 会清除该校验器所服务的所有执行器上此方法的冷却。
+
+自 v7.12.2 起，带有 `@RunAsync` 或 `@AsyncCommand` 的映射从调用通过检查时就开始冷却，方法体结束时重新计时。更早的版本在方法体结束时才开始冷却。没有这两个注解的映射不变。如果方法体加上 `OfflinePlayer` 参数的名字查询比冷却更长，下一次调用仍可能与它重叠，请加上 `@UsageLimit` 来防止。第一段冷却期间，即使方法体还没有结束，`getRemainingCooldown` 也返回大于 0 的值。模块和已连接的外部插件都适用。
 
 `@UsageLimit(UsageLimit.LimitType.SENDER)` 按玩家锁定映射。`ALL` 为每个映射在所有玩家之间共用一把锁；`ContainConsole = true` 时，非玩家发送者会被玩家持有的锁拦截，但不能取锁。非玩家也不会取得 `SENDER` 锁。`NONE` 不限；`ContainConsole = false` 排除非玩家发送者。方法级注解优先于类级默认值。取锁不等待；方法体结束（包括抛出异常）或后续校验拒绝调用时释放锁。因此外层调用持锁时，嵌套分派同一映射可能被拒绝。卸载时，共用的内置校验器状态保留至最后一个执行器释放它。
 
@@ -552,7 +554,17 @@ public WorldCheckCommand() {
 
 自 v7.12.1 起，如果覆盖的方法在调用 `super.executeCommand` 之前抛出异常，锁会释放，不记录冷却，异常照常抛出。模块和已连接的外部插件都适用。更早的版本会一直占用锁，直到玩家退出、模块或插件卸载，或你的代码清除它。在调用 `super.executeCommand` 之后抛出异常时没有变化：锁在方法体结束时释放。
 
-要在覆盖的方法中放弃一次调用，请抛出异常。正常返回但没有调用 `super.executeCommand` 时，锁仍会保留。如果覆盖的方法把这次调用留给其他线程或之后的任务，并在调用发生之前抛出异常，方法体仍会执行，但不持有锁。这时校验器先收到 `onRefused`，方法体结束后再收到 `onComplete`，冷却也会记录。
+要在覆盖的方法中放弃一次调用，请抛出异常。正常返回但没有调用 `super.executeCommand` 时，锁仍会保留。自 v7.12.2 起，在带有 `@RunAsync` 或 `@AsyncCommand` 的映射上，这样做还会让玩家等待一次冷却，以前不会。要拒绝调用而不留下锁或冷却，请使用 `CommandValidator` 或抛出异常。如果把校验结果传为 `null`，这类映射的冷却从通过检查时开始，到期后自行结束。
+
+如果覆盖的方法把这次调用留给其他线程或之后的任务，并在调用发生之前抛出异常，方法体仍会执行，但不持有锁。这时校验器先收到 `onRefused`，方法体结束后再收到 `onComplete`，冷却也会记录。
+
+自 v7.12.2 起，`CooldownValidator#validate` 通过时就会开始异步映射的冷却，用同一个上下文调用 `onRefused` 会移除它。如果继承、包装或直接调用这个校验器，凡是不应留下冷却的调用，都要调用 `onRefused`（在子类中为 `super.onRefused(context)`）：
+
+- `onComplete` 只在命令成功时调用 `super.onComplete`：命令失败时调用。
+- `validate` 自己拒绝调用：在 `super.validate` 通过之后调用。
+- 自己直接调用 `validate`：命令没有运行时调用。
+
+包装该校验器的类除了 `validate` 和 `onComplete`，还必须转发 `onRefused`。覆盖 `onRefused` 时应调用 `super.onRefused`。
 
 ### 执行前确认 {#confirmation}
 
@@ -607,7 +619,7 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 
 文件型配置必须为命令所属的模块或插件恰好注册一次。缺失键、同时指定冲突的字面量、字段不是 `int` 或 `long`（可用装箱类型），或取值不在 `0..Integer.MAX_VALUE` 内（包括 `null`），都会使绑定在模块加载或插件连接时被拒绝。目录实体不能使用该绑定。绑定值为 `0` 时不再开始新的冷却；字面量小于或等于零也关闭冷却。
 
-`/ul reload` 后，合法的新值用于后续冷却，不改变已开始的冷却。绑定更新无效时保留运行中的值，记录警告并报告为部分重载。面板拒绝写入超范围值。避免对同一字段加 `@Range`，它的校验可能使配置重载本身失败。相同的绑定方式也适用于[配置绑定的定时任务](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)。
+`/ul reload` 后，合法的新值用于后续冷却，不改变已开始的冷却。方法体结束时使用当时的值。自 v7.12.2 起，如果这个值是 `0`，异步映射在通过检查时开始的冷却会被移除。绑定更新无效时保留运行中的值，记录警告并报告为部分重载。面板拒绝写入超范围值。避免对同一字段加 `@Range`，它的校验可能使配置重载本身失败。相同的绑定方式也适用于[配置绑定的定时任务](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)。
 
 ## 执行线程与卸载
 
