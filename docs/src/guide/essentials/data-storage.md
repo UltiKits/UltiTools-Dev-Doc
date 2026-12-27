@@ -1042,6 +1042,8 @@ The copies are in `plugins/UltiTools/snapshots/`, in one folder each. A `-daily`
 - The snapshots use about 5 times the size of the data, and 6 times while one is being saved. Good copies that are kept longer and folders that were renamed come on top of that. Nothing is saved if the data is larger than 1 GB (before an update, that of the one module or plugin), or if the free disk space is less than twice the data.
 - Restoring is done by hand, with the server stopped, by following `RESTORE.txt`. `UltiTools.db` contains the framework's own data, such as [owed items](./items#owed-items) and [player toggles](../advanced/player-toggles). Restoring it takes all of that back together.
 - Snapshots are on the same disk as the data. They do not replace a full backup of the server, kept elsewhere.
+- The panel's file manager cannot open `plugins/UltiTools/snapshots`, and no setting allows it. Copy a snapshot from the server itself.
+- If the framework goes back to 7.13.1 and then to 7.14.0 again, and the version of a module or plugin stays the same, no further copy is saved before its data is opened. The daily snapshot is still saved.
 
 Server owners turn snapshots off with `snapshots.enabled: false` in the framework's `config.yml` and `/ul reload`. This also turns off the log line with the `mysqldump` command. Existing snapshots stay. To keep one for good, rename its folder.
 
