@@ -26,7 +26,9 @@ As of v7.8.0, connecting a module or external plugin to the framework creates no
 
 With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
 
-Back up SQLite files with the server stopped, or with a file system snapshot that captures the whole data folder at one instant. If a `<name>.db-wal` or `<name>.db-journal` file exists, keep it with `<name>.db`: recent commits can be only in the `-wal` file, and a copy of the `.db` file alone opens without an error but lacks them. To restore, stop the server and first move the present `<name>.db` away together with its `-wal`, `-shm` and `-journal` files. A file of these left beside the restored database can change or damage it.
+As of v7.14.0, the framework [saves copies of SQLite and JSON data by itself](#data-snapshots). They do not replace a full backup of the server.
+
+For your own backup, copy SQLite files with the server stopped, or with a file system snapshot that captures the whole data folder at one instant. If a `<name>.db-wal` or `<name>.db-journal` file exists, keep it with `<name>.db`: recent commits can be only in the `-wal` file, and a copy of the `.db` file alone opens without an error but lacks them. To restore, stop the server and first move the present `<name>.db` away together with its `-wal`, `-shm` and `-journal` files. A file of these left beside the restored database can change or damage it.
 
 As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgrades use the defaults for missing keys and preserve existing values. Restart the server after changing them.
 
@@ -1010,6 +1012,7 @@ Each plugin’s JSON tables have a hidden `.ultitools-journal` folder beside the
 As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-clock time. `datasource.flushRate` is in seconds: a positive value sets the period, a missing value or `0` uses `10` seconds, and a negative value disables periodic flushing. In that case, UltiTools logs one startup warning with the configured value and tells you how to restore periodic flushing: set a positive interval in `config.yml` and restart the server. Normal shutdown still attempts a final checkpoint. Restart after changing this value.
 
 - Run one server process per data folder. Two servers must never use the same `plugins` data folder at the same time.
+- As of v7.14.0, the framework [saves copies of the data by itself](#data-snapshots). The next three points apply to backups that you make yourself.
 - Back up with the server stopped, or with a file system snapshot that captures the whole data folder at one instant (for example with ZFS, Btrfs or LVM). Do not copy the files one after another while the server runs, even with the journal included: the backup can then hold half of a transaction, and start-up does not report it.
 - Keep the `.ultitools-journal` folder with the table folders in every backup. A copy such as `cp dir/*` skips folders whose name starts with a dot.
 - To restore, stop the server and replace the whole folder with the plugin's JSON data by the one from the backup, including `.ultitools-journal`. It is `plugins/UltiTools/data/<module name>` for a module and `<plugin data folder>/data` for an external plugin. Do not copy the backup over the present files: a journal that stays behind is replayed at the next start and puts newer changes into the restored data.
@@ -1020,6 +1023,35 @@ As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-cloc
 - On Windows, a journal file move that another program (an antivirus scanner, an indexer, a backup tool) briefly holds is retried for at most 150 ms before the commit fails.
 - A JSON data folder whose ids contain `<`, `>`, `:`, `"`, `|`, `?` or `*` cannot be copied from Linux to Windows: Windows cannot create those files. Data whose ids differ only in letter case cannot be moved to Windows or to a default macOS volume either: the files collide. If a journal record holding such an id reaches a Windows server, start-up keeps that plugin's JSON data closed and names the record: apply it on the Linux server that wrote it, or move it out of the journal folder and lose its changes.
 - New ids are checked when they are created, and existing files are never renamed; see [JSON Entity Ids](/guide/advanced/transactions#json-entity-ids). A standard UUID string is a portable id; lowercase letters, digits, `-` and `_` are safe only if the id is not a Windows device name (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`). Do not key entities by player names (`Con` and `Nul` are valid names). An existing id the rules refuse keeps working for reads, `update` and delete, but deleting it and inserting it again is refused: replace it with `update`.
+
+## Data Snapshots {#data-snapshots}
+
+As of v7.14.0, UltiTools saves checked copies of the data it stores, so that a server owner can go back after a damaged file or a bad update. It works for modules and connected external plugins alike, and you call nothing.
+
+| Kind | When it is saved | How many are kept |
+| --- | --- | --- |
+| Daily | While the server runs, if the last one is at least 24 hours old. The first check comes 5 minutes after startup | 3 |
+| Before a change of version | Before the framework opens the data of a module, a plugin or itself whose version changed | 2 for each module or plugin |
+
+The copies are in `plugins/UltiTools/snapshots/`, in one folder each. A folder contains `snapshot.json` with the time, the versions and the number of rows of each table, and `RESTORE.txt` with the steps to restore it. If a data file is damaged, empty or missing later, the last good copy of it is kept longer than the numbers above.
+
+### Limits {#data-snapshots-limits}
+
+- Only data that UltiTools stores is saved: SQLite and JSON data reached through `DataOperator` and the framework's own services. Files that your module or plugin writes itself are not included. Neither are worlds, inventories and other plugins.
+- MySQL data is not saved. After a change of version, the log gives a `mysqldump` command for the next update.
+- The snapshots use about 5 times the size of the data, and 6 times while one is being saved. Nothing is saved if the data is larger than 1 GB (before an update, that of the one module or plugin), or if the free disk space is less than twice the data.
+- Restoring is done by hand, with the server stopped, by following `RESTORE.txt`.
+- Snapshots are on the same disk as the data. They do not replace a full backup of the server, kept elsewhere.
+
+Server owners turn snapshots off with `snapshots.enabled: false` in the framework's `config.yml` and `/ul reload`. Existing snapshots stay. To keep one for good, rename its folder.
+
+### Notes for Developers {#data-snapshots-developers}
+
+- Give each release its own version. A changed JAR with the same version, such as a `-SNAPSHOT` build, is not recognized as an update, and neither is a module that is replaced while the server runs.
+- The daily snapshot covers data that was opened since the server started. Data that is used for the first time later in the day is in the next one.
+- Opening the data waits for the copy when the version changed. The first start after an update can take longer with large data.
+- Do not open the SQLite file that the framework manages with a connection of your own. A file that does not use write-ahead logging is left out of the daily snapshot.
+- Snapshots are saved on a real server only, not in the [in-process tests](../advanced/testing) of the test kit.
 
 ## Stored Items
 

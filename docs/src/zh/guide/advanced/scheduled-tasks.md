@@ -450,7 +450,7 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 自 v7.13.1 起，这些扩展的文件一下载完，UltiTools 就逐个注册，不再重载 PlaceholderAPI。它会重新读取 PlaceholderAPI 的 `config.yml`，并为新文件执行 `placeholderapi register <文件名>`。在更早的版本中，每组下载结束后执行一次 `papi reload`。这次重载还会移除其他插件在代码中注册、但没有覆盖 `persist()` 的扩展，并且会漏掉约一分钟之后才下载完的文件。
 
-- 模块作者和外部插件开发者：在代码中注册的扩展仍要覆盖 `persist()` 并返回 `true`。服主自己执行 `/papi reload` 时，其他扩展仍会被移除，与以前相同。
+- 模块作者和外部插件开发者：在代码中注册的扩展仍要覆盖 `persist()` 并返回 `true`。服主自己执行 `/papi reload` 时，其他扩展仍会被移除，与以前相同。自 v7.14.0 起，用 [`@Placeholder`](./placeholders) 声明的占位符不需要扩展类，也不会被移除。
 - 这些下载之后不再触发 PlaceholderAPI 的 `ExpansionsLoadedEvent`。需要等待某个扩展时，请监听 `ExpansionRegisterEvent`，PlaceholderAPI 会为每个扩展触发一次。
 - 服主：自己放进 `expansions` 目录的扩展文件不会随这些下载一起加载。请执行 `/papi reload` 或重启服务器。
 

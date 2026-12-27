@@ -131,6 +131,14 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/player-cache'
             },
             {
+                text: '玩家开关',
+                link: 'advanced/player-toggles'
+            },
+            {
+                text: '占位符',
+                link: 'advanced/placeholders'
+            },
+            {
                 text: '模块事件总线',
                 link: 'advanced/module-eventbus'
             },
@@ -274,6 +282,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布说明',
         items: [
+            {
+                text: '7.14.0',
+                link: 'release-notes/7.14.0'
+            },
             {
                 text: '7.13.1',
                 link: 'release-notes/7.13.1'
