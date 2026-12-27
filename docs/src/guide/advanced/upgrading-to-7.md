@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.13.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.13.0 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.13.1 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.13.1 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.13.0 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way, and 7.13.0 adds `bareNumber()` to `@ConfigEntry`.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.13.1 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way, and 7.13.0 adds `bareNumber()` to `@ConfigEntry`.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -438,7 +438,7 @@ As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off
 
 ## Behavior changes in 7.1 through 7.13 {#later-changes}
 
-7.1.0 through 7.13.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.13.1 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -628,6 +628,15 @@ Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgradi
 - If you want `@ExceptionCatch` to catch a `Refusal`, [name the class](./exception-handling#refusals) in `value`, beside `Exception.class`.
 - Before you change a `String` setting to `ConfigText`, check [what differs](../essentials/config-file#config-texts): existing color codes, tags and `{name}` take effect, an empty key is an empty text instead of `null`, the panel does not show a text with a line break, and `@Size`, `@Pattern` and `@NotEmpty` on it are refused at load.
 - If your code has a `switch` over `Text` without a `default` branch, add one and rebuild. `ConfigText` is a new kind of `Text`: the code no longer compiles without it, and a `switch` that is already compiled throws `MatchException` when it receives one.
+
+### 7.13.1
+
+If UltiTools sends email over SSL or STARTTLS and the mail server uses a certificate that Java does not trust, such as a self-signed one, import the certificate into Java's trust store before you upgrade, or start the server with `-Djavax.net.ssl.trustStore`. The store that you name there replaces Java's own, so start from a copy of Java's `cacerts`. See the [7.13.1 release notes](../release-notes/7.13.1#what-you-may-need-to-change), which name everything that can need a change. Then stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call.
+
+- If your code uses `HttpDownloadUtils` with a server whose certificate Java does not trust, open that connection in your own code with its own certificate settings.
+- If your code writes to the inventory of a framework chest screen directly, use `GridSession.update` or the bound `SlotContainer`. The framework now [restores changed slots](./ui-service#redrawing).
+- If the log warns that a command format uses a parameter name more than once, [give each placeholder its own name](../essentials/cmd-executor#rejected-formats).
+- If your code waits for PlaceholderAPI's `ExpansionsLoadedEvent` after UltiTools downloads an expansion, listen to [`ExpansionRegisterEvent`](./scheduled-tasks#framework-scheduled-work) instead.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

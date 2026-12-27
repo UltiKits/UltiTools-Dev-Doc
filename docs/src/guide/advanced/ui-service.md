@@ -388,6 +388,12 @@ Icons are rendered for each viewer through the [item renderer](/guide/essentials
 
 As of v7.8.0, the chest backend reuses a slot’s rendered icon while its `ItemSpec`, resolved locale, fallback language and message catalogues stay the same. You can replace the click action without rendering the icon again. Each update still checks the actual inventory and restores any display copy another plugin changed. Use immutable message arguments and component values. For example, pass `counter.get()` to `Arg.number` so the icon changes when the count does.
 
+As of v7.13.1, a chest screen is drawn once more right after it opens, also when it opens again under a new title. When something other than the framework changed a slot of an open screen, the framework restores that slot before the next redraw and when the screen closes. It logs one warning that names the module or plugin the screen belongs to, the player and the number of slots, at most once in ten minutes for each module or plugin. In earlier versions the slot was overwritten at some later redraw, and nothing was logged.
+
+- Module authors and external plugin developers: do not write to the inventory of a framework screen directly. Such a change does not survive the next redraw and logs this warning. Use `GridSession.update` or the bound `SlotContainer`.
+- Server owners: if you see this warning, look for a plugin that sorts or moves items in open inventories, and make it skip the screens of the module or plugin that the warning names.
+- Screens that a plugin opens with `Bukkit.createInventory` are not affected.
+
 A click is applied to the snapshot the backend had when the click was reported. A click made on an older picture that arrives after a redraw runs the action of the redrawn slot, so keep each action safe for whatever the slot shows now. Slots bound to a container are redrawn automatically when the container changes.
 
 ### Paged lists {#paged-lists}

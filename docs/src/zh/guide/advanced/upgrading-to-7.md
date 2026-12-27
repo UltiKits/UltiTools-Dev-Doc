@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.13.0，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.13.0 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.13.1，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.13.1 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.13.0 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`；7.13.0 给 `@ConfigEntry` 增加了 `bareNumber()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.13.1 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`；7.13.0 给 `@ConfigEntry` 增加了 `bareNumber()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -439,7 +439,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ## 7.1 至 7.13 的行为变化 {#later-changes}
 
-7.1.0 至 7.13.0 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.13.1 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -629,6 +629,15 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果希望 `@ExceptionCatch` 捕获 `Refusal`，请在 `value` 中[写出这个类](./exception-handling#refusals)，并保留 `Exception.class`。
 - 把 `String` 设置改为 `ConfigText` 之前，请核对[不同之处](../essentials/config-file#config-texts)：已有的颜色码、标签和 `{name}` 会生效，没有值的键是空文字而不是 `null`，面板不显示含有换行的文字，带有 `@Size`、`@Pattern` 或 `@NotEmpty` 时会在加载时被拒绝。
 - 如果代码对 `Text` 使用了没有 `default` 分支的 `switch`，请添加 `default` 分支并重新构建。`ConfigText` 是新的一种 `Text`：不添加就无法编译，已编译的 `switch` 收到它时会抛出 `MatchException`。
+
+### 7.13.1
+
+如果 UltiTools 通过 SSL 或 STARTTLS 发送邮件，而邮件服务器使用 Java 不信任的证书（例如自签名证书），请在升级前把证书导入 Java 的信任库，或用 `-Djavax.net.ssl.trustStore` 启动服务器。指定的信任库会取代 Java 自带的，请以 `cacerts` 的副本为基础。做法和需要改动的全部内容见 [7.13.1 发布说明](../release-notes/7.13.1#可能需要你调整的地方)。然后停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。
+
+- 如果代码用 `HttpDownloadUtils` 访问的服务器使用 Java 不信任的证书，请在自己的代码中打开该连接，并为它单独指定证书设置。
+- 如果代码直接写入框架箱子界面的物品栏，请改用 `GridSession.update` 或绑定的 `SlotContainer`。框架现在会[还原被改动的槽位](./ui-service#redrawing)。
+- 如果日志警告某个命令格式多次使用同一个参数名，请[为每个占位符使用各自的名称](../essentials/cmd-executor#被拒绝的格式)。
+- 如果代码在 UltiTools 下载扩展之后等待 PlaceholderAPI 的 `ExpansionsLoadedEvent`，请改为监听 [`ExpansionRegisterEvent`](./scheduled-tasks#框架调度的工作)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 
