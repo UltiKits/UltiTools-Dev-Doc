@@ -608,6 +608,16 @@ To upgrade from 7.12.0, stop the server, replace the framework JAR and restart. 
 - If a validator of yours counts calls or holds a resource, note that `onRefused` also runs when an `executeCommand` override [throws before it calls `super.executeCommand`](../essentials/cmd-executor#cooldown-and-execution-lock).
 - If a log filter matches warnings that UltiTools logs before the server starts, update it. These lines now have the [format of the server log](../release-notes/7.12.1#module-loading).
 
+### 7.12.2
+
+To upgrade from 7.12.1, stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call. The [7.12.2 release notes](../release-notes/7.12.2#what-you-may-need-to-change) name everything that can need a change.
+
+- If you override `executeCommand` and return without calling `super.executeCommand`, a mapping with `@CmdCD` and `@RunAsync` or `@AsyncCommand` now [leaves one cooldown](../essentials/cmd-executor#cooldown-and-execution-lock). Use a `CommandValidator` or throw an exception instead.
+- If you extend, wrap or directly call `CooldownValidator`, call or pass on [`onRefused`](../essentials/cmd-executor#cooldown-and-execution-lock) for each call that must leave no cooldown.
+- If a command saves settings, show `ConfigWriteRefusedException#getReason()` to the sender. A write that would delete [an entry that could not be read](../essentials/config-file#unread-entries) is now refused.
+- If a listener for `InventoryClickEvent` uses `ignoreCancelled = true`, it no longer receives [empty clicks outside a chest screen](./ui-service#icons-and-clicks) of the framework.
+- If your module version has a `+`, raise the version number itself for a build that must replace a running one. The text after the `+` is [no longer compared](./module-versioning#differences-from-the-framework-s-version).
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).
