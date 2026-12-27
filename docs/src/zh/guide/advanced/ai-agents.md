@@ -4,7 +4,7 @@
 
 ## 与依赖匹配的本地文档
 
-CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
+面向 7.1.0 及以上版本时，[CLI 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
 
 | 路径（相对于 `target/ultitools-docs/`） | 用途 |
 | --- | --- |
@@ -19,7 +19,7 @@ CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已�
 
 ## 项目根目录的 AGENTS.md
 
-[7.1 模板](./ultikits-cli#scaffold-tests)（模块和外部插件各一种，CLI 3.0.0 不含）生成的 `AGENTS.md` 列出生成文档、使用 JDK 25 构建和运行进程内测试的命令，也说明如何在本人同意 Mojang EULA 后选用真服务器测试。测试包不验证客户端可见效果；是否使用以及测试什么由作者决定。
+面向 7.1.0 及以上版本时，[CLI 模板](./ultikits-cli#scaffold-tests)（模块和外部插件各一种）生成的 `AGENTS.md` 列出生成文档、使用 JDK 25 构建和运行进程内测试的命令，也说明如何在本人同意 Mojang EULA 后选用真服务器测试。测试包不验证客户端可见效果；是否使用以及测试什么由作者决定。
 
 `<!-- ultitools:managed:start -->` 和 `<!-- ultitools:managed:end -->` 标出以后 CLI 可能刷新的范围，不表示构建会重写文件。项目约定写在标记之外。你也可以修改或删除整个文件；手写工程可以在自己的说明中指向本地文档或线上全文。
 
@@ -29,4 +29,4 @@ CLI 3.1.0 及以上版本的 [7.1 脚手架](./ultikits-cli#scaffold-tests)已�
 
 ## 迁移诊断
 
-更新依赖或应用助手的修改后，如果 POM 已绑定 `check-migration`，运行 `mvn verify` 即可。两种 7.1 模板都会添加这项绑定，CLI 3.0.0 不会。没有绑定时，可以[直接调用迁移检查目标](./maven-plugin#docs-and-migration)。`check-migration` 会扫描项目和测试的 Java 源码：命中迁移表中已移除的类或注解会使构建失败，命中仍存在但已弃用的条目只会警告。诊断会给出文件、行号、替代写法和本地文档位置。可用 `-Dultitools.migration.skip=true` 单独关闭检查；这不会关闭文档生成。
+更新依赖或应用助手的修改后，如果 POM 已绑定 `check-migration`，运行 `mvn verify` 即可。面向 7.1.0 及以上版本的两种 CLI 模板都会添加这项绑定。没有绑定时，可以[直接调用迁移检查目标](./maven-plugin#docs-and-migration)。`check-migration` 会扫描项目和测试的 Java 源码：命中迁移表中已移除的类或注解会使构建失败，命中仍存在但已弃用的条目只会警告。诊断会给出文件、行号、替代写法和本地文档位置。可用 `-Dultitools.migration.skip=true` 单独关闭检查；这不会关闭文档生成。

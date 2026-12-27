@@ -93,9 +93,7 @@ The framework and test kit are available from Maven Central. Declare Paper API y
 
 The kit also brings the libraries that UltiTools needs in process, including the SQLite driver and `commons-dbutils`. It does not bring the Vault API, which is published only on JitPack: a transitive dependency would break every build without that repository. UltiTools itself does not need it in a test; `EconomyUtils` reports that no economy is available. If your own code or test uses Vault classes, declare `com.github.MilkBowl:VaultAPI:1.7.1` in `provided` scope and add the `https://jitpack.io` repository.
 
-Use CLI 3.1.0 or later with the [7.1 templates](./ultikits-cli#scaffold-tests) to generate tests for either project kind. For an external plugin, run `ultikits create my-plugin --template external-plugin`. At the `UltiTools-API version:` prompt, press Enter to accept the default, `7.1.0`; entering `7.0.0` generates the 7.0 template. CLI 3.0.0 generates the 7.0 module template without these tests. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
-
-For later 7.x releases, use this temporary workaround with CLI 3.1.0 or later. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.13.0`).
+CLI 4.1.0 or later [generates tests](./ultikits-cli#scaffold-tests) for either project kind on 7.1.0 and later; 7.0.x projects do not include them. For a module, run `ultikits create`. For an external plugin, run `ultikits create my-plugin --template external-plugin`. For a working module with production commands and resources, see the framework’s [demo module](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module).
 
 ## In-process module tests
 
