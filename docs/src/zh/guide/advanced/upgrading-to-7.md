@@ -632,7 +632,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.13.1
 
-如果 UltiTools 通过 SSL 或 STARTTLS 发送邮件，而邮件服务器使用 Java 不信任的证书（例如自签名证书），请在升级前把证书导入 Java 的信任库，或用 `-Djavax.net.ssl.trustStore` 启动服务器。做法和需要改动的全部内容见 [7.13.1 发布说明](../release-notes/7.13.1#可能需要你调整的地方)。然后停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。
+如果 UltiTools 通过 SSL 或 STARTTLS 发送邮件，而邮件服务器使用 Java 不信任的证书（例如自签名证书），请在升级前把证书导入 Java 的信任库，或用 `-Djavax.net.ssl.trustStore` 启动服务器。指定的信任库会取代 Java 自带的，请以 `cacerts` 的副本为基础。做法和需要改动的全部内容见 [7.13.1 发布说明](../release-notes/7.13.1#可能需要你调整的地方)。然后停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。
 
 - 如果代码用 `HttpDownloadUtils` 访问的服务器使用 Java 不信任的证书，请在自己的代码中打开该连接，并为它单独指定证书设置。
 - 如果代码直接写入框架箱子界面的物品栏，请改用 `GridSession.update` 或绑定的 `SlotContainer`。框架现在会[还原被改动的槽位](./ui-service#redrawing)。

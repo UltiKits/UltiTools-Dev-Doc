@@ -243,7 +243,7 @@ Existing configuration files are never rewritten. An existing concrete `language
 
 ### Lookup order
 
-For each message the engine tries, in order: the requested locale, the fallback locale, the module's source language, and finally the namespaced key itself. Each candidate is tried exactly and then by its language only, so `zh_CN` also tries `zh`. As of v7.13.1, a key that no language file supplies logs one warning. In earlier versions it logged one for each requested language.
+For each message the engine tries, in order: the requested locale, the fallback locale, the module's source language, and finally the namespaced key itself. Each candidate is tried exactly and then by its language only, so `zh_CN` also tries `zh`. As of v7.13.1, a key that has no text in the requested, the fallback or the source language logs one warning. In earlier versions it logged one for each requested language.
 
 ## Operator overrides
 

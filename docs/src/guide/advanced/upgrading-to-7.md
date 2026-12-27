@@ -631,7 +631,7 @@ Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgradi
 
 ### 7.13.1
 
-If UltiTools sends email over SSL or STARTTLS and the mail server uses a certificate that Java does not trust, such as a self-signed one, import the certificate into Java's trust store before you upgrade, or start the server with `-Djavax.net.ssl.trustStore`. See the [7.13.1 release notes](../release-notes/7.13.1#what-you-may-need-to-change), which name everything that can need a change. Then stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call.
+If UltiTools sends email over SSL or STARTTLS and the mail server uses a certificate that Java does not trust, such as a self-signed one, import the certificate into Java's trust store before you upgrade, or start the server with `-Djavax.net.ssl.trustStore`. The store that you name there replaces Java's own, so start from a copy of Java's `cacerts`. See the [7.13.1 release notes](../release-notes/7.13.1#what-you-may-need-to-change), which name everything that can need a change. Then stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call.
 
 - If your code uses `HttpDownloadUtils` with a server whose certificate Java does not trust, open that connection in your own code with its own certificate settings.
 - If your code writes to the inventory of a framework chest screen directly, use `GridSession.update` or the bound `SlotContainer`. The framework now [restores changed slots](./ui-service#redrawing).
