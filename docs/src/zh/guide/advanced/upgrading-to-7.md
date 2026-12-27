@@ -617,6 +617,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果继承、包装或直接调用 `CooldownValidator`，请为每次不应留下冷却的调用执行或转发 [`onRefused`](../essentials/cmd-executor#冷却与执行锁)。
 - 如果命令会保存设置，请向发送者显示 `ConfigWriteRefusedException#getReason()`。会删除[无法读取的条目](../essentials/config-file#unread-entries)的写入现在会被拒绝。
 - 如果 `InventoryClickEvent` 监听器使用 `ignoreCancelled = true`，它不再收到框架[箱子界面外的空点击](./ui-service#icons-and-clicks)。
+- 如果模块版本号带有 `+`，新构建需要替换运行中的构建时，请提高版本号本身。`+` 之后的内容[不再参与比较](./module-versioning#与框架版本号的区别)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

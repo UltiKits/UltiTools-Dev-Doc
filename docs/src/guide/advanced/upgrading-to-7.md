@@ -616,6 +616,7 @@ To upgrade from 7.12.1, stop the server, replace the framework JAR and restart. 
 - If you extend, wrap or directly call `CooldownValidator`, call or pass on [`onRefused`](../essentials/cmd-executor#cooldown-and-execution-lock) for each call that must leave no cooldown.
 - If a command saves settings, show `ConfigWriteRefusedException#getReason()` to the sender. A write that would delete [an entry that could not be read](../essentials/config-file#unread-entries) is now refused.
 - If a listener for `InventoryClickEvent` uses `ignoreCancelled = true`, it no longer receives [empty clicks outside a chest screen](./ui-service#icons-and-clicks) of the framework.
+- If your module version has a `+`, raise the version number itself for a build that must replace a running one. The text after the `+` is [no longer compared](./module-versioning#differences-from-the-framework-s-version).
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
