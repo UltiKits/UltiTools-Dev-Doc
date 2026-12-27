@@ -250,6 +250,14 @@ public class ShopRecipes {
 
 模块卸载或被新版本替换时，以及外部插件断开连接时，UltiTools 会移除这些配方。`/minecraft:reload` 会丢掉所有在运行期间添加的配方；重载之后，UltiTools 会把已注册的配方重新加回去。用 `Bukkit.addRecipe` 添加的配方没有这两项处理。把它们改为通过 `RecipeService` 注册时，请同时删除自己为它们编写的 `ServerResourcesReloadedEvent` 监听器，因为同一个键添加两次会失败。
 
+自 v7.13.1 起，添加或移除已注册的配方时，以及停服时，玩家会保留最近获得的进度。在更早的版本中，有玩家在线时增删配方，或正常停服，都会丢掉上次保存玩家之后获得的进度。模块和已连接的外部插件都不需要修改代码。
+
+- 服务器运行时，UltiTools 每次添加或移除配方之前都会保存所有在线玩家。请尽量在模块或插件加载时注册配方：没有玩家在线时不需要保存。
+- 每次启动服务器后，首次这样的保存会让 Paper 记录警告 `A manual (plugin-induced) save has been detected while server is configured to auto-save. This may affect performance.`。服主可以忽略它。
+- 有玩家在线时停服，UltiTools 不再移除配方，配方随进程一起结束。因此在 `@PreDestroy` 中，`Bukkit.hasRecipe` 仍返回 `true`。
+- 如果服务器本来就不保存进度，进度仍会丢失，即 `spigot.yml` 中设置了 `advancements.disable-saving: true`，或对该玩家调用过 `setPersistent(false)`。磁盘已满时，在线玩家的进度文件可能不完整。
+- 如果自己调用 `Bukkit.addRecipe` 或 `Bukkit.removeRecipe`，请先调用 `Bukkit.savePlayers()`，并且不要在停服过程中移除配方。
+
 | 方法 | 行为 |
 |---|---|
 | `register(Recipe)` | 添加任意带有键的配方类型。键已被占用或所有者已卸载时抛出 `IllegalStateException`，配方没有键时抛出 `IllegalArgumentException` |

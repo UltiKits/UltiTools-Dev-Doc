@@ -250,6 +250,14 @@ public class ShopRecipes {
 
 UltiTools removes these recipes when the module is unloaded or replaced, or when the external plugin disconnects. `/minecraft:reload` drops every recipe added at runtime; UltiTools adds the registered ones again after the reload. Recipes added with `Bukkit.addRecipe` get neither treatment. If you move them to `RecipeService`, also remove your own `ServerResourcesReloadedEvent` listener for them, because adding a key twice fails.
 
+As of v7.13.1, players keep recently earned advancements when a registered recipe is added or removed, and when the server stops. In earlier versions, a recipe change with players online and a normal server stop discarded the advancements earned since the last player save. Modules and connected external plugins do not need a code change.
+
+- While the server runs, UltiTools stores all online players before each recipe it adds or removes. Register recipes while your module or plugin loads where possible: with nobody online, nothing is stored.
+- The first such save after a server start logs Paper's warning `A manual (plugin-induced) save has been detected while server is configured to auto-save. This may affect performance.` Server owners can ignore it.
+- When the server stops with players online, UltiTools does not remove the recipes. They end with the process, so `Bukkit.hasRecipe` still returns `true` in `@PreDestroy`.
+- Advancements are still lost if the server does not store them, that is with `advancements.disable-saving: true` in `spigot.yml` or for a player with `setPersistent(false)`. If the disk is full, an online player's advancement file can be cut short.
+- If you call `Bukkit.addRecipe` or `Bukkit.removeRecipe` yourself, call `Bukkit.savePlayers()` first, and do not remove recipes while the server stops.
+
 | Method | Behavior |
 |---|---|
 | `register(Recipe)` | Adds any recipe type with a key. Throws `IllegalStateException` if the key is already in use or the owner was unloaded, and `IllegalArgumentException` if the recipe has no key |
