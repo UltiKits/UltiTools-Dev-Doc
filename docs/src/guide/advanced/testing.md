@@ -14,6 +14,7 @@ As of v7.1.0, `com.ultikits:ultitools-testkit` offers two optional ways to test 
 | Exercise SQLite storage | `module.getDataOperator(…)` | `UltiToolsAPI.getDataOperator(plugin, …)` after connection |
 | Test one class with stand-ins, without starting UltiTools (v7.10.0+) | Yes | Yes |
 | Check a packaged JAR and install dependencies on Paper | `MODULE` (default) | `EXTERNAL_PLUGIN` |
+| Restart or crash the Paper server during a test (v7.14.0+) | Yes | Yes |
 
 ## Dependencies
 
@@ -23,8 +24,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.13.1</ultitools.version>
-    <ultitools.testkit.version>7.13.1</ultitools.testkit.version>
+    <ultitools.version>7.14.0</ultitools.version>
+    <ultitools.testkit.version>7.14.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -772,6 +773,94 @@ class UpgradeFromV1IT {
 The path is relative to the project directory, and the layout is that of a server: `plugins/UltiTools/` for module data, `plugins/<name>/` for an external plugin's own folder, and `world/` if you need a world. Copy the directories from a stopped server, without credentials or real player data. Do not copy the hidden `.ultikits` directory at its root: it holds UltiCloud credentials and queued module changes, which UltiTools would apply at startup. The kit refuses it with `ULTI-TEST-SERVER-028`. Each run gets its own copy, so the originals do not change.
 
 JARs directly in `plugins/`, `plugins/update/` or `plugins/UltiTools/plugins/` are refused with `ULTI-TEST-SERVER-028`, because they would be loaded next to the JAR under test. Install them with `alsoInstall`. If a seeded `bukkit.yml` sets `settings.update-folder` to another name, the kit does not check the JARs in that folder. Settings in a seeded `server.properties` apply, except for `server-ip` and `server-port`, which the kit always sets.
+
+### Restart the server {#restart-the-server}
+
+As of v7.14.0, a test can stop the server, let it crash, and start it again with the same files. Use it to check that your data survives a restart and that a crash loses only what you expect to lose:
+
+```java
+package com.example.guild;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest
+class GuildRestartIT {
+    @Test
+    void keepsAGuildAfterACrash(RealServer server) {
+        server.console("guild create Owls");
+        server.kill();
+        server.start();
+        assertTrue(server.console("guild list").contains("Owls"));
+        server.assertNoErrors();
+    }
+}
+```
+
+An external plugin uses the same methods. Check the connection again after each start:
+
+```java
+package com.example.guild;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static com.ultikits.ultitools.testkit.server.UltiToolsServerTest.ProjectKind.EXTERNAL_PLUGIN;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest(projectKind = EXTERNAL_PLUGIN)
+class ExternalRestartIT {
+    @Test
+    void keepsAGuildAfterANormalRestart(RealServer server) {
+        server.console("guild create Finches");
+        server.restart();
+        server.assertExternalPluginConnected();
+        assertTrue(server.console("guild list").contains("Finches"));
+        server.assertNoErrors();
+    }
+}
+```
+
+| Method | Effect |
+| --- | --- |
+| `stop()` | Stops the server normally, disables all plugins and returns when the process has ended |
+| `kill()` | Ends the process at once, as in a crash. No plugin is disabled and nothing is saved |
+| `start()` | Starts the server again in the same directory. No file is installed or reset |
+| `restart()` | Calls `stop()`, then `start()` |
+
+`kill()` is a hard kill: whatever your code had not saved at that moment is gone. That loss is what the test checks. It is not a power failure, because files that were already written stay as they are.
+
+- `console` does not wait for a command marked `@RunAsync`. Wait for a visible result of the command before you call `kill()`.
+- Add a control: a value that your code deliberately does not save must be gone after the crash.
+- Call `assertNoErrors()` before `kill()` as well. The last log lines before a crash can be missing.
+- To find errors in your shutdown code, call `stop()` and then `assertNoErrors()`. Nothing checks the log after the automatic stop at the end of the test class.
+- All tests of a class share one server. Start it again before a test ends, use different values in each test, and do not run such tests in parallel.
+- Players have to `join` again after a start. On a normal stop, plugins receive no `PlayerQuitEvent` for players who are still online.
+- Files can be read and changed while the server is stopped. Of the `RealServer` methods that inspect it, only `assertNoErrors()`, `directory()` and `consoleLog()` work then. Others report `ULTI-TEST-SERVER-029`.
+- Processes that your plugin started itself keep running after `kill()`. End them in the test.
+
+To crash at an exact line, call `Runtime.getRuntime().halt(1)` in a command that exists only for the test. This command body crashes inside a transaction, before the commit:
+
+```java
+DataOperator<Guild> guilds = module.getDataOperator(Guild.class);
+guilds.transaction(() -> {
+    guilds.insert(new Guild("Lost"));
+    Runtime.getRuntime().halt(1);
+    return null;
+});
+```
+
+The `console` call fails with `ULTI-TEST-SERVER-016`, because the server is gone. The test then starts the server and checks that the guild was not stored:
+
+```java
+assertThrows(RuntimeException.class, () -> server.console("guildtest halt"));
+server.start();
+assertFalse(server.console("guild list").contains("Lost"));
+```
 
 ### Test players
 

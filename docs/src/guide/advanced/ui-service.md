@@ -522,6 +522,8 @@ ui.deliver(player, goods);
 
 The answer counts deliveries your service has already accepted for this player but not yet made. It is not a reservation: another plugin or the player can change the inventory before the items arrive, so still handle `Delivery.dropped()` and `Delivery.undelivered()`.
 
+As of v7.14.0, while another module or plugin [holds the player's inventory](./player-holds), `canDeliver` answers `false`, `deliver` lists every item in `Delivery.undelivered()`, and items that a container returns to that player go to its `UndeliveredHandler`. Handle this like a full inventory, or use [`OwedItems`](../essentials/items#owed-items), which waits until the player has their own inventory again.
+
 #### Players who died or rejoined {#dead-or-rejoined-players}
 
 The server removes a dead player's entity about one second after the death. Items that `deliver` gives before that stay in the inventory after the respawn. From then until the respawn, and during the end credits, `deliver` gives nothing and lists every item in `Delivery.undelivered()`. Deliver them again after the respawn, or use [`OwedItems`](../essentials/items#owed-items), which does that for you.

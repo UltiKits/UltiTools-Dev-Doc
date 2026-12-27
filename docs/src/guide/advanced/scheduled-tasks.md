@@ -450,7 +450,7 @@ As of v7.7.2, joins share one pending download per missing PlaceholderAPI expans
 
 As of v7.13.1, UltiTools registers each of these expansions as soon as its file has been downloaded, and no longer reloads PlaceholderAPI. It reads PlaceholderAPI's `config.yml` again and runs `placeholderapi register <file name>` for the new file. In earlier versions, each group of downloads ended with one `papi reload`. The reload also removed expansions that other plugins had registered in code without overriding `persist()`, and it missed files that arrived after about a minute.
 
-- Module authors and external plugin developers: still override `persist()` to return `true` in an expansion that you register in code. An operator's own `/papi reload` removes other expansions as before.
+- Module authors and external plugin developers: still override `persist()` to return `true` in an expansion that you register in code. An operator's own `/papi reload` removes other expansions as before. As of v7.14.0, placeholders declared with [`@Placeholder`](./placeholders) need no expansion class and stay registered.
 - PlaceholderAPI's `ExpansionsLoadedEvent` is no longer fired after these downloads. To wait for an expansion, listen to `ExpansionRegisterEvent`, which PlaceholderAPI fires for each one.
 - Server owners: an expansion file that you put into the `expansions` folder yourself is not loaded by these downloads. Run `/papi reload` or restart the server.
 

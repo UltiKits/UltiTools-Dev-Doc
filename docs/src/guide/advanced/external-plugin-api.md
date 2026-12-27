@@ -1,6 +1,6 @@
 # External Plugin API
 
-This guide describes the API for UltiTools 7.x (examples target 7.13) on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
+This guide describes the API for UltiTools 7.x (examples target 7.14) on Paper 26.3 with Java 25. For a 6.x or 7.0 plugin, start with [Migrating from UltiTools 6.x](./upgrading-to-7#external-paper-plugins) or consult the [archived 6.5.0 guide](/v6.5.0/guide/advanced/external-plugin-api.html).
 
 An external plugin remains a regular `JavaPlugin`. Paper loads its JAR from `plugins/`; UltiTools does not load it as a module. Connecting gives its components access to UltiTools dependency injection, commands, data and other services without extending `UltiToolsPlugin`.
 
@@ -14,7 +14,7 @@ To generate a project instead of setting it up by hand, run `ultikits create --t
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.13.1</version>
+    <version>7.14.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -149,6 +149,8 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `RecipeService` | As of v7.10.0, each connection receives its own [recipe service](../essentials/items#registering-recipes). |
 | `OwedItems` | As of v7.10.0, each connection [keeps the items it owes to players](../essentials/items#owed-items) under the plugin's name. |
 | `PlayerDataService` | As of v7.10.0, keeps [one stored row per online player](./player-cache#player-data) in memory. Each connection receives its own. |
+| `PlayerToggles` | As of v7.14.0, each connection registers [switches that players turn on or off](./player-toggles) under the plugin's name. |
+| `PlayerHolds` | As of v7.14.0, each connection [keeps players' inventories and experience](./player-holds) for the length of a game under the plugin's name. Declare `depend: [UltiTools]`. |
 
 As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. To obtain the framework plugin, use `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 
@@ -293,13 +295,13 @@ The [UltiTools external-plugin example repository](https://github.com/UltiKits/U
 
 As of v7.1.0, the experimental test kit can load an ordinary `JavaPlugin` in-process with `@UltiToolsTest(externalPlugins = MyPlugin.class)`. After the plugin calls `UltiToolsAPI.connect(this)` in `onEnable()`, dispatch its registered annotated command through MockBukkit and check the mock player's reply.
 
-Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.13.1 dependency shown above. A 7.13 kit cannot be paired with a 7.12.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
+Declare `com.ultikits:ultitools-testkit` in test scope and use UltiTools-API on the same major.minor line, such as the 7.14.0 dependency shown above. A 7.14 kit cannot be paired with a 7.13.x framework dependency. The annotation is `com.ultikits.ultitools.testkit.UltiToolsTest`. Add this test dependency inside your existing `<dependencies>` element:
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.13.1</version>
+    <version>7.14.0</version>
     <scope>test</scope>
 </dependency>
 ```

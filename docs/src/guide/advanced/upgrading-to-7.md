@@ -1,6 +1,6 @@
 # Migrating from UltiTools 6.x
 
-This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.13.1 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.13.1 that can affect existing code.
+This is the single guide for moving an UltiTools 6.x module or standalone Paper plugin to 7.x. It targets 7.14.0 and covers the APIs removed in 7.0.0 plus the behavior changes in 7.1.0 through 7.14.0 that can affect existing code.
 
 A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install the new JAR. Changing `api-version` in `plugin.yml` alone does not make an old JAR compatible.
 
@@ -9,7 +9,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 - Any 6.x version to 7.x. The target environment is Paper 26.3 build 258 with Java 25.
 - Readers starting from 6.0 through 6.4 must also complete the breaking changes in the 6.3.0, 6.4.0 and 6.5.0 release notes. The `Since` column of the [migration table](#migration-table) names the release that removed or deprecated each entry.
 - Both 6.x modules and standalone Paper plugins connected through the [External Plugin API](./external-plugin-api) apply. Both must be rebuilt; module JARs must also declare an integer `api-version`.
-- 7.0.0 is the breaking API baseline. 7.1.0 through 7.13.1 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way, and 7.13.0 adds `bareNumber()` to `@ConfigEntry`.
+- 7.0.0 is the breaking API baseline. 7.1.0 through 7.14.0 stay binary compatible for non-experimental public API, with one exception: a subclass of `AbstractConfigEntity` or `BaseCommandExecutor` does not load on 7.10.0 or later if it already declares [the method that its base class now has](../release-notes/7.10.0#method-names-that-the-framework-now-uses) with the same name, parameters and return type. `@ApiStatus.Experimental` APIs may change or be removed in any 7.x minor release. The `raw()` element added to `@CmdParam` in 7.4.0 is a source incompatibility: existing JARs keep loading, and a class that implements the interface adds `raw()` the next time it is recompiled. 7.10.0 adds `byName()` to `@CmdParam` and `description()` to `@CmdMapping` in the same way, and 7.13.0 adds `bareNumber()` to `@ConfigEntry`.
 - An in-place downgrade to 6.x is not supported. To return to 6.x, restore the pre-upgrade backup that matches that version.
 
 ## Migration steps {#steps}
@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.13 | [Behavior changes in 7.1 through 7.13](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.14 | [Behavior changes in 7.1 through 7.14](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -436,9 +436,9 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.13 {#later-changes}
+## Behavior changes in 7.1 through 7.14 {#later-changes}
 
-7.1.0 through 7.13.1 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
+7.1.0 through 7.14.0 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
 ### 7.1.0
 
@@ -637,6 +637,16 @@ If UltiTools sends email over SSL or STARTTLS and the mail server uses a certifi
 - If your code writes to the inventory of a framework chest screen directly, use `GridSession.update` or the bound `SlotContainer`. The framework now [restores changed slots](./ui-service#redrawing).
 - If the log warns that a command format uses a parameter name more than once, [give each placeholder its own name](../essentials/cmd-executor#rejected-formats).
 - If your code waits for PlaceholderAPI's `ExpansionsLoadedEvent` after UltiTools downloads an expansion, listen to [`ExpansionRegisterEvent`](./scheduled-tasks#framework-scheduled-work) instead.
+
+### 7.14.0
+
+Nothing has to be changed for this upgrade. Stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep their dependency declaration and connection call.
+
+- Server owners: [data snapshots](../essentials/data-storage#data-snapshots) are on by default and use about 5 times the size of the SQLite and JSON data. Check the free disk space before the upgrade. The first start copies existing data before it is opened, and can take longer.
+- If your code uses the table name `ultitools_player_toggles`, choose another one. The framework creates this table when a [player toggle](./player-toggles) is registered.
+- If you replace a PlaceholderAPI expansion with [`@Placeholder`](./placeholders), remove the old expansion in the same release.
+- While another module or plugin [holds a player's inventory](./player-holds), `UiService.deliver` and returning containers report the items as undelivered. Code that already handles `Delivery.undelivered()` needs no change.
+- Before a downgrade below 7.14.0, end all games that use `PlayerHolds` and stop the server normally. See [Downgrades](./player-holds#downgrades).
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

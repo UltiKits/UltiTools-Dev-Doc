@@ -1,6 +1,6 @@
 # 外部插件 API
 
-本指南介绍 UltiTools 7.x（示例面向 7.13）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
+本指南介绍 UltiTools 7.x（示例面向 7.14）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
 
 外部插件仍是普通 `JavaPlugin`，由 Paper 从 `plugins/` 目录加载，不由 UltiTools 作为模块加载。连接后，插件组件可以使用 UltiTools 的依赖注入、命令、数据等功能，无需继承 `UltiToolsPlugin`。
 
@@ -14,7 +14,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.13.1</version>
+    <version>7.14.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -149,6 +149,8 @@ Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因�
 | `RecipeService` | 自 v7.10.0 起，每个连接获得自己的[配方服务](../essentials/items#注册配方)。 |
 | `OwedItems` | 自 v7.10.0 起，每个连接以插件名保存[欠玩家的物品](../essentials/items#owed-items)。 |
 | `PlayerDataService` | 自 v7.10.0 起，在内存中为[每名在线玩家保留一行已存储的数据](./player-cache#player-data)。每个连接获得自己的实例。 |
+| `PlayerToggles` | 自 v7.14.0 起，每个连接以插件名注册[由玩家自己开关的选项](./player-toggles)。 |
+| `PlayerHolds` | 自 v7.14.0 起，每个连接以插件名在一局游戏期间[保管玩家的背包和经验](./player-holds)。请声明 `depend: [UltiTools]`。 |
 
 自 v7.2.0 起，按类型查找回退到框架插件时，如果连接的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。需要框架插件时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")` 取得。
 
@@ -293,13 +295,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.13.1 依赖。7.13 测试包不能与 7.12.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.14.0 依赖。7.14 测试包不能与 7.13.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.13.1</version>
+    <version>7.14.0</version>
     <scope>test</scope>
 </dependency>
 ```

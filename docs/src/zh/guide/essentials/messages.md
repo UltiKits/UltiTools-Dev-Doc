@@ -180,6 +180,8 @@ String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<pla
 
 ### 来自 PlaceholderAPI 的文本 {#placeholderapi-text}
 
+本节说明如何读取其他插件的占位符。要把自己的数据提供为占位符，见[占位符](../advanced/placeholders)。
+
 自 v7.10.0 起，`PlaceholderApiText.resolve(viewer, text)` 会替换 `%player_name%` 这类 PlaceholderAPI 占位符。模块和外部插件都可以调用，都不需要自己声明对 PlaceholderAPI 的依赖。外部插件需要声明 `depend: [UltiTools]`，但不必先连接框架。模块作者必须声明 `api-version: 71000`，不是 `710`（见[按 API 级别选择版本](/zh/guide/advanced/module-versioning#按-api-级别选择版本)）。外部插件要求服务器安装 UltiTools 7.10.0 或更高版本。
 
 ```java

@@ -14,6 +14,7 @@
 | 测试 SQLite 存储 | `module.getDataOperator(…)` | 连接后用 `UltiToolsAPI.getDataOperator(plugin, …)` |
 | 不启动 UltiTools，用替身测试单个类（v7.10.0+） | 可以 | 可以 |
 | 在 Paper 上检查打包的 JAR、安装依赖 | `MODULE`（默认） | `EXTERNAL_PLUGIN` |
+| 在测试中重启 Paper 服务器或让它崩溃（v7.14.0+） | 可以 | 可以 |
 
 ## 项目依赖
 
@@ -23,8 +24,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.13.1</ultitools.version>
-    <ultitools.testkit.version>7.13.1</ultitools.testkit.version>
+    <ultitools.version>7.14.0</ultitools.version>
+    <ultitools.testkit.version>7.14.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -772,6 +773,94 @@ class UpgradeFromV1IT {
 路径相对于项目目录，目录结构与服务器相同：模块数据放在 `plugins/UltiTools/`，外部插件自己的文件夹是 `plugins/<name>/`，需要世界时再加 `world/`。请从已停止的服务器复制这些目录，不要包含凭据或真实玩家数据。不要复制根目录下的隐藏目录 `.ultikits`：它保存 UltiCloud 凭据和排队的模块变更，UltiTools 会在启动时应用这些变更。测试包会拒绝它并报 `ULTI-TEST-SERVER-028`。每次运行都使用单独的副本，原文件不会改变。
 
 直接放在 `plugins/`、`plugins/update/` 或 `plugins/UltiTools/plugins/` 中的 JAR 会与被测 JAR 一起加载，因此测试包会拒绝并报 `ULTI-TEST-SERVER-028`。请改用 `alsoInstall` 安装。如果目录中的 `bukkit.yml` 把 `settings.update-folder` 改成了别的名字，测试包不会检查那个目录里的 JAR。目录中 `server.properties` 的设置会生效，但 `server-ip` 和 `server-port` 始终由测试包设置。
+
+### 重启服务器 {#restart-the-server}
+
+自 v7.14.0 起，测试可以停止服务器、让它崩溃，再用同一批文件重新启动。用它可以检查数据在重启后是否还在，以及崩溃时是否只丢失预期会丢失的内容：
+
+```java
+package com.example.guild;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest
+class GuildRestartIT {
+    @Test
+    void keepsAGuildAfterACrash(RealServer server) {
+        server.console("guild create Owls");
+        server.kill();
+        server.start();
+        assertTrue(server.console("guild list").contains("Owls"));
+        server.assertNoErrors();
+    }
+}
+```
+
+外部插件使用同样的方法。每次启动后，请再次检查连接：
+
+```java
+package com.example.guild;
+
+import com.ultikits.ultitools.testkit.server.RealServer;
+import com.ultikits.ultitools.testkit.server.UltiToolsServerTest;
+import org.junit.jupiter.api.Test;
+
+import static com.ultikits.ultitools.testkit.server.UltiToolsServerTest.ProjectKind.EXTERNAL_PLUGIN;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@UltiToolsServerTest(projectKind = EXTERNAL_PLUGIN)
+class ExternalRestartIT {
+    @Test
+    void keepsAGuildAfterANormalRestart(RealServer server) {
+        server.console("guild create Finches");
+        server.restart();
+        server.assertExternalPluginConnected();
+        assertTrue(server.console("guild list").contains("Finches"));
+        server.assertNoErrors();
+    }
+}
+```
+
+| 方法 | 效果 |
+| --- | --- |
+| `stop()` | 正常停服，停用所有插件，进程结束后返回 |
+| `kill()` | 立即结束进程，相当于崩溃。不停用任何插件，也不保存任何内容 |
+| `start()` | 在同一个目录中重新启动服务器，不重新安装或重置任何文件 |
+| `restart()` | 先调用 `stop()`，再调用 `start()` |
+
+`kill()` 是强制结束：你的代码当时还没有保存的内容都会丢失，测试检查的就是这种丢失。它不等同于断电，已经写入的文件保持原样。
+
+- `console` 不等待带有 `@RunAsync` 的命令。请先等到该命令的可见结果，再调用 `kill()`。
+- 请加入对照：代码有意不保存的值，在崩溃后必须消失。
+- 调用 `kill()` 之前也要调用 `assertNoErrors()`，因为崩溃前的最后几行日志可能缺失。
+- 要找出停服代码中的错误，请先调用 `stop()`，再调用 `assertNoErrors()`。测试类结束时的自动停服之后，不会再检查日志。
+- 同一个类的所有测试共用一个服务器。请在测试结束前重新启动它，每个测试使用不同的值，也不要并行运行这类测试。
+- 重新启动后，玩家需要再次 `join`。正常停服时，插件不会收到仍在线玩家的 `PlayerQuitEvent`。
+- 服务器停止期间可以读取和修改文件。此时 `RealServer` 的查询方法中只有 `assertNoErrors()`、`directory()` 和 `consoleLog()` 可用，其他方法报 `ULTI-TEST-SERVER-029`。
+- 插件自己启动的进程在 `kill()` 之后仍会运行，请在测试中结束它们。
+
+要在某一行精确地崩溃，请在只供测试使用的命令中调用 `Runtime.getRuntime().halt(1)`。下面的命令内容在事务提交之前崩溃：
+
+```java
+DataOperator<Guild> guilds = module.getDataOperator(Guild.class);
+guilds.transaction(() -> {
+    guilds.insert(new Guild("Lost"));
+    Runtime.getRuntime().halt(1);
+    return null;
+});
+```
+
+服务器已经结束，因此 `console` 调用以 `ULTI-TEST-SERVER-016` 失败。随后测试启动服务器，检查公会没有被存储：
+
+```java
+assertThrows(RuntimeException.class, () -> server.console("guildtest halt"));
+server.start();
+assertFalse(server.console("guild list").contains("Lost"));
+```
 
 ### 测试玩家
 
