@@ -562,7 +562,7 @@ As of v7.12.2, `CooldownValidator#validate` starts the cooldown of an asynchrono
 
 - In an `onComplete` that calls `super.onComplete` only for successful commands: when the command has failed.
 - In a `validate` that refuses the call itself: after `super.validate` has passed.
-- After your own call to `validate`: if the command does not run.
+- After your own call to `validate`: if the command does not run. If that call was `getValidatorChain().validate(context)`, call `onRefused(context)` on each validator in `getPassedValidators()` of the result instead.
 
 A class that wraps the validator must pass on `onRefused` as well as `validate` and `onComplete`. An override of `onRefused` should call `super.onRefused`.
 

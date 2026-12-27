@@ -195,7 +195,7 @@ export default withPwa(
         },
 
         versionsConfig: {
-            current: 'v7.12.1',
+            current: 'v7.12.2',
             sources: 'src',
             archive: 'archive',
             // `false`, not an object and not omitted. @viteplus/versions'
