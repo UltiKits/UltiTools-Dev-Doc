@@ -233,7 +233,7 @@ Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因�
 
 ## 类型化配置 {#typed-configuration}
 
-自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入托管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。
+自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入托管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。自 v7.13.0 起，保存服主文字（可带颜色和占位符）的 [`ConfigText`](/zh/guide/essentials/config-file#config-texts) 设置在这里同样可用。
 
 UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。配置实体的约束校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-5004`、文件名和 Java 字段名。
 

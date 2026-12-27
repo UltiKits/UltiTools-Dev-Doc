@@ -83,6 +83,8 @@ private List<String> allowedWorlds = Arrays.asList("world", "world_nether");
 | `min` | `int` | `0` | 最小大小（包含） |
 | `max` | `int` | `Integer.MAX_VALUE` | 最大大小（包含） |
 
+自 v7.13.0 起，单个 [`ConfigText`](/zh/guide/essentials/config-file#config-texts) 上的 `@Size`、`@Pattern` 和 `@NotEmpty` 属于声明错误。用在 `ConfigText` 列表上时，`@Size` 和 `@NotEmpty` 按元素个数计算，不按字符数。
+
 ### @Pattern
 
 校验文本值是否匹配指定的正则表达式。文本指 `String`，或按单字符字符串匹配的 `char`。
@@ -114,7 +116,7 @@ private String prefix = "Server";
 | `@Size` | 违规时拒绝 | 声明错误 | 违规时拒绝 | 违规时拒绝（按条目数） | 声明错误 |
 | `@NotEmpty` | 违规时拒绝 | 声明错误 | 改用声明默认值并警告 | 改用声明默认值并警告 | 声明错误 |
 
-「其他类型」包括布尔值、枚举、UUID、`Duration`（自 v7.13.0 起）、`Location` 等 Bukkit 类型，以及不能容纳任何受支持值的自定义类型。数字指基本数值类型或 `Number` 的子类型，例如 `Integer` 或 `BigDecimal`；字段类型还必须能由转换器绑定。
+「其他类型」包括布尔值、枚举、UUID、`Duration` 和 `ConfigText`（均自 v7.13.0 起）、`Location` 等 Bukkit 类型，以及不能容纳任何受支持值的自定义类型。数字指基本数值类型或 `Number` 的子类型，例如 `Integer` 或 `BigDecimal`；字段类型还必须能由转换器绑定。
 
 ### 无法检查的声明
 

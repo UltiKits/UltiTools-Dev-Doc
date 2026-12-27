@@ -184,6 +184,39 @@ private Duration cooldown = Duration.ofSeconds(30);
 
 列表、映射和 record 中的旧数字无法通过声明继续使用，因此请告诉服主在文件中补上单位。补上之前，`30` 这样的列表元素或映射的值会被跳过。record 中只要有一个这样的数字，整个 record 就不会被采用：设置使用声明的默认值，列表或映射中的 record 会被跳过。
 
+#### 带颜色和占位符的文字（`ConfigText`） {#config-texts}
+
+自 v7.13.0 起，保存服主文字的设置可以声明为 `com.ultikits.ultitools.text.ConfigText`。列表元素、映射的值和 [record](/zh/guide/advanced/config-converters#records) 的组件也可以是 `ConfigText`。模块和已连接的外部插件都适用。使用它的模块必须声明 `api-version: 71300`；外部插件要求服务器安装 UltiTools 7.13.0 或更高版本。
+
+```java
+@ConfigEntry(path = "join-message", comment = "You can use {player}")
+private ConfigText joinMessage = ConfigText.of("&aWelcome {player}!");
+
+@ConfigEntry(path = "rules", comment = "One line of chat for each item")
+private List<ConfigText> rules = List.of(ConfigText.of("&7Be kind"), ConfigText.of("<gold>No griefing"));
+```
+
+```yaml
+join-message: '{player} joined'
+rules:
+- '&7Be kind'
+- '<gold>No griefing'
+```
+
+文件中保存的是普通文字。发送方法，以及服主可以使用的颜色、标签和占位符，见[服主书写的文字](/zh/guide/essentials/messages#config-text)。
+
+- 请告诉服主，每段文字都用单引号括起来。这类文字中常见的 `{`、`&`、`[` 和 `:` 等许多字符在 YAML 中另有含义。文字里的单引号要写成两个（`'It''s {player}'`），标签里也可以改用双引号（`'<price:"#,##0.00"> coins'`）。
+- 没有值的键（`join-message:`）是空文字，不会是 `null`。见[留空的文字](/zh/guide/essentials/messages#config-text-empty)。
+- 多行文字请声明为 `List<ConfigText>`，每个元素一行。[面板](/zh/guide/advanced/panel-integration#module-configuration)不显示含有换行的文字。
+- 单个 `ConfigText` 不能声明 [`@Size`、`@Pattern` 和 `@NotEmpty`](/zh/guide/advanced/config-validation#size)。
+
+把 `String` 设置改为 `ConfigText` 时，已有文件不需要改动。与 `String` 有以下不同：
+
+- 已有文件中的颜色码、标签和 `{name}` 会在发送时生效。请删除你自己的替换代码，改用 `with` 传入值。
+- 没有值的键是空文字，而 `String` 设置是 `null`。声明的默认值为 `null` 的设置同样从空文字开始，新文件中写为 `''`。
+- 列表中的空项（只写了 `-` 的一行）是空文字。在 `List<String>` 中它会被跳过，而且[会删除它的服主命令会被拒绝](#unread-entries)。
+- 面板不显示含有换行的 `ConfigText`，但会显示这样的 `String`。用 `|` 书写的文字即使只有一行也含有换行。
+
 #### 枚举与注册表值
 
 自 v7.10.0 起，匹配文件中的枚举名时忽略大小写和首尾空格，例如 `both` 绑定到 `BOTH`。完全相同的名称优先。没有匹配的常量时，字段使用声明的默认值，警告最多列出 20 个可用值。
@@ -208,7 +241,7 @@ sound:
 
 转换列表、集合、队列、映射、数组和枚举时，框架会解析从父类继承的完整泛型信息。框架跳过无效的集合元素或映射条目并记录警告。如果整个字段的结构无效，框架使用最初声明的默认值。警告指出文件、键、位置和类型，并对形似密钥的值脱敏。自 v6.3.2 起，跳过值的警告把原始值和原因显示在同一条日志行中；形似密钥的值仍会隐藏，绑定不会修复磁盘上的原值。如果框架无法识别声明的类型，就会在读写任何配置文件之前拒绝加载模块。请为自定义类注册转换器，框架不会把原始映射直接传入该类。自 v7.10.0 起，[record](/zh/guide/advanced/config-converters#records) 不需要转换器。
 
-整个 null 字段和映射中的 null 值仍可往返，基本类型 null 无效。类型化集合（包括 `List<Object>`）和引用数组（包括 `Object[]`）写入时省略 null 元素，每个字段记录一条定位警告。读取时，文件中类型化集合里的 null 元素同样被跳过并给出定位警告；声明为 `Object` 的普通数据槽保持普通数据。UUID 和枚举使用普通文字，注册的 Bukkit `ConfigurationSerializable` 使用别名映射。读进 `Object` 槽的 Bukkit 对象仍是普通映射。未知运行时 Java 对象拒绝保存，不触碰文件。
+整个 null 字段和映射中的 null 值仍可往返，基本类型 null 无效。类型化集合（包括 `List<Object>`）和引用数组（包括 `Object[]`）写入时省略 null 元素，每个字段记录一条定位警告。读取时，文件中类型化集合里的 null 元素同样被跳过并给出定位警告；声明为 `Object` 的普通数据槽保持普通数据。自 v7.13.0 起，声明类型为 [`ConfigText`](#config-texts) 时，null 是空文字，在类型化集合中也一样。UUID 和枚举使用普通文字，注册的 Bukkit `ConfigurationSerializable` 使用别名映射。读进 `Object` 槽的 Bukkit 对象仍是普通映射。未知运行时 Java 对象拒绝保存，不触碰文件。
 
 #### 保存的位置（`Location`） {#saved-locations}
 
@@ -404,7 +437,7 @@ try {
 - `saveOperatorMapEntry`、`putOperatorEntry` 和 `removeOperatorEntry` 仍可写入映射中的其他条目，也可以替换或删除键已读取、值无法读取的条目。如果指定条目的内部有无法读取的内容（例如其列表中的一个位置），写入会被拒绝。
 - 如果键本身无法读取（例如用作键的材料名写错了），请在文件中改正。对这样的键，`putOperatorEntry` 和 `removeOperatorEntry` 抛出 `IllegalArgumentException`，`saveOperatorMapEntry` 则会从文件中删除该条目。
 - 以上次加载的结果为准。即使世界随后加载，在重载之前写入仍会被拒绝，因为内存中的值仍缺少该条目。
-- 空的列表项（只写了 `-` 的一行）也算无法读取的条目，元素类型为 `Object` 时除外。请删除这一行或填上值，再重载。
+- 空的列表项（只写了 `-` 的一行）也算无法读取的条目，元素类型为 `Object`，或自 v7.13.0 起为 [`ConfigText`](#config-texts) 时除外。请删除这一行或填上值，再重载。
 - 如果代码在内存的映射中为无法读取的条目放入了新值，写入整个映射会被拒绝。请改用 `saveOperatorMapEntry` 写入该条目；或者不要先把值放进映射，直接把新对象传给 `putOperatorEntry`。之后就可以再写入整个映射。
 
 整个值都无法读取的设置，写入方式与以前相同。`save()` 和面板编辑没有变化：`save()` 不会改动这样的条目，面板显示和写入的是文件中的内容。
@@ -433,7 +466,7 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 0 字节文件、只有空行的文件和只含行首注释的文件视为空文件：启动时补入声明的键。只含空格的文件、含缩进注释的纯注释文件和只含 BOM 的文件按排版拒绝。
 
-自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串。要将文本设置留空，请写 `key: ''`。
+自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串；自 v7.13.0 起，[`ConfigText`](#config-texts) 会把它读为空文字。要将文本设置留空，请写 `key: ''`。
 
 在 UltiTools 7.7.0 和 Paper 26.3 build 258 的另一项 `@ConfigEntity` 启动测试中，初始文件只有 `c:\n`。启动时追加了缺失的同级键及其声明的注释，原行保持不变。
 

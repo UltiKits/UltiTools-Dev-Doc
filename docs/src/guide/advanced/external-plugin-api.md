@@ -233,7 +233,7 @@ As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTo
 
 ## Typed configuration {#typed-configuration}
 
-As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages).
+As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages). As of v7.13.0, [`ConfigText`](/guide/essentials/config-file#config-texts) settings, which hold an operator's text with colors and placeholders, work here too.
 
 UltiTools does not copy bundled YAML for an external plugin. If a file is missing, the framework generates it from the entity's field defaults. If you want to start from a bundled YAML template instead, call `saveResource` before `connect`. If an entity fails constraint validation, `connect` throws `IllegalStateException` with a diagnostic that includes `ULTI-5004`, the file name and Java field name.
 

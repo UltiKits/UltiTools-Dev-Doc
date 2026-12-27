@@ -141,7 +141,7 @@ api-version: 700
 
 自 v7.0.0 起，`Messages` 是唯一的文本系统，`messages/<语言>.yml` 是唯一的消息目录。模块随包提供新的消息目录，服主修改过的旧译文需要手动迁移。
 
-- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。留在配置文件里的文字见[旧式颜色码和占位符](../essentials/messages#legacy-text)与[配置文件中的文字](../essentials/messages#configuration-texts)。
+- 语言文件：将 `lang/` 中需要保留的译文移到 `src/main/resources/messages/<语言>.yml`，改用小写点分键和 MiniMessage 值。只读取 `.yml`，不解释 `§` 或 `&` 颜色码；旧文件不会自动导入。转换旧文字的方法见[旧式颜色码和占位符](../essentials/messages#legacy-text)。留在配置文件里的文字见[配置文件中的文字](../essentials/messages#configuration-texts)；自 v7.13.0 起，`ConfigText` 设置可以读取 `§` 和 `&` 颜色码。
 - 源语言：模块自身文本不是英文时，在模块的 `plugin.yml` 中声明 `source-language`；默认为 `en`。
 - 发送文本：用 `@Autowired` 注入 `com.ultikits.ultitools.text.Messages`，用 `messages.key(path)` 构造键，用 `messages.send(...)` 发送，按接收者解析语言；默认根据玩家客户端语言选择，也受服主语言设置及后备规则影响。玩家或服主的输入以 `Arg.string` 传入，绝不拼进模板。实体名称、文本展示实体和共享 Boss 栏使用 `messages.shared(Text)`。
 - 默认值：新装时 `language` 与 `fallback-language` 均为 `auto`；主机时区不是中国时区时，控制台和后备语言为英文。见[语言选择](../essentials/messages#language-selection)。
@@ -621,12 +621,14 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.13.0
 
-先核对 [7.13.0 升级注意事项](../release-notes/7.13.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.13.0 的模块应设置 `api-version: 71300`。外部插件应单独说明最低框架版本。现有代码不需要修改。以下第一项适用于所有服务器，其余各项只在使用新功能时适用。
+先核对 [7.13.0 升级注意事项](../release-notes/7.13.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.13.0 的模块应设置 `api-version: 71300`。外部插件应单独说明最低框架版本。除了部分对 `Text` 使用 `switch` 的代码（见最后一项），现有代码不需要修改。第一项适用于所有服务器，其余各项只在使用新功能时适用。
 
 - 如果脚本读取 `/ul list` 的输出，请只取[已加载模块的行](./startup-phases#did-not-start)。该命令现在还会显示外部插件和没有启动的内容。
 - 命令开始抛出 [`Refusal`](../essentials/cmd-executor#refusals) 之前，请检查它的校验器。它们会在方法运行之后收到 [`onRefused`](../essentials/cmd-executor#校验、冷却与执行锁)，不再收到 `onComplete`。
 - 把数值设置改为 `Duration` 时，请用 [`bareNumber`](../essentials/config-file#bare-numbers) 声明原来的单位。否则该设置会忽略已有文件中的数字，使用默认值。
 - 如果希望 `@ExceptionCatch` 捕获 `Refusal`，请在 `value` 中[写出这个类](./exception-handling#refusals)，并保留 `Exception.class`。
+- 把 `String` 设置改为 `ConfigText` 之前，请核对[不同之处](../essentials/config-file#config-texts)：已有的颜色码、标签和 `{name}` 会生效，没有值的键是空文字而不是 `null`，面板不显示含有换行的文字，带有 `@Size`、`@Pattern` 或 `@NotEmpty` 时会在加载时被拒绝。
+- 如果代码对 `Text` 使用了没有 `default` 分支的 `switch`，请添加 `default` 分支并重新构建。`ConfigText` 是新的一种 `Text`：不添加就无法编译，已编译的 `switch` 收到它时会抛出 `MatchException`。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

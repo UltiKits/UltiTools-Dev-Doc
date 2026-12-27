@@ -282,6 +282,8 @@ Module configuration edits are distinct from raw file writes. The module configu
 
 As of v7.13.0, `config.entries` lists a module's [`Duration`](/guide/essentials/config-file#durations) settings with the type `string`. The value is the text in the file, even if it is not a valid length. A number without a unit is shown with the unit that the setting declares, such as `30s` for `30`. An edit that is not a valid length is refused for that key. Settings that use the author's own converter for `Duration` are still not listed, and neither are the configuration files of external plugins.
 
+As of v7.13.0, a [`ConfigText`](/guide/essentials/config-file#config-texts) setting also has the type `string`, and a list of `ConfigText` or `Duration` has the type `string_list`. A key or item without a value is shown as an empty text. A text that contains a line break is not listed. If one item in the file is not one line of text, for example a map, the whole list is not listed and cannot be edited.
+
 As of v7.7.2, when a setting and a key inside it both pass validation in one panel save, the framework rejects the whole save without writing. A child edit that fails validation does not block an otherwise valid parent edit. For repeated edits to the same key, the last accepted value wins.
 
 ## Remote action log and live logs {#live-log-stream}

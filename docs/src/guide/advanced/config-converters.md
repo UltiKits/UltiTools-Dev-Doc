@@ -32,7 +32,7 @@ The file format follows these rules:
 |---|---|
 | Key name | The component's name, matched exactly. `@ConfigEntry(path = "...")` on the component gives another name. It is one key: a dot is refused at load, and so are a `comment` on a component and two components with the same key. |
 | Missing key | The record is refused, unless the component is `@Nullable`; then it is `null`. The setting's declared default never fills in one component. |
-| Empty value (`item: ~`) | The same as a missing key. |
+| Empty value (`item: ~`) | The same as a missing key. As of v7.13.0, a [`ConfigText`](/guide/essentials/config-file#config-texts) is an empty text instead. |
 | Wrong type | The record is refused. Numbers are never cut: `2.5` or a number that is too large is refused for an `int`. A whole number is accepted for a `double`. Text follows the coercions listed below. |
 | List or map inside the record | One unreadable element refuses the whole record. Elements inside a record are never skipped. |
 | Constraint annotation | Checked on the component. A violation refuses the load, reload or panel edit; with `onViolation = USE_DEFAULT`, the whole setting runs on its declared default. See [Config Validation](/guide/advanced/config-validation). |
@@ -80,7 +80,7 @@ public interface ConfigConverter<T> {
 
 ## Plain data and round trips
 
-Plain data is null, `String`, `Boolean`, `Integer`, `Long`, `BigInteger`, `Double`, lists and string-keyed maps of plain data. Return neither Bukkit `MemorySection` nor an arbitrary Java bean. UUIDs, enums and `BigDecimal` use text through their built-in converters. As of v7.13.0, so does [`Duration`](/guide/essentials/config-file#durations). A registered Bukkit `ConfigurationSerializable` uses its serialization alias and plain map; a value read into an `Object` field stays plain, rather than automatically constructing a Bukkit object.
+Plain data is null, `String`, `Boolean`, `Integer`, `Long`, `BigInteger`, `Double`, lists and string-keyed maps of plain data. Return neither Bukkit `MemorySection` nor an arbitrary Java bean. UUIDs, enums and `BigDecimal` use text through their built-in converters. As of v7.13.0, so do [`Duration`](/guide/essentials/config-file#durations) and [`ConfigText`](/guide/essentials/config-file#config-texts). A registered Bukkit `ConfigurationSerializable` uses its serialization alias and plain map; a value read into an `Object` field stays plain, rather than automatically constructing a Bukkit object.
 
 Your converter must satisfy forward equality for every value `x` of the declared type whose collections and arrays contain no null element. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field; a null element of a typed collection read from the file is skipped with a located warning. Null map values and null whole fields still round-trip. Plain data in a declared `Object` slot is unchanged. Reverse equality applies to canonical plain values `p` emitted by the converter (`p = toPlain(x)`):
 
@@ -106,7 +106,7 @@ For an external plugin, put the converter in the package scanned by `UltiToolsAP
 Lookup order is:
 
 1. The module registry: exact class, non-exact superclass chain, then non-exact interfaces.
-2. The framework registry, in the same order. As of v7.10.0 it includes [Bukkit registry types](/guide/essentials/config-file#enums-and-registry-values) such as `Sound`; your own converter for such a type still takes precedence. As of v7.13.0 it also includes `Duration`. A converter of your own for `Duration` still comes first, so nothing changes if you have one, but a setting that uses it cannot declare [`bareNumber`](/guide/essentials/config-file#bare-numbers).
+2. The framework registry, in the same order. As of v7.10.0 it includes [Bukkit registry types](/guide/essentials/config-file#enums-and-registry-values) such as `Sound`; your own converter for such a type still takes precedence. As of v7.13.0 it also includes `Duration` and `ConfigText`. A converter of your own for `Duration` still comes first, so nothing changes if you have one, but a setting that uses it cannot declare [`bareNumber`](/guide/essentials/config-file#bare-numbers).
 3. Generic collection/map/array/enum and `Object` conversion.
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
 5. As of v7.10.0, a [record](#records) that is not a collection or map.

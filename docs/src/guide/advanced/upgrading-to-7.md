@@ -141,7 +141,7 @@ Argument input also differs from 6.x in these ways:
 
 As of v7.0.0, `Messages` is the only text system and `messages/<locale>.yml` is the only message catalogue. Ship new catalogues with the module and migrate operator edits by hand.
 
-- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files. For texts that stay in configuration files, see [Legacy color codes and placeholders](../essentials/messages#legacy-text) and [Texts in configuration files](../essentials/messages#configuration-texts).
+- Language files: move translations you still need from `lang/` to `src/main/resources/messages/<locale>.yml`, with lowercase dotted keys and MiniMessage values. Only `.yml` is read. The new catalogues do not interpret `§` or `&` color codes or import legacy files. To convert old texts, see [Legacy color codes and placeholders](../essentials/messages#legacy-text). For texts that stay in configuration files, see [Texts in configuration files](../essentials/messages#configuration-texts); as of v7.13.0, a `ConfigText` setting reads `§` and `&` codes.
 - Source language: declare `source-language` in the module's `plugin.yml` if the module's own texts are not English; it defaults to `en`.
 - Sending text: inject `com.ultikits.ultitools.text.Messages` with `@Autowired`, build keys with `messages.key(path)` and send with `messages.send(...)`, to resolve the recipient's language. This follows the client language by default, subject to the operator's language settings and the fallback rules. Pass player or operator input as `Arg.string`, never as part of a template. Use `messages.shared(Text)` for entity names, text displays and shared boss bars.
 - Defaults: new installations ship `language: auto` and `fallback-language: auto`; on a host whose time zone is not a China zone, the console and the fallback are English. See [Language selection](../essentials/messages#language-selection).
@@ -620,12 +620,14 @@ To upgrade from 7.12.1, stop the server, replace the framework JAR and restart. 
 
 ### 7.13.0
 
-Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.13.0 should set `api-version: 71300`. External plugins should document their minimum framework version separately. Existing code keeps working without a change. The first point below applies to every server, the others only when you use the new features.
+Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.13.0 should set `api-version: 71300`. External plugins should document their minimum framework version separately. Existing code keeps working, except for some code that switches over `Text`; see the last point. The first point applies to every server, the others only when you use the new features.
 
 - If a script reads the output of `/ul list`, take only [the lines of the loaded modules](./startup-phases#did-not-start). The command now also shows external plugins and what did not start.
 - Before a command throws a [`Refusal`](../essentials/cmd-executor#refusals), check its validators. They receive [`onRefused`](../essentials/cmd-executor#validation-cooldown-and-execution-locks) after the method has run, instead of `onComplete`.
 - When you change a numeric setting to `Duration`, declare the old unit with [`bareNumber`](../essentials/config-file#bare-numbers). Otherwise the setting ignores the numbers in existing files and runs on its default.
 - If you want `@ExceptionCatch` to catch a `Refusal`, [name the class](./exception-handling#refusals) in `value`, beside `Exception.class`.
+- Before you change a `String` setting to `ConfigText`, check [what differs](../essentials/config-file#config-texts): existing color codes, tags and `{name}` take effect, an empty key is an empty text instead of `null`, the panel does not show a text with a line break, and `@Size`, `@Pattern` and `@NotEmpty` on it are refused at load.
+- If your code has a `switch` over `Text` without a `default` branch, add one and rebuild. `ConfigText` is a new kind of `Text`: the code no longer compiles without it, and a `switch` that is already compiled throws `MatchException` when it receives one.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
