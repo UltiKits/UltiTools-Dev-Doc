@@ -522,6 +522,8 @@ ui.deliver(player, goods);
 
 结果会计入你的服务已经为该玩家接受、但尚未完成的发放。它不预留空间：物品到达之前，其他插件或玩家自己仍可能改动物品栏，所以仍要处理 `Delivery.dropped()` 和 `Delivery.undelivered()`。
 
+自 v7.14.0 起，其他模块或插件[保管着玩家的背包](./player-holds)期间，`canDeliver` 返回 `false`，`deliver` 把所有物品列入 `Delivery.undelivered()`，容器归还给该玩家的物品则交给它的 `UndeliveredHandler`。请像处理物品栏已满那样处理，或使用 [`OwedItems`](../essentials/items#owed-items)，它会等到玩家拿回自己的背包后再送达。
+
 #### 死亡或重新进服的玩家 {#dead-or-rejoined-players}
 
 玩家死亡约一秒后，服务器会移除其实体。在此之前由 `deliver` 放进物品栏的物品，重生后仍然保留。从实体移除到重生之前，以及播放片尾字幕期间，`deliver` 不发放任何物品，全部物品都列在 `Delivery.undelivered()` 中。请在重生后重新发放，或使用 [`OwedItems`](../essentials/items#owed-items)，它会自动补发。

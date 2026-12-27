@@ -639,6 +639,16 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果日志警告某个命令格式多次使用同一个参数名，请[为每个占位符使用各自的名称](../essentials/cmd-executor#被拒绝的格式)。
 - 如果代码在 UltiTools 下载扩展之后等待 PlaceholderAPI 的 `ExpansionsLoadedEvent`，请改为监听 [`ExpansionRegisterEvent`](./scheduled-tasks#框架调度的工作)。
 
+### 7.14.0
+
+本次升级不需要修改任何内容。停服、替换框架 JAR 并重启即可。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。
+
+- 服主：[数据快照](../essentials/data-storage#data-snapshots)默认开启，约占 SQLite 和 JSON 数据大小的 5 倍。请在升级前检查磁盘剩余空间。第一次启动会在打开已有数据之前先复制它，可能更慢。
+- 如果你的代码使用了 `ultitools_player_toggles` 这个表名，请改用别的名称。注册[玩家开关](./player-toggles)时，框架会创建这张表。
+- 如果用 [`@Placeholder`](./placeholders) 替换 PlaceholderAPI 扩展，请在同一个版本中移除旧的扩展。
+- 其他模块或插件[保管着玩家的背包](./player-holds)期间，`UiService.deliver` 和归还物品的容器会把物品报告为未送达。已经处理 `Delivery.undelivered()` 的代码不需要修改。
+- 降级到 7.14.0 之前的版本时，请先结束所有使用 `PlayerHolds` 的游戏，再正常停服。见[降级](./player-holds#downgrades)。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。

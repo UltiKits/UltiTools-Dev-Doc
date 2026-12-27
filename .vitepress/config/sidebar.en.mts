@@ -133,6 +133,18 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/player-cache'
             },
             {
+                text: 'Player Toggles',
+                link: 'advanced/player-toggles'
+            },
+            {
+                text: 'Player Holds',
+                link: 'advanced/player-holds'
+            },
+            {
+                text: 'Placeholders',
+                link: 'advanced/placeholders'
+            },
+            {
                 text: 'Module EventBus',
                 link: 'advanced/module-eventbus'
             },
@@ -290,6 +302,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.14.0',
+                link: 'release-notes/7.14.0'
+            },
             {
                 text: '7.13.1',
                 link: 'release-notes/7.13.1'

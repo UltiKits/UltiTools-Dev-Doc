@@ -638,6 +638,16 @@ If UltiTools sends email over SSL or STARTTLS and the mail server uses a certifi
 - If the log warns that a command format uses a parameter name more than once, [give each placeholder its own name](../essentials/cmd-executor#rejected-formats).
 - If your code waits for PlaceholderAPI's `ExpansionsLoadedEvent` after UltiTools downloads an expansion, listen to [`ExpansionRegisterEvent`](./scheduled-tasks#framework-scheduled-work) instead.
 
+### 7.14.0
+
+Nothing has to be changed for this upgrade. Stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep their dependency declaration and connection call.
+
+- Server owners: [data snapshots](../essentials/data-storage#data-snapshots) are on by default and use about 5 times the size of the SQLite and JSON data. Check the free disk space before the upgrade. The first start copies existing data before it is opened, and can take longer.
+- If your code uses the table name `ultitools_player_toggles`, choose another one. The framework creates this table when a [player toggle](./player-toggles) is registered.
+- If you replace a PlaceholderAPI expansion with [`@Placeholder`](./placeholders), remove the old expansion in the same release.
+- While another module or plugin [holds a player's inventory](./player-holds), `UiService.deliver` and returning containers report the items as undelivered. Code that already handles `Delivery.undelivered()` needs no change.
+- Before a downgrade below 7.14.0, end all games that use `PlayerHolds` and stop the server normally. See [Downgrades](./player-holds#downgrades).
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).

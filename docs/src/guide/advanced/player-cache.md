@@ -48,6 +48,8 @@ Cooldowns are kept in memory and follow the same clean-up rules as `@CmdCD`. The
 
 ## One Stored Row per Player {#player-data}
 
+For a switch that players turn on or off for themselves, use [player toggles](./player-toggles) (v7.14.0+).
+
 As of v7.10.0, `PlayerDataService` keeps one stored row per online player in memory. It reads the row off the server thread when the player joins and drops it when the player quits. A quit listener that needs the row must use a priority below `MONITOR`. Modules and external plugins inject it in the same way. Open the data in the constructor, so that rows load from the first join on:
 
 ```java

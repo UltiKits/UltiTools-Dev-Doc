@@ -180,6 +180,8 @@ As of v7.13.0, a text that stays in a configuration file needs no conversion. De
 
 ### Text from PlaceholderAPI {#placeholderapi-text}
 
+This section covers reading the placeholders of other plugins. To offer your own values as placeholders, see [Placeholders](../advanced/placeholders).
+
 As of v7.10.0, `PlaceholderApiText.resolve(viewer, text)` replaces PlaceholderAPI placeholders such as `%player_name%`. Modules and external plugins can both call it, and neither needs its own dependency on PlaceholderAPI. An external plugin needs `depend: [UltiTools]` but does not have to be connected. Module authors must declare `api-version: 71000`, not `710` (see [Version selection by API level](/guide/advanced/module-versioning#version-selection-by-api-level)). External plugins need UltiTools 7.10.0 or later installed on the server.
 
 ```java
