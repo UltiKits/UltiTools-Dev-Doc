@@ -80,7 +80,7 @@ public interface ConfigConverter<T> {
 
 ## 普通数据与往返
 
-普通数据是 null、`String`、`Boolean`、`Integer`、`Long`、`BigInteger`、`Double`、这些数据组成的列表和字符串键映射。不能返回 Bukkit `MemorySection` 或任意 Java Bean。UUID、枚举、`BigDecimal` 由内置转换器用文字表示。注册的 Bukkit `ConfigurationSerializable` 使用序列化别名和普通映射；读入 `Object` 字段的值保持普通数据，不自动构造 Bukkit 对象。
+普通数据是 null、`String`、`Boolean`、`Integer`、`Long`、`BigInteger`、`Double`、这些数据组成的列表和字符串键映射。不能返回 Bukkit `MemorySection` 或任意 Java Bean。UUID、枚举、`BigDecimal` 由内置转换器用文字表示。自 v7.13.0 起，[`Duration`](/zh/guide/essentials/config-file#durations) 也是如此。注册的 Bukkit `ConfigurationSerializable` 使用序列化别名和普通映射；读入 `Object` 字段的值保持普通数据，不自动构造 Bukkit 对象。
 
 转换器对声明类型中集合和数组均无 null 元素的每个值 `x` 必须满足正向相等。类型化集合（包括 `List<Object>`）和引用数组（包括 `Object[]`）写入时省略 null 元素，每个字段记录一条定位警告；从文件读取时，类型化集合里的 null 元素被跳过并给出定位警告。映射的 null 值与整个 null 字段仍可往返。声明为 `Object` 的普通数据槽保持原样。反向相等适用于转换器输出的规范普通值 `p`（`p = toPlain(x)`）：
 
@@ -106,7 +106,7 @@ fromPlain(toPlain(fromPlain(q))) equals fromPlain(q)
 查找顺序为：
 
 1. 模块注册表：精确类、非 exact 父类链、非 exact 接口。
-2. 框架注册表，同样顺序。自 v7.10.0 起包含 `Sound` 等 [Bukkit 注册表类型](/zh/guide/essentials/config-file#枚举与注册表值)；你为这些类型注册的转换器仍然优先。
+2. 框架注册表，同样顺序。自 v7.10.0 起包含 `Sound` 等 [Bukkit 注册表类型](/zh/guide/essentials/config-file#枚举与注册表值)；你为这些类型注册的转换器仍然优先。自 v7.13.0 起还包含 `Duration`。你自己的 `Duration` 转换器仍然优先，已有转换器时行为不变，但使用它的设置不能声明 [`bareNumber`](/zh/guide/essentials/config-file#bare-numbers)。
 3. 泛型集合、映射、数组、枚举、`Object` 转换。
 4. 有注册别名的 Bukkit `ConfigurationSerializable` 后备转换。
 5. 自 v7.10.0 起，不是集合或映射的 [record](#records)。

@@ -140,7 +140,47 @@ config.lock.timeout: "Maximum time to wait for the lock"
 
 基本类型和包装类型使用相同数值转换规则。面板 JSON 中 long 范围内的整数使用 `Long`，超出 long 范围的整数以 `BigInteger` 精确保留；小数使用 `Double`。整数收窄必须值精确且在范围内，`'30'` 等数值文字可以绑定整数。小数绑定 `float`/`Float` 时，读出的 float 最短可打印十进制必须与原十进制数值相同：`0.03`、`1.50` 可用，`0.100000001` 不可用。字段值无效时，框架使用声明的默认值，并在警告中指出位置。如需更高的十进制精度，请使用 `double`。通过校验不代表 `float` 能用二进制精确表示该值。
 
-`int`、`long`、`Integer`、`Long` 还可以驱动任务间隔和命令冷却，见[配置绑定时间](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)与[配置绑定冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。配置必须恰好注册一次，目录实体不能绑定。避免同时使用 [`@Range`](/zh/guide/advanced/config-validation)，绑定已有范围检查。
+`int`、`long`、`Integer`、`Long`，以及自 v7.13.0 起整秒的 [`Duration`](#durations)，还可以驱动任务间隔和命令冷却，见[配置绑定时间](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)与[配置绑定冷却](/zh/guide/essentials/cmd-executor#配置项绑定的冷却时间)。配置必须恰好注册一次，目录实体不能绑定。避免同时使用 [`@Range`](/zh/guide/advanced/config-validation)，绑定已有范围检查。
+
+#### 时长（`Duration`） {#durations}
+
+自 v7.13.0 起，配置项可以声明为 `java.time.Duration`，由服主在文件中写明单位。列表元素、映射的值和 [record](/zh/guide/advanced/config-converters#records) 的组件也可以是 `Duration`。模块和已连接的外部插件都适用。使用它的模块必须声明 `api-version: 71300`；外部插件要求服务器安装 UltiTools 7.13.0 或更高版本。
+
+```java
+@ConfigEntry(path = "teleport.warmup", comment = "Time to stand still before a teleport, such as 5s or 1m30s")
+private Duration warmup = Duration.ofSeconds(5);
+```
+
+```yaml
+teleport:
+  warmup: 5s
+```
+
+单位为小写的 `w`（周）、`d`（天）、`h`（小时）、`m`（分钟）、`s`（秒）和 `ms`（毫秒），从大到小排列，每个单位最多用一次，中间不加空格，例如 `1h30m`。`0` 不需要单位。你的代码修改该设置时，框架以天和更小的单位写回，因此一周会写成 `7d`。
+
+如果文字不是时长，或键没有值（`warmup:`），该设置使用声明的默认值，并有一条警告说明正确写法。无法使用的列表元素或映射条目会被跳过。文件不会改变。要让设置可以不填，请把默认值声明为 `null`，这时没有值的键得到 `null`。
+
+时长不能为负，且必须是整毫秒。计算得出的时长，请先用 `length.truncatedTo(ChronoUnit.MILLIS)` 截断再赋值。否则 `save()` 和该文件的重载会以 `ULTI-5009` 失败，文件不会改变。
+
+[`@Range`](/zh/guide/advanced/config-validation#range) 不适用于 `Duration`。要限制长短，请[重写 `check`](/zh/guide/advanced/config-validation#检查设置之间的关系)。
+
+#### 不带单位的数字 {#bare-numbers}
+
+如果某个设置原来是以秒计数的 `int`，改为 `Duration` 后，已有文件中仍是 `30` 这样的数字。框架不知道它的单位，因此默认使用声明的默认值，并记录一条警告。请用 `bareNumber` 写明这个数字原来的单位：
+
+```java
+@ConfigEntry(path = "teleport.cooldown", bareNumber = BareNumber.SECONDS)
+private Duration cooldown = Duration.ofSeconds(30);
+```
+
+`cooldown: 30` 仍表示 30 秒，服主现在也可以写 `1m`。在该设置被修改之前，文件中的数字保持原样。可用的单位有 `MILLISECONDS`、`TICKS`（每个 50 毫秒）、`SECONDS`、`MINUTES`、`HOURS` 和 `DAYS`。
+
+以下旧值的读取结果与以前不同：
+
+- 声明了 `bareNumber` 时，`30.5` 这样的小数是一段时长，而 `int` 设置会使用声明的默认值。[绑定](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)到任务或冷却的设置只接受整秒，因此模块或插件会在加载时被拒绝，消息中写明键和值。
+- 没有值的键使用声明的默认值并记录警告，与 `int` 相同。`Integer` 或 `Long` 设置在这种情况下是 `null`；要保持这一点，请把默认值声明为 `null`。
+
+`bareNumber` 只能写在本身声明为 `Duration` 的设置上，不能用于列表、映射或 record 组件，也不能与[你自己的 `Duration` 转换器](/zh/guide/advanced/config-converters#注册与查找)同时使用。这两种情况都会在加载时被拒绝。
 
 #### 枚举与注册表值
 

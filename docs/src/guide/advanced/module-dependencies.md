@@ -41,6 +41,8 @@ No `loadAfter` attribute was added to `@PluginDependency` itself. The two mechan
 
 As of v6.3.0, a `depends` entry naming a module that is not installed refuses the declaring module and every module that requires it through `depends`, directly or transitively. A module that only lists the refused module under `softDepends`, `loadBefore` or `plugin.yml`'s `loadAfter` still loads, in the order the remaining declarations give. A dependency cycle refuses its members and the modules ordered after them (before v6.3.0 a cycle only fell back to unsorted order and loaded every module). Every unrelated module still loads.
 
+As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows each of these modules with its own reason.
+
 The console names the full cycle as a path, `A -> B -> C -> A`, and says which module's author to contact. This mirrors how Paper itself reports a plugin load cycle.
 
 As of v6.3.0, a module declaring several missing `depends` targets at once is named all of them in one console line, not just the first — you no longer need to fix one, restart, and discover the next.

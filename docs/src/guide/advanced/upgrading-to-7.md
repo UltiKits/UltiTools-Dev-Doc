@@ -618,12 +618,21 @@ To upgrade from 7.12.1, stop the server, replace the framework JAR and restart. 
 - If a listener for `InventoryClickEvent` uses `ignoreCancelled = true`, it no longer receives [empty clicks outside a chest screen](./ui-service#icons-and-clicks) of the framework.
 - If your module version has a `+`, raise the version number itself for a build that must replace a running one. The text after the `+` is [no longer compared](./module-versioning#differences-from-the-framework-s-version).
 
+### 7.13.0
+
+Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgrading) before stopping the server, replacing the JAR and restarting. Modules that require 7.13.0 should set `api-version: 71300`. External plugins should document their minimum framework version separately. Existing code keeps working without a change. The first point below applies to every server, the others only when you use the new features.
+
+- If a script reads the output of `/ul list`, take only [the lines of the loaded modules](./startup-phases#did-not-start). The command now also shows external plugins and what did not start.
+- Before a command throws a [`Refusal`](../essentials/cmd-executor#refusals), check its validators. They receive [`onRefused`](../essentials/cmd-executor#validation-cooldown-and-execution-locks) after the method has run, instead of `onComplete`.
+- When you change a numeric setting to `Duration`, declare the old unit with [`bareNumber`](../essentials/config-file#bare-numbers). Otherwise the setting ignores the numbers in existing files and runs on its default.
+- If you want `@ExceptionCatch` to catch a `Refusal`, [name the class](./exception-handling#refusals) in `value`.
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).
 2. Open the built JAR. Check its root `plugin.yml` for the intended `main`, module `version` and integer `api-version`. Check that newly bundled catalogues are under `messages/<locale>.yml` and that required private libraries are packaged without bundling the framework or Paper APIs.
 3. Use [Checking an artifact](./module-versioning#checking-an-artifact) to compare bytecode references against the UltiTools version you claim to support, not simply the one you compiled against. The manual tool is not the removed loader audit and does not prove runtime compatibility.
-4. On a test server matching the new baseline, exercise commands with both player and console senders where applicable, localized output, screens and confirmations, scheduled tasks and reads of representative saved data. Check the start-up log as well as the features: admission is not proof that every call site works.
+4. On a test server matching the new baseline, exercise commands with both player and console senders where applicable, localized output, screens and confirmations, scheduled tasks and reads of representative saved data. Check the start-up log as well as the features: admission is not proof that every call site works. As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows what did not start.
 
 ## Apply and recover on the server {#apply-and-recover}
 

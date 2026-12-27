@@ -619,12 +619,21 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果 `InventoryClickEvent` 监听器使用 `ignoreCancelled = true`，它不再收到框架[箱子界面外的空点击](./ui-service#icons-and-clicks)。
 - 如果模块版本号带有 `+`，新构建需要替换运行中的构建时，请提高版本号本身。`+` 之后的内容[不再参与比较](./module-versioning#与框架版本号的区别)。
 
+### 7.13.0
+
+先核对 [7.13.0 升级注意事项](../release-notes/7.13.0#升级前要检查的事项)，再停服、替换 JAR 并重启。需要 7.13.0 的模块应设置 `api-version: 71300`。外部插件应单独说明最低框架版本。现有代码不需要修改。以下第一项适用于所有服务器，其余各项只在使用新功能时适用。
+
+- 如果脚本读取 `/ul list` 的输出，请只取[已加载模块的行](./startup-phases#did-not-start)。该命令现在还会显示外部插件和没有启动的内容。
+- 命令开始抛出 [`Refusal`](../essentials/cmd-executor#refusals) 之前，请检查它的校验器。它们会在方法运行之后收到 [`onRefused`](../essentials/cmd-executor#校验、冷却与执行锁)，不再收到 `onComplete`。
+- 把数值设置改为 `Duration` 时，请用 [`bareNumber`](../essentials/config-file#bare-numbers) 声明原来的单位。否则该设置会忽略已有文件中的数字，使用默认值。
+- 如果希望 `@ExceptionCatch` 捕获 `Refusal`，请在 `value` 中[写出这个类](./exception-handling#refusals)。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。
 2. 打开构建后的 JAR，检查根目录 `plugin.yml` 中的 `main`、模块 `version` 和整数 `api-version` 是否符合预期。确认新的语言文件位于 `messages/<语言>.yml`，需要自行提供的私有库已打包，框架和 Paper API 未被打进产物。
 3. 按[检查产物](./module-versioning#检查产物)对照你声明支持的 UltiTools 版本检查字节码中的符号引用，不要只对照编译版本。手动检查工具不是已移除的加载器审计，也不能证明运行时兼容。
-4. 在匹配新基准的测试服务器验证功能：按适用情况用玩家和控制台运行命令，检查本地化输出、界面和确认操作、定时任务及有代表性的旧存储数据。也要查看启动日志；通过准入不代表所有调用路径都能正常运行。
+4. 在匹配新基准的测试服务器验证功能：按适用情况用玩家和控制台运行命令，检查本地化输出、界面和确认操作、定时任务及有代表性的旧存储数据。也要查看启动日志；通过准入不代表所有调用路径都能正常运行。自 v7.13.0 起，[`/ul list`](./startup-phases#did-not-start) 会列出没有启动的模块和外部插件。
 
 ## 在服务器上应用与恢复 {#apply-and-recover}
 

@@ -362,6 +362,10 @@ public void importData(String source) throws WarningException {
 }
 ```
 
+自 v7.13.0 起，[`Refusal`](./exception-handling#refusals) 按默认规则处理：事务回滚，发送者仍会看到这句话。要保留方法在拒绝之前写入的内容，请声明 `noRollbackFor = Refusal.class`。从 `transaction(...)` 或 `writeTransaction(...)` 的回调中传出的 `Refusal` 总会触发回滚。
+
+如果加入事务的方法抛出 `Refusal`，而外层方法捕获它并继续执行，事务已经标记为仅回滚。最外层提交时会全部回滚，并抛出 `UnexpectedRollbackException`。要在拒绝之后继续，请在加入方上声明 `noRollbackFor = Refusal.class`，或在调用之前先检查条件。
+
 当一个异常**同时**匹配 `rollbackFor` 与 `noRollbackFor` 时，胜出的是继承深度更浅的那条规则所列的
 类；深度恰好相同——包括同一个类同时出现在两个数组里——时回滚胜出：
 

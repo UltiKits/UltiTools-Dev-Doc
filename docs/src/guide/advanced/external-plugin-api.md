@@ -81,6 +81,8 @@ If UltiTools has not loaded, `connect` throws `IllegalStateException`. As of v7.
 
 On registration failure, UltiTools rolls back its registrations, including partially completed steps, then releases the container and data scope. Cleanup failures are suppressed on the original failure; inspect them before retrying. The framework does not roll back side effects in your plugin code. Treat `isConnected` as a status check outside the connection call, not as a readiness signal from a bean initializer.
 
+As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows server owners each connected external plugin, and each one whose `connect` call failed, with the reason and how to fix it. The entry of a failed plugin goes away when it connects later. The exception that `connect` throws is unchanged. Do not put passwords in the text of your exceptions.
+
 As of v7.1.0, `connect` rejects conflicting entity ownership or data folders before creating any components. A message namespace conflict is still refused before component scanning: storage is not opened and the plugin data folder is not created. If scanning itself fails (for example, because a service needs a proxy but its class is `final`), storage may already be open.
 
 Call `disconnect` on the server thread. As of v7.3.0, a call from another thread throws `IllegalStateException` before releasing anything, even if the plugin is already disconnected. If an async task needs to request a disconnect while the plugin is enabled, use `Bukkit.getScheduler().runTask(this, () -> UltiToolsAPI.disconnect(this))`. Do not wait for it from an async framework command that the disconnect must drain.
@@ -176,7 +178,7 @@ The following console results were observed with UltiTools 7.7.0 and Paper 26.3 
 | `ultitools:d1dupe` | Annotation handler once | Annotation handler once |
 | `d1commandprobe:d1dupe` | Unknown command | Bukkit handler once |
 
-The `description` of an external plugin's `@CmdExecutor` is literal even when the plugin has its own message catalogue. The `description` of `@CmdMapping` (as of v7.10.0) is a message key from that catalogue; see [Generated help](/guide/essentials/cmd-executor#generated-help). Use `Messages` explicitly for replies written by your plugin. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
+The `description` of an external plugin's `@CmdExecutor` is literal even when the plugin has its own message catalogue. The `description` of `@CmdMapping` (as of v7.10.0) is a message key from that catalogue; see [Generated help](/guide/essentials/cmd-executor#generated-help). Use `Messages` explicitly for replies written by your plugin. As of v7.13.0, a command can also [refuse with a reason](/guide/essentials/cmd-executor#refusals), as in a module. See [Command Executor](/guide/essentials/cmd-executor) for parsing and completion.
 
 Leave `manualRegister` at its default of `false` for external annotation executors. `connect` skips executors with `manualRegister = true`, and the external plugin API has no method to register them later. As of v7.10.0, the console names such executors after start-up. If an executor uses a custom `TypeParser`, as of v7.10.0 declare the parser as a `@Component` inside the scanned packages: `connect` finds it, only your plugin's commands use it, and it is released when your plugin disconnects. See [Custom type parsers](/guide/essentials/cmd-executor#custom-type-parsers). If component scanning is skipped for your plugin, you want to share the parser with other plugins, or you use v7.9 or earlier, register it with `TypeParserRegistry.getInstance().register(...)` before calling `connect`, which compiles the command tree, and unregister it when your plugin is disabled. Custom parsers can replace the built-in mapping only for `Duration` and for enum types other than `GameMode` and `Material`.
 
@@ -249,7 +251,7 @@ Use one writer per file: either Bukkit or a configuration entity. When the entit
 
 ### Config-bound timing {#config-bound-timing}
 
-As of v7.2.0, a connected external plugin can bind an `@Scheduled` period or initial delay and an `@CmdCD` cooldown to values in its own registered configuration entities. For tasks, use `config` with `periodKey`, `delayKey`, or both. For cooldowns, use `config` and `key`. See [Config-Bound Timing](./scheduled-tasks#config-bound-timing) and [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key) for the annotation rules and value ranges.
+As of v7.2.0, a connected external plugin can bind an `@Scheduled` period or initial delay and an `@CmdCD` cooldown to values in its own registered configuration entities. For tasks, use `config` with `periodKey`, `delayKey`, or both. For cooldowns, use `config` and `key`. See [Config-Bound Timing](./scheduled-tasks#config-bound-timing) and [Command cooldown](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key) for the annotation rules and value ranges. As of v7.13.0, [`Duration` settings and `bareNumber`](/guide/essentials/config-file#durations) work here too, including in these bindings.
 
 `connect` validates bindings using the same declaration and range rules as for modules. The minimum `api-version` check applies only to modules. An invalid binding declaration reports `ULTI-5000`; an out-of-range bound value reports `ULTI-5004`. Either refuses the connection and rolls back its registrations. As of v7.3.0, binding validation runs before the framework writes any missing defaults or refreshes comments. A binding refusal leaves existing configuration bytes unchanged and missing files absent. Fix the declaration or value and connect again.
 
@@ -265,7 +267,7 @@ As of v7.0.0, bundle at least one `messages/<locale>.yml` directly under `messag
 
 With a catalogue, the injected `Messages` is bound to your plugin's normalized name. For `MyExternalPlugin`, `messages.key("greet.welcome")` gives `myexternalplugin:greet.welcome`. The framework refuses a connection if that namespace belongs to UltiTools, a loaded module or another external catalogue; a module arriving later cannot take over an existing external catalogue. Without a recognized bundled catalogue, there is no plugin-owned catalogue or generated messages directory. The bean inherits the framework `Messages` instance, with no namespace guarantee. To render a framework key, use an explicit key, such as `MessageKey.of("ultitools", "ul.help")`.
 
-A namespace conflict is refused before component scanning and does not create the plugin data folder. Look under `Caused by` in Paper's console entry for the failed enable. For example, if a loaded module has the same name as the plugin, the cause includes:
+A namespace conflict is refused before component scanning and does not create the plugin data folder. As of v7.13.0, `/ul list` shows the reason. On earlier versions, look under `Caused by` in Paper's console entry for the failed enable. For example, if a loaded module has the same name as the plugin, the cause includes:
 
 `[ULTI-6001] External plugin 'MatchingProbe' cannot use message namespace 'matchingprobe': it is already used by module 'MatchingProbe'`
 

@@ -27,7 +27,7 @@ Module 'MyModule' refused to load: configuration file 'config/config.yml' violat
 | `min` | `double` | `-Double.MAX_VALUE` | 允许的最小值（包含） |
 | `max` | `double` | `Double.MAX_VALUE` | 允许的最大值（包含） |
 
-值必须满足 `min <= 值 <= max`。NaN（YAML 中的 `.nan`）超出任何范围；无穷大（`.inf`、`-.inf`）也超出范围，除非对应的边界本身就是无穷大，例如 `max = Double.POSITIVE_INFINITY`。`@Range` 只检查数字。
+值必须满足 `min <= 值 <= max`。NaN（YAML 中的 `.nan`）超出任何范围；无穷大（`.inf`、`-.inf`）也超出范围，除非对应的边界本身就是无穷大，例如 `max = Double.POSITIVE_INFINITY`。`@Range` 只检查数字。用在 [`Duration`](/zh/guide/essentials/config-file#durations)（自 v7.13.0 起）上属于声明错误。要限制时长，请[重写 `check`](#检查设置之间的关系)。
 
 ### @NotEmpty
 
@@ -114,7 +114,7 @@ private String prefix = "Server";
 | `@Size` | 违规时拒绝 | 声明错误 | 违规时拒绝 | 违规时拒绝（按条目数） | 声明错误 |
 | `@NotEmpty` | 违规时拒绝 | 声明错误 | 改用声明默认值并警告 | 改用声明默认值并警告 | 声明错误 |
 
-「其他类型」包括布尔值、枚举、UUID、`Location` 等 Bukkit 类型，以及不能容纳任何受支持值的自定义类型。数字指基本数值类型或 `Number` 的子类型，例如 `Integer` 或 `BigDecimal`；字段类型还必须能由转换器绑定。
+「其他类型」包括布尔值、枚举、UUID、`Duration`（自 v7.13.0 起）、`Location` 等 Bukkit 类型，以及不能容纳任何受支持值的自定义类型。数字指基本数值类型或 `Number` 的子类型，例如 `Integer` 或 `BigDecimal`；字段类型还必须能由转换器绑定。
 
 ### 无法检查的声明
 
@@ -192,6 +192,20 @@ protected void check(ConfigProblems problems) {
 }
 ```
 
+`check` 也可以限制没有注解可用的单个设置，例如自 v7.13.0 起的 `Duration`：
+
+```java
+@ConfigEntry(path = "teleport.warmup")
+private Duration warmup = Duration.ofSeconds(5);
+
+@Override
+protected void check(ConfigProblems problems) {
+    if (warmup.compareTo(Duration.ofMinutes(5)) > 0) {
+        problems.refuse("teleport.warmup must not be longer than 5m");
+    }
+}
+```
+
 `refuse` 的结果与违反 `@Range` 相同。`warn` 接受这些值，输出一条警告，并列入重载报告。框架会为两者加上文件名。不要在文字中写入密钥。如果 `check` 拒绝了通过这三个方法所做的修改，方法会抛出 `ConfigurationException`，文件和运行值都不变。警告在文件写好之后才输出。
 
 在 `check` 中只读取本配置自己的设置。在其中修改的字段会算作代码所做的改动，之后的 `save()` 可能把它写入文件。`save()`、`saveOperatorChange` 和 `saveOperatorMapEntry` 不会运行 `check`。
@@ -208,7 +222,7 @@ protected void check(ConfigProblems problems) {
 
 单文件配置实体支持公开的 `(String)` 构造器，或者公开的无参构造器。框架先尝试前者，将配置路径传给 `super(configFilePath)`；不存在才尝试后者，后者应调用 `super("config/config.yml")` 等固定路径。校验声明默认值也会按该顺序创建临时实例，所以构造器应无副作用。目录配置的每个文件要用 `(String)` 构造器，见[配置文件](/zh/guide/essentials/config-file)。
 
-- **启动失败**：只拒绝所属模块，文件不变。改正配置后重启；模块未加载，不能用 `/ul reload` 把它加载回来。
+- **启动失败**：只拒绝所属模块，文件不变。自 v7.13.0 起，[`/ul list`](./startup-phases#did-not-start) 会列出该模块，并写明文件、设置和原因。改正配置后重启；模块未加载，不能用 `/ul reload` 把它加载回来。
 - **重载失败**：失败的配置实体保留调用前的运行值，文件不变。改正后再次重载。此前已成功重载的其他文件不回滚；见[配置文件重载](/zh/guide/essentials/config-file#重载配置文件)。
 - **重载时被替换的值**：自 v7.10.0 起，如果重载跳过了某个值或改用了默认值，这次重载会报告为部分完成。`/ul reload` 和 `ReloadReport` 会写明文件、键和原因，每个文件最多列出十条。这包括无法读取的值、为空的 `@NotEmpty` 容器、`USE_DEFAULT` 以及 `check` 的警告。v7.10.0 之前只有服务器日志会写明。
 - **编辑被拒绝**：`validateProposedProperties` 和 `updateProperties` 的校验错误报告声明键（如 `allowed-commands`），不是 Java 字段名。修正拟写入的值后重试，不用重启。普通拒绝不会改变文件或运行值。

@@ -280,6 +280,8 @@ Uploads have these known limitations:
 
 Module configuration edits are distinct from raw file writes. The module configuration handler does its work on the server thread and uses the framework's configuration write rules. See [Config File](/guide/essentials/config-file) for validation, write refusals and when configuration changes take effect.
 
+As of v7.13.0, `config.entries` lists a module's [`Duration`](/guide/essentials/config-file#durations) settings with the type `string`. The value is the text in the file, even if it is not a valid length. A number without a unit is shown with the unit that the setting declares, such as `30s` for `30`. An edit that is not a valid length is refused for that key. Settings that use the author's own converter for `Duration` are still not listed, and neither are the configuration files of external plugins.
+
 As of v7.7.2, when a setting and a key inside it both pass validation in one panel save, the framework rejects the whole save without writing. A child edit that fails validation does not block an otherwise valid parent edit. For repeated edits to the same key, the last accepted value wins.
 
 ## Remote action log and live logs {#live-log-stream}

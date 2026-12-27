@@ -132,12 +132,14 @@ public class BoundScheduleService {
 
 `delayKey` 可以与 `periodKey` 指向同一个键，这样首次执行会先等待一个完整的间隔。像发放利息这类不应在加载时立即执行的任务，通常就需要这样写。键按 `@ConfigEntry(path = ...)` 声明的路径匹配；`path` 为空时按字段名匹配。
 
+自 v7.13.0 起，键也可以指向整秒的 [`Duration`](../essentials/config-file#durations) 设置，由服主写成 `30s` 或 `1h30m`。模块和已连接的外部插件都适用。时长自带单位，因此 `unit` 对它不起作用。下文的取值范围仍然适用，`1500ms` 会被拒绝，不会取整。
+
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `config` | `Class<? extends AbstractConfigEntity>` | `AbstractConfigEntity.class`（未绑定） | `periodKey` 与 `delayKey` 所指键所在的配置实体类 |
 | `periodKey` | `String` | `""`（未绑定） | 其值（秒）作为重复间隔的键，取代 `period` |
 | `delayKey` | `String` | `""`（未绑定） | 其值（秒）作为首次延迟的键，取代 `delay` |
-| `unit` | `TimeUnit` | `SECONDS` | 自 v7.10.0 起，两个键的单位：`SECONDS`、`MINUTES`、`HOURS` 或 `DAYS`。字面量 `period` 和 `delay` 仍以 tick 为单位 |
+| `unit` | `TimeUnit` | `SECONDS` | 自 v7.10.0 起，两个键的单位：`SECONDS`、`MINUTES`、`HOURS` 或 `DAYS`。不用于 `Duration`。字面量 `period` 和 `delay` 仍以 tick 为单位 |
 | `enabledKey` | `String` | `""`（始终开启） | 自 v7.10.0 起，用于开关任务的布尔配置键，见[开关设置](#on-off-setting) |
 
 ### 加载时检查
@@ -147,8 +149,9 @@ public class BoundScheduleService {
 - 未指定 `config` 或没有设置任何键，或者同一设置同时指定了键和非默认字面量；
 - 该配置类没有为所属模块或外部插件恰好注册一次。指向目录的 `@ConfigEntity` 不能用于绑定；
 - 键没有匹配到任何 `@ConfigEntry` 路径；
-- 被绑定字段的类型不是 `int`、`long`、`Integer` 或 `Long`；
-- 值为 `null`、小于 1 秒，或大于 107,374,182 秒（`Integer.MAX_VALUE / 20`）。`0` 不表示关闭；
+- 被绑定字段的类型不是 `int`、`long`、`Integer`、`Long`，也不是自 v7.13.0 起支持的 `Duration`；
+- 绑定的时间全部是 `Duration`，却把 `unit` 设为 `SECONDS` 以外的值。请删除 `unit`；
+- 值为 `null`、小于 1 秒、不是整秒的 `Duration`，或大于 107,374,182 秒（`Integer.MAX_VALUE / 20`）。`0` 不表示关闭；
 - 仅绑定一项时，另一项的延迟字面量为负数，或延迟、周期的字面量超过 2,147,483,640 tick（107,374,182 × 20）。
 
 ### 重载行为

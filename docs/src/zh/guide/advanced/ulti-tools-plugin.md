@@ -42,6 +42,8 @@ public abstract class **UltiToolsPlugin** extends java.lang.Object implements IP
 
 自 v7.7.4 起，若 `registerSelf()` 返回 `false` 或抛出异常，UltiTools 会移除你通过 `getCommandManager()` 和 `getListenerManager()` 为本实例注册的命令、别名和 Bukkit 监听器。此时模块尚未激活，框架不会调用它的 `onUnregister()`。如果还有自行管理的资源，请在返回 `false` 或抛出异常前释放。
 
+如果模块无法启动，请抛出写明原因的异常，不要返回 `false`。自 v7.13.0 起，[`/ul list`](./startup-phases#did-not-start) 会把这句话显示给服主。返回 `false` 时，它只能说明 `registerSelf()` 返回了 `false`。不要在异常文字中写入密码。
+
 下表只列出部分公开 API。该类还提供 `getConfigs(Class)`、`reloadWithReport()`、`isNewerVersionThan(...)`，受保护的钩子 `onUnregister()`、`onReload()` 与 `onReload(ReloadReport)`，以及 `getPluginName()`、`getVersion()` 等 getter。完整列表见 [Javadoc](/api/)。
 
 自 v7.6.0 起，模块使用 `getBeanRegistry()` [手动注册和查找 Bean](/zh/guide/advanced/ioc-container)。

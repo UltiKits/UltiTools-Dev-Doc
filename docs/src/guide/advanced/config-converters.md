@@ -80,7 +80,7 @@ public interface ConfigConverter<T> {
 
 ## Plain data and round trips
 
-Plain data is null, `String`, `Boolean`, `Integer`, `Long`, `BigInteger`, `Double`, lists and string-keyed maps of plain data. Return neither Bukkit `MemorySection` nor an arbitrary Java bean. UUIDs, enums and `BigDecimal` use text through their built-in converters. A registered Bukkit `ConfigurationSerializable` uses its serialization alias and plain map; a value read into an `Object` field stays plain, rather than automatically constructing a Bukkit object.
+Plain data is null, `String`, `Boolean`, `Integer`, `Long`, `BigInteger`, `Double`, lists and string-keyed maps of plain data. Return neither Bukkit `MemorySection` nor an arbitrary Java bean. UUIDs, enums and `BigDecimal` use text through their built-in converters. As of v7.13.0, so does [`Duration`](/guide/essentials/config-file#durations). A registered Bukkit `ConfigurationSerializable` uses its serialization alias and plain map; a value read into an `Object` field stays plain, rather than automatically constructing a Bukkit object.
 
 Your converter must satisfy forward equality for every value `x` of the declared type whose collections and arrays contain no null element. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field; a null element of a typed collection read from the file is skipped with a located warning. Null map values and null whole fields still round-trip. Plain data in a declared `Object` slot is unchanged. Reverse equality applies to canonical plain values `p` emitted by the converter (`p = toPlain(x)`):
 
@@ -106,7 +106,7 @@ For an external plugin, put the converter in the package scanned by `UltiToolsAP
 Lookup order is:
 
 1. The module registry: exact class, non-exact superclass chain, then non-exact interfaces.
-2. The framework registry, in the same order. As of v7.10.0 it includes [Bukkit registry types](/guide/essentials/config-file#enums-and-registry-values) such as `Sound`; your own converter for such a type still takes precedence.
+2. The framework registry, in the same order. As of v7.10.0 it includes [Bukkit registry types](/guide/essentials/config-file#enums-and-registry-values) such as `Sound`; your own converter for such a type still takes precedence. As of v7.13.0 it also includes `Duration`. A converter of your own for `Duration` still comes first, so nothing changes if you have one, but a setting that uses it cannot declare [`bareNumber`](/guide/essentials/config-file#bare-numbers).
 3. Generic collection/map/array/enum and `Object` conversion.
 4. Bukkit `ConfigurationSerializable` fallback with a registered alias.
 5. As of v7.10.0, a [record](#records) that is not a collection or map.

@@ -46,7 +46,7 @@ public void addPoint(@CmdSender Player player, @CmdParam("name") String name) {
 
 - 模块扫描得到的执行器 Bean 会自动注册，除非模块通过 `@UltiToolsModule(cmdExecutor = false)` 关闭[自动注册](/zh/guide/advanced/auto-register)，或执行器设置 `manualRegister = true`。手动注册时，将执行器保留在模块容器中并设 `manualRegister = true`，在模块的 `registerSelf()` 中调用 `getCommandManager().register(this, ExampleCommand.class)`。管理器从容器中取 Bean；未标注 `@CmdExecutor` 的执行器不会注册。
 - [外部 Paper 插件](/zh/guide/advanced/external-plugin-api)应声明依赖，让 UltiTools 先启用，再在 `JavaPlugin.onEnable()` 中调用 `UltiToolsAPI.connect(this)`。连接时的注册会将合格的 Bean 交给同一个 Paper 事件处理，正常启动时可赶上首次事件。这些注解命令无需在外部插件的 `plugin.yml` 中声明 `commands:`。同时声明同名 Bukkit 命令时的实测调用结果见[命令注册](/zh/guide/advanced/external-plugin-api#命令注册)。手动注册方法仅适用于模块。
-- 两种所有者都可以提供实现 `com.ultikits.ultitools.command.BrigadierCommand` 的容器 Bean。`node()` 返回 `LiteralCommandNode<CommandSourceStack>`，每次注册调用一次；`aliases()` 和可返回 `null` 的 `description()` 可选。Bean 按实例去重。手写树需要自行检查权限和提供补全，不使用注解校验器、冷却或 `@CmdParam` 补全。指向所提供命令树以外的重定向目标不受卸载控制，也不会随实例替换而重新绑定；请通过下次命令事件或重启刷新。
+- 两种所有者都可以提供实现 `com.ultikits.ultitools.command.BrigadierCommand` 的容器 Bean。`node()` 返回 `LiteralCommandNode<CommandSourceStack>`，每次注册调用一次；`aliases()` 和可返回 `null` 的 `description()` 可选。Bean 按实例去重。手写树需要自行检查权限和提供补全，不使用注解校验器、冷却或 `@CmdParam` 补全。自 v7.13.0 起，手写树中也可以[拒绝并说明原因](#refusals)。指向所提供命令树以外的重定向目标不受卸载控制，也不会随实例替换而重新绑定；请通过下次命令事件或重启刷新。
 
 模块的 `@CmdExecutor` 的 `description` 可以写成消息路径，注册时从该模块的消息目录解析。解析不到时使用原文。外部执行器的 `@CmdExecutor` 描述始终使用原文。[外部插件消息 API](/zh/guide/advanced/external-plugin-api)不会让这个描述或自动补全提示从外部插件的消息目录解析。`@CmdMapping` 的 `description`（自 v7.10.0 起）则不同：对模块和外部插件，它都是消息键，见[自动生成的帮助](#generated-help)。
 
@@ -262,6 +262,8 @@ public void tempban(@CmdSender CommandSender sender, @CmdParam("player") String 
 - 数字后没有单位，例如 `30` 或 `1d12`；
 - 其他写法，例如 `1m1h`、`1.5h`、`-1h` 或 `1M`；
 - 超过 `Long.MAX_VALUE` 毫秒一半的时长。因此 `System.currentTimeMillis() + time.toMillis()` 不会溢出。
+
+命令参数不接受 `ms`。自 v7.13.0 起，[配置项](./config-file#durations)使用相同的单位，并且接受 `ms`。
 
 `0s` 可以通过，如果命令要求时长大于零，请自行检查。框架没有表示「永久」的写法，请另外声明映射，例如 `tempban <player> permanent`。用于 `Duration` 的 `TypeParser` 会代替上述语法：你自己的[解析器组件](#自定义类型解析器)只影响你的命令，`TypeParserRegistry` 中的解析器影响所有模块和已连接插件。在消息中显示时长，请使用 [`Arg.duration`](./messages.md#参数)。
 
@@ -538,11 +540,16 @@ public WorldCheckCommand() {
 
 这里的类名是 `WorldCheckCommand`。要使用自定义链，可用 `ValidatorChain.builder().add(...).build()` 构造后传给 `super(...)`。如果依赖权限和发送者注解在执行时生效，请保留 `PermissionValidator` 和 `SenderTypeValidator`；命令树上的共用节点不能替代对实际映射的校验。若校验器取得了资源，方法体结束时在 `onComplete` 中释放；校验通过后分派仍失败时，在 `onRefused` 中释放。自 v7.10.1 起，排队中的方法体在开始前被取消时，也会执行 `onRefused`。自 v7.12.1 起，覆盖的 `executeCommand` [在调用 `super.executeCommand` 之前抛出异常](#冷却与执行锁)时，也会执行 `onRefused`。
 
+自 v7.13.0 起，`onRefused` 也可能在方法运行之后执行：方法或它调用的代码抛出 [`Refusal`](#refusals) 时，校验器收到 `onRefused`，不再收到 `onComplete`。在命令抛出它之前，行为没有变化。开始使用之前，请检查你的校验器：
+
+- 如果 `onRefused` 假定方法没有运行过，例如它会退还方法可能已经用掉的物品，请修改它。
+- 如果 `validate` 占用了某样东西，请同时重写 `onComplete` 和 `onRefused`，并在两处都归还。否则被拒绝的命令会一直占用它。
+
 `ValidationResult.failure(Text, String)` 接收延迟渲染的文本和诊断码。先读取 `getErrorText()`；由 `Text` 构造的失败，其 `getErrorMessage()` 为 `null`。现有的 `failure(String)` 与 `failure(String, String)` 通过 `getErrorMessage()` 读取。校验链返回首个失败。自定义字符串失败原样发送，不做消息目录翻译。
 
 ### 冷却与执行锁
 
-`@CmdCD(60)` 对玩家启用 60 秒冷却，按执行器实例与映射区分。方法注解优先于类级默认值（包括声明该映射的基类默认值）。方法体结束时开始冷却，抛出异常也一样。方法体运行之前被拒绝或取消的调用不留下冷却。显示的剩余时间是剩余整秒数加一，因此 `@CmdCD(5)` 可能显示 6 秒。要查询默认校验器上某个映射的冷却，用 `getCooldownValidator().getRemainingCooldown(playerId, this, method.toString())`；若替换了校验链，查询链中实际使用的校验器。在该校验器上调用 `clearCooldown(playerId, this, method.toString())` 可清除当前执行器的冷却。双参数重载 `clearCooldown(playerId, method.toString())` 会清除该校验器所服务的所有执行器上此方法的冷却。
+`@CmdCD(60)` 对玩家启用 60 秒冷却，按执行器实例与映射区分。方法注解优先于类级默认值（包括声明该映射的基类默认值）。方法体结束时开始冷却，抛出异常也一样。方法体运行之前被拒绝或取消的调用不留下冷却。自 v7.13.0 起，抛出 [`Refusal`](#refusals) 的方法体也不留下冷却。显示的剩余时间是剩余整秒数加一，因此 `@CmdCD(5)` 可能显示 6 秒。要查询默认校验器上某个映射的冷却，用 `getCooldownValidator().getRemainingCooldown(playerId, this, method.toString())`；若替换了校验链，查询链中实际使用的校验器。在该校验器上调用 `clearCooldown(playerId, this, method.toString())` 可清除当前执行器的冷却。双参数重载 `clearCooldown(playerId, method.toString())` 会清除该校验器所服务的所有执行器上此方法的冷却。
 
 自 v7.12.2 起，带有 `@RunAsync` 或 `@AsyncCommand` 的映射从调用通过检查时就开始冷却，方法体结束时重新计时。更早的版本在方法体结束时才开始冷却。没有这两个注解的映射不变。如果方法体加上 `OfflinePlayer` 参数的名字查询比冷却更长，下一次调用仍可能与它重叠，请加上 `@UsageLimit` 来防止。第一段冷却期间，即使方法体还没有结束，`getRemainingCooldown` 也返回大于 0 的值。模块和已连接的外部插件都适用。
 
@@ -554,7 +561,7 @@ public WorldCheckCommand() {
 
 自 v7.12.1 起，如果覆盖的方法在调用 `super.executeCommand` 之前抛出异常，锁会释放，不记录冷却，异常照常抛出。模块和已连接的外部插件都适用。更早的版本会一直占用锁，直到玩家退出、模块或插件卸载，或你的代码清除它。在调用 `super.executeCommand` 之后抛出异常时没有变化：锁在方法体结束时释放。
 
-要在覆盖的方法中放弃一次调用，请抛出异常。正常返回但没有调用 `super.executeCommand` 时，锁仍会保留。自 v7.12.2 起，在带有 `@RunAsync` 或 `@AsyncCommand` 的映射上，这样做还会让玩家等待一次冷却，以前不会。要拒绝调用而不留下锁或冷却，请使用 `CommandValidator` 或抛出异常。如果把校验结果传为 `null`，这类映射的冷却从通过检查时开始，到期后自行结束。
+要在覆盖的方法中放弃一次调用，请抛出异常。正常返回但没有调用 `super.executeCommand` 时，锁仍会保留。自 v7.12.2 起，在带有 `@RunAsync` 或 `@AsyncCommand` 的映射上，这样做还会让玩家等待一次冷却，以前不会。要拒绝调用而不留下锁或冷却，请使用 `CommandValidator` 或抛出异常。自 v7.13.0 起，抛出 [`Refusal`](#refusals) 可以告诉发送者原因。如果把校验结果传为 `null`，这类映射的冷却从通过检查时开始，到期后自行结束。
 
 如果覆盖的方法把这次调用留给其他线程或之后的任务，并在调用发生之前抛出异常，方法体仍会执行，但不持有锁。这时校验器先收到 `onRefused`，方法体结束后再收到 `onComplete`，冷却也会记录。
 
@@ -601,11 +608,75 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 
 所有校验器在提问前运行一次，确认后执行前再运行一次。等待回答期间不占用 `@UsageLimit` 锁，也不开始冷却。控制台、远程控制台和面板各自为每个执行器保留一条待确认的命令，使用同一个入口的人共用这一条。同一服务器刻内的重复不算确认，所以一次 `execute as` 选中多个目标，或数据包函数执行一次，都只会提问。程序在之后的刻里再次以控制台身份执行同一条命令，则算确认。
 
+### 拒绝并说明原因 {#refusals}
+
+自 v7.13.0 起，命令可以抛出 `com.ultikits.ultitools.exceptions` 中的 `Refusal.of(text)` 来拒绝执行。发送者看到自己语言的这句话，前面没有报错前缀。框架不记录或上报错误，这次调用不留下 `@CmdCD` 冷却，`@UsageLimit` 的锁也会释放。命令方法可以抛出它，方法调用的服务也可以：
+
+```java
+@Service
+public class HomeService {
+    private static final int MAX_HOMES = 3;
+
+    private final Messages messages;
+    private final Map<UUID, Set<String>> homes = new ConcurrentHashMap<>();
+
+    public HomeService(Messages messages) {
+        this.messages = messages;
+    }
+
+    public void create(Player player, String name) {
+        Set<String> names = homes.computeIfAbsent(player.getUniqueId(), id -> ConcurrentHashMap.newKeySet());
+        if (names.size() >= MAX_HOMES) {
+            throw Refusal.of(messages.text("home.limit_reached", Arg.number("max", MAX_HOMES)));
+        }
+        names.add(name);
+    }
+}
+```
+
+```java
+@CmdCD(60)
+@CmdMapping(format = "set <name>")
+public void set(@CmdSender Player player, @CmdParam("name") String name) {
+    homes.create(player, name); // A refusal ends the method here.
+    messages.send(player, messages.key("home.set.success"), Arg.string("home", name));
+}
+```
+
+手写的 [`BrigadierCommand`](#注册与归属) 中也能抛出，模块和已连接的外部插件都适用。使用它的模块必须声明 `api-version: 71300`；外部插件要求服务器安装 UltiTools 7.13.0 或更高版本。`Refusal.of(Text.plain("..."))` 发送固定的一句话。
+
+只在答案是「不行」时使用 `Refusal`。如果是出了故障，请让原来的异常继续抛出，见[拒绝与故障](../advanced/exception-handling#refusals)。
+
+在 `future` 的回调里抛出的拒绝，只有命令调用 `join()` 或 `get()` 时才会到达发送者，而这类等待应放在异步命令中。下例中 `load` 返回 `CompletableFuture<Optional<Location>>`：
+
+```java
+@RunAsync
+@CmdMapping(format = "visit <name>")
+public void visit(@CmdSender Player player, @CmdParam("name") String name) {
+    Location home = homes.load(player.getUniqueId(), name).thenApply(found -> found.orElseThrow(
+            () -> Refusal.of(messages.text("home.not_found", Arg.string("home", name))))).join();
+    scheduler.entity(player).run(() -> player.teleportAsync(home));
+}
+```
+
+不调用 `join()` 时，这次拒绝会丢失，既没有消息也没有日志。只从命令方法返回 `future` 不起作用。如果不想等待，请改为在回调中发送这句话。
+
+限制：
+
+- 重写 `executeCommand` 时，请在调用 `super.executeCommand` 之前拒绝。在那之后拒绝，发送者仍会看到这句话，但方法会运行，冷却也会保留。
+- 被拒绝的命令可以立即再次发送。如果命令要先查询数据库或访问网络才能拒绝，请自行限流，例如使用 [`Cooldowns`](../advanced/player-cache#cooldowns-outside-commands)。
+- 用其他异常包装的 `Refusal` 是普通的故障。框架只识别 `join()`、`get()` 和反射产生的包装。
+- [类型解析器](#自定义类型解析器)应抛出 `TypeParseException.localized`。
+- 一条手写命令重定向到另一条手写命令的命令树时，那里抛出的拒绝不会得到回复。
+- 如果异步方法在所属模块或插件卸载完成之后才拒绝，发送者看到的可能是这句话的键，而不是句子本身。
+
 ### 命令失败处理 {#command-failure-handling}
 
 自 v7.4.0 起，模块和已连接的外部插件的命令在校验、参数绑定、调度或其他钩子抛出 `Error` 时，仍会为所有已通过的校验器执行相应的拒绝或完成钩子，使 `@UsageLimit` 得以释放锁。自 v7.10.1 起，校验器抛出未声明的受检异常时也是如此。如果已有异常正在传播，后续钩子的异常会作为被抑制的异常保留，不会取代原异常。
 
 与 v7.3.0 一样，命令体抛出的异常（包括 `Error`）仍在分派内部处理。自 v7.4.0 起，启用错误上报时，框架只上报一次，并在能识别执行器所属模块时标明归属。外部插件的命令失败不归属于任何模块。`SEVERE` 日志仍显示在控制台，开启转发时也会进入[面板日志流](../advanced/panel-integration#实时日志流)，但该日志不会重复生成错误报告。
+
+自 v7.13.0 起，[`Refusal`](#refusals) 不算失败。发送者看到它的文字，框架不记录或上报错误。
 
 ### 配置项绑定的冷却时间 {#配置项绑定的冷却时间}
 
@@ -617,7 +688,7 @@ public void delete(@CmdSender CommandSender sender, @CmdParam("world") String na
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownCommand.java
 
-文件型配置必须为命令所属的模块或插件恰好注册一次。缺失键、同时指定冲突的字面量、字段不是 `int` 或 `long`（可用装箱类型），或取值不在 `0..Integer.MAX_VALUE` 内（包括 `null`），都会使绑定在模块加载或插件连接时被拒绝。目录实体不能使用该绑定。绑定值为 `0` 时不再开始新的冷却；字面量小于或等于零也关闭冷却。
+文件型配置必须为命令所属的模块或插件恰好注册一次。字段类型为以秒计数的 `int` 或 `long`（可用装箱类型）；自 v7.13.0 起，也可以是整秒的 [`Duration`](./config-file#durations)，例如 `30s` 或 `5m`。缺失键、同时指定冲突的字面量、使用其他类型的字段，或取值不在 `0..Integer.MAX_VALUE` 秒内（包括 `null`），都会使绑定在模块加载或插件连接时被拒绝。`1500ms` 这样的时长同样会被拒绝，不会取整。目录实体不能使用该绑定。绑定值为 `0` 时不再开始新的冷却；字面量小于或等于零也关闭冷却。
 
 `/ul reload` 后，合法的新值用于后续冷却，不改变已开始的冷却。方法体结束时使用当时的值。自 v7.12.2 起，如果这个值是 `0`，异步映射在通过检查时开始的冷却会被移除。绑定更新无效时保留运行中的值，记录警告并报告为部分重载。面板拒绝写入超范围值。避免对同一字段加 `@Range`，它的校验可能使配置重载本身失败。相同的绑定方式也适用于[配置绑定的定时任务](/zh/guide/advanced/scheduled-tasks#绑定到配置项的时间)。
 

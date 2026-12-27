@@ -46,7 +46,7 @@ The framework compiles literal and typed argument nodes from the annotations and
 
 - A module's scanned executor beans register automatically unless the module disables [auto-registration](/guide/advanced/auto-register) with `@UltiToolsModule(cmdExecutor = false)` or the executor sets `manualRegister = true`. For a manually managed executor, keep it in the module container and use `getCommandManager().register(this, ExampleCommand.class)` in the module's `registerSelf()`; set `manualRegister = true` on that executor. The manager retrieves the bean from the container. An executor without `@CmdExecutor` is not registered.
 - For an [external Paper plugin](/guide/advanced/external-plugin-api), call `UltiToolsAPI.connect(this)` in `JavaPlugin.onEnable()`, with the dependency declared so UltiTools is already enabled. The connection registers eligible beans for the same Paper event, including the initial event in normal startup. These annotation commands do not need a `commands:` entry in the external plugin's `plugin.yml`. See [command registration](/guide/advanced/external-plugin-api#command-registration) for the measured routing when the plugin also declares a same-named Bukkit command. The manual registration method is for modules only.
-- Either owner can supply a container bean implementing `com.ultikits.ultitools.command.BrigadierCommand`. Implement `node()` to return a `LiteralCommandNode<CommandSourceStack>`; it is called once per registration. `aliases()` and nullable `description()` are optional. Beans are deduplicated by identity. Supply your own access checks and completion: handwritten trees do not receive annotation validators, cooldowns or `@CmdParam` completion. Redirect targets outside the supplied tree are not controlled by unload and do not rebind with a replacement; use the next commands event or restart to refresh them.
+- Either owner can supply a container bean implementing `com.ultikits.ultitools.command.BrigadierCommand`. Implement `node()` to return a `LiteralCommandNode<CommandSourceStack>`; it is called once per registration. `aliases()` and nullable `description()` are optional. Beans are deduplicated by identity. Supply your own access checks and completion: handwritten trees do not receive annotation validators, cooldowns or `@CmdParam` completion. As of v7.13.0, they can [refuse with a reason](#refusals). Redirect targets outside the supplied tree are not controlled by unload and do not rebind with a replacement; use the next commands event or restart to refresh them.
 
 For a module, the `description` of `@CmdExecutor` can be a path that resolves through its message catalogue at registration; otherwise it is used as written. The `@CmdExecutor` description of an external executor is always used as written. The [external plugin message API](/guide/advanced/external-plugin-api) does not make that description or automatic completion hints resolve through an external catalogue. The `description` of `@CmdMapping` (as of v7.10.0) is different: it is a message key for modules and external plugins alike. See [Generated help](#generated-help).
 
@@ -262,6 +262,8 @@ The units are `w`, `d`, `h`, `m` (minutes) and `s`, in lower case. Use each unit
 - a number without a unit, such as `30` or `1d12`;
 - anything else, such as `1m1h`, `1.5h`, `-1h` or `1M`;
 - a length above half of `Long.MAX_VALUE` milliseconds. `System.currentTimeMillis() + time.toMillis()` therefore cannot overflow.
+
+Command arguments do not accept `ms`. As of v7.13.0, [configuration settings](./config-file#durations) use the same units and also accept `ms`.
 
 `0s` is accepted, so check for zero if your command needs a positive length. There is no word for "permanent"; declare a separate mapping such as `tempban <player> permanent`. A `TypeParser` for `Duration` replaces this syntax: your own [parser component](#custom-type-parsers) for your commands only, a parser in `TypeParserRegistry` for every module and connected plugin. To show a length of time in a message, use [`Arg.duration`](./messages.md#arguments).
 
@@ -538,11 +540,16 @@ public WorldCheckCommand() {
 
 Here the class is `WorldCheckCommand`. To supply your own chain, build it with `ValidatorChain.builder().add(...).build()` and pass it to `super(...)`. Keep `PermissionValidator` and `SenderTypeValidator` if you rely on those annotations at execution time; a shared node in the tree is not a substitute for validating the selected mapping. If your validator acquires resources, release them in `onComplete` after the body and in `onRefused` if dispatch fails after your validator passes. As of v7.10.1, `onRefused` also runs if a queued body is cancelled before it starts. As of v7.12.1, it also runs if an `executeCommand` override [throws before it calls `super.executeCommand`](#cooldown-and-execution-lock).
 
+As of v7.13.0, `onRefused` can also run after the method has run: when the method, or anything it calls, throws a [`Refusal`](#refusals), your validator receives `onRefused` instead of `onComplete`. Nothing changes until a command throws one. Before it does, check your validator:
+
+- If `onRefused` assumes that the method never ran, for example because it gives back an item that the method may have used, change it.
+- If `validate` takes something, override both `onComplete` and `onRefused` and give it back in both. Otherwise a refused command keeps it.
+
 `ValidationResult.failure(Text, String)` accepts deferred text and a diagnostic code. Read `getErrorText()` first; for a text-backed failure `getErrorMessage()` is `null`. Use `getErrorMessage()` for the existing `failure(String)` and `failure(String, String)` factories. The chain exposes the first failure. A custom string failure goes out unchanged, without catalogue translation.
 
 ### Cooldown and execution lock
 
-`@CmdCD(60)` applies a 60-second player cooldown per executor instance and mapping. A method annotation takes priority over a class default (including a base class default for mappings declared there). The cooldown starts when the body ends, even if it throws. A call that is refused or cancelled before the body runs leaves no cooldown. The displayed remaining time is the number of whole seconds left plus one, so `@CmdCD(5)` can display 6 seconds. To query the default validator for a mapping, use `getCooldownValidator().getRemainingCooldown(playerId, this, method.toString())`; if replacing the chain, query the validator actually present in it. Use `clearCooldown(playerId, this, method.toString())` on that validator to clear the cooldown for this executor. The two-argument overload `clearCooldown(playerId, method.toString())` clears the method’s cooldown across all executors served by that validator.
+`@CmdCD(60)` applies a 60-second player cooldown per executor instance and mapping. A method annotation takes priority over a class default (including a base class default for mappings declared there). The cooldown starts when the body ends, even if it throws. A call that is refused or cancelled before the body runs leaves no cooldown. As of v7.13.0, neither does a body that throws a [`Refusal`](#refusals). The displayed remaining time is the number of whole seconds left plus one, so `@CmdCD(5)` can display 6 seconds. To query the default validator for a mapping, use `getCooldownValidator().getRemainingCooldown(playerId, this, method.toString())`; if replacing the chain, query the validator actually present in it. Use `clearCooldown(playerId, this, method.toString())` on that validator to clear the cooldown for this executor. The two-argument overload `clearCooldown(playerId, method.toString())` clears the method’s cooldown across all executors served by that validator.
 
 As of v7.12.2, the cooldown of a mapping with `@RunAsync` or `@AsyncCommand` also runs from the moment a call passes its checks, and starts again when the body ends. Earlier versions start it only when the body ends. Mappings without these annotations are unchanged. If the body, together with a name lookup for an `OfflinePlayer` parameter, takes longer than the cooldown, the next call can still overlap with it. Add `@UsageLimit` to prevent that. While the first cooldown runs, `getRemainingCooldown` returns more than 0 although the body has not ended. This applies to modules and connected external plugins.
 
@@ -554,7 +561,7 @@ If you override `executeCommand`, pass the validation result you received to `su
 
 As of v7.12.1, if your override throws before it calls `super.executeCommand`, the lock is released, no cooldown is recorded and the exception is still thrown on. This applies to modules and connected external plugins. Earlier versions keep the lock until the player quits, the module or plugin unloads, or your code clears it. An exception after the call to `super.executeCommand` changes nothing: the lock is released when the body is done.
 
-To give up a call in your override, throw an exception. An override that returns normally without calling `super.executeCommand` still keeps the lock. As of v7.12.2, on a mapping with `@RunAsync` or `@AsyncCommand`, it also leaves the player waiting for one cooldown; before, it left none. To refuse a call without leaving a lock or a cooldown, use a `CommandValidator` or throw an exception. If you pass `null` as the validation result, the cooldown of such a mapping runs from the checks and ends by itself.
+To give up a call in your override, throw an exception. An override that returns normally without calling `super.executeCommand` still keeps the lock. As of v7.12.2, on a mapping with `@RunAsync` or `@AsyncCommand`, it also leaves the player waiting for one cooldown; before, it left none. To refuse a call without leaving a lock or a cooldown, use a `CommandValidator` or throw an exception. As of v7.13.0, throw a [`Refusal`](#refusals) to tell the sender why. If you pass `null` as the validation result, the cooldown of such a mapping runs from the checks and ends by itself.
 
 If the override leaves that call to another thread or a later task and throws before the call is made, the body still runs, without the lock. Validators then receive `onRefused` first and `onComplete` when the body is done, and a cooldown is recorded.
 
@@ -601,11 +608,75 @@ Earlier versions ignore `@CmdConfirm` and run the command without asking. Module
 
 All validators run before the question and again before the confirmed call. Waiting for an answer holds no `@UsageLimit` lock and starts no cooldown. The console, the remote console and the panel each keep one waiting command per executor, shared by everyone who uses them. A repeat in the same server tick does not count, so one `execute as` with several targets, or one run of a data pack function, only asks. A program that runs the command as the console again in a later tick does confirm it.
 
+### Refusing with a reason {#refusals}
+
+As of v7.13.0, a command can say no by throwing `Refusal.of(text)` from `com.ultikits.ultitools.exceptions`. The sender reads the text in their own language, without an error prefix. No error is logged or reported, the call leaves no `@CmdCD` cooldown, and a `@UsageLimit` lock is released. The command method can throw it, and so can a service that the method calls:
+
+```java
+@Service
+public class HomeService {
+    private static final int MAX_HOMES = 3;
+
+    private final Messages messages;
+    private final Map<UUID, Set<String>> homes = new ConcurrentHashMap<>();
+
+    public HomeService(Messages messages) {
+        this.messages = messages;
+    }
+
+    public void create(Player player, String name) {
+        Set<String> names = homes.computeIfAbsent(player.getUniqueId(), id -> ConcurrentHashMap.newKeySet());
+        if (names.size() >= MAX_HOMES) {
+            throw Refusal.of(messages.text("home.limit_reached", Arg.number("max", MAX_HOMES)));
+        }
+        names.add(name);
+    }
+}
+```
+
+```java
+@CmdCD(60)
+@CmdMapping(format = "set <name>")
+public void set(@CmdSender Player player, @CmdParam("name") String name) {
+    homes.create(player, name); // A refusal ends the method here.
+    messages.send(player, messages.key("home.set.success"), Arg.string("home", name));
+}
+```
+
+This also works in a hand-written [`BrigadierCommand`](#registration-and-ownership), in modules and in connected external plugins. A module that uses it must declare `api-version: 71300`; an external plugin needs UltiTools 7.13.0 or later on the server. `Refusal.of(Text.plain("..."))` sends a fixed sentence.
+
+Use a `Refusal` only when the answer is no. If something broke, let the original exception pass; see [Refusals and failures](../advanced/exception-handling#refusals).
+
+A refusal thrown in a callback of a future reaches the sender only if the command calls `join()` or `get()`, which belongs in an asynchronous command. Here `load` returns a `CompletableFuture<Optional<Location>>`:
+
+```java
+@RunAsync
+@CmdMapping(format = "visit <name>")
+public void visit(@CmdSender Player player, @CmdParam("name") String name) {
+    Location home = homes.load(player.getUniqueId(), name).thenApply(found -> found.orElseThrow(
+            () -> Refusal.of(messages.text("home.not_found", Arg.string("home", name))))).join();
+    scheduler.entity(player).run(() -> player.teleportAsync(home));
+}
+```
+
+Without `join()`, the refusal is lost, without a message or a log entry. Returning the future from the command method is not enough. If you do not want to wait, send the text in the callback instead.
+
+Limits:
+
+- If you override `executeCommand`, refuse before you call `super.executeCommand`. After that call, the sender still reads the text, but the method runs and its cooldown stays.
+- A refused command can be sent again at once. If a command refuses only after a database query or a web request, limit it yourself, for example with [`Cooldowns`](../advanced/player-cache#cooldowns-outside-commands).
+- A `Refusal` that you wrap in another exception is an ordinary failure. Only the wrappers of `join()`, `get()` and reflection are recognized.
+- A [type parser](#custom-type-parsers) throws `TypeParseException.localized` instead.
+- A refusal is not answered when one hand-written command redirects into the tree of another.
+- If an asynchronous method refuses only after its module or plugin has finished unloading, the sender may read the key of the text instead of the sentence.
+
 ### Command failure handling {#command-failure-handling}
 
 As of v7.4.0, module and connected external-plugin commands run the refusal or completion hooks for all validators that passed, even if validation, parameter binding, scheduling or another hook throws an `Error`. This lets `@UsageLimit` release its lock. As of v7.10.1, this also holds for a checked exception that a validator throws without declaring it. If a failure is already propagating, later hook failures are attached to it as suppressed exceptions rather than replacing it.
 
 As in v7.3.0, a failure thrown by the command body, including an `Error`, is handled within dispatch. As of v7.4.0, the framework reports that failure once when error reporting is enabled, attributing it to the executor's module when available. A command failure in an external plugin is not attributed to a module. Its `SEVERE` entry still appears in the console and in the [panel log stream](../advanced/panel-integration#live-log-stream) when forwarding is enabled, but that entry does not generate a duplicate report.
+
+As of v7.13.0, a [`Refusal`](#refusals) is not a failure. The sender reads its text, and no error is logged or reported.
 
 ### Binding the cooldown to a config key {#binding-the-cooldown-to-a-config-key}
 
@@ -617,7 +688,7 @@ Before compiling the `BoundCooldownConfig` example, [configure Lombok](../quick-
 
 <<< @/../examples/src/main/java/com/ultikits/docs/command/BoundCooldownCommand.java
 
-Register the file-backed config exactly once for the module or plugin that owns the command. A missing key, conflicting literal value, non-`int`/`long` field (boxed forms are accepted), or value outside `0..Integer.MAX_VALUE` (including `null`) refuses the binding at module load or plugin connection. Directory entities cannot use this binding. `0` disables new cooldowns; a non-positive literal also disables them.
+Register the file-backed config exactly once for the module or plugin that owns the command. The field is an `int` or a `long` (boxed forms are accepted) that counts seconds or, as of v7.13.0, a [`Duration`](./config-file#durations) of whole seconds, such as `30s` or `5m`. A missing key, conflicting literal value, field of another type, or value outside `0..Integer.MAX_VALUE` seconds (including `null`) refuses the binding at module load or plugin connection. So does a length such as `1500ms`, which is not rounded. Directory entities cannot use this binding. `0` disables new cooldowns; a non-positive literal also disables them.
 
 With `/ul reload`, a valid new value applies to future cooldowns, not ones already running. The end of a body uses the value that applies then. As of v7.12.2, if that value is `0`, the cooldown that an asynchronous mapping started at its checks is removed. An invalid binding update keeps the running value, logs a warning and reports a partial reload. An out-of-range panel write is refused. Avoid adding `@Range` to the same field: its validation can fail the config reload itself. See [config-bound scheduling](/guide/advanced/scheduled-tasks#config-bound-timing) for the equivalent timing pattern.
 

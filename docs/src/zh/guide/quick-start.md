@@ -226,7 +226,7 @@ Maven 生成 `target/HelloModule-1.0.0.jar`。安装本地构建时，先停止�
 
 ## 验证安装
 
-启动后，在服务器控制台执行 `ul list`，或以管理员（OP）身份在游戏中执行 `/ul list`。输出应包含 `HelloModule 1.0.0`。在游戏中执行 `/hellomodule hello`，英文回复为 `Hello from HelloModule!`，中文回复为 `HelloModule 向你问好！`。如果列表中没有模块，先检查服务器启动日志；如果模块已列出但没有命令，请确认 `HelloCommand` 位于扫描包内。
+启动后，在服务器控制台执行 `ul list`，或以管理员（OP）身份在游戏中执行 `/ul list`。输出应包含 `HelloModule 1.0.0`。在游戏中执行 `/hellomodule hello`，英文回复为 `Hello from HelloModule!`，中文回复为 `HelloModule 向你问好！`。自 v7.13.0 起，没有启动的模块会列在已加载的模块下面，并附上[原因和修复方法](./advanced/startup-phases#did-not-start)。更早的版本，或原因不够清楚时，请检查服务器启动日志。如果模块已加载但没有命令，请确认 `HelloCommand` 位于扫描包内。
 
 ## 6.x 文档
 
