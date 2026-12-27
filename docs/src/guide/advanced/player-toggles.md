@@ -147,8 +147,8 @@ The first line that applies decides:
 | Situation | Answer | `reason` |
 | --- | --- | --- |
 | The player lacks the permission given to `permission(node)` | Off | `NO_PERMISSION` |
-| The server owner fixed the toggle in `config.yml` | The fixed value | `FIXED` |
-| The choice is unknown | `whenUnavailable`, or else the default | `UNAVAILABLE` |
+| The server owner fixed the toggle to `on` or `off` in `config.yml` | The fixed value | `FIXED` |
+| The choice is unknown, or the value that the server owner fixed is neither `on` nor `off` | `whenUnavailable`, or else the default | `UNAVAILABLE` |
 | The player chose | The choice | `CHOSEN` |
 | The player never chose | The default | `DEFAULT` |
 

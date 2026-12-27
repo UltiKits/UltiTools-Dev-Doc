@@ -1033,7 +1033,7 @@ As of v7.14.0, UltiTools saves checked copies of the data it stores, so that a s
 | Daily | While the server runs, if the last one is at least 24 hours old. The first check comes 5 minutes after startup | 3 |
 | Before a change of version | Before the framework opens the data of a module, a plugin or itself whose version changed | 2 for each module or plugin |
 
-The copies are in `plugins/UltiTools/snapshots/`, in one folder each. A folder contains `snapshot.json` with the time, the versions and the number of rows of each table, and `RESTORE.txt` with the steps to restore it. If a data file is damaged, empty or missing later, the last good copy of it is kept longer than the numbers above. After a change of `datasource.type`, the last good copy of the data in the old storage stays until the server owner deletes it.
+The copies are in `plugins/UltiTools/snapshots/`, in one folder each. A `-daily` folder contains all data that was opened since the server started. An `-upgrade` folder contains only the data of one module or plugin; after a change of the framework version, each of them gets its own. To restore several modules together, use one `-daily` folder, or the `-upgrade` folders of the same start if each of these modules has one. A folder also contains `snapshot.json` with the time, the versions and the number of rows of each table, and `RESTORE.txt` with the steps to restore it. If a data file is damaged, empty or missing later, the last good copy of it is kept longer than the numbers above. After a change of `datasource.type`, the last good copy of the data in the old storage stays until the server owner deletes it.
 
 ### Limits {#data-snapshots-limits}
 

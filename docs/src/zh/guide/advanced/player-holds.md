@@ -39,6 +39,9 @@ public class ArenaCommand extends BaseCommandExecutor {
 
     @CmdMapping(format = "join")
     public void join(@CmdSender Player player) {
+        if (holds.isHeld(player)) {
+            return; // already in the game: take would return normally, and the sword would be given again
+        }
         // Check everything else first, such as a free place. This line refuses or succeeds completely.
         holds.take(player, Part.INVENTORY, Part.EXPERIENCE);
         player.getInventory().addItem(new ItemStack(Material.WOODEN_SWORD));
@@ -65,7 +68,7 @@ public class ArenaCommand extends BaseCommandExecutor {
 | `INVENTORY` | 所有槽位，包括盔甲和副手。之后背包为空 |
 | `EXPERIENCE` | 等级、进度和总经验。之后三者都为零 |
 
-- 请在一次调用中写出所有部分。如果你已经保管了这些部分，`take` 正常返回，最初的原件不变。如果只保管了其中一部分，抛出 `IllegalStateException`。
+- 请在一次调用中写出所有部分。如果你已经保管了这些部分，`take` 正常返回，最初的原件不变。如果之后的代码只能执行一次，请先检查 `isHeld`。如果只保管了其中一部分，抛出 `IllegalStateException`。
 - 保管背包时，`take` 会先关闭玩家打开的界面，光标上和合成格中的物品随之回到背包。`giveBack` 同样会关闭界面。
 - 所有方法都要在服务器线程上调用，在其他线程上调用会抛出 `IllegalStateException`。
 - 生命值、药水效果、游戏模式、末影箱和所在位置不在保管范围内。

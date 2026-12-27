@@ -39,6 +39,9 @@ public class ArenaCommand extends BaseCommandExecutor {
 
     @CmdMapping(format = "join")
     public void join(@CmdSender Player player) {
+        if (holds.isHeld(player)) {
+            return; // already in the game: take would return normally, and the sword would be given again
+        }
         // Check everything else first, such as a free place. This line refuses or succeeds completely.
         holds.take(player, Part.INVENTORY, Part.EXPERIENCE);
         player.getInventory().addItem(new ItemStack(Material.WOODEN_SWORD));
@@ -65,7 +68,7 @@ public class ArenaCommand extends BaseCommandExecutor {
 | `INVENTORY` | All slots with armor and offhand. Afterwards the inventory is empty |
 | `EXPERIENCE` | Level, progress and total. Afterwards all three are zero |
 
-- Name all parts in one call. If you already hold all of them, `take` returns normally and keeps the first originals. If you hold only some of them, it throws `IllegalStateException`.
+- Name all parts in one call. If you already hold all of them, `take` returns normally and keeps the first originals. If the code after it must run only once, check `isHeld` first. If you hold only some of them, it throws `IllegalStateException`.
 - `take` for the inventory closes the player's open inventory first, which returns what lies on the cursor or in a crafting grid. `giveBack` closes it as well.
 - Call all methods on the server thread. Other threads get an `IllegalStateException`.
 - Health, potion effects, game mode, ender chests and the location are not kept.

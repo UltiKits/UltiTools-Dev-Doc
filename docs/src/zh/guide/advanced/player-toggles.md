@@ -147,8 +147,8 @@ public class MineToggles {
 | 情况 | 答案 | `reason` |
 | --- | --- | --- |
 | 玩家没有 `permission(node)` 指定的权限 | 关 | `NO_PERMISSION` |
-| 服主在 `config.yml` 中固定了这个开关 | 固定的值 | `FIXED` |
-| 选择未知 | `whenUnavailable`，未设置时为默认值 | `UNAVAILABLE` |
+| 服主在 `config.yml` 中把这个开关固定为 `on` 或 `off` | 固定的值 | `FIXED` |
+| 选择未知，或服主固定的值不是 `on`、`off` | `whenUnavailable`，未设置时为默认值 | `UNAVAILABLE` |
 | 玩家选择过 | 玩家的选择 | `CHOSEN` |
 | 玩家从未选择 | 默认值 | `DEFAULT` |
 
