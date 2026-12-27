@@ -5,7 +5,7 @@
 This page covers `@ultikits/cli` 3.0.0 to 4.1.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
 
 ::: info Module template (as of v7.0.0)
-`ultikits create` scaffolds a project for any UltiTools-API 7.x version, with Paper 26.3 and JDK 25. CLI 3.1.0 and 4.0.0 support only 7.0 and 7.1; upgrade to use later versions. Use CLI `2.0.1` if you still need the 6.x template.
+`ultikits create` scaffolds a project for any UltiTools-API 7.x version, with Paper 26.3 and JDK 25. The `create` instructions on this page are for CLI 4.1.0; upgrade earlier versions first, because they lack some options or support only 7.0 and 7.1. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
 To create a 7.13 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.

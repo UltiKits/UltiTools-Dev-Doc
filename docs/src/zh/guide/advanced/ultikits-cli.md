@@ -5,7 +5,7 @@
 本页对应 `@ultikits/cli` 3.0.0 至 4.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
-`ultikits create` 可以为任一 UltiTools-API 7.x 版本生成工程，使用 Paper 26.3 和 JDK 25。CLI 3.1.0 和 4.0.0 只支持 7.0 和 7.1，面向后续版本时请升级。仍需 6.x 模板时，请使用 CLI `2.0.1`。
+`ultikits create` 可以为任一 UltiTools-API 7.x 版本生成工程，使用 Paper 26.3 和 JDK 25。本页的 `create` 用法以 CLI 4.1.0 为准；更早的版本缺少部分参数，或只支持 7.0 和 7.1，请先升级。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
 如果要手工创建 7.13 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
