@@ -132,7 +132,7 @@ Any plugin and any text on the server can read every placeholder for every playe
 
 Placeholders are registered at the end of loading or connecting, after commands and listeners. They stay registered after `/papi reload` and are removed when the module is unloaded or the plugin disconnects.
 
-- The annotation is read only from singleton beans and their superclasses, and has no effect in another class. No message appears in that case. The method can have any visibility, but cannot be static.
+- The annotation is read only from singleton beans that are created at startup and from their superclasses. It has no effect in another class or on a prototype or lazily created bean. No message appears in that case. The method can have any visibility, but cannot be static.
 - A mistake in a declaration stops the module from loading, or makes `connect` throw. The message names the method. This also applies on a server without PlaceholderAPI.
 - The main class of a module or plugin cannot declare placeholders. Move the method to a component.
 - Without PlaceholderAPI nothing is registered, and everything else works as usual.

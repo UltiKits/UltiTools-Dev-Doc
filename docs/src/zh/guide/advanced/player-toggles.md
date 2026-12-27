@@ -202,6 +202,6 @@ board.choose(player.getUniqueId(), false).whenComplete((done, failure) -> {
 
 - 选择按名称归属于你的模块或插件，未安装期间仍然保留。
 - 使用 SQLite 和 MySQL 时，future 完成后，选择不会因服务器崩溃而丢失。使用 JSON 时，它随下一次周期落盘写入磁盘（`datasource.flushRate`，默认 10 秒）。
-- 共用一个 MySQL 数据库的服务器共享这些选择。同时在两个服务器上在线的玩家，重新进服或调用 `storedChoice` 之后才能看到另一个服务器上的选择。
+- 共用一个 MySQL 数据库的服务器共享这些选择。同时在两个服务器上在线的玩家，打开 `/settings`、重新进服或调用 `storedChoice` 之后才能看到另一个服务器上的选择。
 - 如果数据表无法打开，你的模块或插件仍会启动，选择在之后某次尝试成功之前是未知的。框架会在 5 到 60 秒后重试。
 - 重复注册同一个 `id` 会抛出 `IllegalStateException`。`id` 含有其他字符时会抛出 `IllegalArgumentException`。

@@ -202,6 +202,6 @@ Choices are stored in the table `ultitools_player_toggles` of the configured [st
 
 - Choices belong to your module or plugin by its name and stay stored while it is not installed.
 - With SQLite and MySQL, a choice survives a server crash once the future has completed. With JSON, it reaches the disk with the next periodic write (`datasource.flushRate`, 10 seconds by default).
-- Servers that share one MySQL database share the choices. A player who is online on two servers at once sees a choice from the other server after joining again, or after a call of `storedChoice`.
+- Servers that share one MySQL database share the choices. A player who is online on two servers at once sees a choice from the other server after opening `/settings` or joining there again, or after a call of `storedChoice`.
 - If the table cannot be opened, your module or plugin still starts. The choices are unknown until a later attempt succeeds. The framework tries again after 5 to 60 seconds.
 - Registering the same ID twice throws `IllegalStateException`. An ID with other characters throws `IllegalArgumentException`.
