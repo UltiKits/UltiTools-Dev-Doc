@@ -45,7 +45,7 @@ public class ShopPage extends DeclarativeGui {
 
 自 v7.8.0 起，点击处理器调用 `setState` 时，从点击到服务器更新箱子物品栏的间隔由 3 个 tick 缩短到 1 个。处理器返回后才开始重建。会话可以在处理器运行的同一个 tick 内把完整网格交给后端。关闭会话会丢弃待处理的帧。需要单独等一个 tick 的操作请显式调度。
 
-**错误处理。** 构建抛出异常时不会到达会话，观看者仍看到上一幅画面。延迟帧中的异常以 WARNING 记录（`Error executing GUI frame task`）；JVM `Error` 以 SEVERE 记录并重新抛出。组件树嵌套超过 64 层会抛出 `RenderDepthExceededException`，并同时上报给错误收集器。槽位在网格之外的节点会被跳过，重复占用同一容器下标的节点会被跳过；第二个占用同一槽位的节点会替换第一个；每种情况每个槽位只记录一次警告。`initState` 不断请求重建又抛出异常的页面，只要还开着就每 tick 重试一次；请在组件内捕获失败并构建错误状态。会话结束时，引擎先释放组件树再调用 `onGuiClose`；两者中的异常都会以 WARNING 记录，并写明界面和模块名。
+**错误处理。** 构建抛出异常时不会到达会话，观看者仍看到上一幅画面。延迟帧中的异常以 WARNING 记录（`Error executing GUI frame task`）；JVM `Error` 以 SEVERE 记录并重新抛出。组件树嵌套超过 64 层会抛出 `RenderDepthExceededException`，并同时上报给错误收集器。槽位在网格之外的节点会被跳过，重复占用同一容器下标的节点会被跳过；第二个占用同一槽位的节点会替换第一个；每种情况每个槽位只记录一次警告。自 v7.13.0 起，点击处理器可以抛出 [`Refusal`](./ui-service#icons-and-clicks)：观看者在聊天栏看到这句话，页面不关闭。`initState` 不断请求重建又抛出异常的页面，只要还开着就每 tick 重试一次；请在组件内捕获失败并构建错误状态。会话结束时，引擎先释放组件树再调用 `onGuiClose`；两者中的异常都会以 WARNING 记录，并写明界面和模块名。
 
 ## 1. 简介 (Introduction)
 

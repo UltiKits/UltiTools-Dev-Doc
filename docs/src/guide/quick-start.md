@@ -226,7 +226,7 @@ As of v7.0.0, Bukkit `/reload` is not supported, and `/ul reload` does not load 
 
 ## Verify Installation
 
-After startup, run `ul list` in the server console (or `/ul list` as an operator in game). The output should include `HelloModule 1.0.0`. In game, run `/hellomodule hello`; the reply is `Hello from HelloModule!` in English or `HelloModule 向你问好！` in Chinese. If the module is missing, check the server startup log first. If the module is listed but the command is missing, verify that `HelloCommand` is in the scanned package.
+After startup, run `ul list` in the server console (or `/ul list` as an operator in game). The output should include `HelloModule 1.0.0`. In game, run `/hellomodule hello`; the reply is `Hello from HelloModule!` in English or `HelloModule 向你问好！` in Chinese. As of v7.13.0, a module that did not start appears below the loaded ones, with [the reason and how to fix it](./advanced/startup-phases#did-not-start). On earlier versions, or if the reason is not enough, check the server startup log. If the module is loaded but the command is missing, verify that `HelloCommand` is in the scanned package.
 
 ## 6.x Documentation
 

@@ -351,6 +351,8 @@ public final class ArenaMenuExample {
 
 `GridClick` 提供 `viewer()`、`slot()`、`kind()`（一个 `ClickKind`）与 `session()`。动作只在其任务运行时会话仍然打开才会执行。动作中可以调用 `update`、`close()`，或显示另一个意图。动作抛出的异常会带所有者记录并被吞掉。
 
+自 v7.13.0 起，[`Refusal`](./exception-handling#refusals) 的处理不同：观看者在聊天栏看到自己语言的这句话，界面不关闭，框架不记录错误。这只适用于图标动作。`result()` 的回调（收到 `Confirm`、`Form` 的回答或界面关闭的结果）以及 `SlotContainer` 存取物品的回调，需要自行捕获拒绝并发送 `getText()`。
+
 箱子后端不分派图标上的双击事件。默认情况下，同一槽位上一次接受左键点击后，不到 250 毫秒的下一次左键点击也会被忽略。重绘不会重置计时。
 
 自 v7.4.0 起，数字键盘和数量按钮等需要连点的图标可用 `GridItem.of(icon, action).repeatable()` 跳过 250 毫秒检查，不影响其他图标。把返回的图标传给 `Grid.Builder.set(GridSlot, GridItem)`。在声明式 GUI 中，可在 `ItemDisplay` 或 `TextButton` 的构建器上调用 `repeatable()`。开启后，如果原版客户端在一次双击中发出两次普通左键点击，动作就会执行两次。`DOUBLE_CLICK` 事件本身仍会被取消，不执行动作。

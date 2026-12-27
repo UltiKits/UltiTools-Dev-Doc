@@ -27,7 +27,7 @@ Module 'MyModule' refused to load: configuration file 'config/config.yml' violat
 | `min` | `double` | `-Double.MAX_VALUE` | Minimum allowed value (inclusive) |
 | `max` | `double` | `Double.MAX_VALUE` | Maximum allowed value (inclusive) |
 
-A value must satisfy `min <= value <= max`. NaN (`.nan` in YAML) is out of every range, and an infinity (`.inf`, `-.inf`) is out of range unless that bound is itself infinite, for example `max = Double.POSITIVE_INFINITY`. `@Range` checks numbers only.
+A value must satisfy `min <= value <= max`. NaN (`.nan` in YAML) is out of every range, and an infinity (`.inf`, `-.inf`) is out of range unless that bound is itself infinite, for example `max = Double.POSITIVE_INFINITY`. `@Range` checks numbers only. On a [`Duration`](/guide/essentials/config-file#durations) (as of v7.13.0) it is a declaration error. [Override `check`](#checking-settings-against-each-other) to limit one.
 
 ### @NotEmpty
 
@@ -114,7 +114,7 @@ Each annotation checks the value kinds it can measure. The collection column als
 | `@Size` | refused on violation | declaration error | refused on violation | refused on violation (entries) | declaration error |
 | `@NotEmpty` | refused on violation | declaration error | declared default with a warning | declared default with a warning | declaration error |
 
-"Anything else" includes booleans, enums, UUIDs, Bukkit values such as `Location`, and custom types that cannot hold a supported value. A number is a numeric primitive or a subtype of `Number`, such as `Integer` or `BigDecimal`; the field type also needs to be convertible.
+"Anything else" includes booleans, enums, UUIDs, `Duration` (as of v7.13.0), Bukkit values such as `Location`, and custom types that cannot hold a supported value. A number is a numeric primitive or a subtype of `Number`, such as `Integer` or `BigDecimal`; the field type also needs to be convertible.
 
 ### Unsupported Declarations
 
@@ -192,6 +192,20 @@ protected void check(ConfigProblems problems) {
 }
 ```
 
+`check` can also limit a single setting that no annotation covers, such as a `Duration` as of v7.13.0:
+
+```java
+@ConfigEntry(path = "teleport.warmup")
+private Duration warmup = Duration.ofSeconds(5);
+
+@Override
+protected void check(ConfigProblems problems) {
+    if (warmup.compareTo(Duration.ofMinutes(5)) > 0) {
+        problems.refuse("teleport.warmup must not be longer than 5m");
+    }
+}
+```
+
 `refuse` has the same outcome as a violated `@Range`. `warn` accepts the values, logs one warning and lists it in the reload report. The framework adds the file name to both. Do not put secret values in the text. If `check` refuses a change made with one of the three methods, the method throws `ConfigurationException`, and neither the file nor the running values change. Warnings are logged after the file was written.
 
 Only read this configuration's own settings in `check`. A field changed there counts as a change by your code, which a later `save()` may write to the file. `save()`, `saveOperatorChange` and `saveOperatorMapEntry` do not run `check`.
@@ -208,7 +222,7 @@ Modules and connected external plugins can use both features.
 
 A single-file config entity supports either a public `(String)` constructor or a public no-argument constructor. The framework tries the former first, passing the path to `super(configFilePath)`. If it is absent, the no-argument constructor should call `super("config/config.yml")` or another fixed path. Validation uses the same order to construct a temporary default instance, so keep the constructors side-effect-free. Directory entries need the `(String)` constructor for each file; see [Configuration](/guide/essentials/config-file).
 
-- **Startup refusal:** only the owning module is refused, and the file is unchanged. Fix the value and restart; `/ul reload` cannot load a module that was refused at startup.
+- **Startup refusal:** only the owning module is refused, and the file is unchanged. As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows the module with the file, the setting and the reason. Fix the value and restart; `/ul reload` cannot load a module that was refused at startup.
 - **Reload refusal:** the failing config entity keeps its pre-reload values and its file is unchanged. Correct the value and reload again. Earlier files that already reloaded are not rolled back; see [Configuration file reload](/guide/essentials/config-file#configuration-file-reload).
 - **Values replaced on reload:** as of v7.10.0, a value that a reload skips or replaces by its default makes the reload partial. `/ul reload` and the `ReloadReport` then name the file, the key and the reason, for at most ten problems per file. This covers unreadable values, empty `@NotEmpty` containers, `USE_DEFAULT` and `check` warnings. Before v7.10.0 only the server log named them.
 - **Edit refusal:** `validateProposedProperties` and `updateProperties` report the declared key (such as `allowed-commands`), not the Java field name. Correct the proposed value and retry without restarting. An ordinary refusal changes neither the file nor the running values.

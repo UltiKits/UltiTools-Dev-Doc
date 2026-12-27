@@ -351,6 +351,8 @@ public final class ArenaMenuExample {
 
 A `GridClick` carries `viewer()`, `slot()`, `kind()` (a `ClickKind`) and `session()`. The action runs only if the session is still open when its task runs. It may call `update`, `close()` or show another intent. An exception from the action is logged with the owner and swallowed.
 
+As of v7.13.0, a [`Refusal`](./exception-handling#refusals) is treated differently: the viewer reads its text in chat in their own language, the screen stays open and no error is logged. This covers icon actions only. In a callback on `result()`, which receives the answer to a `Confirm` or `Form` or the end of a screen, and in the callbacks of a `SlotContainer` that store or take items, catch the refusal and send `getText()` yourself.
+
 The chest backend never dispatches a double-click event on an icon. By default, it also ignores a left click less than 250 ms after the last accepted left click on the same slot. A repaint does not reset this timer.
 
 As of v7.4.0, set an icon to `GridItem.of(icon, action).repeatable()` for inputs such as keypad digits or quantity buttons. This bypasses the 250 ms check for that icon only. Pass the resulting item to `Grid.Builder.set(GridSlot, GridItem)`. In a declarative GUI, use `repeatable()` on the `ItemDisplay` or `TextButton` builder. One vanilla double click can now invoke the action twice if the client sends two ordinary left clicks. The `DOUBLE_CLICK` event itself is still cancelled and does not invoke the action.

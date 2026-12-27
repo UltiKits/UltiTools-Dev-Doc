@@ -258,6 +258,8 @@ How to fix: Install or rebuild a module compatible with the running UltiTools AP
 Where to read: META-INF/ultitools-docs/errors/ULTI-6011.md in the UltiTools-API JAR
 ```
 
+自 v7.13.0 起，[`/ul list`](./startup-phases#did-not-start) 会列出这样的模块和其他没有启动的模块，并附上原因和修复方法。
+
 自 v6.3.0 起，这样被拒绝的模块会计入启动摘要 `[UltiTools-API] Succeeded loaded <s>, Failed <f>.` 中的 `Failed`。本次启动中其它未能加载的模块 JAR 也同样计入：读取主类时被拒绝的、因缺少必需插件或依赖成环而被排除的，以及注册失败的。已加载模块的第二个通过 API 准入的副本不计入；自 v7.0.0 起，因 API 声明被拒的副本仍各计入一次 `Failed`。模块目录中的 JAR 全部被拒绝时，摘要为 `Succeeded loaded 0, Failed <n>.`；`No UltiTools plugin found.` 只在目录中没有任何模块 JAR 时出现。v6.3.0 之前，摘要只统计进入注册阶段的模块，所以一次拒绝了模块的启动仍可能打印 `Failed 0`。
 
 自 v6.3.0 起，主类仍重写 `unregisterSelf()` 或 `reloadSelf()`（二者自 6.3.0 起为 `final`）的模块会在加载时被整体拒绝，日志为上面的 `[ULTI-6011]` 消息；在 `@PluginDependency(depends = ...)` 中声明依赖它的模块也会被拒绝，与任何缺失的硬依赖相同。只在 `softDepends`、`loadBefore` 或 `loadAfter` 中提到它的模块仍会加载，其余无关模块同样照常加载。修复办法是换用为当前 UltiTools-API 版本构建的模块版本；模块作者需把重写中的工作移到 `onUnregister()` 或 `onReload()`。
@@ -318,6 +320,7 @@ UltiCloud 从发布到它上面的每个 JAR 的 `plugin.yml` 中读取 `api-ver
 | 7.12.0 | `71200` |
 | 7.12.1 | `71201` |
 | 7.12.2 | `71202` |
+| 7.13.0 | `71300` |
 | 8.0.0 | `80000` |
 
 较新的版本级别总是更高，所以声明 `790` 的模块仍能在 7.10.0 上加载，声明 `71000` 的模块会被 7.9.x 拒绝。不要用 `710` 表示 7.10.0：它是 7.1.0 的级别，7.1.0 到 7.9.x 都会加载这样的模块，之后可能在运行中出错。也不要用 `800` 表示 8.0.0：7.10.0 的级别是 `71000`，会加载这样的模块。次版本号和补丁号最大为 99；7.10.0 之前没有两位数的次版本号或补丁号，因此不会有 7.9.10。

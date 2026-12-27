@@ -362,6 +362,10 @@ public void importData(String source) throws WarningException {
 }
 ```
 
+As of v7.13.0, a [`Refusal`](./exception-handling#refusals) follows the default rule: the transaction rolls back, and the sender still reads the text. To keep what the method wrote before it refused, declare `noRollbackFor = Refusal.class`. A `Refusal` that leaves the callback of `transaction(...)` or `writeTransaction(...)` always rolls back.
+
+If a method that joined a transaction throws a `Refusal` and the outer method catches it and goes on, the transaction is already rollback-only. The outermost commit then rolls everything back and throws `UnexpectedRollbackException`. To go on after a refusal, declare `noRollbackFor = Refusal.class` on the joined method, or check the condition before you call it.
+
 When an exception matches **both** `rollbackFor` and `noRollbackFor`, the rule whose listed class is
 the shallower inheritance-depth match to the thrown exception wins; on an exact-depth tie — including
 the same class listed in both arrays — the transaction rolls back:

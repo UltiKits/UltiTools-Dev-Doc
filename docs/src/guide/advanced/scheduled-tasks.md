@@ -132,12 +132,14 @@ public class BoundScheduleService {
 
 `delayKey` may name the same key as `periodKey`. The first run then waits one full interval, which is what a task such as a payout usually wants instead of running at load. A key is matched against `@ConfigEntry(path = ...)` as declared, or against the field name when `path` is empty.
 
+As of v7.13.0, a key can also name a [`Duration`](../essentials/config-file#durations) setting of whole seconds, which the operator writes as `30s` or `1h30m`. This applies to modules and connected external plugins. The length has its own unit, so `unit` does not apply to it. The range below does, and `1500ms` is refused, not rounded.
+
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `config` | `Class<? extends AbstractConfigEntity>` | `AbstractConfigEntity.class` (unbound) | The config entity whose keys `periodKey` and `delayKey` name |
 | `periodKey` | `String` | `""` (unbound) | Key whose value, in seconds, is the repeat interval. Replaces `period` |
 | `delayKey` | `String` | `""` (unbound) | Key whose value, in seconds, is the initial delay. Replaces `delay` |
-| `unit` | `TimeUnit` | `SECONDS` | As of v7.10.0, the unit of both keys: `SECONDS`, `MINUTES`, `HOURS` or `DAYS`. Literal `period` and `delay` stay in ticks |
+| `unit` | `TimeUnit` | `SECONDS` | As of v7.10.0, the unit of both keys: `SECONDS`, `MINUTES`, `HOURS` or `DAYS`. Not used for a `Duration`. Literal `period` and `delay` stay in ticks |
 | `enabledKey` | `String` | `""` (always on) | As of v7.10.0, key of a boolean that turns the task on and off; see [On/off setting](#on-off-setting) |
 
 ### Load-time checks
@@ -147,8 +149,9 @@ The framework checks bindings at module load and, as of v7.2.0, at [external plu
 - `config` is missing or no key is set, or a key is paired with a non-default literal for the same setting;
 - the config class is not registered exactly once for the module or external plugin. A directory `@ConfigEntity` cannot be bound;
 - the key matches no `@ConfigEntry` path;
-- the bound field is not an `int`, `long`, `Integer` or `Long`;
-- the value is `null`, below 1 second, or above 107,374,182 seconds (`Integer.MAX_VALUE / 20`). `0` does not mean off;
+- the bound field is not an `int`, `long`, `Integer` or `Long` or, as of v7.13.0, a `Duration`;
+- `unit` is set to anything but `SECONDS` although every bound timing is a `Duration`. Remove `unit`;
+- the value is `null`, below 1 second, a `Duration` that is not whole seconds, or above 107,374,182 seconds (`Integer.MAX_VALUE / 20`). `0` does not mean off;
 - the literal delay in a partially bound task is negative, or the literal delay or period exceeds 2,147,483,640 ticks (107,374,182 × 20).
 
 ### Applying changes on reload

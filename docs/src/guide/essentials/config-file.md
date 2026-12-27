@@ -141,7 +141,49 @@ Changing an override or the fallback language can leave behind an old comment th
 
 Primitives and boxed numeric fields use the same conversion rules. Panel JSON integers within the long range use `Long`; integers beyond the long range are kept exactly as `BigInteger`. Fractional panel numbers use `Double`. Integral narrowing must be exact and within range; numeric text such as `'30'` can bind to an integer. A decimal binds to `float`/`Float` only when the parsed float's shortest printable decimal has the same numeric value: `0.03` and `1.50` pass, `0.100000001` does not. Invalid fields keep their declared defaults with a located warning. Use `double` when more decimal precision is required; float acceptance is not exact binary representation.
 
-An `int`, `long`, `Integer` or `Long` field can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
+An `int`, `long`, `Integer` or `Long` field and, as of v7.13.0, a [`Duration`](#durations) of whole seconds can also drive a task interval or command cooldown: see [Config-Bound Timing](/guide/advanced/scheduled-tasks#config-bound-timing) and [Config-bound cooldowns](/guide/essentials/cmd-executor#binding-the-cooldown-to-a-config-key). The configuration must be registered exactly once; directory entities cannot be bound. Avoid combining a bound field with [`@Range`](/guide/advanced/config-validation), because binding has its own range check.
+
+#### Lengths of time (`Duration`) {#durations}
+
+As of v7.13.0, a setting can be declared as `java.time.Duration`, so that the operator writes the unit in the file. A list element, a map value and a component of a [record](/guide/advanced/config-converters#records) can be a `Duration` too. This works in modules and in connected external plugins. A module that uses it must declare `api-version: 71300`; an external plugin needs UltiTools 7.13.0 or later on the server.
+
+```java
+@ConfigEntry(path = "teleport.warmup", comment = "Time to stand still before a teleport, such as 5s or 1m30s")
+private Duration warmup = Duration.ofSeconds(5);
+```
+
+```yaml
+teleport:
+  warmup: 5s
+```
+
+The units are `w`, `d`, `h`, `m` (minutes), `s` and `ms`, in lower case. Use each unit at most once, largest first, without spaces, such as `1h30m`. `0` needs no unit. When your code changes the setting, the framework writes the length in days and smaller units, so one week becomes `7d`.
+
+If the text is not a length, or the key has no value (`warmup:`), the setting runs on its declared default, and one warning shows how to write it. An unusable list element or map value is skipped. The file is not changed. To make a setting optional, declare its default as `null`; a key without a value then gives `null`.
+
+A length must not be negative and must be whole milliseconds. Shorten a computed length with `length.truncatedTo(ChronoUnit.MILLIS)` before you assign it. Otherwise `save()` and a reload of that file fail with `ULTI-5009`, and the file is not changed.
+
+[`@Range`](/guide/advanced/config-validation#range) does not apply to a `Duration`. To limit the length, [override `check`](/guide/advanced/config-validation#checking-settings-against-each-other).
+
+#### Numbers without a unit {#bare-numbers}
+
+If a setting was an `int` of seconds and becomes a `Duration`, existing files hold a number such as `30`. The framework does not know its unit, so by default the setting runs on its declared default with one warning. Name the unit that the number had with `bareNumber`:
+
+```java
+@ConfigEntry(path = "teleport.cooldown", bareNumber = BareNumber.SECONDS)
+private Duration cooldown = Duration.ofSeconds(30);
+```
+
+`cooldown: 30` still means 30 seconds, and operators can now also write `1m`. The number stays in the file until the setting is changed. The units are `MILLISECONDS`, `TICKS` (50 ms each), `SECONDS`, `MINUTES`, `HOURS` and `DAYS`.
+
+These old values are read differently than before:
+
+- A fraction such as `30.5` is a length of its own if `bareNumber` is declared. An `int` setting ran on its declared default. A setting that is [bound](/guide/advanced/scheduled-tasks#config-bound-timing) to a task or cooldown takes whole seconds, so the module or plugin is then refused at load, and the message names the key and the value.
+- A key without a value runs on the declared default with a warning, as for an `int`. An `Integer` or `Long` setting was `null` there; declare the default as `null` to keep that.
+
+`bareNumber` is allowed only on a setting declared as `Duration` itself, not on a list, a map or a record component. It cannot be combined with [your own converter](/guide/advanced/config-converters#registration-and-lookup) for `Duration`. Both are refused at load.
+
+In a list, a map or a record, no declaration makes old numbers usable, so tell operators to add the unit in the file. Until they do, a list element or map value such as `30` is skipped. One such number in a record makes the whole record unusable: a setting then runs on its declared default, and a record in a list or map is skipped.
 
 #### Enums and registry values
 

@@ -10,7 +10,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/exception/FileService.java
 
-默认情况下，通知（advice）捕获 `Exception` 及其子类，不捕获 `Error`。它以 `WARNING` 级别记录捕获的异常，在错误收集器可用时将异常提交给收集器，再按声明的返回类型返回默认值。本例返回 `null`。
+默认情况下，通知（advice）捕获 `Exception` 及其子类，不捕获 `Error`。自 v7.13.0 起，它放行 [`Refusal`](#refusals)。它以 `WARNING` 级别记录捕获的异常，在错误收集器可用时将异常提交给收集器，再按声明的返回类型返回默认值。本例返回 `null`。
 
 ## 注解属性
 
@@ -32,6 +32,40 @@
 ::: tip 异常继承关系
 当指定异常类型时，框架也会捕获其子类。例如，`@ExceptionCatch(IOException.class)` 会捕获 `FileNotFoundException`、`EOFException` 等 IOException 的子类。
 :::
+
+## 拒绝与故障 {#refusals}
+
+自 v7.13.0 起，答案是「不行」时抛出 `Refusal.of(text)`，例如玩家的家已达到数量上限。出了故障时抛出其他异常，例如数据库连接中断。`Refusal` 不用于故障，因此不能携带 cause。模块和已连接的外部插件都适用。
+
+| 抛出的位置 | `Refusal` | 其他异常 |
+|---|---|---|
+| 命令方法，或它调用的服务 | 发送者看到这句话。不记录错误，不上报，不进入冷却 | 发送者看到报错消息。框架记录并上报，冷却开始 |
+| 箱子界面图标的动作 | 观看者在聊天栏看到这句话，界面不关闭 | 记录日志，观看者看不到任何提示 |
+| `@Transactional` 方法 | 回滚，除非 `noRollbackFor` 写了 `Refusal.class` | 按[回滚规则](./transactions#自定义回滚规则)处理 |
+| `@ExceptionCatch` 方法 | 传给调用方，除非 `value` 写了 `Refusal.class` | `value` 匹配时捕获 |
+
+`@ExceptionCatch` 放行的拒绝不产生日志，也不交给处理器，使用默认的 `value` 时同样如此。要捕获它，必须写出 `Refusal.class` 本身。`value` 会替换默认值，因此请同时保留 `Exception.class`。这样，由 `future` 的 `join()` 传出的拒绝和其他异常也会被捕获：
+
+```java
+@ExceptionCatch(value = {Exception.class, Refusal.class}, defaultValue = "false")
+public boolean tryCreate(Player player, String name) {
+    // ...
+}
+```
+
+在定时任务、事件监听器、[`UiSession#result()`](./ui-service#threads) 的回调，以及 `SlotContainer` 存取物品的回调中，`Refusal` 是普通异常。请在那里捕获它，并自行发送文字：
+
+```java
+try {
+    homes.create(player, name);
+} catch (Refusal refusal) {
+    messages.send(player, refusal.getText());
+}
+```
+
+你自己写的 `catch (Exception e)` 也会接住 `Refusal`。如果应让发送者看到这次拒绝，请在它之前加上 `catch (Refusal refusal) { throw refusal; }`。如果拒绝上附有另一个故障（例如回滚失败），框架会记录那个故障。
+
+命令中的规则见[拒绝并说明原因](../essentials/cmd-executor#refusals)。
 
 ## 静默模式
 

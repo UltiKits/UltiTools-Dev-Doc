@@ -42,6 +42,8 @@ A module that uses APIs introduced in v7.3.0 or relies on this default implement
 
 As of v7.7.4, if `registerSelf()` returns `false` or throws, UltiTools removes the commands, aliases and Bukkit listeners you registered for this instance through `getCommandManager()` and `getListenerManager()`. The module never activated, so its `onUnregister()` hook will not run. Release any resources you manage yourself before returning `false` or propagating the exception.
 
+If your module cannot start, throw an exception with a clear sentence instead of returning `false`. As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows that sentence to the server owner. For `false`, it can only say that `registerSelf()` returned `false`. Do not put passwords in the text.
+
 The tables below list only part of the public API. The class also has `getConfigs(Class)`, `reloadWithReport()`, `isNewerVersionThan(...)`, the protected hooks `onUnregister()`, `onReload()` and `onReload(ReloadReport)`, and getters such as `getPluginName()` and `getVersion()`. See the [Javadoc](/api/) for the full list.
 
 As of v7.6.0, modules use `getBeanRegistry()` for [manual bean registration and lookup](/guide/advanced/ioc-container).
