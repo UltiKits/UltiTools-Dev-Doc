@@ -10,7 +10,7 @@ This page covers `@ultikits/cli` 3.0.0 to 4.0.0. Versions 1.x do not work with U
 
 For later 7.x releases, start with the 7.1 template and adjust the generated POM.
 
-To create a 7.12 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
+To create a 7.13 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
 The optional argument to `ultikits create [directory]` selects the output directory. As of CLI 3.1.0, `--template <module|external-plugin>` selects the template (default `module`). As of CLI 4.0.0, `create` also accepts the project details as [command-line options](#command-line-options); earlier versions always prompt for them.
 
@@ -83,7 +83,7 @@ ultikits logout     # Remove stored credentials
 
 `ultikits create` generates projects only for UltiTools-API 7.0.0 or later. CLI 3.0.0 checks only that minimum; CLI 3.1.0 and later accept only the 7.0 and 7.1 lines. The templates target Paper 26.3 and Java 25.
 
-For later 7.x releases, use this temporary workaround with CLI 3.1.0 or later. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.12.2`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For later 7.x releases, use this temporary workaround with CLI 3.1.0 or later. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.13.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
 
 ```bash
 ultikits create
