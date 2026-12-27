@@ -182,6 +182,8 @@ private Duration cooldown = Duration.ofSeconds(30);
 
 `bareNumber` 只能写在本身声明为 `Duration` 的设置上，不能用于列表、映射或 record 组件，也不能与[你自己的 `Duration` 转换器](/zh/guide/advanced/config-converters#注册与查找)同时使用。这两种情况都会在加载时被拒绝。
 
+列表、映射和 record 中的旧数字无法通过声明继续使用，因此请告诉服主在文件中补上单位。补上之前，`30` 这样的列表元素或映射的值会被跳过。record 中只要有一个这样的数字，整个 record 就不会被采用：设置使用声明的默认值，列表或映射中的 record 会被跳过。
+
 #### 枚举与注册表值
 
 自 v7.10.0 起，匹配文件中的枚举名时忽略大小写和首尾空格，例如 `both` 绑定到 `BOTH`。完全相同的名称优先。没有匹配的常量时，字段使用声明的默认值，警告最多列出 20 个可用值。

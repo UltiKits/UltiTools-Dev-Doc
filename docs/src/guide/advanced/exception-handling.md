@@ -44,10 +44,10 @@ As of v7.13.0, throw `Refusal.of(text)` when the answer is no, for example becau
 | `@Transactional` method | Rolls back, unless `noRollbackFor` names `Refusal.class` | Follows the [rollback rules](./transactions#custom-rollback-rules) |
 | `@ExceptionCatch` method | Passes to the caller, unless `value` names `Refusal.class` | Is caught if `value` matches |
 
-A refusal that passes `@ExceptionCatch` causes no log entry and does not reach the handler, also with the default `value`. To catch it, name `Refusal.class` itself. If a future passed the refusal on with `join()`, name `CompletionException.class` as well:
+A refusal that passes `@ExceptionCatch` causes no log entry and does not reach the handler, also with the default `value`. To catch it, name `Refusal.class` itself. Keep `Exception.class` beside it, because `value` replaces the default. The method then also catches a refusal that a future passed on with `join()`, and every other exception:
 
 ```java
-@ExceptionCatch(value = {CompletionException.class, Refusal.class}, defaultValue = "false")
+@ExceptionCatch(value = {Exception.class, Refusal.class}, defaultValue = "false")
 public boolean tryCreate(Player player, String name) {
     // ...
 }

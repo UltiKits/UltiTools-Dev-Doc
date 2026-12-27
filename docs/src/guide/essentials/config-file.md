@@ -183,6 +183,8 @@ These old values are read differently than before:
 
 `bareNumber` is allowed only on a setting declared as `Duration` itself, not on a list, a map or a record component. It cannot be combined with [your own converter](/guide/advanced/config-converters#registration-and-lookup) for `Duration`. Both are refused at load.
 
+In a list, a map or a record, no declaration makes old numbers usable, so tell operators to add the unit in the file. Until they do, a list element or map value such as `30` is skipped. One such number in a record makes the whole record unusable: a setting then runs on its declared default, and a record in a list or map is skipped.
+
 #### Enums and registry values
 
 As of v7.10.0, an enum name in the file matches ignoring case and surrounding spaces, so `both` binds to `BOTH`. An exact name takes precedence. If the text matches no constant, the field keeps its declared default and the warning lists up to 20 accepted values.

@@ -625,7 +625,7 @@ Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgradi
 - If a script reads the output of `/ul list`, take only [the lines of the loaded modules](./startup-phases#did-not-start). The command now also shows external plugins and what did not start.
 - Before a command throws a [`Refusal`](../essentials/cmd-executor#refusals), check its validators. They receive [`onRefused`](../essentials/cmd-executor#validation-cooldown-and-execution-locks) after the method has run, instead of `onComplete`.
 - When you change a numeric setting to `Duration`, declare the old unit with [`bareNumber`](../essentials/config-file#bare-numbers). Otherwise the setting ignores the numbers in existing files and runs on its default.
-- If you want `@ExceptionCatch` to catch a `Refusal`, [name the class](./exception-handling#refusals) in `value`.
+- If you want `@ExceptionCatch` to catch a `Refusal`, [name the class](./exception-handling#refusals) in `value`, beside `Exception.class`.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

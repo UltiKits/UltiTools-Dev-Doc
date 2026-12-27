@@ -626,7 +626,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 如果脚本读取 `/ul list` 的输出，请只取[已加载模块的行](./startup-phases#did-not-start)。该命令现在还会显示外部插件和没有启动的内容。
 - 命令开始抛出 [`Refusal`](../essentials/cmd-executor#refusals) 之前，请检查它的校验器。它们会在方法运行之后收到 [`onRefused`](../essentials/cmd-executor#校验、冷却与执行锁)，不再收到 `onComplete`。
 - 把数值设置改为 `Duration` 时，请用 [`bareNumber`](../essentials/config-file#bare-numbers) 声明原来的单位。否则该设置会忽略已有文件中的数字，使用默认值。
-- 如果希望 `@ExceptionCatch` 捕获 `Refusal`，请在 `value` 中[写出这个类](./exception-handling#refusals)。
+- 如果希望 `@ExceptionCatch` 捕获 `Refusal`，请在 `value` 中[写出这个类](./exception-handling#refusals)，并保留 `Exception.class`。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

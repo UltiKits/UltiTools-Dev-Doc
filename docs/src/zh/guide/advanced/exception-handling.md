@@ -44,10 +44,10 @@
 | `@Transactional` 方法 | 回滚，除非 `noRollbackFor` 写了 `Refusal.class` | 按[回滚规则](./transactions#自定义回滚规则)处理 |
 | `@ExceptionCatch` 方法 | 传给调用方，除非 `value` 写了 `Refusal.class` | `value` 匹配时捕获 |
 
-`@ExceptionCatch` 放行的拒绝不产生日志，也不交给处理器，使用默认的 `value` 时同样如此。要捕获它，必须写出 `Refusal.class` 本身。如果拒绝是由 `future` 的 `join()` 传出的，还要写出 `CompletionException.class`：
+`@ExceptionCatch` 放行的拒绝不产生日志，也不交给处理器，使用默认的 `value` 时同样如此。要捕获它，必须写出 `Refusal.class` 本身。`value` 会替换默认值，因此请同时保留 `Exception.class`。这样，由 `future` 的 `join()` 传出的拒绝和其他异常也会被捕获：
 
 ```java
-@ExceptionCatch(value = {CompletionException.class, Refusal.class}, defaultValue = "false")
+@ExceptionCatch(value = {Exception.class, Refusal.class}, defaultValue = "false")
 public boolean tryCreate(Player player, String name) {
     // ...
 }

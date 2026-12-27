@@ -626,7 +626,7 @@ public class HomeService {
 
     public void create(Player player, String name) {
         Set<String> names = homes.computeIfAbsent(player.getUniqueId(), id -> ConcurrentHashMap.newKeySet());
-        if (names.size() >= MAX_HOMES) {
+        if (!names.contains(name) && names.size() >= MAX_HOMES) {
             throw Refusal.of(messages.text("home.limit_reached", Arg.number("max", MAX_HOMES)));
         }
         names.add(name);
