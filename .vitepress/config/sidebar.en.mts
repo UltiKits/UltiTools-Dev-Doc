@@ -137,6 +137,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/player-toggles'
             },
             {
+                text: 'Player Holds',
+                link: 'advanced/player-holds'
+            },
+            {
                 text: 'Placeholders',
                 link: 'advanced/placeholders'
             },

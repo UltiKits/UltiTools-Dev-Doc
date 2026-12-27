@@ -130,7 +130,7 @@ public class PrizeService {
 }
 ```
 
-`give` stores the items in the configured data store first. An online player receives them at once, any other player on their next join. The items go into the storage slots of the inventory and are never dropped. What does not fit stays stored with its exact amount until the next join, respawn or call of `deliver(player)`. A dead player receives nothing until they respawn.
+`give` stores the items in the configured data store first. An online player receives them at once, any other player on their next join. The items go into the storage slots of the inventory and are never dropped. What does not fit stays stored with its exact amount until the next join, respawn or call of `deliver(player)`. A dead player receives nothing until they respawn. As of v7.14.0, a player whose inventory is [held for a game](../advanced/player-holds) receives nothing until they have their own inventory again.
 
 Both methods return a `CompletionStage<OwedItems.Outcome>`:
 

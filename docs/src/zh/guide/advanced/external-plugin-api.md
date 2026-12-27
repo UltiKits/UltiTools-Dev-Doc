@@ -150,6 +150,7 @@ Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因�
 | `OwedItems` | 自 v7.10.0 起，每个连接以插件名保存[欠玩家的物品](../essentials/items#owed-items)。 |
 | `PlayerDataService` | 自 v7.10.0 起，在内存中为[每名在线玩家保留一行已存储的数据](./player-cache#player-data)。每个连接获得自己的实例。 |
 | `PlayerToggles` | 自 v7.14.0 起，每个连接以插件名注册[由玩家自己开关的选项](./player-toggles)。 |
+| `PlayerHolds` | 自 v7.14.0 起，每个连接以插件名在一局游戏期间[保管玩家的背包和经验](./player-holds)。请声明 `depend: [UltiTools]`。 |
 
 自 v7.2.0 起，按类型查找回退到框架插件时，如果连接的插件符合请求类型，容器就返回它，否则视为依赖缺失。其他框架 Bean 仍可用。`getBeanNamesForType` 仍会为匹配的类型列出 `ultiTools`，按名称调用 `getBean("ultiTools")` 仍会返回框架插件。需要框架插件时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")` 取得。
 

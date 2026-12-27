@@ -131,7 +131,12 @@ public class MineToggles {
 
 安全的答案不一定是 `false`。自动出售应当关闭，自动上锁应当打开。
 
-框架在玩家登录过程中读取选择，因此 `PlayerJoinEvent` 的监听器通常能得到玩家自己的选择。读取最多让登录延迟两秒，不会拒绝玩家进入。超过两秒时，读取完成之前选择是未知的。
+框架在玩家登录过程中读取选择，因此 `PlayerJoinEvent` 的监听器通常能得到玩家自己的选择。读取最多让登录延迟两秒，不会拒绝玩家进入。在以下情况下，选择要到进服后读取完成时才知道，在此之前是未知的：
+
+- 读取超过两秒。
+- 同时有非常多的玩家登录。
+- 从登录到进服超过十分钟，例如正在下载资源包。
+- 注册第一个开关时玩家已经在线。
 
 `isOn` 用于在线玩家。玩家离开后，选择同样是未知的。离线玩家请使用 `storedChoice`。
 
@@ -170,7 +175,7 @@ switch (autoSell.reason(player)) {
 - 如果其他插件已经使用这个命令名，由对方保留，日志会写明是谁。服主可以改用别的名称。
 - 设置页不了解你自己的规则。如果某个开关在特定时候不能改变（例如战斗中），请不要注册它。
 
-服主在框架 `config.yml` 的 `player-settings` 下可以给设置页改名、关闭设置页，或替所有玩家固定某个开关。启动日志会列出完整编号，例如 `module:MyMine/scoreboard` 和 `plugin:MyPlugin/scoreboard`。
+服主在框架 `config.yml` 的 `player-settings` 下可以给设置页改名、关闭设置页，或替所有有权限使用的玩家固定某个开关。启动日志会列出完整编号，例如 `module:MyMine/scoreboard` 和 `plugin:MyPlugin/scoreboard`。
 
 ## 自己的命令 {#own-commands}
 

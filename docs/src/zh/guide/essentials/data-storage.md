@@ -1033,17 +1033,17 @@ private int tradeCount;
 | 每日 | 服务器运行期间，距上一份至少 24 小时。启动 5 分钟后进行第一次检查 | 3 |
 | 换版本前 | 模块、插件或框架自身的版本改变后，框架打开其数据之前 | 每个模块或插件 2 份 |
 
-副本位于 `plugins/UltiTools/snapshots/`，每份一个目录。目录中的 `snapshot.json` 记录时间、版本和每张表的行数，`RESTORE.txt` 写明恢复步骤。如果某个数据文件后来损坏、变空或消失，它最后一份完好的副本会保留得比上表更久。
+副本位于 `plugins/UltiTools/snapshots/`，每份一个目录。目录中的 `snapshot.json` 记录时间、版本和每张表的行数，`RESTORE.txt` 写明恢复步骤。如果某个数据文件后来损坏、变空或消失，它最后一份完好的副本会保留得比上表更久。修改 `datasource.type` 后，旧存储中数据的最后一份完好副本会一直保留，直到服主删除它。
 
 ### 限制 {#data-snapshots-limits}
 
 - 只保存由 UltiTools 存储的数据，即通过 `DataOperator` 和框架自身服务写入的 SQLite 与 JSON 数据。模块或插件自己写的文件不包含在内，世界、背包和其他插件的数据也不包含。
 - 不保存 MySQL 中的数据。版本改变后，日志会给出一条 `mysqldump` 命令，供下次更新前使用。
-- 快照约占数据大小的 5 倍，正在保存时为 6 倍。数据超过 1 GB（更新前按单个模块或插件计算），或磁盘剩余空间不足数据的两倍时，不保存。
-- 恢复需要在停服后按照 `RESTORE.txt` 手动进行。
+- 快照约占数据大小的 5 倍，正在保存时为 6 倍。保留得更久的完好副本和改过名的目录另外占用空间。数据超过 1 GB（更新前按单个模块或插件计算），或磁盘剩余空间不足数据的两倍时，不保存。
+- 恢复需要在停服后按照 `RESTORE.txt` 手动进行。`UltiTools.db` 中是框架自身的数据，例如[欠玩家的物品](./items#owed-items)和[玩家开关](../advanced/player-toggles)的选择，恢复它会使这些内容一起退回。
 - 快照与数据在同一块磁盘上，不能代替存放在别处的服务器完整备份。
 
-服主可以在框架的 `config.yml` 中设置 `snapshots.enabled: false` 并执行 `/ul reload` 来关闭快照，已有的快照保留。要长期保留某一份，请给它的目录改名。
+服主可以在框架的 `config.yml` 中设置 `snapshots.enabled: false` 并执行 `/ul reload` 来关闭快照，日志中的 `mysqldump` 命令提示也随之关闭。已有的快照保留。要长期保留某一份，请给它的目录改名。
 
 ### 开发者须知 {#data-snapshots-developers}
 

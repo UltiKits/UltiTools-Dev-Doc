@@ -1033,17 +1033,17 @@ As of v7.14.0, UltiTools saves checked copies of the data it stores, so that a s
 | Daily | While the server runs, if the last one is at least 24 hours old. The first check comes 5 minutes after startup | 3 |
 | Before a change of version | Before the framework opens the data of a module, a plugin or itself whose version changed | 2 for each module or plugin |
 
-The copies are in `plugins/UltiTools/snapshots/`, in one folder each. A folder contains `snapshot.json` with the time, the versions and the number of rows of each table, and `RESTORE.txt` with the steps to restore it. If a data file is damaged, empty or missing later, the last good copy of it is kept longer than the numbers above.
+The copies are in `plugins/UltiTools/snapshots/`, in one folder each. A folder contains `snapshot.json` with the time, the versions and the number of rows of each table, and `RESTORE.txt` with the steps to restore it. If a data file is damaged, empty or missing later, the last good copy of it is kept longer than the numbers above. After a change of `datasource.type`, the last good copy of the data in the old storage stays until the server owner deletes it.
 
 ### Limits {#data-snapshots-limits}
 
 - Only data that UltiTools stores is saved: SQLite and JSON data reached through `DataOperator` and the framework's own services. Files that your module or plugin writes itself are not included. Neither are worlds, inventories and other plugins.
 - MySQL data is not saved. After a change of version, the log gives a `mysqldump` command for the next update.
-- The snapshots use about 5 times the size of the data, and 6 times while one is being saved. Nothing is saved if the data is larger than 1 GB (before an update, that of the one module or plugin), or if the free disk space is less than twice the data.
-- Restoring is done by hand, with the server stopped, by following `RESTORE.txt`.
+- The snapshots use about 5 times the size of the data, and 6 times while one is being saved. Good copies that are kept longer and folders that were renamed come on top of that. Nothing is saved if the data is larger than 1 GB (before an update, that of the one module or plugin), or if the free disk space is less than twice the data.
+- Restoring is done by hand, with the server stopped, by following `RESTORE.txt`. `UltiTools.db` contains the framework's own data, such as [owed items](./items#owed-items) and [player toggles](../advanced/player-toggles). Restoring it takes all of that back together.
 - Snapshots are on the same disk as the data. They do not replace a full backup of the server, kept elsewhere.
 
-Server owners turn snapshots off with `snapshots.enabled: false` in the framework's `config.yml` and `/ul reload`. Existing snapshots stay. To keep one for good, rename its folder.
+Server owners turn snapshots off with `snapshots.enabled: false` in the framework's `config.yml` and `/ul reload`. This also turns off the log line with the `mysqldump` command. Existing snapshots stay. To keep one for good, rename its folder.
 
 ### Notes for Developers {#data-snapshots-developers}
 

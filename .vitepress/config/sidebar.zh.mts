@@ -135,6 +135,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/player-toggles'
             },
             {
+                text: '背包保管',
+                link: 'advanced/player-holds'
+            },
+            {
                 text: '占位符',
                 link: 'advanced/placeholders'
             },

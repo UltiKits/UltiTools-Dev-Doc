@@ -646,6 +646,8 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 服主：[数据快照](../essentials/data-storage#data-snapshots)默认开启，约占 SQLite 和 JSON 数据大小的 5 倍。请在升级前检查磁盘剩余空间。第一次启动会在打开已有数据之前先复制它，可能更慢。
 - 如果你的代码使用了 `ultitools_player_toggles` 这个表名，请改用别的名称。注册[玩家开关](./player-toggles)时，框架会创建这张表。
 - 如果用 [`@Placeholder`](./placeholders) 替换 PlaceholderAPI 扩展，请在同一个版本中移除旧的扩展。
+- 其他模块或插件[保管着玩家的背包](./player-holds)期间，`UiService.deliver` 和归还物品的容器会把物品报告为未送达。已经处理 `Delivery.undelivered()` 的代码不需要修改。
+- 降级到 7.14.0 之前的版本时，请先结束所有使用 `PlayerHolds` 的游戏，再正常停服。见[降级](./player-holds#downgrades)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

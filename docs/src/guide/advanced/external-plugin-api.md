@@ -150,6 +150,7 @@ As of v7.1.0, the following rules apply to an external plugin that calls `UltiTo
 | `OwedItems` | As of v7.10.0, each connection [keeps the items it owes to players](../essentials/items#owed-items) under the plugin's name. |
 | `PlayerDataService` | As of v7.10.0, keeps [one stored row per online player](./player-cache#player-data) in memory. Each connection receives its own. |
 | `PlayerToggles` | As of v7.14.0, each connection registers [switches that players turn on or off](./player-toggles) under the plugin's name. |
+| `PlayerHolds` | As of v7.14.0, each connection [keeps players' inventories and experience](./player-holds) for the length of a game under the plugin's name. Declare `depend: [UltiTools]`. |
 
 As of v7.2.0, when a by-type lookup falls back to the framework plugin, the container substitutes the connected plugin if it matches the requested type. Otherwise the dependency is absent. Other framework beans remain available. `getBeanNamesForType` still lists the `ultiTools` bean for matching types, and lookup by name (`getBean("ultiTools")`) still returns the framework plugin. To obtain the framework plugin, use `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 

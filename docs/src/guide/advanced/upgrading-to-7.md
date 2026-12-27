@@ -645,6 +645,8 @@ Nothing has to be changed for this upgrade. Stop the server, replace the framewo
 - Server owners: [data snapshots](../essentials/data-storage#data-snapshots) are on by default and use about 5 times the size of the SQLite and JSON data. Check the free disk space before the upgrade. The first start copies existing data before it is opened, and can take longer.
 - If your code uses the table name `ultitools_player_toggles`, choose another one. The framework creates this table when a [player toggle](./player-toggles) is registered.
 - If you replace a PlaceholderAPI expansion with [`@Placeholder`](./placeholders), remove the old expansion in the same release.
+- While another module or plugin [holds a player's inventory](./player-holds), `UiService.deliver` and returning containers report the items as undelivered. Code that already handles `Delivery.undelivered()` needs no change.
+- Before a downgrade below 7.14.0, end all games that use `PlayerHolds` and stop the server normally. See [Downgrades](./player-holds#downgrades).
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

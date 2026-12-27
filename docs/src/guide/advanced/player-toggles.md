@@ -131,7 +131,12 @@ public class MineToggles {
 
 The safe answer is not always `false`. For automatic selling it is off, and for automatic locking it is on.
 
-The framework reads the choices while a player logs in, so listeners of `PlayerJoinEvent` normally get the player's own choice. Reading delays the login by at most two seconds and never refuses the player. If it takes longer, the choice is unknown until it has been read.
+The framework reads the choices while a player logs in, so listeners of `PlayerJoinEvent` normally get the player's own choice. Reading delays the login by at most two seconds and never refuses the player. The choice is unknown for a moment longer, until it has been read after the join, in these cases:
+
+- Reading took longer than two seconds.
+- Very many players log in at once.
+- More than ten minutes passed between login and join, for example while a resource pack was downloaded.
+- The player was already online when the first toggle was registered.
 
 `isOn` is meant for online players. After the player has left, the choice is unknown too. Use `storedChoice` for offline players.
 
@@ -170,7 +175,7 @@ switch (autoSell.reason(player)) {
 - If another plugin already uses the command name, that plugin keeps it and the log names it. Server owners can choose another name.
 - The page does not know your own rules. Do not register a toggle that must not change at certain times, for example during a fight.
 
-Server owners rename or switch off the page, and fix toggles for all players, under `player-settings` in the framework's `config.yml`. The startup log lists the full IDs, such as `module:MyMine/scoreboard` and `plugin:MyPlugin/scoreboard`.
+Server owners rename or switch off the page, and fix toggles for all players who may use them, under `player-settings` in the framework's `config.yml`. The startup log lists the full IDs, such as `module:MyMine/scoreboard` and `plugin:MyPlugin/scoreboard`.
 
 ## Your Own Commands {#own-commands}
 
