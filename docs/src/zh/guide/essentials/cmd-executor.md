@@ -562,7 +562,7 @@ public WorldCheckCommand() {
 
 - `onComplete` 只在命令成功时调用 `super.onComplete`：命令失败时调用。
 - `validate` 自己拒绝调用：在 `super.validate` 通过之后调用。
-- 自己直接调用 `validate`：命令没有运行时调用。
+- 自己直接调用 `validate`：命令没有运行时调用。如果调用的是 `getValidatorChain().validate(context)`，则对结果的 `getPassedValidators()` 中每个校验器调用 `onRefused(context)`。
 
 包装该校验器的类除了 `validate` 和 `onComplete`，还必须转发 `onRefused`。覆盖 `onRefused` 时应调用 `super.onRefused`。
 
