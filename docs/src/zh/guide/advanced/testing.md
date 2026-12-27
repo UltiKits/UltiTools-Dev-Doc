@@ -93,9 +93,7 @@
 
 测试包还会带上 UltiTools 在进程内运行所需的库，包括 SQLite 驱动和 `commons-dbutils`。它不带 Vault API：该库只发布在 JitPack 上，若作为传递依赖，没有配置该仓库的项目都会构建失败。UltiTools 本身在测试中不需要它，`EconomyUtils` 会报告经济服务不可用。如果你的代码或测试用到 Vault 的类，请以 `provided` 范围声明 `com.github.MilkBowl:VaultAPI:1.7.1`，并添加仓库 `https://jitpack.io`。
 
-使用 CLI 3.1.0 及以上版本的 [7.1 模板](./ultikits-cli#scaffold-tests)，可为两类项目生成测试。外部插件使用 `ultikits create my-plugin --template external-plugin`。在 `UltiTools-API version:` 提示处直接按回车即可使用默认值 `7.1.0`；输入 `7.0.0` 则生成 7.0 模板。CLI 3.0.0 生成的是不含这些测试的 7.0 模块模板。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
-
-使用 CLI 3.1.0 及以上版本为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.13.0`）。
+面向 7.1.0 及以上版本时，CLI 4.1.0 及以上版本可以为两类项目[生成测试](./ultikits-cli#scaffold-tests)；7.0.x 项目不包含这些测试。模块使用 `ultikits create`，外部插件使用 `ultikits create my-plugin --template external-plugin`。含实际命令和资源的模块可参考框架的[示范模块](https://github.com/UltiKits/UltiTools-Reborn/tree/v7.1.0/examples/demo-module)。
 
 ## 模块进程内测试
 

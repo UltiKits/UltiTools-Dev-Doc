@@ -4,9 +4,7 @@
 Maven 插件是独立构件；它的复制和发布流程尚未在 7.x 模块上验证。
 :::
 
-新建 7.x 模块请参阅[快速开始](../quick-start.md)。使用 `@ultikits/cli` 3.0.0 及以上版本（7.1 模板需要 3.1.0 及以上）的 `ultikits create` 生成项目，或按快速开始手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
-
-使用 CLI 3.1.0 及以上版本为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.13.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+新建 7.x 模块时，可以用 [`@ultikits/cli`](./ultikits-cli) 4.1.0 及以上版本的 `ultikits create` 生成项目，或按[快速开始](../quick-start.md)手工创建。Maven 插件不生成项目，构建和手动安装模块也不需要它。
 
 ## 插件配置
 
@@ -78,7 +76,7 @@ mvn com.ultikits:ultitools-maven-plugin:2.1.0:docs
 mvn com.ultikits:ultitools-maven-plugin:2.1.0:check-migration
 ```
 
-在 POM 的 `<execution><goals>` 中声明目标后，`docs` 的默认阶段是 `generate-resources`，`check-migration` 是 `process-sources`。[7.1 脚手架](./ultikits-cli#scaffold-tests)（CLI 3.1.0 起提供）将 `docs` 提前绑定到 `initialize`，所以迁移诊断运行时可以指向已经生成的文档。只声明插件、不绑定目标不会自动执行。
+在 POM 的 `<execution><goals>` 中声明目标后，`docs` 的默认阶段是 `generate-resources`，`check-migration` 是 `process-sources`。面向 7.1.0 及以上版本的 [CLI 脚手架](./ultikits-cli#scaffold-tests)将 `docs` 提前绑定到 `initialize`，所以迁移诊断运行时可以指向已经生成的文档。只声明插件、不绑定目标不会自动执行。
 
 | 目标 | POM 参数 | 命令行属性 | 默认值与作用 |
 | --- | --- | --- | --- |

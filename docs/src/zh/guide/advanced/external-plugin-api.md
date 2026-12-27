@@ -6,9 +6,7 @@
 
 ## 快速开始
 
-如果不想手动搭建项目，可以运行 `ultikits create --template external-plugin`。在 CLI 3.1.0 及以上版本中，该模板仅支持 UltiTools 7.0.x 和 7.1.x，参见[模板选择](./ultikits-cli#模板选择)。
-
-使用 CLI 3.1.0 及以上版本为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.13.0`）。
+如果不想手动搭建项目，可以用 CLI 4.1.0 及以上版本运行 `ultikits create --template external-plugin`。该模板支持每个 UltiTools 7.x 版本。它生成的 `plugin.yml` 中的 `api-version` 是 Paper 的版本（例如 `'26.3'`），不是 UltiTools 的 API 级别。参见[模板选择](./ultikits-cli#模板选择)。
 
 ### 1. 构建依赖
 
