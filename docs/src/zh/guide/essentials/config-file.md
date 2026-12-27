@@ -200,12 +200,12 @@ private List<ConfigText> rules = List.of(ConfigText.of("&7Be kind"), ConfigText.
 join-message: '{player} joined'
 rules:
 - '&7Be kind'
-- <gold>No griefing
+- '<gold>No griefing'
 ```
 
 文件中保存的是普通文字。发送方法，以及服主可以使用的颜色、标签和占位符，见[服主书写的文字](/zh/guide/essentials/messages#config-text)。
 
-- 以 `{` 或 `&` 开头的文字，以及含有「冒号加空格」或「空格加 `#`」的文字，都要加引号。不加引号时，YAML 把 `{player}` 读成映射，该设置使用声明的默认值并记录警告；`{player} joined` 不是有效的 YAML，整个文件都无法加载；`&aHi there` 中的 `&aHi` 会被 YAML 去掉，只剩下 `there`。
+- 请告诉服主，每段文字都用单引号括起来。这类文字中常见的 `{`、`&`、`[` 和 `:` 等许多字符在 YAML 中另有含义。文字里的单引号要写成两个（`'It''s {player}'`），标签里也可以改用双引号（`'<price:"#,##0.00"> coins'`）。
 - 没有值的键（`join-message:`）是空文字，不会是 `null`。见[留空的文字](/zh/guide/essentials/messages#config-text-empty)。
 - 多行文字请声明为 `List<ConfigText>`，每个元素一行。[面板](/zh/guide/advanced/panel-integration#module-configuration)不显示含有换行的文字。
 - 单个 `ConfigText` 不能声明 [`@Size`、`@Pattern` 和 `@NotEmpty`](/zh/guide/advanced/config-validation#size)。
@@ -466,7 +466,7 @@ YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按
 
 0 字节文件、只有空行的文件和只含行首注释的文件视为空文件：启动时补入声明的键。只含空格的文件、含缩进注释的纯注释文件和只含 BOM 的文件按排版拒绝。
 
-自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串。要将文本设置留空，请写 `key: ''`。
+自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串；自 v7.13.0 起，[`ConfigText`](#config-texts) 会把它读为空文字。要将文本设置留空，请写 `key: ''`。
 
 在 UltiTools 7.7.0 和 Paper 26.3 build 258 的另一项 `@ConfigEntity` 启动测试中，初始文件只有 `c:\n`。启动时追加了缺失的同级键及其声明的注释，原行保持不变。
 

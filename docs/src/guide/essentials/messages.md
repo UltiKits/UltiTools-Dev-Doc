@@ -308,7 +308,7 @@ A `ConfigText` is a `Text`, so everything that takes a `Text` takes it: chat, th
 
 ### What operators can write {#config-text-syntax}
 
-Operators can use color codes, MiniMessage tags and placeholders in one text. In this table, `player` is `Steve` and `price` is `12345`:
+Operators can use color codes, MiniMessage tags and placeholders in one text. In the file, [put the whole text in single quotes](./config-file#config-texts); the table leaves them out. In this table, `player` is `Steve` and `price` is `12345`:
 
 | Text in the file | What players see |
 | --- | --- |
@@ -317,7 +317,7 @@ Operators can use color codes, MiniMessage tags and placeholders in one text. In
 | `&lNews &6today` | `News` in bold, `today` in gold and not bold: a color code ends the formats of earlier codes |
 | `<bold>News &6today` | both in bold, `today` in gold: a color code does not end the format of a tag |
 | `<bold>&6at &ceight</bold> then` | `then` without color or bold: codes inside a pair of tags end with it |
-| `<price:'#,##0.00'> coins` | `12,345.00 coins` |
+| `<price:"#,##0.00"> coins` | `12,345.00 coins` |
 | `<{player}> hi` | `<Steve> hi`: a `<` that begins no known tag is a plain character |
 | `{plyaer}` | `{plyaer}`: a placeholder without a value stays as written |
 | `R&<i></i>D` | `R&D`. In `R&D`, `&D` is a color code. |
@@ -327,7 +327,7 @@ These rules also apply:
 
 - Codes are `&` or `§` with `0-9`, `a-f`, `k-o` or `r`, in upper or lower case. Any other `&` is a plain character, and any other `§` is dropped. `&r` is the same as `<reset>`: it ends all colors and formats, also those of tags.
 - The case of `{player}` does not matter. A built-in tag comes before a placeholder of the same name, so `{gold}` shows your value but `<gold>` is the color. In a message file the argument comes first.
-- `&` codes and `{player}` have no effect inside a tag. In the text of a hover event, in a click event and in a number choice, write tags and `<player>`: `<hover:show_text:'<red><player> is online'>`, `<count:choice:'0#nothing|1#one item|1<<count> items'>`. The command or address of a click event takes no placeholders.
+- `&` codes and `{player}` have no effect inside a tag. In the text of a hover event and in a number choice, write tags and `<player>`: `<hover:show_text:"<red><player> is online">`, `<count:choice:"0#nothing|1#one item|1<<count> items">`. The command or address of a click event takes no placeholders.
 - Tags that are not supported are shown as ordinary text. These include `<selector>`, `<nbt>`, `<score>`, a hover event that shows anything but text, a click event that opens a file, and a click event with an address that is not `http` or `https`. If the address has no protocol, `https://` is added.
 - One line break at the very end is dropped.
 - A text that cannot be shown by these rules, for example because its tags are nested too deeply, is shown as written, with one warning in the server log.

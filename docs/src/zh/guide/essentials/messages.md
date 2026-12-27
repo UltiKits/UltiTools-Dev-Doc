@@ -308,7 +308,7 @@ Steve 看到金色的 `Welcome back, Steve! Day 3`，其中名字为粗体。
 
 ### 服主可以使用的写法 {#config-text-syntax}
 
-服主可以在同一段文字中使用颜色码、MiniMessage 标签和占位符。下表中 `player` 的值为 `Steve`，`price` 的值为 `12345`：
+服主可以在同一段文字中使用颜色码、MiniMessage 标签和占位符。在文件中，[整段文字要放在单引号里](./config-file#config-texts)，下表省略了这对引号。下表中 `player` 的值为 `Steve`，`price` 的值为 `12345`：
 
 | 文件中的文字 | 玩家看到的内容 |
 | --- | --- |
@@ -317,7 +317,7 @@ Steve 看到金色的 `Welcome back, Steve! Day 3`，其中名字为粗体。
 | `&lNews &6today` | `News` 为粗体，`today` 为金色且不加粗：颜色码会结束前面颜色码的格式 |
 | `<bold>News &6today` | 两个词都是粗体，`today` 为金色：颜色码不会结束标签的格式 |
 | `<bold>&6at &ceight</bold> then` | `then` 没有颜色也不加粗：一对标签内的颜色码在标签结束时失效 |
-| `<price:'#,##0.00'> coins` | `12,345.00 coins` |
+| `<price:"#,##0.00"> coins` | `12,345.00 coins` |
 | `<{player}> hi` | `<Steve> hi`：不构成已知标签的 `<` 是普通字符 |
 | `{plyaer}` | `{plyaer}`：没有对应值的占位符保持原样 |
 | `R&<i></i>D` | `R&D`。直接写 `R&D` 时，`&D` 是颜色码。 |
@@ -327,7 +327,7 @@ Steve 看到金色的 `Welcome back, Steve! Day 3`，其中名字为粗体。
 
 - 颜色码是 `&` 或 `§` 加上 `0-9`、`a-f`、`k-o` 或 `r`，不区分大小写。其他 `&` 是普通字符，其他 `§` 会被去掉。`&r` 等同于 `<reset>`，会结束所有颜色和格式，包括标签的颜色和格式。
 - `{player}` 不区分大小写。内置标签优先于同名的占位符，因此 `{gold}` 显示你的值，`<gold>` 则是颜色。在语言文件中，参数优先。
-- `&` 颜色码和 `{player}` 在标签内部不起作用。在悬停文字、点击事件和数字的 `choice` 中，请使用标签和 `<player>`：`<hover:show_text:'<red><player> is online'>`、`<count:choice:'0#nothing|1#one item|1<<count> items'>`。点击事件的命令或网址不支持占位符。
+- `&` 颜色码和 `{player}` 在标签内部不起作用。在悬停文字和数字的 `choice` 中，请使用标签和 `<player>`：`<hover:show_text:"<red><player> is online">`、`<count:choice:"0#nothing|1#one item|1<<count> items">`。点击事件的命令或网址不支持占位符。
 - 不支持的标签按普通文字显示，包括 `<selector>`、`<nbt>`、`<score>`、显示文字以外内容的悬停事件、打开文件的点击事件，以及网址不是 `http` 或 `https` 的点击事件。网址没有写协议时会补上 `https://`。
 - 末尾的一个换行会被去掉。
 - 无法按这些规则显示的文字（例如标签嵌套过深）按原文显示，并在服务器日志中记录一条警告。

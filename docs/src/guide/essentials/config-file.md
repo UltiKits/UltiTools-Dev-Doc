@@ -201,12 +201,12 @@ private List<ConfigText> rules = List.of(ConfigText.of("&7Be kind"), ConfigText.
 join-message: '{player} joined'
 rules:
 - '&7Be kind'
-- <gold>No griefing
+- '<gold>No griefing'
 ```
 
 The file holds ordinary text. See [Texts written by operators](/guide/essentials/messages#config-text) for sending it, and for the colors, tags and placeholders that operators can use.
 
-- Put a text in quotes if it begins with `{` or `&`, or contains a colon followed by a space or a space followed by `#`. Without quotes, YAML reads `{player}` as a map, so the setting runs on its declared default with a warning. `{player} joined` is not valid YAML, so the whole file cannot be loaded. In `&aHi there`, YAML drops `&aHi`, and only `there` is left.
+- Tell operators to put every text in single quotes. Many characters that are common in such texts, such as `{`, `&`, `[` and `:`, have a meaning of their own in YAML. For a single quote inside the text, write two (`'It''s {player}'`), or use double quotes inside a tag (`'<price:"#,##0.00"> coins'`).
 - A key without a value (`join-message:`) is an empty text, never `null`. See [Texts left empty](/guide/essentials/messages#config-text-empty).
 - For a text of several lines, declare a `List<ConfigText>` with one line in each item. The [panel](/guide/advanced/panel-integration#module-configuration) does not show a text that contains a line break.
 - [`@Size`, `@Pattern` and `@NotEmpty`](/guide/advanced/config-validation#size) cannot be declared on a single `ConfigText`.
@@ -467,7 +467,7 @@ When appending missing keys, the framework can keep an unchanged block scalar (`
 
 A 0-byte file, a file of blank lines and a file of comments at the start of their lines count as empty: start-up inserts the declared keys. A file of spaces, a comment-only file with an indented comment and a file holding only a byte-order mark are refused as layouts.
 
-Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string. To leave a text setting blank, write `key: ''`.
+Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string; as of v7.13.0, a [`ConfigText`](#config-texts) reads it as an empty text. To leave a text setting blank, write `key: ''`.
 
 In a separate `@ConfigEntity` startup test on UltiTools 7.7.0 and Paper 26.3 build 258, the file began with only `c:\n`. Startup appended the missing sibling and its declared comment, leaving the original line unchanged.
 
