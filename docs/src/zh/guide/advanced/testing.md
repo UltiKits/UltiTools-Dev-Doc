@@ -23,8 +23,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.13.0</ultitools.version>
-    <ultitools.testkit.version>7.13.0</ultitools.testkit.version>
+    <ultitools.version>7.13.1</ultitools.version>
+    <ultitools.testkit.version>7.13.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
