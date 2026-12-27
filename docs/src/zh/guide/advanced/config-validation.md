@@ -213,6 +213,6 @@ protected void check(ConfigProblems problems) {
 - **重载时被替换的值**：自 v7.10.0 起，如果重载跳过了某个值或改用了默认值，这次重载会报告为部分完成。`/ul reload` 和 `ReloadReport` 会写明文件、键和原因，每个文件最多列出十条。这包括无法读取的值、为空的 `@NotEmpty` 容器、`USE_DEFAULT` 以及 `check` 的警告。v7.10.0 之前只有服务器日志会写明。
 - **编辑被拒绝**：`validateProposedProperties` 和 `updateProperties` 的校验错误报告声明键（如 `allowed-commands`），不是 Java 字段名。修正拟写入的值后重试，不用重启。普通拒绝不会改变文件或运行值。
 
-启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值。设置形似密钥时，`@Range` 和 `@Pattern` 改为显示 `<redacted>`。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。
+启动和重载的详情使用 Java 字段名。`@Range` 报告实际数值，`@Size` 报告实际长度或条目数，`@Pattern` 报告实际值。校验失败不会用默认值静默修复文件；上文的 `@NotEmpty` 容器回退只发生于绑定，且只改内存。
 
-设置的键或 Java 字段名包含 `password`、`secret`、`token`、`credential`、`key`、`auth`、`private` 或 `cert`（不分大小写）时，该设置形似密钥。自 v7.12.2 起，启动或重载被拒绝时会检查这两个名称，与面板编辑被拒绝时一致。如果拒绝原因中显示 `<redacted>`，请到文件中查看该值。模块和已连接的外部插件都适用。
+自 v7.12.2 起，设置形似密钥时，`@Range` 和 `@Pattern` 显示 `<redacted>`，不显示值。设置的键或 Java 字段名包含 `password`、`secret`、`token`、`credential`、`key`、`auth`、`private` 或 `cert`（不分大小写）时，该设置形似密钥。如果拒绝原因中显示 `<redacted>`，请到文件中查看该值。模块和已连接的外部插件都适用。
