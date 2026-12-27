@@ -185,6 +185,39 @@ These old values are read differently than before:
 
 In a list, a map or a record, no declaration makes old numbers usable, so tell operators to add the unit in the file. Until they do, a list element or map value such as `30` is skipped. One such number in a record makes the whole record unusable: a setting then runs on its declared default, and a record in a list or map is skipped.
 
+#### Texts with colors and placeholders (`ConfigText`) {#config-texts}
+
+As of v7.13.0, a setting that holds a text from the operator can be declared as `com.ultikits.ultitools.text.ConfigText`. A list element, a map value and a component of a [record](/guide/advanced/config-converters#records) can be a `ConfigText` too. This works in modules and in connected external plugins. A module that uses it must declare `api-version: 71300`; an external plugin needs UltiTools 7.13.0 or later on the server.
+
+```java
+@ConfigEntry(path = "join-message", comment = "You can use {player}")
+private ConfigText joinMessage = ConfigText.of("&aWelcome {player}!");
+
+@ConfigEntry(path = "rules", comment = "One line of chat for each item")
+private List<ConfigText> rules = List.of(ConfigText.of("&7Be kind"), ConfigText.of("<gold>No griefing"));
+```
+
+```yaml
+join-message: '{player} joined'
+rules:
+- '&7Be kind'
+- <gold>No griefing
+```
+
+The file holds ordinary text. See [Texts written by operators](/guide/essentials/messages#config-text) for sending it, and for the colors, tags and placeholders that operators can use.
+
+- Put a text in quotes if it begins with `{` or `&`, or contains a colon followed by a space or a space followed by `#`. Without quotes, YAML reads `{player}` as a map, so the setting runs on its declared default with a warning. `{player} joined` is not valid YAML, so the whole file cannot be loaded. In `&aHi there`, YAML drops `&aHi`, and only `there` is left.
+- A key without a value (`join-message:`) is an empty text, never `null`. See [Texts left empty](/guide/essentials/messages#config-text-empty).
+- For a text of several lines, declare a `List<ConfigText>` with one line in each item. The [panel](/guide/advanced/panel-integration#module-configuration) does not show a text that contains a line break.
+- [`@Size`, `@Pattern` and `@NotEmpty`](/guide/advanced/config-validation#size) cannot be declared on a single `ConfigText`.
+
+You can change a `String` setting to `ConfigText` without changing existing files. These points differ from a `String`:
+
+- Color codes, tags and `{name}` in existing files take effect when the text is sent. Remove your own code that replaced them, and pass the values with `with`.
+- A key without a value is an empty text, while a `String` setting is `null`. A setting whose declared default is `null` also starts as an empty text, and a new file holds `''`.
+- An empty item (a line that holds only `-`) in a list is an empty text. In a `List<String>` it is skipped, and [operator commands that would delete it are refused](#unread-entries).
+- The panel does not show a `ConfigText` that contains a line break, while it does show such a `String`. This includes a text written with `|`, even if it has one line.
+
 #### Enums and registry values
 
 As of v7.10.0, an enum name in the file matches ignoring case and surrounding spaces, so `both` binds to `BOTH`. An exact name takes precedence. If the text matches no constant, the field keeps its declared default and the warning lists up to 20 accepted values.
@@ -209,7 +242,7 @@ The supported types are `Sound`, `PotionEffectType`, `Enchantment`, `Attribute`,
 
 Full inherited generic types drive lists, sets, queues, maps, arrays and enums. Invalid collection/map elements are skipped with a warning; a wrongly shaped whole field uses its initially declared default. Warnings identify the file, key, position and type and redact secret-shaped values. As of v6.3.2, skipped-value warnings render the raw value and reason on one log line; secret-shaped values remain redacted and configuration binding does not repair those values on disk. An unknown declared type refuses module load before any config file is read or created; register a converter rather than accepting raw maps into a custom class. As of v7.10.0, a [record](/guide/advanced/config-converters#records) needs no converter.
 
-Explicit null whole fields and null map values still round-trip; primitive null is invalid. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field. A null element of a typed collection read from the file is likewise skipped with a located warning; plain data in a declared `Object` slot remains plain. UUIDs and enums use plain text, and registered Bukkit `ConfigurationSerializable` values use alias-tagged maps. A Bukkit value read into an `Object` slot stays a plain map. Unknown runtime Java objects refuse a save without touching the file.
+Explicit null whole fields and null map values still round-trip; primitive null is invalid. Typed collections (including `List<Object>`) and reference arrays (including `Object[]`) omit null elements on write with one located warning per field. A null element of a typed collection read from the file is likewise skipped with a located warning; plain data in a declared `Object` slot remains plain. As of v7.13.0, null is an empty text where the declared type is [`ConfigText`](#config-texts), also in a typed collection. UUIDs and enums use plain text, and registered Bukkit `ConfigurationSerializable` values use alias-tagged maps. A Bukkit value read into an `Object` slot stays a plain map. Unknown runtime Java objects refuse a save without touching the file.
 
 #### Saved locations (`Location`) {#saved-locations}
 
@@ -405,7 +438,7 @@ As of v7.12.2, an operator command no longer deletes such an entry. Earlier vers
 - `saveOperatorMapEntry`, `putOperatorEntry` and `removeOperatorEntry` still write the other entries of a map. They can also replace or remove an entry whose key was read but whose value was not. They refuse an entry if something inside it could not be read, for example one location in its list.
 - If the key itself could not be read, such as a misspelled material used as a key, correct it in the file. For such a key, `putOperatorEntry` and `removeOperatorEntry` throw `IllegalArgumentException`, and `saveOperatorMapEntry` removes the entry from the file.
 - The last load decides. If the world loads later, the write is still refused until a reload, because the value in memory still lacks the entry.
-- An empty list item (a line that holds only `-`) counts as an entry that could not be read, unless the element type is `Object`. Delete the line or give it a value, then reload.
+- An empty list item (a line that holds only `-`) counts as an entry that could not be read, unless the element type is `Object` or, as of v7.13.0, [`ConfigText`](#config-texts). Delete the line or give it a value, then reload.
 - If your code puts a new value for the unread entry into the map in memory, writing the whole map is refused. Write that entry with `saveOperatorMapEntry` instead, or do not put the value into the map first and pass the new object to `putOperatorEntry`. After that, the whole map can be written again.
 
 A setting whose value could not be read as a whole is written as before. `save()` and panel edits have not changed: `save()` leaves such an entry alone, and the panel shows and writes what the file holds.

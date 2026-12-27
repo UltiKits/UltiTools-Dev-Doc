@@ -41,7 +41,7 @@ A built `ItemSpec` is immutable and safe to share between threads, and two descr
 
 ## Names and lore
 
-Names and lore are `Text` values: a key from the module's language files with its arguments, or fixed text such as `Text.literal(component)`. Write the language-file values in MiniMessage, as for any other message; `&` colour codes are not interpreted.
+Names and lore are `Text` values: a key from the module's language files with its arguments, or fixed text such as `Text.literal(component)`. Write the language-file values in MiniMessage, as for any other message; `&` colour codes are not interpreted there. As of v7.13.0, a name or lore line can also be a [`ConfigText`](/guide/essentials/messages#config-text) that an operator writes in a configuration file, where `&` codes work.
 
 The renderer normally writes the name to `ITEM_NAME` without adding a style. As of v7.3.0, a `PLAYER_HEAD` with a `PROFILE` instead uses `CUSTOM_NAME` with italic disabled so the title takes precedence over the profile owner's name. If you give this item to a player, it behaves like a custom-named item. An explicit `CUSTOM_NAME` data patch still takes precedence.
 

@@ -65,7 +65,7 @@ public class HomeNotices {
 The injected instance is bound to the module's namespace. The namespace is the module's `plugin.yml` name in lower case, with every character outside `a-z`, `0-9`, `_`, `.` and `-` replaced by `_` (`MessageKey.namespaceFor`). The framework's own namespace is `ultitools`.
 
 - `messages.key(path)` returns the `MessageKey` `<namespace>:<path>`. `MessageKey.of(namespace, path)` and `MessageKey.parse("namespace:path")` build keys for any namespace, and every namespace can be rendered.
-- `Text.of(key, args...)` is a deferred message: a key and its arguments, rendered only when the viewer's locale is known. Use it for names, titles, labels and lore that are stored before delivery. `Text.plain(string)` and `Text.literal(component)` are fixed text, identical for all locales.
+- `Text.of(key, args...)` is a deferred message: a key and its arguments, rendered only when the viewer's locale is known. Use it for names, titles, labels and lore that are stored before delivery. `Text.plain(string)` and `Text.literal(component)` are fixed text, identical for all locales. As of v7.13.0, a [`ConfigText`](#config-text), which an operator writes in a configuration file, is a `Text` too.
 - `send(audience, text)` and `send(audience, key, args...)` send chat text. `sendActionBar(audience, text)` sends action-bar text.
 - `render(text, viewer)` and `render(text, locale)` return the `Component` without sending it. Both have a `(key, viewer or locale, args...)` shorthand.
 - `isDefined(key, locale)` reports whether the exact locale or its language defines the key, without fallback.
@@ -103,6 +103,8 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 
 With `language: auto`, a translated text becomes a translatable component that Paper renders per client; its fallback is the text rendered in the fallback language. With a concrete `language`, the text is rendered on the server in the forced language. Literal text stays literal.
 
+As of v7.13.0, a [`ConfigText`](#config-text) is rendered once, in the forced language or, with `language: auto`, in the fallback language. Numbers and lengths of time in it do not follow each player's language here. To show them in each player's language, send the text to each player.
+
 ## Arguments
 
 A translation refers to arguments by name, for example `"Welcome, <player>!"`. Positional arguments are not supported. Argument names match `[a-z0-9_-]+`, must be unique within one `Text`, and take precedence over a built-in MiniMessage tag of the same name.
@@ -139,7 +141,11 @@ shop:
 
 ### Text from players and operators
 
-Text that a player or operator typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. Tags are interpreted only in catalogue values; `Text.plain` and `Arg.string` show their characters as they are.
+Text that a player typed, such as a home name, a chat line or a sign, goes in as an argument, usually `Arg.string`. Its MiniMessage tags are never interpreted, so `<red>` in a home name is shown as those five characters. Do not join such text into a MiniMessage template. `Text.plain` and `Arg.string` show their characters as they are.
+
+The Minecraft client applies `§` color codes inside plain text too. `Arg.string` and `Text.plain` keep that character, so remove it from a value that can come from a file, a database or a website. As of v7.13.0, a value in a [`ConfigText`](#config-text-values) needs no such step.
+
+A text that an operator writes in a configuration file, with colors and placeholders, is declared as [`ConfigText`](#config-text) as of v7.13.0. Pass an operator's text that should show without formatting, such as a server name, as `Arg.string`.
 
 ### Lists in pages {#chat-pages}
 
@@ -162,38 +168,15 @@ To let a later command act on "number 2 of the list I was just shown", keep the 
 
 ### Legacy color codes and placeholders {#legacy-text}
 
-As of v7.0.0, the framework reads its own texts, and those of your message files, only as MiniMessage. Existing configuration files can still hold texts such as `&aWelcome, {PLAYER}!`. Convert them in your code, in this order: first read the color codes of the template, then insert the values as plain text.
-
-<<< @/../examples/src/main/java/com/ultikits/docs/text/LegacyText.java
-
-```java
-messages.send(player, LegacyText.of(config.getJoinMessage(), Map.of("PLAYER", player.getName())));
-```
-
-The order matters. The following code inserts the value first, so a player can choose the color and format of the message:
-
-```java
-// Wrong: with the input "&cAdmin" the message shows a red "Admin".
-String filled = "&a{PLAYER}".replace("{PLAYER}", input);
-Component text = LegacyComponentSerializer.legacyAmpersand().deserialize(filled);
-```
-
-| Value for `{PLAYER}` in `&a{PLAYER}` | `LegacyText.of` shows |
-| --- | --- |
-| `&cAdmin` | `&cAdmin` in green |
-| `<red>Admin` | `<red>Admin` in green |
-| `{WORLD}` | `{WORLD}` in green, even if the call also has a value for `WORLD` |
-| `§cAdmin` | `cAdmin` in green |
-
-The example removes `§` from values because the Minecraft client applies `§` codes inside plain text too. `Arg.string` and `Text.plain` keep the character, so remove it there as well if a value can come from a file, a database or a website. The serializer also reads hex colors written as `&#12abef`. It does not read `§` codes in the template; use `legacySection()` for those. A placeholder without a value stays visible.
-
-A converted text is the same in every language. To move a text into a message file instead, convert it once and copy the printed line:
+As of v7.0.0, the framework reads its own texts, and those of your message files, only as MiniMessage. To move a text such as `&aWelcome, &l{PLAYER}&r!` into a message file, convert it once and copy the printed line:
 
 ```java
 Component old = LegacyComponentSerializer.legacyAmpersand().deserialize("&aWelcome, &l{PLAYER}&r!");
 String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<player>");
 // <green>Welcome, <bold><player></bold></green>!
 ```
+
+As of v7.13.0, a text that stays in a configuration file needs no conversion. Declare the setting as [`ConfigText`](#config-text), which reads color codes such as `&a` and placeholders such as `{player}`. For 7.12 and earlier, use the [helper classes from the 7.12.2 documentation](https://github.com/UltiKits/UltiTools-Dev-Doc/tree/docs-v7.12.2/examples/src/main/java/com/ultikits/docs/text).
 
 ### Text from PlaceholderAPI {#placeholderapi-text}
 
@@ -210,14 +193,16 @@ messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
 - If an expansion throws, the whole text comes back unchanged. The framework logs a warning with the stack trace, at most once a minute for the server.
 - PlaceholderAPI loads the expansions in its own folder only after every plugin is enabled. Resolve a text when you show it, not while your module or plugin is starting.
 
-The result is untrusted, because many expansions return text that players choose, such as a nickname. Do not parse it as MiniMessage or join it into a template: a nickname could then add a click event. Pass it as `Arg.string`. To keep `&` color codes, convert it to a component first; use `legacySection()` for an expansion that returns `§` codes:
+The result is untrusted, because many expansions return text that players choose, such as a nickname. Do not parse it as MiniMessage or join it into a template: a nickname could then add a click event. Pass it as `Arg.string`, also in a [`ConfigText`](#config-text-values). To keep `&` color codes, convert it to a component first; use `legacySection()` for an expansion that returns `§` codes:
 
 ```java
 Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
 messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
 ```
 
-If operators choose the placeholders in a MiniMessage string, let them write `<papi:player_name>` instead of `%player_name%`, and insert each value as plain text:
+PlaceholderAPI placeholders that an operator writes in a [`ConfigText`](#config-text), such as `%player_name%`, are not replaced. Offer a placeholder of your own instead, such as `{rank}`, and pass the resolved value.
+
+If operators choose the placeholders in a MiniMessage string that your code parses itself, let them write `<papi:player_name>` instead of `%player_name%`, and insert each value as plain text:
 
 ```java
 TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
@@ -292,16 +277,132 @@ A text shipped as the default of a setting is written to the operator's file in 
 | Only the operator can know it: server name, website address, the title of a shop they create | A setting. Use an empty or language-neutral default. |
 | Shipped wording that operators often replace with one text for everybody | Both: the message file has the text, and the setting is empty by default and wins when it is filled. |
 
+### Texts written by operators {#config-text}
+
+As of v7.13.0, declare a setting that holds an operator's text as `ConfigText`. Modules must declare `api-version: 71300`; external plugins need UltiTools 7.13.0 or later on the server.
+
+```java
+@ConfigEntry(path = "join-message", comment = "You can use {player} and {days}")
+private ConfigText joinMessage = ConfigText.of("&aWelcome {player}! Day {days}");
+```
+
+Give the values for the placeholders when you send the text:
+
+```java
+messages.send(player, config.getJoinMessage().with(
+        Arg.string("player", player.getName()),
+        Arg.number("days", days)));
+```
+
+The operator can then write, for example:
+
+```yaml
+join-message: '&6Welcome back, <bold>{player}</bold>! Day {days}'
+```
+
+Steve reads `Welcome back, Steve! Day 3` in gold, with the name in bold.
+
+A `ConfigText` is a `Text`, so everything that takes a `Text` takes it: chat, the action bar, titles, item names, menus and [`Refusal.of`](./cmd-executor#refusals). The operator's words are the same in every language. Numbers, dates and lengths of time in it follow the viewer's language.
+
+`with` ignores a value whose name the text does not use. Two values with the same name throw an `IllegalArgumentException`. `raw()` returns the text as the operator wrote it. For lists, maps, quotes and other rules of the file, see [Configuration](./config-file#config-texts).
+
+### What operators can write {#config-text-syntax}
+
+Operators can use color codes, MiniMessage tags and placeholders in one text. In this table, `player` is `Steve` and `price` is `12345`:
+
+| Text in the file | What players see |
+| --- | --- |
+| `&aHi {player}`, `<green>Hi {player}` or `<green>Hi <player>` | `Hi Steve` in green |
+| `&#ff8800News` or `&x&f&f&8&8&0&0News` | `News` in that color |
+| `&lNews &6today` | `News` in bold, `today` in gold and not bold: a color code ends the formats of earlier codes |
+| `<bold>News &6today` | both in bold, `today` in gold: a color code does not end the format of a tag |
+| `<bold>&6at &ceight</bold> then` | `then` without color or bold: codes inside a pair of tags end with it |
+| `<price:'#,##0.00'> coins` | `12,345.00 coins` |
+| `<{player}> hi` | `<Steve> hi`: a `<` that begins no known tag is a plain character |
+| `{plyaer}` | `{plyaer}`: a placeholder without a value stays as written |
+| `R&<i></i>D` | `R&D`. In `R&D`, `&D` is a color code. |
+| `\<red>` | `<red>` |
+
+These rules also apply:
+
+- Codes are `&` or `§` with `0-9`, `a-f`, `k-o` or `r`, in upper or lower case. Any other `&` is a plain character, and any other `§` is dropped. `&r` is the same as `<reset>`: it ends all colors and formats, also those of tags.
+- The case of `{player}` does not matter. A built-in tag comes before a placeholder of the same name, so `{gold}` shows your value but `<gold>` is the color. In a message file the argument comes first.
+- `&` codes and `{player}` have no effect inside a tag. In the text of a hover event, in a click event and in a number choice, write tags and `<player>`: `<hover:show_text:'<red><player> is online'>`, `<count:choice:'0#nothing|1#one item|1<<count> items'>`. The command or address of a click event takes no placeholders.
+- Tags that are not supported are shown as ordinary text. These include `<selector>`, `<nbt>`, `<score>`, a hover event that shows anything but text, a click event that opens a file, and a click event with an address that is not `http` or `https`. If the address has no protocol, `https://` is added.
+- One line break at the very end is dropped.
+- A text that cannot be shown by these rules, for example because its tags are nested too deeply, is shown as written, with one warning in the server log.
+
+### Values from players {#config-text-values}
+
+Pass everything that a player can control as `Arg.string`. The value is shown as it is. In a `ConfigText`, `§` and the color letter after it are removed from the value.
+
+| Value for `{player}` in `&a{player}` | What players see |
+| --- | --- |
+| `&cAdmin` | `&cAdmin` in green |
+| `<red>Admin` | `<red>Admin` in green |
+| `{price}` | `{price}` in green, even if the call also has a value for `price` |
+| `§cAdmin` | `Admin` in green |
+
+Do not put a value into the text yourself:
+
+```java
+// Wrong: with the input "&cAdmin" the message shows a red "Admin".
+ConfigText.of(config.getChatFormat().raw().replace("{text}", typed));
+
+// Right: the message shows "&cAdmin" as typed.
+config.getChatFormat().with(Arg.string("text", typed));
+```
+
+The same applies to the result of [`PlaceholderApiText.resolve`](#placeholderapi-text), because it can contain a text that a player chose. `Arg.component` and `Arg.text` keep the colors and events of what you pass, so use them only for your own texts.
+
+### Texts left empty {#config-text-empty}
+
+A key without a value (`join-message:`) is an empty text, not `null`. With `orMessage`, a blank text is replaced by a message of your message files, in each viewer's language and with the same values:
+
+```java
+messages.send(player, config.getJoinMessage().orMessage(messages.key("join.welcome"),
+        Arg.string("player", player.getName()),
+        Arg.number("days", days)));
+```
+
+An external plugin without [message files of its own](#external-plugin-messages) must not use `messages.key` here, because that key belongs to the framework. Write the real text as the default of the setting and use `with` only.
+
+`with` sends a blank text as an empty message. To send nothing, check first:
+
+```java
+if (!config.getJoinMessage().raw().isBlank()) {
+    messages.send(player, config.getJoinMessage().with(Arg.string("player", player.getName())));
+}
+```
+
 ### Moving an existing default
 
 1. Add the old default to `messages/en.yml` and to every other language you ship, [converted to MiniMessage](#legacy-text).
 2. Collect every default the setting was ever released with, from all versions and languages. For a list setting, compare whole lists.
-3. Change the default of the setting to `''`. New files get the empty value. Existing files keep what they hold.
-4. When you read the setting, treat an empty value and every old default as "use the message file". Anything else is the operator's own text: show it as it is.
+3. Change the default of the setting to an empty text. New files get the empty value. Existing files keep what they hold.
+4. When you read the setting, treat an empty value and every old default as "use the message file". Anything else is the operator's own text.
 
-<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeConfig.java
+As of v7.13.0, `ConfigText` does this with little code. For 7.12 and earlier, use the [helper classes from the 7.12.2 documentation](https://github.com/UltiKits/UltiTools-Dev-Doc/tree/docs-v7.12.2/examples/src/main/java/com/ultikits/docs/text).
 
-<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeText.java
+```java
+@ConfigEntry(path = "join-message", comment = "Own text for all languages; '' uses join.welcome from the message files")
+private ConfigText joinMessage = ConfigText.of("");
+```
+
+```java
+// Every default this setting was ever released with, in every language.
+private static final Set<String> SHIPPED = Set.of(
+        "&aWelcome, {PLAYER}!",
+        "&a欢迎，{PLAYER}！");
+
+public Text welcome(Player player) {
+    ConfigText text = config.getJoinMessage();
+    Arg name = Arg.string("player", player.getName());
+    return SHIPPED.contains(text.raw())
+            ? messages.text("join.welcome", name)
+            : text.orMessage(messages.key("join.welcome"), name);
+}
+```
 
 With this code an untouched default follows the player's language after the update, and an edited text stays in use for all languages. Nothing is written to the operator's file. Do not empty the setting or create an override file for the operator: a missed old default would then delete a text somebody wrote.
 

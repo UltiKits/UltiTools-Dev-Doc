@@ -65,7 +65,7 @@ public class HomeNotices {
 注入的实例绑定到模块的命名空间。命名空间是模块 `plugin.yml` 中的名称转为小写，并把 `a-z`、`0-9`、`_`、`.`、`-` 以外的字符替换为 `_`（`MessageKey.namespaceFor`）。框架自己的命名空间是 `ultitools`。
 
 - `messages.key(path)` 返回 `MessageKey` `<namespace>:<path>`。`MessageKey.of(namespace, path)` 与 `MessageKey.parse("namespace:path")` 可为任意命名空间构造键，所有命名空间都可以渲染。
-- `Text.of(key, args...)` 是延迟消息：一个键加它的参数，只在知道观看者的语言时才渲染。名称、标题、标签和说明文字这类在投递前就要保存的文本使用它。`Text.plain(string)` 与 `Text.literal(component)` 是固定文本，所有语言下相同。
+- `Text.of(key, args...)` 是延迟消息：一个键加它的参数，只在知道观看者的语言时才渲染。名称、标题、标签和说明文字这类在投递前就要保存的文本使用它。`Text.plain(string)` 与 `Text.literal(component)` 是固定文本，所有语言下相同。自 v7.13.0 起，服主在配置文件中书写的 [`ConfigText`](#config-text) 也是 `Text`。
 - `send(audience, text)` 与 `send(audience, key, args...)` 发送聊天文本，`sendActionBar(audience, text)` 发送动作栏文本。
 - `render(text, viewer)` 与 `render(text, locale)` 返回 `Component` 而不发送。两者都有 `(key, viewer 或 locale, args...)` 的简写形式。
 - `isDefined(key, locale)` 报告该语言（精确匹配或只看语言部分）是否定义了这个键，不经过后备。
@@ -103,6 +103,8 @@ display.text(messages.shared(Text.of(messages.key("hologram.welcome"))));
 
 `language: auto` 时，翻译文本会变成由 Paper 按客户端渲染的可翻译组件，其后备内容是按后备语言渲染的文本。`language` 为具体语言时，文本在服务器端按强制语言渲染。固定文本保持原样。
 
+自 v7.13.0 起，[`ConfigText`](#config-text) 只渲染一次：使用强制语言，`language: auto` 时使用后备语言。其中的数字和时长在这里不跟随每个玩家的语言。要按每个玩家的语言显示，请把文字分别发送给玩家。
+
 ## 参数
 
 译文按名称引用参数，例如 `"欢迎，<player>！"`。不支持位置参数。参数名须匹配 `[a-z0-9_-]+`，在同一个 `Text` 内不能重复，并且优先于同名的 MiniMessage 内置标签。
@@ -139,7 +141,11 @@ shop:
 
 ### 来自玩家和服主的文本
 
-玩家或服主输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。只有消息目录中的值会解释标签；`Text.plain` 与 `Arg.string` 按原样显示字符。
+玩家输入的文本，例如家的名称、聊天内容或告示牌文字，作为参数传入，通常用 `Arg.string`。其中的 MiniMessage 标签永远不会被解释，家名称里的 `<red>` 会原样显示为这五个字符。不要把这类文本拼接进 MiniMessage 模板。`Text.plain` 与 `Arg.string` 按原样显示字符。
+
+Minecraft 客户端在纯文字里也会解析 `§` 颜色码。`Arg.string` 和 `Text.plain` 会保留这个字符，如果值可能来自文件、数据库或网站，请先删除它。自 v7.13.0 起，[`ConfigText`](#config-text-values) 中的值不需要这一步。
+
+自 v7.13.0 起，服主在配置文件中书写的、带颜色和占位符的文字声明为 [`ConfigText`](#config-text)。不需要格式的服主文字，例如服务器名称，请用 `Arg.string` 传入。
 
 ### 分页列表 {#chat-pages}
 
@@ -162,38 +168,15 @@ messages.sendPath(sender, "mail.footer",
 
 ### 旧式颜色码和占位符 {#legacy-text}
 
-自 v7.0.0 起，框架只用 MiniMessage 读取自身的文字和你的语言文件。现有的配置文件里可能仍有 `&aWelcome, {PLAYER}!` 这样的文字。在你的代码里转换它们，顺序是：先读取模板的颜色码，再把值作为纯文字填进去。
-
-<<< @/../examples/src/main/java/com/ultikits/docs/text/LegacyText.java
-
-```java
-messages.send(player, LegacyText.of(config.getJoinMessage(), Map.of("PLAYER", player.getName())));
-```
-
-顺序不能颠倒。下面的代码先填入值，玩家因此可以决定消息的颜色和格式：
-
-```java
-// 错误：输入为 "&cAdmin" 时，消息显示红色的 "Admin"。
-String filled = "&a{PLAYER}".replace("{PLAYER}", input);
-Component text = LegacyComponentSerializer.legacyAmpersand().deserialize(filled);
-```
-
-| `&a{PLAYER}` 中 `{PLAYER}` 的值 | `LegacyText.of` 的显示 |
-| --- | --- |
-| `&cAdmin` | 绿色的 `&cAdmin` |
-| `<red>Admin` | 绿色的 `<red>Admin` |
-| `{WORLD}` | 绿色的 `{WORLD}`，即使这次调用也提供了 `WORLD` 的值 |
-| `§cAdmin` | 绿色的 `cAdmin` |
-
-Minecraft 客户端在纯文字里也会解析 `§` 颜色码，所以示例会从值中删除 `§`。`Arg.string` 和 `Text.plain` 会保留这个字符，如果值可能来自文件、数据库或网站，也要先删除它。序列化器还能读取 `&#12abef` 形式的十六进制颜色。它不读取模板里的 `§` 颜色码，这类模板使用 `legacySection()`。没有对应值的占位符会原样显示。
-
-转换后的文字在所有语言下都相同。如果要把文字移入语言文件，转换一次并复制输出的那一行：
+自 v7.0.0 起，框架只用 MiniMessage 读取自身的文字和你的语言文件。要把 `&aWelcome, &l{PLAYER}&r!` 这样的文字移入语言文件，转换一次并复制输出的那一行：
 
 ```java
 Component old = LegacyComponentSerializer.legacyAmpersand().deserialize("&aWelcome, &l{PLAYER}&r!");
 String line = MiniMessage.miniMessage().serialize(old).replace("{PLAYER}", "<player>");
 // <green>Welcome, <bold><player></bold></green>!
 ```
+
+自 v7.13.0 起，留在配置文件里的文字不需要转换。请把设置声明为 [`ConfigText`](#config-text)，它能读取 `&a` 这类颜色码和 `{player}` 这类占位符。7.12 及更早版本请使用 [7.12.2 文档中的辅助类](https://github.com/UltiKits/UltiTools-Dev-Doc/tree/docs-v7.12.2/examples/src/main/java/com/ultikits/docs/text)。
 
 ### 来自 PlaceholderAPI 的文本 {#placeholderapi-text}
 
@@ -210,14 +193,16 @@ messages.sendPath(player, "profile.rank", Arg.string("rank", rank));
 - 扩展抛出异常时，整段文本原样返回。框架会记录一条带堆栈的警告，整个服务器每分钟最多一条。
 - PlaceholderAPI 在所有插件启用之后才加载它自己目录中的扩展。请在显示文本时解析，不要在模块或插件启动期间解析。
 
-返回值不可信，因为许多扩展返回的是玩家自己填写的内容，例如昵称。不要把它当作 MiniMessage 解析，也不要拼接进模板，否则昵称可以加入点击事件。请用 `Arg.string` 传入。需要保留 `&` 颜色代码时，先转换为组件；扩展返回 `§` 代码时改用 `legacySection()`：
+返回值不可信，因为许多扩展返回的是玩家自己填写的内容，例如昵称。不要把它当作 MiniMessage 解析，也不要拼接进模板，否则昵称可以加入点击事件。请用 `Arg.string` 传入，在 [`ConfigText`](#config-text-values) 中也一样。需要保留 `&` 颜色代码时，先转换为组件；扩展返回 `§` 代码时改用 `legacySection()`：
 
 ```java
 Component colored = LegacyComponentSerializer.legacyAmpersand().deserialize(rank);
 messages.sendPath(player, "profile.rank", Arg.component("rank", colored));
 ```
 
-如果由服主在 MiniMessage 文本中选择占位符，让服主写 `<papi:player_name>`，而不是 `%player_name%`，并把每个值作为纯文本插入：
+服主在 [`ConfigText`](#config-text) 中写的 PlaceholderAPI 占位符（例如 `%player_name%`）不会被替换。请改为提供你自己的占位符，例如 `{rank}`，并传入解析后的值。
+
+如果由你的代码自行解析 MiniMessage 文本，并由服主在其中选择占位符，让服主写 `<papi:player_name>`，而不是 `%player_name%`，并把每个值作为纯文本插入：
 
 ```java
 TagResolver papi = TagResolver.resolver("papi", (arguments, context) ->
@@ -292,16 +277,132 @@ fallback-language: "auto"
 | 只有服主才知道的内容：服务器名称、网站地址、服主自建商店的标题 | 设置项。默认值留空，或使用与语言无关的内容。 |
 | 随附的措辞，但服主常会换成对所有人相同的一段文字 | 两处都放：语言文件提供文字，设置项默认为空，填写后优先使用。 |
 
+### 服主书写的文字 {#config-text}
+
+自 v7.13.0 起，保存服主文字的设置请声明为 `ConfigText`。模块必须声明 `api-version: 71300`；外部插件要求服务器安装 UltiTools 7.13.0 或更高版本。
+
+```java
+@ConfigEntry(path = "join-message", comment = "You can use {player} and {days}")
+private ConfigText joinMessage = ConfigText.of("&aWelcome {player}! Day {days}");
+```
+
+发送时给出各占位符的值：
+
+```java
+messages.send(player, config.getJoinMessage().with(
+        Arg.string("player", player.getName()),
+        Arg.number("days", days)));
+```
+
+服主就可以这样写：
+
+```yaml
+join-message: '&6Welcome back, <bold>{player}</bold>! Day {days}'
+```
+
+Steve 看到金色的 `Welcome back, Steve! Day 3`，其中名字为粗体。
+
+`ConfigText` 是一种 `Text`，因此凡是接受 `Text` 的地方都可以使用：聊天栏、动作栏、标题、物品名、菜单和 [`Refusal.of`](./cmd-executor#refusals)。服主写的文字在所有语言下相同，其中的数字、日期和时长跟随观看者的语言。
+
+`with` 会忽略文字中没有用到的值。两个值同名时抛出 `IllegalArgumentException`。`raw()` 返回服主写的原文。列表、映射、引号等文件写法见[配置文件](./config-file#config-texts)。
+
+### 服主可以使用的写法 {#config-text-syntax}
+
+服主可以在同一段文字中使用颜色码、MiniMessage 标签和占位符。下表中 `player` 的值为 `Steve`，`price` 的值为 `12345`：
+
+| 文件中的文字 | 玩家看到的内容 |
+| --- | --- |
+| `&aHi {player}`、`<green>Hi {player}` 或 `<green>Hi <player>` | 绿色的 `Hi Steve` |
+| `&#ff8800News` 或 `&x&f&f&8&8&0&0News` | 该颜色的 `News` |
+| `&lNews &6today` | `News` 为粗体，`today` 为金色且不加粗：颜色码会结束前面颜色码的格式 |
+| `<bold>News &6today` | 两个词都是粗体，`today` 为金色：颜色码不会结束标签的格式 |
+| `<bold>&6at &ceight</bold> then` | `then` 没有颜色也不加粗：一对标签内的颜色码在标签结束时失效 |
+| `<price:'#,##0.00'> coins` | `12,345.00 coins` |
+| `<{player}> hi` | `<Steve> hi`：不构成已知标签的 `<` 是普通字符 |
+| `{plyaer}` | `{plyaer}`：没有对应值的占位符保持原样 |
+| `R&<i></i>D` | `R&D`。直接写 `R&D` 时，`&D` 是颜色码。 |
+| `\<red>` | `<red>` |
+
+还有以下规则：
+
+- 颜色码是 `&` 或 `§` 加上 `0-9`、`a-f`、`k-o` 或 `r`，不区分大小写。其他 `&` 是普通字符，其他 `§` 会被去掉。`&r` 等同于 `<reset>`，会结束所有颜色和格式，包括标签的颜色和格式。
+- `{player}` 不区分大小写。内置标签优先于同名的占位符，因此 `{gold}` 显示你的值，`<gold>` 则是颜色。在语言文件中，参数优先。
+- `&` 颜色码和 `{player}` 在标签内部不起作用。在悬停文字、点击事件和数字的 `choice` 中，请使用标签和 `<player>`：`<hover:show_text:'<red><player> is online'>`、`<count:choice:'0#nothing|1#one item|1<<count> items'>`。点击事件的命令或网址不支持占位符。
+- 不支持的标签按普通文字显示，包括 `<selector>`、`<nbt>`、`<score>`、显示文字以外内容的悬停事件、打开文件的点击事件，以及网址不是 `http` 或 `https` 的点击事件。网址没有写协议时会补上 `https://`。
+- 末尾的一个换行会被去掉。
+- 无法按这些规则显示的文字（例如标签嵌套过深）按原文显示，并在服务器日志中记录一条警告。
+
+### 来自玩家的值 {#config-text-values}
+
+玩家能够控制的内容一律用 `Arg.string` 传入，值会按原样显示。在 `ConfigText` 中，值里的 `§` 及其后的颜色字母会被去掉。
+
+| `&a{player}` 中 `{player}` 的值 | 玩家看到的内容 |
+| --- | --- |
+| `&cAdmin` | 绿色的 `&cAdmin` |
+| `<red>Admin` | 绿色的 `<red>Admin` |
+| `{price}` | 绿色的 `{price}`，即使这次调用也提供了 `price` 的值 |
+| `§cAdmin` | 绿色的 `Admin` |
+
+不要自行把值拼进文字：
+
+```java
+// 错误：输入为 "&cAdmin" 时，消息显示红色的 "Admin"。
+ConfigText.of(config.getChatFormat().raw().replace("{text}", typed));
+
+// 正确：消息按输入的原样显示 "&cAdmin"。
+config.getChatFormat().with(Arg.string("text", typed));
+```
+
+[`PlaceholderApiText.resolve`](#placeholderapi-text) 的结果同样如此，因为其中可能含有玩家自己填写的文字。`Arg.component` 和 `Arg.text` 会保留传入内容的颜色和事件，因此只用于你自己的文字。
+
+### 留空的文字 {#config-text-empty}
+
+没有值的键（`join-message:`）是空文字，不是 `null`。使用 `orMessage` 时，空白的文字会换成语言文件中的消息，按观看者的语言显示，并使用同样的值：
+
+```java
+messages.send(player, config.getJoinMessage().orMessage(messages.key("join.welcome"),
+        Arg.string("player", player.getName()),
+        Arg.number("days", days)));
+```
+
+没有[自带语言文件](#external-plugin-messages)的外部插件不要在这里使用 `messages.key`，因为得到的键属于框架。请把真实的文字写成设置的默认值，并且只使用 `with`。
+
+`with` 会把空白的文字作为空消息发送。如果希望留空时不发送，请先判断：
+
+```java
+if (!config.getJoinMessage().raw().isBlank()) {
+    messages.send(player, config.getJoinMessage().with(Arg.string("player", player.getName())));
+}
+```
+
 ### 迁移已有的默认文字
 
 1. 把旧默认文字加入 `messages/en.yml` 和你提供的其他语言文件，并[转换为 MiniMessage](#legacy-text)。
 2. 收集这项设置发布过的全部默认值，包括所有版本和所有语言。列表类设置按整个列表比较。
-3. 把设置的默认值改为 `''`。新文件得到空值，已有文件保留原内容。
-4. 读取设置时，把空值和每一个旧默认值都视为「使用语言文件」。其他内容都是服主自己写的文字，照原样显示。
+3. 把设置的默认值改为空文字。新文件得到空值，已有文件保留原内容。
+4. 读取设置时，把空值和每一个旧默认值都视为「使用语言文件」。其他内容都是服主自己写的文字。
 
-<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeConfig.java
+自 v7.13.0 起，用 `ConfigText` 只需少量代码。7.12 及更早版本请使用 [7.12.2 文档中的辅助类](https://github.com/UltiKits/UltiTools-Dev-Doc/tree/docs-v7.12.2/examples/src/main/java/com/ultikits/docs/text)。
 
-<<< @/../examples/src/main/java/com/ultikits/docs/text/WelcomeText.java
+```java
+@ConfigEntry(path = "join-message", comment = "Own text for all languages; '' uses join.welcome from the message files")
+private ConfigText joinMessage = ConfigText.of("");
+```
+
+```java
+// 这项设置发布过的全部默认值，包括所有语言。
+private static final Set<String> SHIPPED = Set.of(
+        "&aWelcome, {PLAYER}!",
+        "&a欢迎，{PLAYER}！");
+
+public Text welcome(Player player) {
+    ConfigText text = config.getJoinMessage();
+    Arg name = Arg.string("player", player.getName());
+    return SHIPPED.contains(text.raw())
+            ? messages.text("join.welcome", name)
+            : text.orMessage(messages.key("join.welcome"), name);
+}
+```
 
 使用这段代码，更新后未改动的默认文字会跟随玩家的语言，改过的文字继续对所有语言生效。服主的文件不会被写入。不要替服主清空设置或创建覆盖文件：只要漏掉一个旧默认值，就会删除别人写的文字。
 

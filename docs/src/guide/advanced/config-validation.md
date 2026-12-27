@@ -83,6 +83,8 @@ private List<String> allowedWorlds = Arrays.asList("world", "world_nether");
 | `min` | `int` | `0` | Minimum size (inclusive) |
 | `max` | `int` | `Integer.MAX_VALUE` | Maximum size (inclusive) |
 
+As of v7.13.0, `@Size`, `@Pattern` and `@NotEmpty` on a single [`ConfigText`](/guide/essentials/config-file#config-texts) are declaration errors. On a list of them, `@Size` and `@NotEmpty` count the items, not the characters.
+
 ### @Pattern
 
 Validates that a text value matches a regular expression. Text is a `String`, or a `char` matched as a one-character string.
@@ -114,7 +116,7 @@ Each annotation checks the value kinds it can measure. The collection column als
 | `@Size` | refused on violation | declaration error | refused on violation | refused on violation (entries) | declaration error |
 | `@NotEmpty` | refused on violation | declaration error | declared default with a warning | declared default with a warning | declaration error |
 
-"Anything else" includes booleans, enums, UUIDs, `Duration` (as of v7.13.0), Bukkit values such as `Location`, and custom types that cannot hold a supported value. A number is a numeric primitive or a subtype of `Number`, such as `Integer` or `BigDecimal`; the field type also needs to be convertible.
+"Anything else" includes booleans, enums, UUIDs, `Duration` and `ConfigText` (both as of v7.13.0), Bukkit values such as `Location`, and custom types that cannot hold a supported value. A number is a numeric primitive or a subtype of `Number`, such as `Integer` or `BigDecimal`; the field type also needs to be convertible.
 
 ### Unsupported Declarations
 
