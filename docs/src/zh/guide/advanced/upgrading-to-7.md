@@ -1,6 +1,6 @@
 # UltiTools 6.x 迁移
 
-本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.12.1，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.12.1 对既有代码有影响的行为变化。
+本页是把 UltiTools 6.x 模块和独立 Paper 插件迁到 7.x 的唯一指南。当前目标版本为 7.12.2，内容覆盖 7.0.0 删除的 API，以及 7.1.0 至 7.12.2 对既有代码有影响的行为变化。
 
 6.x 模块 JAR 不能直接在 7.x 上运行，必须迁移源码、重新构建并安装新的 JAR。只修改 `plugin.yml` 的 `api-version` 不能让旧 JAR 兼容。
 
@@ -9,7 +9,7 @@
 - 从任意 6.x 版本迁到 7.x。目标环境是 Paper 26.3 build 258 和 Java 25。
 - 6.0 至 6.4 的读者除本页外，还要完成 6.3.0、6.4.0 和 6.5.0 发布说明中的破坏性变更。[迁移对照表](#migration-table)的「生效版本」列标出移除或废弃发生的版本。
 - 6.x 的模块和通过[外部插件 API](./external-plugin-api)连接的独立 Paper 插件都适用。两类项目都要重新构建，模块 JAR 还要满足整数 `api-version` 要求。
-- 7.0.0 是破坏性 API 基线。7.1.0 至 7.12.1 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
+- 7.0.0 是破坏性 API 基线。7.1.0 至 7.12.2 的非实验性公开 API 保持二进制兼容，只有一个例外：`AbstractConfigEntity` 或 `BaseCommandExecutor` 的子类，如果已经声明了与[基类新增方法](../release-notes/7.10.0#框架新占用的方法名)同名、同参数、同返回类型的方法，就无法在 7.10.0 及以后的版本上加载。标有 `@ApiStatus.Experimental` 的 API 可以在任一 7.x 次版本中更改或移除。7.4.0 给 `@CmdParam` 增加了 `raw()` 元素，这是源码级不兼容：已有 JAR 仍可加载，直接实现该接口的类在下次重新编译时需要补上 `raw()`。7.10.0 以同样的方式给 `@CmdParam` 增加了 `byName()`，给 `@CmdMapping` 增加了 `description()`。
 - 不支持原地降级到 6.x。需要回到 6.x 时，恢复与旧版本配套的升级前备份。
 
 ## 迁移步骤 {#steps}
@@ -439,7 +439,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ## 7.1 至 7.12 的行为变化 {#later-changes}
 
-7.1.0 至 7.12.1 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
+7.1.0 至 7.12.2 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
 ### 7.1.0
 
@@ -608,6 +608,16 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 不要在实体的 [`onUpdate` 或 `onCreate`](./player-cache#player-data-change) 中等待另一次 `PlayerData` 修改或服务器线程。
 - 如果你的校验器会计数或占用资源，请注意：覆盖的 `executeCommand` [在调用 `super.executeCommand` 之前抛出异常](../essentials/cmd-executor#冷却与执行锁)时，也会执行 `onRefused`。
 - 如果日志过滤规则匹配 UltiTools 在服务器启动之前记录的警告，请更新规则。这些日志行现在使用[服务器日志的格式](../release-notes/7.12.1#模块加载)。
+
+### 7.12.2
+
+从 7.12.1 升级时，停服、替换框架 JAR 并重启即可。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。需要改动的全部内容见 [7.12.2 发布说明](../release-notes/7.12.2#可能需要你调整的地方)。
+
+- 如果覆盖的 `executeCommand` 不调用 `super.executeCommand` 就返回，同时带有 `@CmdCD` 和 `@RunAsync` 或 `@AsyncCommand` 的映射现在会[留下一次冷却](../essentials/cmd-executor#冷却与执行锁)。请改用 `CommandValidator` 或抛出异常。
+- 如果继承、包装或直接调用 `CooldownValidator`，请为每次不应留下冷却的调用执行或转发 [`onRefused`](../essentials/cmd-executor#冷却与执行锁)。
+- 如果命令会保存设置，请向发送者显示 `ConfigWriteRefusedException#getReason()`。会删除[无法读取的条目](../essentials/config-file#unread-entries)的写入现在会被拒绝。
+- 如果 `InventoryClickEvent` 监听器使用 `ignoreCancelled = true`，它不再收到框架[箱子界面外的空点击](./ui-service#icons-and-clicks)。
+- 如果模块版本号带有 `+`，新构建需要替换运行中的构建时，请提高版本号本身。`+` 之后的内容[不再参与比较](./module-versioning#与框架版本号的区别)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

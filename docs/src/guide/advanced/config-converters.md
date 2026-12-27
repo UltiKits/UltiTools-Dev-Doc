@@ -54,6 +54,8 @@ While the file holds a record that cannot be read:
 - `saveOperatorChange` and `changeAndSave` on that setting throw `ConfigWriteRefusedException`, because writing the setting would delete what the operator wrote.
 - `saveOperatorMapEntry`, `putOperatorEntry` and `removeOperatorEntry` can still write the other entries of a map. They can also replace or remove an entry that is itself such a record, but refuse an entry that holds one inside, for example in a list.
 
+As of v7.12.2, the same rules cover [entries of every other type](/guide/essentials/config-file#unread-entries), and what the last load could not read counts until the next reload.
+
 Also note:
 
 - A component you add in a later release is missing from every existing file, so all existing records would be refused. Declare it `@Nullable` and choose the default in your code.

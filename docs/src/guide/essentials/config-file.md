@@ -293,7 +293,7 @@ try {
 }
 ```
 
-Naming a map setting in `saveOperatorChange` writes the whole map and drops entries the operator added by hand; use `saveOperatorMapEntry` for a command that changes one entry. A refusal throws `com.ultikits.ultitools.config.ConfigWriteRefusedException`, an `IOException` whose `getReason()` names the reason without a value: reply that nothing was saved and why, and roll back the in-memory change so the running state matches the file. A path that is not a declared entry throws `IllegalArgumentException`. Both methods run on the server thread.
+Naming a map setting in `saveOperatorChange` writes the whole map and drops entries the operator added by hand; use `saveOperatorMapEntry` for a command that changes one entry. As of v7.12.2, an entry that the last load could not read is not dropped this way: [the write is refused](#unread-entries). A refusal throws `com.ultikits.ultitools.config.ConfigWriteRefusedException`, an `IOException` whose `getReason()` names the reason without a value: reply that nothing was saved and why, and roll back the in-memory change so the running state matches the file. A path that is not a declared entry throws `IllegalArgumentException`. Both methods run on the server thread.
 
 As of v7.7.4, for both modules and connected plugins, an empty map setting stays `rules: {}` until you add an entry. When the write owns that empty map, `saveOperatorMapEntry` and `save()` put the first entry on its own indented line. You can then add more entries one at a time.
 
@@ -352,6 +352,29 @@ try {
 The condition is checked on the same read of the file that the write gate verifies the write against. An edit saved after that read makes the gate refuse the write, because the file changed. An entry is present when its whole key path exists where the framework reads the setting: its nested keys, or the flat dotted form, followed by the map keys, each one whole key. An entry holding `null` (`name: ~`) is present. An entry under a missing, `null`, empty (`{}`) or non-map key is absent, and so is every entry of a missing or comment-only file.
 
 When the condition does not hold, nothing is written and the call throws `com.ultikits.ultitools.config.ConfigEntryPresenceException`. It is a `ConfigWriteRefusedException`: `getRequired()` names the condition that failed, and `getReason()` names the entry's key path. The framework logs nothing above FINE for it, because your command reports it. A `null` condition throws `IllegalArgumentException`. When called without `EntryPresence`, `saveOperatorMapEntry` does not require the entry to be present or absent.
+
+### Entries that could not be read {#unread-entries}
+
+A load skips an entry of a list, set, map or array that it cannot read, and logs a warning. Examples are a misspelled material and a location in a world that is not loaded yet. The file still holds the entry, but the value in memory does not.
+
+As of v7.12.2, an operator command no longer deletes such an entry. Earlier versions write the setting as the module holds it, so the entry disappears from the file without a message; only settings that hold [records](/guide/advanced/config-converters#records) are protected. The rules are the same for modules and connected external plugins:
+
+- `saveOperatorChange` and `changeAndSave` throw `ConfigWriteRefusedException` for the setting, and the file is not changed.
+- `saveOperatorMapEntry`, `putOperatorEntry` and `removeOperatorEntry` still write the other entries of a map. They can also replace or remove an entry whose key was read but whose value was not. They refuse an entry if something inside it could not be read, for example one location in its list.
+- If the key itself could not be read, such as a misspelled material used as a key, correct it in the file. For such a key, `putOperatorEntry` and `removeOperatorEntry` throw `IllegalArgumentException`, and `saveOperatorMapEntry` removes the entry from the file.
+- The last load decides. If the world loads later, the write is still refused until a reload, because the value in memory still lacks the entry.
+- An empty list item (a line that holds only `-`) counts as an entry that could not be read, unless the element type is `Object`. Delete the line or give it a value, then reload.
+- If your code puts a new value for the unread entry into the map in memory, writing the whole map is refused. Write that entry with `saveOperatorMapEntry` instead, or do not put the value into the map first and pass the new object to `putOperatorEntry`. After that, the whole map can be written again.
+
+A setting whose value could not be read as a whole is written as before. `save()` and panel edits have not changed: `save()` leaves such an entry alone, and the panel shows and writes what the file holds.
+
+`getReason()` names the setting and the entry, never a value. A list entry is named by its position, counted from 0:
+
+```text
+'warps.1' in the file could not be read when it was last loaded, and writing setting 'warps' would delete it; correct the file (or load the world it names), then run /ul reload and try again
+```
+
+Show this reason in your command. If you ignore the exception, the sender does not learn that nothing was saved.
 
 ### Refused writes
 

@@ -15,3 +15,7 @@
 UAT: <!-- Write required or not required, then an em dash and a reason. -->
 Breaking: <!-- Write none, or explain the breaking change. -->
 Docs: <!-- Write none, or link to the documentation update. -->
+
+## AI use
+
+<!-- Name the AI tools you used and the parts they wrote, or write None. If this is an automated account, say so. -->

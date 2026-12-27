@@ -51,7 +51,7 @@ A module's version is also read by machines, but only to order two versions, nev
 
 All three go through `VersionComparatorUtil.compare` and ask whether A is greater than B. None of them looks at whether the difference is MAJOR, MINOR or PATCH.
 
-Both overloads of `PluginManager.register(...)` already rejected a lower version of the same module before v7.7.3. As of v7.7.3, they also reject versions that compare equal (for example, `1.0` and `1.0.0`) and replacements where either `getVersion()` returns `null`. Only a strictly higher version can replace the running module. On refusal the call returns `false` and logs `ULTI-6021` before building the new instance's beans. The class overload runs the constructor before this check. The original module keeps its commands and registrations.
+Both overloads of `PluginManager.register(...)` already rejected a lower version of the same module before v7.7.3. As of v7.7.3, they also reject versions that compare equal (for example, `1.0` and `1.0.0`) and replacements where either `getVersion()` returns `null`. Only a strictly higher version can replace the running module. As of v7.12.2, the first `+` in a version and everything after it are ignored in the comparison, so `1.2.1+a` and `1.2.1+b` are equal and neither can replace the other. Raise the version number itself for a build that must replace a running one. On refusal the call returns `false` and logs `ULTI-6021` before building the new instance's beans. The class overload runs the constructor before this check. The original module keeps its commands and registrations.
 
 For live registration, the main class comes from `main` in `plugin.yml` or the `mainClass` constructor argument. As of v7.7.3, if `getMainClass()` returns `"unknown"` or `null`, the framework compares fully qualified implementation class names instead. This lets unrelated modules register independently. Startup discovery still requires `main`.
 
@@ -317,6 +317,7 @@ Set `api-version` to the API level of the oldest framework release your module r
 | 7.11.0 | `71100` |
 | 7.12.0 | `71200` |
 | 7.12.1 | `71201` |
+| 7.12.2 | `71202` |
 | 8.0.0 | `80000` |
 
 A later release always has a higher level, so a module that declares `790` still loads on 7.10.0, and one that declares `71000` is refused by 7.9.x. Do not write `710` for 7.10.0: it is the level of 7.1.0, so 7.1.0 through 7.9.x would load the module and it could fail later. Do not write `800` for 8.0.0: 7.10.0 is at `71000` and would load that module. Minor and patch numbers go up to 99; before 7.10.0 there are no two-digit ones, so there is no 7.9.10.

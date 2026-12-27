@@ -376,6 +376,8 @@ private void buy(GridClick click) {
 
 自 v7.3.0 起，当前显示的网格绑定了存储容器时，箱子后端取消从绑定槽位丢弃物品以及把光标上的物品丢到窗外。从玩家物品栏格丢弃仍然有效。只有模板绑定或没有绑定的网格仍允许把光标上的物品丢到窗外。关闭网格时则按[正常的光标清理规则](#cursor-on-close)处理。
 
+自 v7.12.2 起，光标上没有物品时点击窗外，箱子后端也会取消这次点击，所有网格都是如此。玩家不会察觉到区别。以 `ignoreCancelled = true` 注册的 `InventoryClickEvent` 监听器不再收到它；如果监听器需要这次点击，请不要设置该项。这适用于模块和已连接的外部插件的界面，不影响用 `Bukkit.createInventory` 打开的物品栏。
+
 图标通过[物品渲染器](/zh/guide/essentials/items#渲染)为每个观看者分别渲染，名字与说明行（lore）按观看者的语言显示；标题同样按观看者渲染。
 
 ### 重绘 {#redrawing}
@@ -466,7 +468,7 @@ public void onOpen(InventoryOpenEvent event) {
 }
 ```
 
-对其他模块和插件的界面，它返回 `false`。对话框没有物品栏，也不会触发这个事件。
+对其他模块和插件的界面，它返回 `false`。请不要改为比较物品栏持有者的类或类名：该类是内部类，类名在 v7.12.2 中有改动。对话框没有物品栏，也不会触发这个事件。
 
 ### 绑定容器与存储 {#bound-containers-and-storage}
 

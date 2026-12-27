@@ -69,6 +69,9 @@ jobs:
       - name: Test framework JAR documentation import
         run: node --test scripts/test-import-framework-bundle.mjs
 
+      - name: Test page dates in shallow and complete clones
+        run: node --test scripts/test-page-dates.mjs
+
       - name: Test download retries and the release cache key
         run: node --test scripts/test-check-pages-build-command.mjs scripts/test-framework-release-version.mjs
 
