@@ -126,7 +126,7 @@ Use immutable values. For example, pass an `Integer` instead of an `AtomicIntege
 
 A choice pattern selects text by the number, for example `<n:choice:'0#no items|1#one item|1<<n> items'>`; the selected text is parsed as MiniMessage with the same arguments, so `<n>` inside it prints the formatted number.
 
-Formatting uses the requested locale, even when the message text came from a fallback catalogue. An `Instant` is shown in the server's default time zone; zoned and offset values are shown in their own zone or offset. Quote a pattern that contains `:`, `<`, `>` or a quote. A format the engine cannot apply never makes rendering throw: the value is shown in its default format, and one warning is logged per key, locale and argument name. There is no boolean choice and no plural category in 7.0.
+Formatting uses the requested locale, even when the message text came from a fallback catalogue. An `Instant` is shown in the server's default time zone; zoned and offset values are shown in their own zone or offset. Quote a pattern that contains `:`, `<`, `>` or a quote. A format the engine cannot apply never makes rendering throw: the value is shown in its default format, and one warning is logged. As of v7.13.1, there is one warning per key, argument and language file, and it names the language of that file. In earlier versions there was one for each requested language, and it named that language. The same applies to a malformed template. There is no boolean choice and no plural category in 7.0.
 
 ```java
 messages.send(player, messages.key("shop.bought"),
@@ -243,7 +243,7 @@ Existing configuration files are never rewritten. An existing concrete `language
 
 ### Lookup order
 
-For each message the engine tries, in order: the requested locale, the fallback locale, the module's source language, and finally the namespaced key itself. Each candidate is tried exactly and then by its language only, so `zh_CN` also tries `zh`. A missing key logs one warning per key and requested locale.
+For each message the engine tries, in order: the requested locale, the fallback locale, the module's source language, and finally the namespaced key itself. Each candidate is tried exactly and then by its language only, so `zh_CN` also tries `zh`. As of v7.13.1, a key that no language file supplies logs one warning. In earlier versions it logged one for each requested language.
 
 ## Operator overrides
 

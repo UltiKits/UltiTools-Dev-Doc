@@ -630,6 +630,15 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 - 把 `String` 设置改为 `ConfigText` 之前，请核对[不同之处](../essentials/config-file#config-texts)：已有的颜色码、标签和 `{name}` 会生效，没有值的键是空文字而不是 `null`，面板不显示含有换行的文字，带有 `@Size`、`@Pattern` 或 `@NotEmpty` 时会在加载时被拒绝。
 - 如果代码对 `Text` 使用了没有 `default` 分支的 `switch`，请添加 `default` 分支并重新构建。`ConfigText` 是新的一种 `Text`：不添加就无法编译，已编译的 `switch` 收到它时会抛出 `MatchException`。
 
+### 7.13.1
+
+如果 UltiTools 通过 SSL 或 STARTTLS 发送邮件，而邮件服务器使用 Java 不信任的证书（例如自签名证书），请在升级前把证书导入 Java 的信任库，或用 `-Djavax.net.ssl.trustStore` 启动服务器。做法和需要改动的全部内容见 [7.13.1 发布说明](../release-notes/7.13.1#可能需要你调整的地方)。然后停服、替换框架 JAR 并重启。模块保留现有的 `api-version`，外部插件保留原有的依赖声明和连接调用。
+
+- 如果代码用 `HttpDownloadUtils` 访问的服务器使用 Java 不信任的证书，请在自己的代码中打开该连接，并为它单独指定证书设置。
+- 如果代码直接写入框架箱子界面的物品栏，请改用 `GridSession.update` 或绑定的 `SlotContainer`。框架现在会[还原被改动的槽位](./ui-service#redrawing)。
+- 如果日志警告某个命令格式多次使用同一个参数名，请[为每个占位符使用各自的名称](../essentials/cmd-executor#被拒绝的格式)。
+- 如果代码在 UltiTools 下载扩展之后等待 PlaceholderAPI 的 `ExpansionsLoadedEvent`，请改为监听 [`ExpansionRegisterEvent`](./scheduled-tasks#框架调度的工作)。
+
 ## 重新构建并检查产物 {#rebuild-and-check}
 
 1. 使用前文的构建依赖重新构建迁移后的源码。如果提高了模块的 `api-version`，按[模块版本规范](./module-versioning#版本号的选择)提升模块自己的 MAJOR 版本号。

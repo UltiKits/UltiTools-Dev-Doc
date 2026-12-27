@@ -388,6 +388,12 @@ Icons are rendered for each viewer through the [item renderer](/guide/essentials
 
 As of v7.8.0, the chest backend reuses a slot’s rendered icon while its `ItemSpec`, resolved locale, fallback language and message catalogues stay the same. You can replace the click action without rendering the icon again. Each update still checks the actual inventory and restores any display copy another plugin changed. Use immutable message arguments and component values. For example, pass `counter.get()` to `Arg.number` so the icon changes when the count does.
 
+As of v7.13.1, a chest screen is drawn once more right after it opens, also when it opens again under a new title. When something other than the framework changed a slot of an open screen, the framework restores that slot before the next redraw and when the screen closes. It logs one warning that names the module or plugin the screen belongs to, the player and the number of slots, at most once in ten minutes for each module or plugin. In earlier versions the slot was overwritten at some later redraw, and nothing was logged.
+
+- Module authors and external plugin developers: do not write to the inventory of a framework screen directly. Such a change does not survive the next redraw and logs this warning. Use `GridSession.update` or the bound `SlotContainer`.
+- Server owners: if you see this warning, look for a plugin that sorts or moves items in open inventories, and make it skip the screens of the module or plugin that the warning names.
+- Only the slots of the screen are restored. Screens that a plugin opens with `Bukkit.createInventory` are not affected.
+
 A click is applied to the snapshot the backend had when the click was reported. A click made on an older picture that arrives after a redraw runs the action of the redrawn slot, so keep each action safe for whatever the slot shows now. Slots bound to a container are redrawn automatically when the container changes.
 
 ### Paged lists {#paged-lists}
@@ -643,7 +649,7 @@ Keep the connections and thread pools your `ContainerStore` uses open until `onU
 ## Known limitations
 
 - During UltiTools shutdown, the shared storage-wait budget described above can run out before a module or external connection is torn down.
-- Chest inventories contain display copies. The backend cancels clicks and drags before it applies its own transfers. Another plugin must not clear that cancellation with `setCancelled(false)` or `setResult(ALLOW)`, or vanilla can move the display copies and duplicate items.
+- Chest inventories contain display copies. The backend cancels clicks and drags before it applies its own transfers. Another plugin must not clear that cancellation with `setCancelled(false)` or `setResult(ALLOW)`, or vanilla can move the display copies and duplicate items. As of v7.13.1, the framework [restores changed slots and logs a warning](#redrawing), but only in the screen itself.
 - Number-key swaps and Shift moves depend on the `InventoryAction` Paper computes from the displayed copy. While a redraw is pending the input may be ignored; wait for the redraw and retry.
 - Paper gives no signal when another plugin replaces a dialog. If another plugin shows its own dialog after yours, the timeout dismissal of yours also closes that dialog.
 - Do not open two screens for the same storage key at once. If a screen for a key is still open with unsaved changes and you open another for the same key, the new screen reads the old data; the framework does not merge the two copies. End the old screen, wait for its commit, then read the key and show it again. As of v7.10.0, [opening the container by key](#open-a-container-by-key) does this for you on one server.

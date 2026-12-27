@@ -446,7 +446,13 @@ RetryingTask.repeating(scheduler, "Balance sync",
 
 自 v7.12.1 起，[Paper 暂停空服期间](./panel-integration#paused-server)，最后一行的工作仍会运行。`global()` 中的任务要等服务器恢复运行。
 
-自 v7.7.2 起，玩家加入时会共用每个缺失 PlaceholderAPI 扩展的一次下载。框架不改动已有的扩展 JAR，只安排下载不会触发 PlaceholderAPI 的全局重载。如果新 JAR 在约一分钟的检查结束后才下载完成，服主可能需要手动重载 PlaceholderAPI。
+自 v7.7.2 起，玩家加入时会共用每个缺失 PlaceholderAPI 扩展的一次下载。框架不改动已有的扩展 JAR。
+
+自 v7.13.1 起，这些扩展的文件一下载完，UltiTools 就逐个注册，不再重载 PlaceholderAPI。它会重新读取 PlaceholderAPI 的 `config.yml`，并为新文件执行 `placeholderapi register <文件名>`。在更早的版本中，每组下载结束后执行一次 `papi reload`。这次重载还会移除其他插件在代码中注册、但没有覆盖 `persist()` 的扩展，并且会漏掉约一分钟之后才下载完的文件。
+
+- 模块作者和外部插件开发者：在代码中注册的扩展仍要覆盖 `persist()` 并返回 `true`。服主自己执行 `/papi reload` 时，其他扩展仍会被移除，与以前相同。
+- 这些下载之后不再触发 PlaceholderAPI 的 `ExpansionsLoadedEvent`。需要等待某个扩展时，请监听 `ExpansionRegisterEvent`，PlaceholderAPI 会为每个扩展触发一次。
+- 服主：自己放进 `expansions` 目录的扩展文件不会随这些下载一起加载。请执行 `/papi reload` 或重启服务器。
 
 - **延迟传送。** 倒计时运行在玩家的实体上下文中。再次调用 `delayTeleport` 会替换同一玩家尚未结束的倒计时。自 v7.8.0 起，框架在倒计时开始时异步加载目标区块，到期后调用 Paper 的 `teleportAsync`。延迟大于 0 时，检测到移动或切换世界会取消倒计时。延迟为 0 时不检查移动。玩家下线、目标世界卸载或框架停用会取消尚未提交的请求。已提交给 Paper 的传送可能稍后才完成。只有 Paper 确认成功后，框架才提示成功并记录玩家实际传送前的位置。
 - **失败。** 框架的一次性任务抛出异常时，记录[提交任务](#提交任务)中所述的 WARNING，所有者为 `UltiTools`。在框架调度器任务中产生的日志记录，归因为名为 `Scheduler` 的定时任务；来自 `BukkitRunnable` 的记录仍归因为 `BukkitRunnable`。

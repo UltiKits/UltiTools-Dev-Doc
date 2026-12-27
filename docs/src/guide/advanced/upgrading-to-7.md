@@ -629,6 +629,15 @@ Review the [7.13.0 upgrade checks](../release-notes/7.13.0#checks-before-upgradi
 - Before you change a `String` setting to `ConfigText`, check [what differs](../essentials/config-file#config-texts): existing color codes, tags and `{name}` take effect, an empty key is an empty text instead of `null`, the panel does not show a text with a line break, and `@Size`, `@Pattern` and `@NotEmpty` on it are refused at load.
 - If your code has a `switch` over `Text` without a `default` branch, add one and rebuild. `ConfigText` is a new kind of `Text`: the code no longer compiles without it, and a `switch` that is already compiled throws `MatchException` when it receives one.
 
+### 7.13.1
+
+If UltiTools sends email over SSL or STARTTLS and the mail server uses a certificate that Java does not trust, such as a self-signed one, import the certificate into Java's trust store before you upgrade, or start the server with `-Djavax.net.ssl.trustStore`. See the [7.13.1 release notes](../release-notes/7.13.1#what-you-may-need-to-change), which name everything that can need a change. Then stop the server, replace the framework JAR and restart. Modules keep their current `api-version`, and external plugins keep the same dependency declaration and connection call.
+
+- If your code uses `HttpDownloadUtils` with a server whose certificate Java does not trust, open that connection in your own code with its own certificate settings.
+- If your code writes to the inventory of a framework chest screen directly, use `GridSession.update` or the bound `SlotContainer`. The framework now [restores changed slots](./ui-service#redrawing).
+- If the log warns that a command format uses a parameter name more than once, [give each placeholder its own name](../essentials/cmd-executor#rejected-formats).
+- If your code waits for PlaceholderAPI's `ExpansionsLoadedEvent` after UltiTools downloads an expansion, listen to [`ExpansionRegisterEvent`](./scheduled-tasks#framework-scheduled-work) instead.
+
 ## Rebuild and check the artifact {#rebuild-and-check}
 
 1. Rebuild from the migrated sources with the build dependencies above. If you raise the module's `api-version`, raise the module's own MAJOR version under the [module versioning rules](./module-versioning#choosing-the-number).

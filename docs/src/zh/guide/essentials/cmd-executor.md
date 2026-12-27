@@ -136,6 +136,8 @@ getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 
 以下格式会在编译时被拒绝：规范化后路径相同（包括同一类中的重复格式）、同一父节点下有不同名称或类型的参数、字面量与参数的节点名相同、`@CmdParam` 与占位符不匹配、类型不受支持，以及 `<name...>` 不在末尾或类型不合法。不同节点名的字面量和参数可以共用一个父节点，但[可选参数](#可选的末尾参数)所在的位置除外。子类可以替换继承的映射。另一个映射不能与省略贪婪参数后得到的执行路径重合。
 
+如果格式多次使用同一个必需参数名，例如 `swap <key> <count> <key>`，命令不会被拒绝，但方法只收到最后一个值。因此 `transfer <player> <amount> <player>` 只对第二个玩家生效。自 v7.13.1 起，注册时会为每个重复的名称记录一条警告，写明模块或外部插件、方法和格式。请为每个占位符使用各自的名称和各自的 `@CmdParam`。同样自 v7.13.1 起，输入提示中靠后的参数带有下划线后缀，例如 `<key_>`，输入这样的命令也不再使玩家的游戏关闭。
+
 编译失败只回滚出错的模块或外部插件连接，不影响其他所有者的命令。框架以 `SEVERE` 级别记录注册失败。错误码取决于具体原因，`How to fix:` 行给出该错误码的修复建议。自 v7.1.0 起，首行会说明已注销该所有者的全部命令：
 
 ```text
@@ -372,6 +374,7 @@ public class CurrencyParser implements TypeParser<Currency> {
 - 在被扫描的 Bean 的 `@PostConstruct` 中调用 `TabCompletionManager.getInstance().register(key, completer)` 注册自定义键。框架在容器刷新后校验命令，此时尚未调用模块的 `registerSelf()`，外部插件的 `connect(this)` 也尚未返回。未知键会导致加载或连接失败（`ULTI-4007`）。`TabCompletionContext.getSender()` 返回请求者；对非玩家，`getPlayer()` 返回 `null`。
 - 使用方法提供者时，将方法名填入 `suggest`。返回 `List<String>`，参数列表只能为 `()`、`(String)`、`(Player)`、`(Player, String)`、`(Player, Command, String[])`、`(CommandSender)`、`(CommandSender, String)` 或 `(CommandSender, Command, String[])`。`String` 是未输完的参数，`Command` 按标签从公开命令表查找，`String[]` 包含命令参数。非玩家请求会跳过只接受玩家的方法。不支持的参数签名会在加载时被拒绝。
 - 方法优先在执行器中查找。模块可以用类级 `@CmdSuggest({PointSuggest.class})` 指定容器中的 Bean 来共享提供者。外部执行器应把方法写在执行器本身；共享提供者的 Bean 查找只支持模块。
+- 自 v7.13.1 起，输入中含有控制字符（例如换行符）时不返回补全，也不调用你的补全代码。手写的 Brigadier 命令同样如此。
 - 如果没有匹配的方法，模块可用[模块消息路径](/zh/guide/essentials/messages#module-annotation-text)作为补全提示；路径无效或键不存在时使用原文。外部执行器在此分支不提供提示，即使外部插件有自己的消息目录。
 
 ### 含空格的候选值

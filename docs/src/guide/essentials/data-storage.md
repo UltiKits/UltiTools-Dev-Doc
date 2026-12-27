@@ -26,6 +26,8 @@ As of v7.8.0, connecting a module or external plugin to the framework creates no
 
 With write-ahead logging (WAL), SQLite now defaults to `sqlite.synchronous: NORMAL`. Committed writes survive a process crash. A power loss or operating system crash can lose the most recent commits while leaving the database consistent. To restore the previous per-commit sync, set `sqlite.synchronous` to `FULL` and restart. SQLite keeps `FULL` when WAL is unavailable or the configured value is unrecognized.
 
+Back up SQLite files with the server stopped, or with a file system snapshot that captures the whole data folder at one instant. If a `<name>.db-wal` or `<name>.db-journal` file exists, keep it with `<name>.db`: recent commits can be only in the `-wal` file, and a copy of the `.db` file alone opens without an error but lacks them. To restore, stop the server and first move the present `<name>.db` away together with its `-wal`, `-shm` and `-journal` files. A file of these left beside the restored database can change or damage it.
+
 As of v7.8.0, the MySQL driver has two additional timeouts in milliseconds. Upgrades use the defaults for missing keys and preserve existing values. Restart the server after changing them.
 
 | Setting | Default | What it limits |
@@ -1008,7 +1010,9 @@ Each plugin’s JSON tables have a hidden `.ultitools-journal` folder beside the
 As of v7.0.0, periodic JSON flushes use the asynchronous scheduler and wall-clock time. `datasource.flushRate` is in seconds: a positive value sets the period, a missing value or `0` uses `10` seconds, and a negative value disables periodic flushing. In that case, UltiTools logs one startup warning with the configured value and tells you how to restore periodic flushing: set a positive interval in `config.yml` and restart the server. Normal shutdown still attempts a final checkpoint. Restart after changing this value.
 
 - Run one server process per data folder. Two servers must never use the same `plugins` data folder at the same time.
-- Back up the `.ultitools-journal` folder together with the table folders, or back up with the server stopped. A copy such as `cp dir/*` skips folders whose name starts with a dot.
+- Back up with the server stopped, or with a file system snapshot that captures the whole data folder at one instant (for example with ZFS, Btrfs or LVM). Do not copy the files one after another while the server runs, even with the journal included: the backup can then hold half of a transaction, and start-up does not report it.
+- Keep the `.ultitools-journal` folder with the table folders in every backup. A copy such as `cp dir/*` skips folders whose name starts with a dot.
+- To restore, stop the server and replace the plugin's whole data folder with the one from the backup, including `.ultitools-journal`. Do not copy the backup over the present files: a journal that stays behind is replayed at the next start and puts newer changes into the restored data.
 - Never delete `.ultitools-journal`, not even after a crash: it holds commits that are not yet in the table files.
 - After a crash, start the server once before you edit any JSON data file by hand: the start replays the journal and would overwrite the edit.
 - A damaged newest journal record after a power cut usually means the disk or its controller did not honour flush requests. The plugin's JSON data stays closed until you move the named file out of the journal folder and restart the server. A module that obtains its data operators while it loads is refused at that start. Only a plugin that first requests its data after it has loaded recovers at its next request, without a restart. As of v7.10.0, a module or plugin with an `@Unique` entity opens its data while it loads or connects, so it is refused at that start.

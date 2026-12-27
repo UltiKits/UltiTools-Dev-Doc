@@ -446,7 +446,13 @@ As of v7.0.0, the framework schedules its own background and main-thread work on
 
 As of v7.12.1, the work in the last row also runs [while Paper has paused an empty server](./panel-integration#paused-server). Tasks in `global()` wait until the server runs again.
 
-As of v7.7.2, joins share one pending download per missing PlaceholderAPI expansion. Existing expansion JARs are left alone. Scheduling a download does not itself trigger a global PlaceholderAPI reload. If the new JAR only arrives after the roughly one-minute check, an administrator may need to reload PlaceholderAPI.
+As of v7.7.2, joins share one pending download per missing PlaceholderAPI expansion. Existing expansion JARs are left alone.
+
+As of v7.13.1, UltiTools registers each of these expansions as soon as its file has been downloaded, and no longer reloads PlaceholderAPI. It reads PlaceholderAPI's `config.yml` again and runs `placeholderapi register <file name>` for the new file. In earlier versions, each group of downloads ended with one `papi reload`. The reload also removed expansions that other plugins had registered in code without overriding `persist()`, and it missed files that arrived after about a minute.
+
+- Module authors and external plugin developers: still override `persist()` to return `true` in an expansion that you register in code. An operator's own `/papi reload` removes other expansions as before.
+- PlaceholderAPI's `ExpansionsLoadedEvent` is no longer fired after these downloads. To wait for an expansion, listen to `ExpansionRegisterEvent`, which PlaceholderAPI fires for each one.
+- Server owners: an expansion file that you put into the `expansions` folder yourself is not loaded by these downloads. Run `/papi reload` or restart the server.
 
 - **Delayed teleport.** The countdown runs on the player's entity context. Another `delayTeleport` replaces a pending countdown for that player. As of v7.8.0, the framework requests an asynchronous chunk load at the start and calls Paper's `teleportAsync` at expiry. Detected movement or a world change cancels a positive countdown. A zero delay skips movement checks. Disconnect, destination world unload or framework disable cancels a pending request. Once submitted to Paper, the move can finish later. Only after Paper confirms success does the framework report it and record the player's location immediately before the move.
 - **Failures.** A framework one-shot task that throws logs the WARNING described in [Submitting tasks](#submitting-tasks), naming `UltiTools`. Log records emitted inside a framework scheduler task are attributed as a scheduled task named `Scheduler`; records from a `BukkitRunnable` keep their `BukkitRunnable` attribution.
