@@ -2,17 +2,15 @@
 
 `@ultikits/cli` 是官方命令行工具，用于将 UltiTools 插件模块发布到 [UltiCloud](https://panel.ultikits.com/) 市场。开发者可以使用它进行身份验证、初始化项目元数据、上传 JAR 文件，以及管理已发布的模块和版本。
 
-本页对应 `@ultikits/cli` 3.0.0 至 4.0.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
+本页对应 `@ultikits/cli` 3.0.0 至 4.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
-`ultikits create` 为 Paper 26.3 和 JDK 25 生成模块工程，CLI 3.1.0 及以上版本的默认框架版本为 `7.1.0`（CLI 3.0.0 默认为 `7.0.0`），这些版本都不接受低于 `7.0.0` 的版本。仍需 6.x 模板时，请使用 CLI `2.0.1`。
+`ultikits create` 可以为任一 UltiTools-API 7.x 版本生成工程，使用 Paper 26.3 和 JDK 25。本页的 `create` 用法以 CLI 4.1.0 为准；更早的版本缺少部分参数，或只支持 7.0 和 7.1，请先升级。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
-
-后续 7.x 版本可先用 7.1 模板生成项目，再修改生成的 POM。
 
 如果要手工创建 7.13 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
-`ultikits create [directory]` 的可选参数指定输出目录。自 CLI 3.1.0 起，`--template <module|external-plugin>` 选择模板（默认 `module`）。自 CLI 4.0.0 起，`create` 还可以用[命令行参数](#命令行参数)接收项目信息；更早的版本始终通过交互提示收集。
+`ultikits create [directory]` 的可选参数指定输出目录。`--template <module|external-plugin>` 选择[模板](#模板选择)（默认 `module`）。`create` 还可以用[命令行参数](#命令行参数)接收项目信息。
 
 ::: tip 推荐：本地发布
 将测试过的 JAR 附加到 GitHub Release，再用 CLI 将同一个文件发布到 UltiCloud。
@@ -35,7 +33,7 @@ ultikits --version
 
 - Node.js 18 及以上
 - npm 或其他 Node 包管理器
-- JDK 25 及以上版本和 Maven，用于构建 7.0 模板生成的工程
+- JDK 25 及以上版本和 Maven，用于构建 `ultikits create` 生成的工程
 
 :::
 
@@ -81,15 +79,13 @@ ultikits logout     # 删除已保存的凭据
 
 ## 创建新模块
 
-`ultikits create` 只生成面向 UltiTools-API 7.0.0 及以上版本的工程。CLI 3.0.0 只检查这个下限；CLI 3.1.0 及以上版本只接受 7.0 和 7.1 两条版本线。模板以 Paper 26.3 和 Java 25 为目标。
-
-使用 CLI 3.1.0 及以上版本为后续 7.x 版本生成项目时，可暂用以下办法。先接受默认值 `7.1.0`，再将生成的 `pom.xml` 中的 `ultitools.version` 和 `ultitools.testkit.version` 都改为目标版本（例如 `7.13.0`）。模块只有在使用 7.1 之后新增的 API 时才需要提高 `plugin.yml` 中的 `api-version`，填入所需的最低 API 级别。
+`ultikits create` 支持每个 UltiTools-API 7.x 版本。模板以 Paper 26.3 和 Java 25 为目标。提示输入框架版本时，它会推荐 Maven Central 上有[测试包](./testing)的最新 7.x 正式版，直接按回车即可使用。
 
 ```bash
 ultikits create
 ```
 
-项目目录默认与模块同名。要指定其他目录名，可运行 `ultikits create my-plugin-dir`。CLI 3.1.0 及以上版本也接受绝对路径。目标目录已存在时，命令不会改动它，并以状态码 2 退出。
+项目目录默认与模块同名。要指定其他目录名，可运行 `ultikits create my-plugin-dir`，也可以使用绝对路径。目标目录已存在时，命令不会改动它，并以状态码 2 退出。
 
 ### 模板选择
 
@@ -97,7 +93,7 @@ ultikits create
 ultikits create --template external-plugin
 ```
 
-`--template` 接受 `module`（默认）和 `external-plugin`。其他值会在任何提示之前以状态码 2 退出。`external-plugin` 模板生成的是普通 Paper 插件，不是模块：它声明 `depend: [UltiTools]`，并调用 `UltiToolsAPI.connect(this)`。支持相同的 7.0.x 和 7.1.x 版本线；7.1.x 还会生成示例命令、消息目录、进程内和无客户端 Paper 的连接测试，以及 `AGENTS.md`。
+`--template` 接受 `module`（默认）和 `external-plugin`。其他值会在任何提示之前以状态码 2 退出。两种模板都支持每个 7.x 版本。`external-plugin` 模板生成的是普通 Paper 插件，不是模块：它声明 `depend: [UltiTools]`，并调用 `UltiToolsAPI.connect(this)`。面向 7.1.0 及以上版本时，还会生成示例命令、消息目录、进程内和无客户端 Paper 的连接测试，以及 `AGENTS.md`。
 
 第一个提示是 `Plugin name (e.g., MyPlugin):`。它遵循模块名规则，并且不接受 `JavaPlugin`、`UltiToolsAPI` 和不区分大小写的 `UltiTools`。默认 Java 包名由插件名推导，位于 `com.example` 之下。其余提示与下文相同。
 
@@ -109,15 +105,15 @@ ultikits create --template external-plugin
 | `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
-| `UltiTools-API version:` | `7.1.0`（CLI 3.0.0 为 `7.0.0`） | 框架版本。使用三段数字（`X.Y.Z`），7.0.x 可附加以连字符分隔的 ASCII 字母数字后缀，例如 `7.0.0-SNAPSHOT`。7.1.x 只支持正式版本号或 `-SNAPSHOT` 后缀，但输入其他后缀时，CLI 3.x 不会拒绝。CLI 4.0.0 对两条版本线都只接受 `X.Y.Z` 和 `X.Y.Z-SNAPSHOT`，后缀须为大写。换算出的 API 级别不得超出 32 位有符号整数的范围。自 CLI 3.1.0 起，命令会拒绝低于 `7.0.0` 的版本，以及高于 7.1 的版本线（例如 7.2.0），并要求重新输入。 |
+| `UltiTools-API version:` | Maven Central 上有测试包的最新 7.x 正式版；[读不到版本列表](#network-access)时为 `7.12.1` | 框架版本。填写 7.x 版本，格式为 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT`，后缀须为大写。其他后缀、其他主版本（例如 `8.0.0`）和没有对应 API 级别的版本（例如 `7.1.10`）会被拒绝，并要求重新输入。 |
 
 ### 命令行参数
 
-自 CLI 4.0.0 起，`create` 的每项项目信息都可以用参数传入，命令只提示输入缺少的项。五个参数都给出时不再提示，可以在脚本或 CI 中运行：
+`create` 的每项项目信息都可以用参数传入，命令只提示输入缺少的项。五个参数都给出时不再提示，可以在脚本或 CI 中运行：
 
 ```bash
 ultikits create --name MyModule --package-name com.example.mymodule \
-  --description "Example module" --author "Example Team" --api-version 7.1.0
+  --description "Example module" --author "Example Team" --api-version 7.13.0
 ```
 
 | 参数 | 代替的提示 |
@@ -128,11 +124,20 @@ ultikits create --name MyModule --package-name com.example.mymodule \
 | `--author <author>` | `Author` |
 | `--api-version <version>` | `UltiTools-API version` |
 
-两种模板都接受这些参数，输入要求与提示相同。值不符合要求时，命令以状态码 2 退出，不会提示，也不会写入文件。这些参数没有默认值：缺少任何一个而又没有终端时，命令无法完成。
+两种模板都接受这些参数，输入要求与提示相同。值不符合要求时，命令以状态码 2 退出，不会提示，也不会写入文件。缺少任何一个参数而又没有终端时，命令无法完成。
+
+### 联网情况 {#network-access}
+
+`ultikits create` 在两种情况下从 Maven Central 读取测试包的版本列表：
+
+- 没有给出 `--api-version`。CLI 需要用列表来推荐版本。3 秒内读不到时，它会给出提示并推荐 `7.12.1`。
+- 选择了高于 7.12 版本线的正式版，例如 `7.13.0`。CLI 用列表来选择[测试包版本](#scaffold-tests)。
+
+这两种情况下，即使无法联网也能生成工程。`--api-version` 是快照或不高于 7.12 版本线的正式版时，命令不使用网络。用 Maven 构建工程时仍然需要取得依赖。
 
 ### 生成的工程
 
-以 7.0.x 模板、模块名 `UltiHome` 和默认 Java 包名为例，命令会生成以下文件：
+以模块名 `UltiHome` 和默认 Java 包名为例，命令会生成以下文件。面向 7.1.0 及以上版本时，还会生成[示例与测试](#scaffold-tests)。
 
 ```text
 UltiHome/
@@ -148,11 +153,11 @@ UltiHome/
             └── zh.yml
 ```
 
-CLI 还会尝试初始化 Git 仓库，但不会创建空的 `src/test/java` 目录。
+CLI 还会尝试初始化 Git 仓库。面向 7.0.x 时不会创建 `src/test/java` 目录。
 
 生成的 `pom.xml` 设置了编译参数 `--release 25`，并包含测试依赖。请安装 JDK 25 或更高版本，并用它运行 Maven。只有所选 UltiTools-API 版本以 `-SNAPSHOT` 结尾时，才会添加 Maven Central 快照仓库。
 
-模块描述文件 `plugin.yml` 中的 `api-version` 是不带引号的整数。CLI 会忽略后缀，例如 `7.0.0-SNAPSHOT` 生成 `700`，`7.0.1` 生成 `701`。发布前，按[模块的 API 级别](#模块的-api-级别)核对生成的级别。
+模块描述文件 `plugin.yml` 中的 `api-version` 是不带引号的整数，取所选版本线第一个正式版的 [API 级别](#模块的-api-级别)。例如 `7.13.0` 生成 `71300`，`7.12.1` 生成 `71200`（7.12.0），`7.1.2` 生成 `710`（7.1.0）。因此，运行该版本线较早补丁版的服务器也能加载模块。如果模块依赖某个补丁版中的修复，请将 `api-version` 提高到该版本的级别，例如 7.12.1 对应 `71201`。
 
 `messages/en.yml` 和 `messages/zh.yml` 使用相同的示例消息键，值用 MiniMessage 编写。描述文件将源语言设为 `source-language: en`。用法见[消息与语言](/zh/guide/essentials/messages)。
 
@@ -184,13 +189,13 @@ public class UltiHome extends UltiToolsPlugin {
 }
 ```
 
-### 7.1 模板的示例与测试 {#scaffold-tests}
+### 示例与测试 {#scaffold-tests}
 
-7.1 模板需要 CLI 3.1.0 或更高版本。CLI 3.0.0 虽然接受 7.1.0 及以上框架版本，但仍生成 7.0 模板，而且不会报错。
+面向 7.1.0 及以上版本时，模块模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。输入 `7.0.0` 时生成 7.0 工程，不包含这些文件。
 
-自 v7.1.0 起，选择 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT` 格式的 7.1.x 框架版本时，模板还会生成问候命令 `ScaffoldExampleCommand`、使用该命令的进程内测试、检查模块加载的无客户端 Paper 测试（`*ServerIT`），以及可编辑或删除的 [`AGENTS.md`](./ai-agents)。选择 `7.0.x` 时仍生成原有工程，不增加这些文件。
+POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。选择快照时，两者都使用所选版本。选择正式版时，测试包取同一版本线的第一个版本，例如 7.12.1 使用测试包 `7.12.0`。对于高于 7.12 的版本线，如果 Maven Central 上没有第一个版本，CLI 使用该版本线最新的测试包。一个都找不到或无法连接 Maven Central 时，它会给出警告并使用 `X.Y.0`，请在构建前核对 `ultitools.testkit.version`。
 
-POM 中的 `ultitools.version` 指定编译时使用的框架（`provided`），`ultitools.testkit.version` 单独指定[实验性测试包](./testing)（`test`）。快照默认使用所选的同一版本；正式版测试包默认取同一主、次版本的 `.0`。选择正式版 `7.1.0` 时，Maven 从 Central 解析测试包 `7.1.0` 和 Maven 插件 `2.1.0`。选择 `-SNAPSHOT` 框架版本时，CLI 4.0.0 同样使用 Maven 插件 `2.1.0`；CLI 3.1.0 会把它固定为尚未发布的 `2.1.0-SNAPSHOT`，请改为 `2.1.0`。POM 绑定了插件的[文档与迁移目标](./maven-plugin#docs-and-migration) `docs` 和 `check-migration`。
+POM 使用 Maven 插件 `2.1.0`，并绑定了它的[文档与迁移目标](./maven-plugin#docs-and-migration) `docs` 和 `check-migration`。
 
 使用 JDK 25 运行 `mvn verify` 会执行进程内测试；Failsafe 默认 `skipITs=true`，不会启动真服务器。只有你本人阅读并同意 [Mojang EULA](https://aka.ms/MinecraftEULA) 后，才运行 `mvn verify -Dultitools.test.acceptMojangEula=true -DskipITs=false`。也可自行设置 `ULTITOOLS_ACCEPT_MOJANG_EULA=true`，再运行 `mvn verify -DskipITs=false`。脚手架不会代为同意。
 
@@ -203,11 +208,11 @@ cd UltiHome
 mvn package
 ```
 
-`mvn package` 会运行你在 `src/test/java` 中添加的测试，并将模块 JAR 写入 `target/`。要测试模块，把生成的 JAR 放入服务器的 `plugins/UltiTools/plugins/` 目录，然后重启服务器。服务器应运行 Paper 26.3、Java 25 和与模块匹配的 UltiTools-API 版本。
+`mvn package` 会运行 `src/test/java` 中除真服务器测试以外的测试，并将模块 JAR 写入 `target/`。要测试模块，把生成的 JAR 放入服务器的 `plugins/UltiTools/plugins/` 目录，然后重启服务器。服务器应运行 Paper 26.3、Java 25，以及 `Next steps:` 中列出的 UltiTools 版本或更高的 7.x 版本。
 
 ### 不启动服务器的模块测试 {#serverless-module-tests}
 
-将 JUnit Jupiter 测试放在 `src/test/java` 下，与被测代码使用相同的 Java 包。7.0 脚手架已添加 Jupiter 和 Mockito 测试依赖；手写工程需要将两者添加为 `test` 依赖，并使用支持 Jupiter 的 Surefire 版本。运行 `mvn test`。下列示例使用 JUnit Jupiter 6.1.3（`org.junit.jupiter.api`，与 7.0 脚手架一致）和 UltiTools 公开 API。模拟对象只记录或提供测试值，不运行 Paper。
+将 JUnit Jupiter 测试放在 `src/test/java` 下，与被测代码使用相同的 Java 包。脚手架已添加 Jupiter 和 Mockito 测试依赖；手写工程需要将两者添加为 `test` 依赖，并使用支持 Jupiter 的 Surefire 版本。运行 `mvn test`。下列示例使用 JUnit Jupiter 6.1.3（`org.junit.jupiter.api`，与脚手架一致）和 UltiTools 公开 API。模拟对象只记录或提供测试值，不运行 Paper。
 
 #### 消息目录
 
@@ -618,7 +623,7 @@ api-version: 700
 
 服务器请求使用 `minApiLevel=700`，`/upm install` 和 `/upm update` 只接受从 700 到框架自身级别的整数声明。
 
-脚手架会根据你选择的版本生成级别。它直接拼接版本号各段，得到的级别适用于 7.10.0 之前的版本。面向 7.10.0 或更高版本时，请按[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)中的表格自行填写级别。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
+脚手架写入所选版本线第一个正式版的级别，换算方式与框架一致，见[模块版本规范](/zh/guide/advanced/module-versioning#按-api-级别选择版本)中的表格。服务器上的框架级别低于模块声明的级别时，框架会拒绝加载该模块。
 
 根目录 `plugin.yml` 没有声明整数 `api-version` 的 JAR 无法发布。CLI 4.0.0 会在发送请求之前报告其中多数情况。如果是服务器拒绝上传，该版本仍以已声明的文件处于待上传状态。见[因 API 级别被拒绝上传](#因-api-级别被拒绝上传)。
 

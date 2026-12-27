@@ -4,9 +4,7 @@
 The Maven plugin is a separate artifact; its copy and publishing workflows have not been verified with a 7.x module.
 :::
 
-For a new 7.x module, follow [Quick Start](../quick-start.md). Use `ultikits create` from `@ultikits/cli` 3.0.0 or later (3.1.0 or later for the 7.1 template) to scaffold a project, or follow Quick Start to create it by hand. The Maven plugin does not scaffold projects and is not required to build or manually install a module.
-
-For later 7.x releases, use this temporary workaround with CLI 3.1.0 or later. Accept `7.1.0`, then set both `ultitools.version` and `ultitools.testkit.version` in the generated `pom.xml` to the target release (for example `7.13.0`). For a module, raise `api-version` in `plugin.yml` only if you use API added after 7.1. Set it to the oldest API level you need.
+For a new 7.x module, run `ultikits create` from [`@ultikits/cli`](./ultikits-cli) 4.1.0 or later to scaffold a project, or follow [Quick Start](../quick-start.md) to create it by hand. The Maven plugin does not scaffold projects and is not required to build or manually install a module.
 
 ## Plugin configuration
 
@@ -78,7 +76,7 @@ mvn com.ultikits:ultitools-maven-plugin:2.1.0:docs
 mvn com.ultikits:ultitools-maven-plugin:2.1.0:check-migration
 ```
 
-When listed in `<execution><goals>` in the POM, `docs` defaults to `generate-resources` and `check-migration` to `process-sources`. The [7.1 scaffold](./ultikits-cli#scaffold-tests) (CLI 3.1.0 or later) explicitly binds `docs` to `initialize` so migration diagnostics can point to files that already exist. Declaring the plugin without a goal execution does not run either automatically.
+When listed in `<execution><goals>` in the POM, `docs` defaults to `generate-resources` and `check-migration` to `process-sources`. The [CLI scaffold](./ultikits-cli#scaffold-tests) for 7.1.0 and later explicitly binds `docs` to `initialize` so migration diagnostics can point to files that already exist. Declaring the plugin without a goal execution does not run either automatically.
 
 | Goal | POM parameter | Command-line property | Default and effect |
 | --- | --- | --- | --- |
