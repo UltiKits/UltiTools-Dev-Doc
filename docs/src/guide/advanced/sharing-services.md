@@ -19,7 +19,7 @@ Add the JAR that contains the interface to the consumer's build with `provided` 
 
 ## Offering a service
 
-For in-game mail, implement `GameMailService` and call `Bukkit.getServicesManager().register(GameMailService.class, this, UltiTools.getInstance(), ServicePriority.Normal)` from the module bean. Unregister the same instance on unload. Other modules and external plugins call `Bukkit.getServicesManager().load(GameMailService.class)`. Check for `null` before calling `isAvailable()`. Injection always supplies the framework fallback, whose `isAvailable()` returns `false` even with a mail module installed.
+For in-game mail, implement `GameMailService` and call `Bukkit.getServicesManager().register(GameMailService.class, this, UltiTools.getInstance(), ServicePriority.Normal)` from the module bean. Unregister the same instance on unload. As of v7.15.0, modules and connected external plugins can inject this interface. Each call looks up the current provider in Bukkit’s `ServicesManager`. Without a provider, the fallback returns `false` from `isAvailable()`.
 
 Register the service when its bean is ready, and unregister the same object when the bean is destroyed:
 

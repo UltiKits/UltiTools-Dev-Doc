@@ -20,7 +20,7 @@ A 6.x module JAR does not run on 7.x. Migrate its source, rebuild it and install
 | 2 | Move to Java 25 and Paper 26.3, set the build dependencies and integer `api-version` | [Build target and module admission](#build-target) |
 | 3 | Replace removed types and members | [Removed public APIs](#removed-public-apis), [Migration Table](#migration-table) |
 | 4 | Migrate commands, text, items, scheduling, screens and configuration subsystem by subsystem | The sections below |
-| 5 | Check the behavior changes in 7.1 through 7.14 | [Behavior changes in 7.1 through 7.14](#later-changes) |
+| 5 | Check the behavior changes in 7.1 through 7.15 | [Behavior changes in 7.1 through 7.15](#later-changes) |
 | 6 | Rebuild, check the artifact, verify on a test server and deploy | [Rebuild and check the artifact](#rebuild-and-check), [Apply and recover on the server](#apply-and-recover) |
 
 ## Before you upgrade {#before-upgrade}
@@ -436,7 +436,7 @@ External plugin components can inject `UiService` and receive their own `Schedul
 
 As of v7.3.0, `UltiToolsAPI.disconnect(this)` throws `IllegalStateException` off the server thread, before releasing any resources. Call it from `onDisable`, or schedule it with `Bukkit.getScheduler().runTask(this, ...)` while the plugin is enabled. The connection remains visible to `isConnected` until teardown finishes; reconnect only after `disconnect` returns.
 
-## Behavior changes in 7.1 through 7.14 {#later-changes}
+## Behavior changes in 7.1 through 7.15 {#later-changes}
 
 7.1.0 through 7.14.1 remove no supported public APIs. After migrating to 7.0, the behavior changes below can still affect existing code. See each release note for the complete record.
 
@@ -653,6 +653,16 @@ Nothing has to be changed for this upgrade. Stop the server, replace the framewo
 SQLite and MySQL now read the stored values of column fields renamed with `@SerializedName`. Upgrading cannot recover overwritten values.
 
 Check quit listeners that save or pay out, refresh directory configuration lists after reload and catch `DataAccessException` on SQL conversion failures. Modules that require these fixes declare at least `api-version: 71401`. See the [7.14.1 release notes](../release-notes/7.14.1).
+
+### 7.15.0
+
+From 7.15.0, when recompiling a module or external plugin, replace three-component [`ChoiceOption`](./ui-service#dialog-appearance) patterns with accessors or add `tone`, `icon` and `detail` after `tooltip`. The original constructor still works.
+
+When the entity and `@ConfigEntity` specify the same path, its last component has no dot and it is absent from disk and staged resources, the framework treats it as an empty directory. To generate a [single configuration file](../essentials/config-file), use a name like `settings.yml` or supply the original file before registration. Existing files need no rename.
+
+Upgrading can add an optional pack prompt when players join. If a plugin kicks players on refusal or download failure without checking the pack ID, set [dialog panels](./ui-service#dialog-panel) to `"off"` before upgrading or include the assets in the server pack and select `merged`.
+
+Modules that rely on these behaviors should declare at least `api-version: 71500`. External plugins should document their minimum UltiTools version separately.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 

@@ -20,7 +20,7 @@
 | 2 | 升级到 Java 25 与 Paper 26.3，设置构建依赖和整数 `api-version` | [构建目标与模块准入](#build-target) |
 | 3 | 替换被删除的类型和成员 | [已删除的公开 API](#removed-public-apis)、[迁移对照表](#migration-table) |
 | 4 | 逐子系统迁移命令、文本、物品、调度、界面和配置 | 下列各节 |
-| 5 | 核对 7.1 至 7.14 的行为变化 | [7.1 至 7.14 的行为变化](#later-changes) |
+| 5 | 核对 7.1 至 7.15 的行为变化 | [7.1 至 7.15 的行为变化](#later-changes) |
 | 6 | 重新构建、检查产物、在测试服验证并部署 | [重新构建并检查产物](#rebuild-and-check)、[在服务器上应用与恢复](#apply-and-recover) |
 
 ## 升级前准备 {#before-upgrade}
@@ -437,7 +437,7 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 自 v7.3.0 起，`UltiToolsAPI.disconnect(this)` 在服务器线程以外调用时抛出 `IllegalStateException`，且不释放任何资源。请在 `onDisable` 中调用，或在插件仍启用时用 `Bukkit.getScheduler().runTask(this, ...)` 切回服务器线程。断开返回前，连接仍对 `isConnected` 可见；重连要等 `disconnect` 返回。
 
-## 7.1 至 7.14 的行为变化 {#later-changes}
+## 7.1 至 7.15 的行为变化 {#later-changes}
 
 7.1.0 至 7.14.1 没有删除受支持的公开 API。迁移到 7.0 后，下面这些行为变化仍可能影响已有代码。逐版本完整记录见对应发布说明。
 
@@ -654,6 +654,16 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 SQLite 和 MySQL 现在能读出用 `@SerializedName` 指定了别名的列字段的原值。升级无法恢复已被覆盖的值。
 
 检查负责保存或发奖的退出监听器，重载后重新获取目录配置列表，SQL 转换失败时捕获 `DataAccessException`。依赖这些修复的模块至少声明 `api-version: 71401`。见 [7.14.1 发布说明](../release-notes/7.14.1)。
+
+### 7.15.0
+
+自 7.15.0 起，重新编译模块或外部插件时，请将 [`ChoiceOption`](./ui-service#dialog-appearance) 的三字段解构改为调用访问方法，或在 `tooltip` 后补上 `tone`、`icon` 和 `detail`。原有构造器仍可用。
+
+配置实体和 `@ConfigEntity` 指向同一路径、末段不含点且磁盘和暂存资源中都没有该路径时，框架按空目录处理。要生成[单个配置文件](../essentials/config-file)，请改用 `settings.yml` 这样的名称，或在注册前放好原文件。已有文件不必改名。
+
+升级后，玩家进服时可能多看到一次可选的资源包下载询问。如果其他插件不区分资源包 ID，拒绝下载或下载失败就会踢出玩家，请在升级前将[对话框面板](./ui-service#dialog-panel)设为 `"off"`，或将面板资源合入服务器资源包并选择 `merged`。
+
+依赖这些行为的模块至少声明 `api-version: 71500`。外部插件请另行说明所需的 UltiTools 最低版本。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

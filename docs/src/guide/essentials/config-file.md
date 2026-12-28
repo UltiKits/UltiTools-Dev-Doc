@@ -51,11 +51,13 @@ Keep constructors cheap and side-effect-free: validation and save preparation ma
 
 #### @ConfigEntity
 
-`value` specifies a path relative to the module's configuration directory. For a single file, scan registration tries `public MyConfig(String configFilePath)` first. If that constructor is absent, it tries a public no-argument constructor; keep its `super("config/config.yml")` path consistent with the annotation. `SomeConfig` above uses a single-file path with no extension; prefer a `.yml` name such as `config/config.yml`.
+`value` specifies a path relative to the module's configuration directory. For a single file, scan registration tries `public MyConfig(String configFilePath)` first. If that constructor is absent, it tries a public no-argument constructor; keep its `super("config/config.yml")` path consistent with the annotation.
 
 As of v7.8.0, if discovery fails to construct a configuration class, the error message tells you whether both constructors are missing, the selected constructor is inaccessible, or it threw an exception. In the last case the message includes the exception type. If the class declares a `(String)` constructor, make it public and fix any exception it throws. Adding a no-argument constructor alone will not change which one runs.
 
-A directory path must already be a directory when registration runs. A missing path is treated as a single file, not created as a directory. Only immediate `.yml` files are loaded, without recursion, each using the same class's `(String)` constructor. To have the directory on a fresh server, ship its files in the JAR under `config/`, for example `src/main/resources/config/warps/spawn.yml`: bundled files under `config/` are copied out before registration, so the directory exists when the entity registers:
+As of v7.15.0, a missing path counts as an empty directory if the entity and `@ConfigEntity` specify the same path, its last component has no dot and it is absent from both disk and staged resources at startup. An INFO message names the owner and path. Existing files still load. To generate one file, use a name like `settings.yml` or supply the extensionless file before registration. Operators can restore the directory and its `.yml` files and run `/ul reload`. Keep directories with dots in their names in place to avoid creating files on restart.
+
+Only immediate `.yml` files are loaded, without recursion, each using the same class's `(String)` constructor. To have the directory on a fresh server, ship its files in the JAR under `config/`, for example `src/main/resources/config/warps/spawn.yml`: bundled files under `config/` are copied out before registration, so the directory exists when the entity registers:
 
 ```java
 @ConfigEntity("config/warps")
@@ -312,7 +314,7 @@ With automatic config registration off, the framework takes the entities from `g
 ```java
 @Override
 public List<AbstractConfigEntity> getAllConfigs() {
-    return List.of(new SomeConfig("some/path/to/config"));
+    return List.of(new SomeConfig("some/path/to/config.yml"));
 }
 ```
 
@@ -461,19 +463,17 @@ Show this reason in your command. If you ignore the exception, the sender does n
 
 ### Refused writes
 
-A write is refused when the file cannot be read or parsed, uses YAML anchors, aliases or merge keys, changed since it was read, or has a layout the renderer cannot write back byte for byte. A layout refusal names the line to fix, for example `the file's layout outside the keys this write owns would change (line 16)`.
+The writer leaves the file unchanged if it cannot read or parse it, finds YAML anchors, aliases or merge keys, detects a concurrent edit or cannot isolate the requested change. The diagnostic names the keys and reason and includes the line number when available. If another editor saved the file, run `/ul reload` and reconcile the changes.
 
 A runtime failure of the YAML library while a write is applied, rendered or checked is a refusal too. Writing a map into an entry that holds `null` with an inline comment (`foo: ~  # placeholder`) is one such layout. The reason names the keys, the step that failed and the failure's class, for example `the file cannot be written at autoreply.rules.foo: rendering the document failed (EmitterException)`.
 
-A write can be refused for layouts such as a line of only spaces, a trailing space after a value, an inline comment aligned with several spaces, more than one space after a colon, spaces inside flow brackets (`[ a ]`), a `---` or `...` marker, a comment indented deeper than the key below it, or two indentation widths in one file. Fix the named line, or run `/ul reload` after "the file changed since it was read", then try the change again.
+As of v7.15.0, the writer copies unrelated lines and parses the result to verify every value. Aligned spaces, mixed line endings, leading zeros (`007`), `[minecraft:stone, minecraft:dirt]`, multiline text, `!!binary` values and block sets elsewhere can keep their spelling. Parsing rules are unchanged. Quote numeric-looking text and avoid binary map keys.
 
-In UltiTools 7.7.0, when a line outside the write has a different line ending from the file's first line, the writer refuses the change rather than normalizing that line.
+- The writer can refuse edits that move or lose comments. For a mapping ending in a commented-out entry, edit by hand or write the new key separately. Move inline comments above the key before switching to multiline text. Save child notes separately before replacing a section or resizing a list, as these changes can still discard them.
+- If editing a section fails, match its indentation width to the rest of the file. A byte-order mark (BOM) immediately before `---` can prevent edits to the first key. With a BOM and unusual spelling elsewhere, deleting the first key can also fail. Save as UTF-8 without a BOM.
+- Startup can insert declared keys in empty files and files containing only blank lines, spaces or comments, including indented comments. `save()` never fills missing keys. For a BOM alone, add a setting by hand first.
 
-In a test with UltiTools 7.7.0 and Paper 26.3 build 258, `OperatorFiles.write` replaced `owned: old\r\n` with `owned: new\n` when the only CRLF was on the key being written. The other lines already used LF and stayed byte for byte unchanged. In a separate test, changing just one key on a flow-map line that also contained a key outside the write was refused, and the file stayed unchanged.
-
-When appending missing keys, the framework can keep an unchanged block scalar (`|` or `>`) with its spelling, chomping indicator, inline comment and trailing blank lines intact. If it cannot prove the write preserves the original text, it refuses; add the key by hand in that case.
-
-A 0-byte file, a file of blank lines and a file of comments at the start of their lines count as empty: start-up inserts the declared keys. A file of spaces, a comment-only file with an indented comment and a file holding only a byte-order mark are refused as layouts.
+On Windows, if a lock prevents moving the file, the writer checks the destination before retrying with delays of 10, 20, 40 and 80 ms (five attempts, up to 150 ms of backoff). If the lock also prevents reading, the save stops immediately. Close the program holding the file and retry.
 
 Since v6.3.2, the framework can insert a missing sibling key directly after a key with no value (`c:` with nothing after the colon), preserving that line byte for byte, even when the inserted setting has a declared comment ([#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)). If a key being written shares a line with a key outside the write, the writer refuses with `a key this write owns shares line N with a key it does not own`, where `N` is the line number. A key with no value reads as `null`, not an empty string; as of v7.13.0, a [`ConfigText`](#config-texts) reads it as an empty text. To leave a text setting blank, write `key: ''`.
 
