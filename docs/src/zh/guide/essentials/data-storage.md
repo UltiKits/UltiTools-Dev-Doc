@@ -650,7 +650,7 @@ try {
 
 自 v7.14.1 起，单列更新及其返回计数的形式发现值无法读回时（如未知枚举名），会抛出 `DataAccessException`（`ULTI-3007`），不写入数据。请传入字段本身的类型。SQL 检查无法预测所有驱动或数据库转换。JSON 更新识别 `@SerializedName`。
 
-用 `@SerializedName` 为列字段指定别名时，`alternate` 必须包含 Java 字段名。例如，给 `balance` 字段加上 `@SerializedName(value = "b", alternate = "balance")`。否则，从 SQLite 或 MySQL 读取时该字段保留默认值，下次保存整行会覆盖原值。
+自 v7.14.1 起，用 `@SerializedName` 为列字段指定别名后，SQLite 和 MySQL 仍能读出原值。在 v7.14.0 及更早版本中，`alternate` 必须包含 Java 字段名。例如，给 `balance` 字段加上 `@SerializedName(value = "b", alternate = "balance")`。否则，读取时该字段保留默认值，下次保存整行会覆盖原值。升级无法恢复已被覆盖的值。
 
 未知枚举名读作 `null`。字段仍为空时保存整行会保留原名。SQL 上须使用原数据库和读到的同一实例，副本可能覆盖原名。要清空该值，调用 `update(column, null, id)` 后重新读取。写入因回滚或条件不满足而未生效时，请重新读取实体再保存。在 JSON 中清空该字段后，如需删除并重新插入该行，也要先重新读取实体。复用旧实例可能在 SQL 中丢失原名，或在 JSON 中恢复原名。枚举常量改名时，可在该常量上加 `@SerializedName(value = "NEW", alternate = "OLD")` 保留旧名。
 

@@ -650,6 +650,8 @@ Nothing has to be changed for this upgrade. Stop the server, replace the framewo
 
 ### 7.14.1
 
+SQLite and MySQL now read the stored values of column fields renamed with `@SerializedName`. Upgrading cannot recover overwritten values.
+
 Check quit listeners that save or pay out, refresh directory configuration lists after reload and catch `DataAccessException` on SQL conversion failures. Modules that require these fixes declare at least `api-version: 71401`. See the [7.14.1 release notes](../release-notes/7.14.1).
 
 ## Rebuild and check the artifact {#rebuild-and-check}

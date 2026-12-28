@@ -651,6 +651,8 @@ UltiTools 模块 JAR 的整数 `api-version` 要求、模块引导声明和 `/up
 
 ### 7.14.1
 
+SQLite 和 MySQL 现在能读出用 `@SerializedName` 指定了别名的列字段的原值。升级无法恢复已被覆盖的值。
+
 检查负责保存或发奖的退出监听器，重载后重新获取目录配置列表，SQL 转换失败时捕获 `DataAccessException`。依赖这些修复的模块至少声明 `api-version: 71401`。见 [7.14.1 发布说明](../release-notes/7.14.1)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
