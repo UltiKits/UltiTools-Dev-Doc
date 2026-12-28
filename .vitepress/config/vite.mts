@@ -61,13 +61,6 @@ const viteConfig: UserConfig = {
                 injectLLMHint: false,
             }),
         ],
-        css: {
-            preprocessorOptions: {
-                scss: {
-                    api: 'modern-compiler',
-                },
-            },
-        },
         ssr: {
             noExternal: [
                 '@nolebase/vitepress-plugin-highlight-targeted-heading',
