@@ -650,7 +650,9 @@ try {
 
 自 v7.14.1 起，单列更新及其返回计数的形式发现值无法读回时（如未知枚举名），会抛出 `DataAccessException`（`ULTI-3007`），不写入数据。请传入字段本身的类型。SQL 检查无法预测所有驱动或数据库转换。JSON 更新识别 `@SerializedName`。
 
-自 v7.14.1 起，从 SQLite 或 MySQL 读取数据时，框架会把列中存储的值读入用 `@SerializedName` 指定了别名的 `@Column` 字段。你可以保留已有的 `alternate`，但读取该列时已不再要求其中包含 Java 字段名。请检查依赖字段默认值的代码，升级后它会读到数据库中的值。实体类上标有 `@JsonAdapter` 时，框架仍向适配器传入 Java 字段名。
+自 v7.14.1 起，从 SQLite 或 MySQL 读取数据时，框架会把列中存储的值读入用 `@SerializedName` 指定了别名的 `@Column` 字段。你可以保留已有的 `alternate`，但读取该列时已不再要求其中包含 Java 字段名。请检查依赖字段默认值的代码，升级后它会读到数据库中的值。与未改名的字段一样，SQL `NULL` 会将引用类型字段设为 `null`。如果存储的值无法转换为字段类型，整次读取（包括 `getAll`）会失败并抛出 `DataAccessException`。
+
+实体类上标有 `@JsonAdapter` 时，框架仍向适配器传入 Java 字段名。如果该适配器将读取操作交给 Gson 的默认适配器，仍须在每个改名字段的 `alternate` 中写上 Java 字段名。
 
 在 v7.14.0 及更早版本中，如果 `alternate` 不包含 Java 字段名，读取时可能得到该字段的默认值或其他字段的值，下次保存整行时可能覆盖原值。升级无法恢复已被覆盖的值。
 
