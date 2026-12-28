@@ -288,7 +288,7 @@ void warnsAboutAnUnknownKit(CapturedLog log) {
 }
 ```
 
-`assertWarning` and `assertError` look for a WARNING or SEVERE line that is the message rendered without styles in the server's language. The `[name] ` prefix of a module logger is ignored; any other extra text is a mismatch. A key without a translation fails with `ULTI-TEST-INPROC-014`. `assertNoWarnings()` covers every visible line, the framework's own included. For literal text or an attached exception, read `log.entries()`.
+`assertWarning` and `assertError` look for a WARNING or SEVERE line that is the message rendered without styles in the server's language. The `[name] ` prefix of a module logger is ignored; any other extra text is a mismatch. A key without a translation fails with `ULTI-TEST-INPROC-014`. `assertNoWarnings()` covers every visible line, the framework's own included. As of v7.14.1, if new startup warnings cause this assertion to fail, first address the issues they report. For literal text or an attached exception, read `log.entries()`.
 
 A test method sees the lines logged while the class's modules and plugins started and the lines logged since its own setup began. Call `clear()` to leave out the lines logged so far. Only `java.util.logging` is captured, which includes `getLogger()` of a module or a `JavaPlugin`; SLF4J output and text sent to the console sender are not.
 

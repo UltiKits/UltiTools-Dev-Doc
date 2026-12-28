@@ -288,7 +288,7 @@ void warnsAboutAnUnknownKit(CapturedLog log) {
 }
 ```
 
-`assertWarning` 和 `assertError` 分别查找 WARNING 和 SEVERE 级别的日志，内容须等于按服务器语言渲染、去掉样式后的消息。模块日志自带的 `[名称] ` 前缀会被忽略，多出其他文字则不匹配。键没有译文时以 `ULTI-TEST-INPROC-014` 失败。`assertNoWarnings()` 检查当前能看到的全部日志，包括框架自己写的。要检查固定文字或附带的异常，读取 `log.entries()`。
+`assertWarning` 和 `assertError` 分别查找 WARNING 和 SEVERE 级别的日志，内容须等于按服务器语言渲染、去掉样式后的消息。模块日志自带的 `[名称] ` 前缀会被忽略，多出其他文字则不匹配。键没有译文时以 `ULTI-TEST-INPROC-014` 失败。`assertNoWarnings()` 检查当前能看到的全部日志，包括框架自己写的。自 v7.14.1 起，如果新增的启动警告导致断言失败，请先处理警告指出的问题。要检查固定文字或附带的异常，读取 `log.entries()`。
 
 每个测试方法能看到两部分日志：本测试类的模块和插件启动期间写的，以及本方法的准备阶段开始之后写的。调用 `clear()` 可以排除此前的日志。这里只收集 `java.util.logging`，模块和 `JavaPlugin` 的 `getLogger()` 都在其中；SLF4J 的输出和发给控制台的消息不在其中。
 
