@@ -155,7 +155,7 @@ UltiHome/
 
 CLI 还会尝试初始化 Git 仓库。面向 7.0.x 时不会创建 `src/test/java` 目录。
 
-生成的 `pom.xml` 将 Java 包名用作 `groupId`，`plugin.yml` 的 `authors` 只列出你填写的作者。用 CLI 4.1.0 或更早版本创建的模块默认使用 `com.ultikits.plugins` 作为 `groupId`，作者列表中还包含 `UltiKits Team`。如果这些值不符合你的需要，请手动修改。
+生成的 `pom.xml` 将 Java 包名用作 `groupId`，`plugin.yml` 的 `authors` 只列出你填写的作者。用 CLI 4.1.0 或更早版本创建的模块固定使用 `com.ultikits.plugins` 作为 `groupId`，作者列表中还包含 `UltiKits Team`。如果这些值不符合你的需要，请手动修改。
 
 生成的 `pom.xml` 设置了编译参数 `--release 25`，并包含测试依赖。请安装 JDK 25 或更高版本，并用它运行 Maven。只有所选 UltiTools-API 版本以 `-SNAPSHOT` 结尾时，才会添加 Maven Central 快照仓库。
 

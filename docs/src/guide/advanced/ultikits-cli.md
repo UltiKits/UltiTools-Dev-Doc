@@ -155,7 +155,7 @@ UltiHome/
 
 The CLI also attempts to initialize a Git repository. For 7.0.x it does not create `src/test/java`.
 
-The generated `pom.xml` uses the Java package name as the `groupId`, and `authors` in `plugin.yml` lists only the author you entered. Modules created with CLI 4.1.0 or earlier default to `com.ultikits.plugins` as the `groupId` and also list `UltiKits Team` as an author. Edit these values manually if needed.
+The generated `pom.xml` uses the Java package name as the `groupId`, and `authors` in `plugin.yml` lists only the author you entered. Modules created with CLI 4.1.0 or earlier always use `com.ultikits.plugins` as the `groupId` and also list `UltiKits Team` as an author. Edit these values manually if needed.
 
 The generated `pom.xml` sets the compiler option `--release 25` and includes test dependencies. Install JDK 25 or later and use it to run Maven. The POM adds the Maven Central snapshot repository only if the selected UltiTools-API version ends in `-SNAPSHOT`.
 
