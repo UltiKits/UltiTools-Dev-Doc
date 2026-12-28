@@ -88,7 +88,7 @@ player.sendMessage(Component.text("Delete this home?").appendNewline().append(ye
 
 ### Choice {#choice}
 
-`Choice<T>` 为每个选项显示一个按钮。选项只有文字标签和可选的提示（tooltip），没有物品图标；需要图标时使用 `Grid`。至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
+`Choice<T>` 为每个选项显示一个按钮。选项有文字标签和可选的提示（tooltip）。至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
 
 ```java
 Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
@@ -179,6 +179,89 @@ TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2
 
 Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个滑块都符合这一精度的表单：较大绝对值端点处的 `float` 间距不超过半个步长，并且 `min`、`max` 与 `initial` 各自与其 `float` 值相差不超过四分之一步长。从 0 到 100,000,000、步长 1 的滑块不满足这个条件。这样的表单完全不会显示，会话以 `Closed(UNSUPPORTED)` 结束。它不会回退为箱子界面，因为箱子后端只显示网格。
 
+## 对话框内容与连续页面 {#dialog-pages}
+
+自 v7.15.0 起，模块作者和已连接的外部插件开发者都可以使用以下实验性接口，后续次版本可能调整。依赖这些行为的模块应声明至少 `api-version: 71500`。外部插件请另行说明所需的 UltiTools 最低版本，Paper 的 `api-version` 不检查这项要求。
+
+### 外观 {#dialog-appearance}
+
+各类对话框的构建器都可以用 `icon(UiIcon.item(Material.APPLE))`、`summary(Text)` 和 `status(Text)` 设置图标、摘要和状态。确认删除等操作时，可以用 `yesTone(Tone.DANGER)` 标记确认按钮。`Choice` 可以用 `columns(1)` 到 `columns(3)` 设置列数（默认一列），用 `cancel(Text)` 设置取消按钮的文字。普通对话框按三列排列时，每个按钮宽 100 GUI 像素。启用强制 Unicode 字体且窗口较窄（约 240 GUI 像素）时，两侧按钮可能超出窗口。
+
+用 `ChoiceOption.builder(value, label).tooltip(hint).tone(Tone.PRIMARY).icon(icon).detail(price).build()` 设置选项。普通对话框省略图标和操作色，依次显示状态、摘要和正文，选项的补充文字以两侧带空格的 `·` 分隔并附在标签后。请用文字写明必要信息。
+
+原构造器、`of` 和访问方法保持二进制兼容。重新编译时，请改用访问方法，或按 `value`、`label`、`tooltip`、`tone`、`icon`、`detail` 的顺序解构全部六个字段。相等比较、哈希值和字符串表示也包含新增字段。
+
+### 页面切换 {#page-transitions}
+
+用不可变对象记录状态。每页接受一次回答。返回 `UiPage.next(state)` 在同一个窗口内换页，返回 `UiPage.end()` 结束会话。
+
+```java
+UiSession<Ack> session = UiPage.of(1)
+    .view(step -> step == 1
+        ? Choice.<Integer>builder(Text.plain("Start")).option(2, Text.plain("Next")).build()
+        : Choice.<Integer>builder(Text.plain("Review")).option(0, Text.plain("Finish")).build())
+    .on((step, answer) -> answer == 0 ? UiPage.end() : UiPage.next(answer))
+    .show(ui, player);
+```
+
+返回的会话提供 `result()`、`closeCause()` 和 `close()`，其中 `intent()` 始终指向等待提示。每页单独计算 10 分钟的空闲超时。第一页可以立即作答。此后每次发出新页面（包括等待后的页面），服务器都会忽略前 300 毫秒内的回答，页面保持打开，玩家可以再点一次。Esc 和退出按钮立即生效，等待时也能退出。`Choice` 保留取消按钮的文字，`Confirm` 和 `Notice` 增加“离开”按钮（`ultitools:ui.leave`），退出不会被当作选择“否”或已读。
+
+### 表单校验与异步操作 {#form-validation}
+
+按顺序注册规则，使用表单中的同一组输入句柄。`required` 拒绝空白文字，`range` 检查滑块值是否在指定范围内（含两端），`check` 可以检查单个值，也可以同时检查多项。下例中，你提供的 `saveOrder(String, double)` 立即返回 `CompletionStage<Boolean>`。结果为 `false` 时再次显示订单表单。
+
+```java
+var name = TextInput.builder("name", Text.plain("Name")).build();
+var count = SliderInput.builder("count", Text.plain("Count"), 1, 10).build();
+var order = Form.builder(Text.plain("Order")).input(name).input(count)
+    .required(name, Text.plain("Enter a name"))
+    .range(count, 1, 5, Text.plain("Choose at most five"))
+    .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
+    .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
+           Text.plain("Guests can order one item"))
+    .build();
+UiPage.of(1).view(step -> order)
+    .onAsync((step, response) -> saveOrder(response.get(name), response.get(count))
+        .thenApply(saved -> saved ? UiPage.<Integer>end() : UiPage.next(step)))
+    .show(ui, player);
+```
+
+没有规则的独立表单仍在提交时关闭。设置规则后，无论使用 `ui.show` 还是 `UiPage`，校验失败时窗口都保持打开，保留各项输入，第一条错误替换顶部状态。只有通过校验的回答才会传给结果或页面动作。每次重试重新计算空闲超时，前 300 毫秒内的提交无效，取消和 Esc 仍可用。
+
+检查应快速完成且没有副作用。如果检查抛出异常，框架会通知玩家并记录所有者。独立表单以 `UNSUPPORTED` 结束，没有打断原因，发起提问的网格可以恢复。页面会话以 `INTERRUPTED` 结束。
+
+视图和动作在观看者的实体线程上执行，不要阻塞该线程。异步操作可以在任意线程完成。动作直接抛出 `Refusal` 或以该异常结束时，框架结束会话并发送其中的文字。其他视图或动作异常会关闭对话框、通知玩家并记录所有者。
+
+从动作开始执行时计时，约 1 秒后仍未完成就显示等待页面，约 10 秒后关闭窗口并提醒玩家稍后查看。关窗不会取消后台操作。扣款等操作请按业务编号去重，避免玩家重试或重新打开窗口时重复执行。
+
+玩家退出、死亡、断开连接、框架显示其他界面、会话超时或所有者卸载后，迟到的结果会被丢弃。切换世界、重生和打开物品栏只在第一页显示后才会打断会话。框架无法检测其他插件直接调用 `Player.showDialog`，迟到的结果可能覆盖该对话框，超时也可能将其关闭。
+
+## 服主的对话框面板设置 {#dialog-panel}
+
+自 v7.15.0 起，原有对话框可以显示深色底板和边框，开发者无需改动代码。面板只适用于能识别的 Java 版 26.3 客户端。基岩版、其他版本、资源包尚未加载或玩家拒绝下载时使用普通对话框。标题过宽或无法测量时也使用普通对话框。资源包加载后，表单以及正文或按钮文字无法测量的对话框会保留原生控件，只装饰标题。
+
+首次打开非表单对话框后，服务器用 `dialog-used` 记录使用情况。升级后，符合条件的玩家每次重新连接时可能多看到一次资源包下载询问，有时世界还在加载。只使用表单不会触发询问。玩家拒绝下载时，UltiTools 不会将其踢出服务器。
+
+在 UltiTools 的 `config.yml` 中设置 `dialog-panel.mode`。
+
+- `github` 是默认值，旧配置也生效。从 GitHub 的 v7.15.0 发布页下载 `ultitools-dialog-panel-1.zip`，快照版跳过下载。
+- `custom` 适用于玩家无法访问 GitHub 的情况。把原样的 ZIP 文件放在自己的下载站，将 `url` 设为公开的 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。
+- `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
+- `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `merged` 或 `"off"`。
+
+```yaml
+dialog-panel:
+  mode: "custom"
+  url: "https://example.org/ultitools-dialog-panel-1.zip"
+  colors:
+    panel: "#203040"
+    primary: "#4A86FF"
+```
+
+`#RRGGBB` 颜色值要加引号。颜色无效时日志会给出警告，该项使用默认值。`panel`、`border`、`text`、`secondary`、`status`、`button` 和 `detail` 分别控制底板、边框、文字、摘要、状态、按钮底色和选项补充文字。六种操作色（`default`、`primary`、`success`、`warning`、`danger`、`info`）只改变按钮左侧色条。危险操作的按钮底色和确认状态分别使用 `danger-button` 和 `danger-status`。
+
+执行 `/ul reload` 后，模式和颜色在下次显示时生效。新下载要等玩家重新连接，重载不会移除已安装的包。打开对话框时换包可能留下空白，重新打开后恢复。三个不同玩家下载失败且期间没有成功加载时，框架暂停询问。重启服务器、更换模式或更改自定义地址后，下载失败的玩家可以在重新连接时重试。连续三次渲染出错后，面板停用到下次重启。
+
 ## 会话如何结束 {#how-a-session-ends}
 
 `UiSession.result()` 恰好完成一次，值为 `UiResult<R>`：带答案的 `UiResult.Completed`，或带 `CloseReason` 的 `UiResult.Closed`。结果由下列事件中最先发生的一个决定；此后 `isOpen()` 返回 `false`，后来的事件被忽略。
@@ -264,7 +347,7 @@ session.result().thenAccept(result -> {
 
 ## 对话框按钮 {#dialog-buttons}
 
-对话框不能用 Esc 关闭。每种对话框都有明确的按钮：
+自 v7.15.0 起，连续页面和带校验规则的表单可以用 Esc 退出。每种对话框都有明确的按钮：
 
 | 意图 | 按钮 | 默认标签键 |
 | --- | --- | --- |
@@ -273,7 +356,7 @@ session.result().thenAccept(result -> {
 | `Form` | 提交、取消 | `ultitools:ui.submit`、`ultitools:ui.cancel` |
 | `Choice` | 每个选项一个按钮，外加取消 | `ultitools:ui.cancel` |
 
-框架消息目录把这些键在中文下渲染为 确定、是、否、提交、取消，在英文下渲染为 OK、Yes、No、Submit、Cancel。模块可以按意图替换标签：`Notice.Builder.button(Text)`、`Confirm.Builder.yes(Text)` 与 `no(Text)`、`Form.Builder.submit(Text)`。取消按钮的标签没有设置方法。
+框架消息目录把这些键在中文下渲染为 确定、是、否、提交、取消，在英文下渲染为 OK、Yes、No、Submit、Cancel。模块可以按意图替换标签：`Notice.Builder.button(Text)`、`Confirm.Builder.yes(Text)` 与 `no(Text)`、`Form.Builder.submit(Text)`。自 v7.15.0 起，`Choice.Builder.cancel(Text)` 可替换取消按钮的文字。
 
 `Choice` 会在每个选项按钮上显示其提示。表单中 `ChoiceInput` 的选项不显示提示，因为 Paper 的选项条目没有提示字段。
 

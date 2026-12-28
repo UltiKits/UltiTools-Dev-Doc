@@ -233,7 +233,9 @@ getLogger().error(e, "Could not restore the kit of " + player.getName());
 
 ## 注册配方
 
-替换或移除配方后，自动合成器可能继续按旧配方产出物品。服主执行 `/minecraft:reload` 即可停止。该命令也会移除其他插件通过 `Bukkit.addRecipe` 添加的配方。如果这些插件无法重新注册配方，请重启服务器。已打开工作台的玩家需要重新摆放材料。
+自 v7.15.0 起，通过 `RecipeService` 撤销配方后，缓存了旧配方的自动合成器会重新检查材料。匹配时产出当前结果，没有匹配时停止合成。如果新配方没有固定产物（如复制成书），为保留原材料，自动合成器会暂停到缓存失效。
+
+如果添加配方前自动合成器已经试过相同的材料，服主仍需执行 `/minecraft:reload` 清除未匹配的缓存。该命令也会移除其他插件通过 `Bukkit.addRecipe` 添加的配方。如果这些插件无法重新注册配方，请重启服务器。已打开工作台的玩家需要重新摆放材料。
 
 自 v7.10.0 起，模块和已连接外部插件可以注入 `com.ultikits.ultitools.services` 中的 `RecipeService`，注册归自己所有的配方：
 

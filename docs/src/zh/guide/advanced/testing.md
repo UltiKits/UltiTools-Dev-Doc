@@ -346,6 +346,68 @@ class SessionExpiryTest {
 
 测试字段通过列出的模块取得 `Clock`。列出多个模块时，字段得到其中某个模块自己声明的 `Clock`；都没有声明时得到框架的。如果两个模块声明了不同的 `Clock`，该字段报 `ULTI-TEST-INPROC-006`，请改为注入目标模块的服务。只列出外部插件的测试类，请通过插件实例读取时间。
 
+## 对话框测试
+
+自 v7.15.0 起，模块和外部插件的进程内测试都可以在 `@UltiToolsTest` 测试方法中接收实验性的 `TestDialogs`，后续版本可能调整。请使用 7.15.0 的框架和测试包。以下示例与 `WelcomeModule` 放在同一个包中。
+
+`current(player)` 返回服务器当前显示的内容，包括等待页面。用 `title()`、`body()`、`buttons()`、`labels()` 和 `values()` 读取标题、正文、按钮、字段标签和输入值。`click` 接受选项的值、确认的布尔值或 `Ack.ACK`。`submit` 按字段键提供全部值，`close` 模拟玩家取消。测试包无法验证客户端的实际外观。
+
+```java
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.time.TestTime;
+import com.ultikits.ultitools.testkit.ui.TestDialogs;
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.*;
+import java.time.Duration;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.ServerMock;
+import static org.junit.jupiter.api.Assertions.*;
+
+@UltiToolsTest(WelcomeModule.class)
+class OrderTest {
+    @Autowired private UiService ui;
+
+    @Test void retry(ServerMock server, TestDialogs dialogs) {
+        var time = new TestTime(server);
+        var player = server.addPlayer();
+        var choice = Choice.<Integer>builder(Text.plain("Menu"))
+            .option(7, Text.plain("Order")).build();
+        var menu = ui.show(player, choice);
+        time.advanceTicks(4);
+        assertEquals("Menu", dialogs.current(player).orElseThrow().title());
+        dialogs.click(player, 7);
+        time.advanceTicks(4);
+        assertEquals(new UiResult.Completed<>(7), menu.result().toCompletableFuture().getNow(null));
+
+        var name = TextInput.builder("name", Text.plain("Name")).build();
+        var form = Form.builder(Text.plain("Order")).input(name)
+            .required(name, Text.plain("Missing")).build();
+        var session = ui.show(player, form);
+        time.advanceTicks(4);
+        dialogs.submit(player, Map.of("name", ""));
+        time.advanceTicks(4);
+        var retry = dialogs.current(player).orElseThrow();
+        assertEquals("Missing", retry.body().getFirst());
+        assertEquals("", retry.values().get("name"));
+        time.advance(Duration.ofSeconds(1));
+        dialogs.submit(player, Map.of("name", "Alex"));
+        time.advanceTicks(4);
+        assertEquals("Alex", session.result().toCompletableFuture().getNow(null).value().get(name));
+
+        var next = ui.show(player, choice);
+        time.advanceTicks(4);
+        dialogs.close(player);
+        time.advanceTicks(4);
+        assertEquals(new UiResult.Closed<>(CloseReason.PLAYER),
+                     next.result().toCompletableFuture().getNow(null));
+    }
+}
+```
+
+换页或校验失败后重新显示表单时，前 300 毫秒内的回答无效。用 `TestTime.advance` 模拟阅读时间，测试超时时用 `advanceTicks`，模拟死亡时用 `player.setHealth(0)`。检查 `result()` 和 `closeCause()` 确认会话如何结束。
+
 ## 语言文件核对
 
 自 v7.10.0 起，`CatalogueAssertions` 可以核对模块或外部插件随包的各个 `messages/<locale>.yml` 是否一致。它不启动服务器，在普通的 JUnit 测试里调用即可，不需要 `@UltiToolsTest`：
@@ -679,6 +741,8 @@ class WelcomeServerIT {
 ```
 
 `RealServer.console` 返回该控制台发送者同步收到的纯文本回复，不包括广播或之后的异步输出。`assertNoErrors()` 检查启动以来的错误日志和异常堆栈。允许项只匹配每条报告首行中区分大小写的子串。每次在 `target/ultitools-server/<类名>/` 下新建运行目录，其中有 `console.log` 和 `results.jsonl`；Failsafe 另有自己的报告。
+
+自 v7.15.0 起，`RealServer.assertNoErrors` 的两个重载只在停服期间忽略 Paper 的 `Thread failed main thread check: Accessing poi chunk off-main` 及由此引起的 `Error executing task on Server`。整个堆栈必须都属于可识别的服务器或 JDK 类。出现插件或未知调用帧时仍会报告。
 
 自 v7.7.1 起，如果探针无法标记待检查的日志终点，测试仍以探针诊断失败。`console.log` 中已记录且未被允许的错误会列在诊断的 `What happened`（发生了什么）部分；如果探针诊断有原始原因，它仍是直接原因。
 
