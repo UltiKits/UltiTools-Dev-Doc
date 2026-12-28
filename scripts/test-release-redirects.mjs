@@ -105,14 +105,14 @@ test('generated rules resolve all 1,301 legacy keys with extensionless, HTML and
       const prefix = `${locale}/${version}`;
       const target = version.startsWith('v6.') ? `${locale}/v6.5.0` : locale;
       for (const route of page === 'index'
-        ? [prefix, `${prefix}/index.html`, `${prefix}.md`]
+        ? [prefix, `${prefix}/index.html`, `${prefix}/index.md`, `${prefix}.md`]
         : ['', '.html', '.md'].map((suffix) => `${prefix}/${page}${suffix}`)) {
         const resolved = resolve(rules, route);
         assert.ok(resolved !== route && hasAsset(dist, resolved), `${route} → ${resolved}`);
       }
       if (page === 'index') {
         assert.deepEqual(firstRule(rules, `${prefix}.md`), [`${prefix}.md`, `${target || '/index'}.md`, '301']);
-        assert.ok(!rules.some(([source]) => source === `${prefix}/index.md`));
+        assert.equal(resolve(rules, `${prefix}/index.md`), `${target || '/index'}.md`);
       } else if (page === 'guide/introduction') {
         assert.equal(resolve(rules, `${prefix}/${page}`), `${target}/${page}`);
       } else if (page === 'guide/quick-start') {
@@ -148,13 +148,43 @@ test('v8 targets the highest retained v7 archive rather than the current release
   assert.equal(firstRule(rules, '/v7.7.0/guide/introduction'), undefined);
 });
 
+test('retired snapshot Markdown homes resolve in both locales', (context) => {
+  const { root, dist, ...data } = fixture(context);
+  installMockBundles(data);
+  assert.equal(run(root, 'generate-redirects').status, 0);
+  const rules = readRules(dist);
+  for (const locale of locales) {
+    for (const suffix of ['.md', '/index.md']) {
+      const url = `${locale}/v7.7.0-SNAPSHOT${suffix}`;
+      assert.deepEqual(firstRule(rules, url), [url, `${locale || '/index'}.md`, '301']);
+    }
+  }
+});
+
+test('a release jump retires the next patch snapshot unless still served', (context) => {
+  const { root, dist, ...data } = fixture(context, { current: 'v7.14.0', extra: ['v7.12.2', 'v7.13.0'] });
+  installMockBundles(data);
+  data.asset('/v7.13.1-SNAPSHOT/index.html');
+  const result = run(root, 'generate-redirects');
+  assert.equal(result.status, 0, result.stderr);
+  const rules = readRules(dist);
+  for (const locale of locales) {
+    const path = `${locale}/v7.12.3-SNAPSHOT/guide/quick-start`;
+    assert.equal(firstRule(rules, `${locale}/v7.12.3-SNAPSHOT/llms.txt`), undefined);
+    assert.equal(firstRule(rules, path)?.[2], '301');
+    assert.equal(resolve(rules, path), `${locale}/guide/quick-start`);
+    assert.equal(firstRule(rules, `${locale}/v7.13.1-SNAPSHOT/guide/quick-start`), undefined);
+    assert.equal(firstRule(rules, `${locale}/v7.14.1-SNAPSHOT.md`), undefined);
+  }
+});
+
 test('ten latest retired SNAPSHOT labels get all three splats, and older labels keep static rules', (context) => {
   const { root, dist, asset } = fixture(context, { kept: ['v6.5.0', ...archived], extra: ['v7.8.0'] });
   asset('/v7.8.0-SNAPSHOT/index.html');
   const result = run(root, 'generate-redirects');
   assert.equal(result.status, 0, result.stderr);
   const rules = readRules(dist);
-  assert.equal(rules.filter(([source]) => source.includes('-SNAPSHOT') && source.endsWith('/*')).length, 30);
+  assert.equal(rules.filter(([source]) => /-SNAPSHOT(\/zh)?\/\*$/.test(source)).length, 30);
   for (const prefix of ['/v6.3.2-SNAPSHOT', '/zh/v6.3.2-SNAPSHOT', '/v6.3.2-SNAPSHOT/zh']) {
     assert.equal(firstRule(rules, `${prefix}/guide/introduction`), undefined);
     assert.equal(firstRule(rules, `${prefix}/llms-full.txt`)[2], '301');

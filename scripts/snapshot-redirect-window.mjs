@@ -17,7 +17,13 @@ export function retiredSnapshots(dist, released) {
   const versions = released.filter((version) => compareVersions(version, FIRST_SERVED_SNAPSHOT) >= 0
     && !live.has(version)).sort(compareVersions);
   if (!versions.length) throw new Error(`no retired versions found at or after ${FIRST_SERVED_SNAPSHOT}`);
-  return { versions, withSplats: versions.slice(-SPLAT_WINDOW) };
+  // Development starts at the next patch even when a higher release follows.
+  // Five additional labels cost 15 of the 17 remaining dynamic rules.
+  const skipped = versions.slice(0, -1)
+    .map(version => version.replace(/\d+$/, patch => String(Number(patch) + 1)))
+    .filter(version => !released.includes(version) && !live.has(version))
+    .slice(-5);
+  return { versions, withSplats: versions.slice(-SPLAT_WINDOW), skipped };
 }
 
 export function snapshotSplats(version) {

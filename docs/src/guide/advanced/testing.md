@@ -24,8 +24,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.14.0</ultitools.version>
-    <ultitools.testkit.version>7.14.0</ultitools.testkit.version>
+    <ultitools.version>7.14.1</ultitools.version>
+    <ultitools.testkit.version>7.14.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -288,7 +288,7 @@ void warnsAboutAnUnknownKit(CapturedLog log) {
 }
 ```
 
-`assertWarning` and `assertError` look for a WARNING or SEVERE line that is the message rendered without styles in the server's language. The `[name] ` prefix of a module logger is ignored; any other extra text is a mismatch. A key without a translation fails with `ULTI-TEST-INPROC-014`. `assertNoWarnings()` covers every visible line, the framework's own included. For literal text or an attached exception, read `log.entries()`.
+`assertWarning` and `assertError` look for a WARNING or SEVERE line that is the message rendered without styles in the server's language. The `[name] ` prefix of a module logger is ignored; any other extra text is a mismatch. A key without a translation fails with `ULTI-TEST-INPROC-014`. `assertNoWarnings()` covers every visible line, the framework's own included. As of v7.14.1, if new startup warnings cause this assertion to fail, first address the issues they report. For literal text or an attached exception, read `log.entries()`.
 
 A test method sees the lines logged while the class's modules and plugins started and the lines logged since its own setup began. Call `clear()` to leave out the lines logged so far. Only `java.util.logging` is captured, which includes `getLogger()` of a module or a `JavaPlugin`; SLF4J output and text sent to the console sender are not.
 
@@ -896,7 +896,7 @@ class ShopPlayerIT {
 | `awaitScreen(title)` | Waits up to 30 seconds for a screen whose plain-text title matches exactly |
 | `click(slot)` | Left-clicks a raw slot and returns once the server has handled the click |
 | `clickAndDisconnect(slot)` | Has the server handle the click and remove the player in the same tick, so work the click defers, even with `runTask`, finds the player gone |
-| `disconnect()` | Leaves, and returns once the server has removed the player |
+| `disconnect()` | As of v7.14.1, waits for packets already sent to be processed before closing the connection, then waits for player removal. A stalled network loop can time out. |
 | `offersCommand(label)` | Checks the command tree the client last received |
 
 Separate `click` and `disconnect` calls are handled in different ticks. The server sends a new command tree asynchronously after a permission change, so repeat `offersCommand` until it reports the change.

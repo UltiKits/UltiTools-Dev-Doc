@@ -576,7 +576,8 @@ export async function onRequestGet(context) {
   }
 
   if (result.kind === 'not-found' || isRedirectBlocked) {
-    return new Response(notIndexedPage(CURRENT_VERSION), { status: 404, headers });
+    const requested = VERSION_SEGMENT_RE.test(segments[0]) ? segments[0] : null;
+    return new Response(notIndexedPage(requested, CURRENT_VERSION), { status: 404, headers });
   }
   // upstream-error or unreachable both degrade to the same 502 page — the
   // reader-facing message is identical ("we couldn't reach javadoc.io right

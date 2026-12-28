@@ -6,6 +6,8 @@ This page describes the version number used by **your module**. `UltiTools-API` 
 
 ## Choosing the number
 
+As of v7.14.1, version comparisons order even very long numeric segments such as timestamps by numeric value.
+
 The deciding question is: after the server owner swaps in the new JAR, is there anything else they have to do?
 
 | | Meaning | What the server owner does |
@@ -28,6 +30,8 @@ The criterion is phrased as work rather than as size of change because the two a
 The fourth item covers a case the first three miss, because nothing about the module itself has changed. Raising `api-version` means owners on the older framework cannot simply replace the JAR; they have to upgrade UltiTools first, which by the criterion above is a MAJOR. This holds even when the release is a rebuild with no source changes, and [Changed descriptors](#changed-descriptors) is the situation that produces such a release.
 
 ## Differences from the framework's version
+
+As of v7.14.1, a module declaring an `api-version` above the installed level still runs its early hook. Successful contributions remain. If the main class resolves, enable reports `ULTI-6020` before constructing the module. A missing class in the hook also leads to `ULTI-6020` at enable. Upgrade UltiTools or install a compatible module build.
 
 `UltiTools-API`'s [`COMPATIBILITY.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md) states that its version number is a product-stage signal rather than a strict semver contract, and that a MINOR release of the framework may remove an API.
 
@@ -323,6 +327,7 @@ Set `api-version` to the API level of the oldest framework release your module r
 | 7.13.0 | `71300` |
 | 7.13.1 | `71301` |
 | 7.14.0 | `71400` |
+| 7.14.1 | `71401` |
 | 8.0.0 | `80000` |
 
 A later release always has a higher level, so a module that declares `790` still loads on 7.10.0, and one that declares `71000` is refused by 7.9.x. Do not write `710` for 7.10.0: it is the level of 7.1.0, so 7.1.0 through 7.9.x would load the module and it could fail later. Do not write `800` for 8.0.0: 7.10.0 is at `71000` and would load that module. Minor and patch numbers go up to 99; before 7.10.0 there are no two-digit ones, so there is no 7.9.10.

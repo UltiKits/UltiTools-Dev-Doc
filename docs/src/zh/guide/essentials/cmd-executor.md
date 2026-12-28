@@ -245,7 +245,7 @@ public void open(CommandSender sender, String name) {
 - **查询失败。** 服务器抛出错误或 UltiTools 正在关闭时，查询会失败。此时 `thenAcceptAsync` 不会执行后续操作，也没有日志。如果需要回复玩家，请加上 `whenComplete` 或 `exceptionally`。以后的版本可能把档案服务连接失败也改为查询失败，而不是返回空结果。
 - **从未加入。** 查到的玩家可能从未来过你的服务器。如有需要，请用 `hasPlayedBefore()` 检查。
 
-有了 UUID 就可以发送游戏邮件。自 v7.10.0 起，`GameMailService` 提供 `sendMailTo` 和 `sendSystemMailTo`，它们接受收件人的 UUID 并返回 `MailResult`。只有 `SENT` 表示邮件已保存，其他结果都应退还附件物品。如果邮件服务只认名字，只有在服务器的档案缓存把收件人的名字对应到这个 UUID 时，框架才会把邮件交给它，否则返回 `UNKNOWN_RECEIVER`。缓存可能过时：收件人上次进服后改了名，邮件仍会寄往旧名字。如果你在编写邮件服务，请重写这两个方法，返回具体原因，例如 `MAILBOX_FULL`。
+有了 UUID 就可以发送游戏邮件。自 v7.10.0 起，[`GameMailService`](../advanced/sharing-services) 提供 `sendMailTo` 和 `sendSystemMailTo`，它们接受收件人的 UUID 并返回 `MailResult`。只有 `SENT` 表示邮件已保存，其他结果都应退还附件物品。如果邮件服务只认名字，只有在服务器的档案缓存把收件人的名字对应到这个 UUID 时，框架才会把邮件交给它，否则返回 `UNKNOWN_RECEIVER`。缓存可能过时：收件人上次进服后改了名，邮件仍会寄往旧名字。如果你在编写邮件服务，请重写这两个方法，返回具体原因，例如 `MAILBOX_FULL`。
 
 ### 时长
 

@@ -12,6 +12,7 @@ import { themeConfig } from "./config/theme.mjs";
 import { snapshotVersion } from "./config/sidebar-snapshot.generated.mjs";
 import { labelArchiveLocales } from "./config/locale.archive-labels.mjs";
 import { dropVersionRoutes } from "./config/version-routes.mjs";
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const locales = { ...localeZH, ...localeEN }
@@ -150,17 +151,23 @@ export default withPwa(
         sitemap: {
             hostname: 'https://dev.ultikits.com',
             transformItems: (items) => {
-                const isSnapshot = (url: string) => SNAPSHOT_SEGMENT.test(url);
+                const redirects = readFileSync(new URL('../docs/public/_redirects', import.meta.url), 'utf8');
+                const permanent = new Set(redirects.split(/\r?\n/).map(line => line.trim().split(/\s+/))
+                    .filter(([source, , status]) => source.startsWith('/') && status === '301')
+                    .map(([source]) => source));
 
                 // Pages serves foo.html with a 308 to /foo, so list the extensionless
                 // URL a crawler lands on. Done here rather than with cleanUrls, which
                 // would rewrite every internal link on the site as well.
                 const canonical = (url: string) => url.replace(/\.html$/, '');
 
+                const include = (url: string) => !SNAPSHOT_SEGMENT.test(url)
+                    && !permanent.has(new URL(canonical(url), 'https://dev.ultikits.com').pathname);
+
                 return items
-                    .filter((item) => !isSnapshot(item.url))
+                    .filter((item) => include(item.url))
                     .map((item) => item.links
-                        ? { ...item, links: item.links.filter((link) => !isSnapshot(link.url)) }
+                        ? { ...item, links: item.links.filter((link) => include(link.url)) }
                         : item
                     )
                     .map((item) => ({
@@ -195,7 +202,7 @@ export default withPwa(
         },
 
         versionsConfig: {
-            current: 'v7.14.0',
+            current: 'v7.14.1',
             sources: 'src',
             archive: 'archive',
             // `false`, not an object and not omitted. @viteplus/versions'

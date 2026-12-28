@@ -187,8 +187,23 @@ def check_page_width(browser, locale, scheme):
     page.close()
 
 
+def check_release_discussions(browser):
+    page = browser.new_page()
+    page.route("https://**", lambda route: route.abort())
+    for path in ("guide/release-notes/7.12.0", "guide/release-notes/7.12.1",
+                 "zh/guide/release-notes/7.12.1", "guide/quick-start"):
+        page.goto(f"http://localhost:4173/{path}", wait_until="domcontentloaded")
+        widget = page.locator("#comment")
+        if "release-notes" in path:
+            assert widget.evaluate("el => [el.mapping, el.term, el.strict]") == ["specific", path, "1"]
+        else:
+            assert widget.evaluate("el => el.mapping") == "pathname"
+    page.close()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    check_release_discussions(browser)
     failures = list(check_outline_tap(browser))
     for locale in ("", "zh/"):
         failures.extend(check_outline(browser, locale))

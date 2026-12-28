@@ -1,12 +1,5 @@
-// Two self-contained, inline-styled HTML pages for the reverse proxy's
-// failure branches (D-10). Neither function reads context, path segments,
-// the request object, or a query string — the only input either accepts is
-// the current release's version number, used to build the two fixed exit
-// links every degraded page offers. That single-arity contract is D-08's
-// requirement (no querying javadoc.io's available-version list from inside
-// a failure branch) and it also makes reflected XSS structurally
-// impossible here: there is nothing request-derived to echo back.
-//
+// Only a version validated by VERSION_SEGMENT_RE may enter the notice.
+// The current Javadoc link always uses the build-time release.
 // D-11's known tradeoff: both pages are English-only, by explicit user
 // decision, because the javadoc content itself is English. This breaks the
 // site's bilingual promise exactly at the moment a reader most needs to
@@ -59,13 +52,14 @@ function page(title, headingText, bodyHtml) {
 `;
 }
 
-export function notIndexedPage(version) {
+export function notIndexedPage(requested, current) {
+  const product = requested ? `UltiTools-API ${requested}` : 'the requested UltiTools-API version';
   return page(
     'Javadoc not indexed',
     'This version has not been indexed on javadoc.io',
-    `<p>The Javadoc for UltiTools-API ${version} has not been indexed by javadoc.io, the third-party service that hosts this content. This applies the same whether the version does not exist or simply hasn't been indexed yet — either way, this site has nothing to serve for it.</p>
+    `<p>The Javadoc for ${product} has not been indexed by javadoc.io, the third-party service that hosts this content. This applies the same whether the version does not exist or simply hasn't been indexed yet — either way, this site has nothing to serve for it.</p>
     <ul>
-      <li><a href="/api/${version}/index.html">Go to the current release's Javadoc</a></li>
+      ${requested === current ? '' : `<li><a href="/api/${current}/index.html">Go to the current release's Javadoc</a></li>`}
       <li><a href="https://javadoc.io/versions/com.ultikits/UltiTools-API">See all indexed versions on javadoc.io</a></li>
     </ul>`
   );

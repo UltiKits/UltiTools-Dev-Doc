@@ -241,6 +241,14 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` specifies the column name, which can differ from the Java field name. Use the mapped column name in queries. `@Column.type` defaults to `VARCHAR(255)` and is used in the SQL table definition; it does not control JSON types. The SQL stores map annotated fields, including inherited fields, and store non-simple values as JSON text without querying inside them. JSON files use Gson's Java field names; the operator translates mapped column names to those fields. Ordinary JSON conditions can also query nested paths. For portable queries, use simple field types and mapped column names.
 
+As of v7.14.1, opening a table can produce three warnings for module authors and external plugin developers. The checks leave the schema and data unchanged. Server owners should forward the warning to the author. Stop the server and back up the database before changing the schema manually.
+
+- An unmapped SQL column marked `NOT NULL` without a default can block inserts. SQLite treats `DEFAULT NULL` as having no usable default. Before changing or dropping an old column, check that no other entity class uses it and migrate existing values.
+- `java.util.Date` and its subclasses can lose milliseconds and time zone information in text. Use `long` epoch milliseconds for new timestamps and migrate existing data explicitly.
+- SQL ignores fields without `@Column` that JSON can store. Add `@Column` for stored fields or mark temporary fields `transient`.
+
+The checks for date types and missing `@Column` annotations include fields inherited from module or external plugin classes, including abstract classes. Each warning names the class that declares the field. Both checks skip framework base classes.
+
 In UltiTools-API 7.7.1, SQLite and MySQL can write populated collections, maps, and nested objects as JSON text. Entity reads fail when the SQL reader passes that text to Gson as a string instead of decoding it as an array or object.
 
 As of v7.7.2, SQLite and MySQL decode JSON text back into collections, maps, nested objects and Gson tree fields. On 7.7.1, use a mapped `String` and serialize and deserialize it yourself. For `JsonElement` or `JsonPrimitive`, verify old bare values such as `true` before resaving: that text may represent either a string or a JSON literal. New writes quote strings that would otherwise change type or value. Allow space for quotes and escapes, and widen existing MySQL columns separately where needed. On MySQL, use `MEDIUMTEXT` if `TEXT` is too small.
@@ -640,9 +648,23 @@ This overload declares `throws IllegalAccessException`, so the calling method mu
 
 As of v7.7.2, `update(column, value, id)` accepts only non-key fields; on SQL backends use a mapped column. To change an ID, insert a new row using an unused ID, verify the insert, then delete the old row. Back up and reconcile any JSON file whose non-null ID does not match its filename before reopening the table.
 
+As of v7.14.1, single-column updates and their counted form reject values they detect cannot be read back, such as an unknown enum name. They throw `DataAccessException` (`ULTI-3007`) without writing. Pass the field’s own type. SQL checks cannot predict all driver or database conversions. JSON updates honor `@SerializedName`.
+
+As of v7.14.1, when reading from SQLite or MySQL, the framework loads the stored column value into a `@Column` field renamed with `@SerializedName`. You can keep existing `alternate` names. SQL reads no longer require the Java field name in `alternate`. Check code that relied on the field’s default value, as it now receives the stored value. As with unrenamed fields, SQL `NULL` sets a reference field to `null`. If a stored value cannot be converted to the field’s type, the entire read (including `getAll`) fails with `DataAccessException`.
+
+For entity classes annotated with `@JsonAdapter`, the framework still passes Java field names to the adapter. If it delegates to Gson’s default adapter, you must still include the Java field name in `alternate` for each renamed field.
+
+In v7.14.0 and earlier, if `alternate` omitted the Java field name, a read could return the field’s default value or another field’s value. The next full-row save could then overwrite the original value. Upgrading cannot recover overwritten values.
+
+An unknown enum name reads as `null`. Saving the row with that field still null preserves the name. On SQL, use the same instance and database. A copy can overwrite the name. To clear it, call `update(column, null, id)` and read the row again. If a write rolls back or its condition fails, reread the entity before saving again. Also reread it before deleting and reinserting a JSON row after clearing the field. Reusing the old instance can lose the original name on SQL or restore it on JSON. When renaming an enum constant, annotate the constant with `@SerializedName(value = "NEW", alternate = "OLD")`.
+
+This protection excludes nested values and custom `@JsonAdapter` mappings on the field, enum or entity. JSON skips the row in a `@Unique` check involving this null field. If duplicates result, a version recognizing the name cannot open the table until you correct them.
+
 As of v7.7.2, SQLite and MySQL use the stored key for entity updates and existence checks on instances loaded or inserted in the same data source and table. Query deletes use the key captured before `onLoad()`. Use a fresh instance to copy a loaded row under a different key; reinserting the loaded instance under another key is refused. Insertion uses `getId()`, and rollback restores any previous binding. Unbound instances use `getId()`; explicit ID arguments select that ID. Repair legacy rows with missing stored keys before updating or deleting them.
 
 Entities returned by reads are detached from storage, and later changes to the object passed to `insert` do not change stored data. Write field changes back explicitly.
+
+`update(entity)` and `updateAll` write every mapped column. A stale entity can overwrite another writer’s changes. Use [`modify`](#modify) to edit the latest row or `update(column, value, id)` to change one column.
 
 `update(T)`, `update(column, value, id)`, `delById`, and `updateAll` reject a null ID with `DataAccessException`. `updateAll` checks all input entities before writing.
 
@@ -753,6 +775,8 @@ On MySQL and SQLite the check and the write are one `UPDATE ... WHERE id = ? AND
 Numeric `EQUAL` on a default MySQL text column and on JSON can match neighbouring integers beyond ±9,007,199,254,740,992 (2^53). An `updateIf` precondition can therefore match a value different from the one read. Do not use such numbers as exact compare-and-set (CAS) tokens. On MySQL declare `type = "BIGINT"` for exact integral equality; on JSON the condition-evaluation map has already converted numbers to `double`, so declaring a numeric column type does not restore exact matching.
 
 ### Numbers That Cannot Be Stored {#non-finite-numbers}
+
+As of v7.14.1, a conversion failure in SQLite or MySQL, including an out-of-range value in a directly mapped `byte` or `short` field, fails the entire read with `DataAccessException` (`ULTI-3007`). It names the table, row and, when known, field. Check the cause and repair the value in the database or with `update(column, value, id)`, which does not read the row. If you need to delete the row, use `del` with a condition on `id`. `deleteById` reads the row and fails.
 
 As of v7.10.1, every write refuses NaN and infinities on SQLite, MySQL and JSON. It throws `DataAccessException` with `DATA_ENTITY_INVALID` (`ULTI-3007`) before anything is stored, and the message names the table, the row and the field. If one entity of an `insertAll` or `updateAll` has such a number, no row is written. Check a computed number with `Double.isFinite` first.
 
@@ -965,7 +989,11 @@ As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep 
 
 ### Unreadable Rows (experimental) {#unreadable-rows}
 
-If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set. Check it before creating a row because none was found:
+If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set.
+
+As of v7.14.1, a JSON row is unreadable if a number falls outside the range of a `byte`, `short`, `int` or `long` field, even inside collections and nested objects. The framework truncates fractions toward zero before checking the range. Keep the file. Updates write nothing and inserting the same ID throws `DataAccessException`. Stop the server and correct the number or restore the version that wrote it. Check stored ranges before narrowing a field.
+
+If a lookup returns `null`, check `unreadableIds()` before creating a row with that ID.
 
 ```java
 // id is a String

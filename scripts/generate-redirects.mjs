@@ -92,10 +92,23 @@ function checkStaticTargets(contents, dist) {
 
 function generatedRules(routes) {
   const { dist, released, removed } = routes;
-  const { versions, withSplats } = retiredSnapshots(dist, released);
+  const { versions, withSplats, skipped } = retiredSnapshots(dist, released);
   const lines = removedVersionRules(routes);
-  for (const version of versions) {
+  for (const version of [...versions, ...skipped]) {
     const label = `${version}-SNAPSHOT`;
+    for (const locale of LOCALES) {
+      const home = `${locale || '/index'}.md`;
+      lines.push(`${locale}/${label}.md ${home} 301`, `${locale}/${label}/index.md ${home} 301`);
+    }
+    if (skipped.includes(version)) {
+      // Only guide pages and homepages existed here. Keep unissued llms bundles at 404.
+      for (const prefix of [`/${label}`, `/zh/${label}`, `/${label}/zh`]) {
+        const locale = prefix === `/${label}` ? '' : '/zh';
+        lines.push(`${prefix}/guide/* ${locale}/guide/:splat 301`, `${prefix} ${locale}/ 301`,
+          `${prefix}/ ${locale}/ 301`, `${prefix}/index.html ${locale}/ 301`);
+      }
+      continue;
+    }
     for (const name of LLMS_NAMES) {
       for (const locale of LOCALES) {
         const target = `${locale}/${version}/${name}`;

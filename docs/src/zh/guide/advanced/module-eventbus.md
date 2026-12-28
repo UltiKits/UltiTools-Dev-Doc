@@ -20,6 +20,8 @@
 
 ## 注解方式处理器
 
+自 v7.14.1 起，注册时会对非公开处理方法和无效的 `ignoreCancelled` 发出警告。`@ModuleEventHandler` 方法必须公开，取消事件须使用 `com.ultikits.ultitools.events.Cancellable`。
+
 在任何托管 Bean 中使用 `@ModuleEventHandler` 标记方法。框架会自动发现并注册：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/AuditService.java
@@ -104,6 +106,8 @@ eventBus.publish(event);
 
 排队中的事件只会发给发布时已注册、执行时仍在的处理器。模块卸载或外部插件断开连接后，原处理器不会再收到这些事件。关服时，事件总线停止接收新异步事件，最多等待 5 秒，让正在处理和排队中的事件完成投递。超时后丢弃剩余队列并中断工作线程，已开始的处理器仍可能执行完毕。
 
+自 v7.14.1 起，关服时拒绝或丢弃的异步投递按事件类名各警告一次。清理工作请在订阅者注销前用 `publish` 同步投递。
+
 ```java
 eventBus.publishAsync(event);
 ```
@@ -148,7 +152,7 @@ public void onAnyEvent(ModuleEvent event) {
 
 ## 错误隔离
 
-如果某个处理器抛出异常，该异常会被记录，其他处理器继续正常执行。一个有问题的处理器不会影响整个事件链。
+自 v7.14.1 起，`EventBus.subscribe` 注册的处理器抛出 `Error`（包括 `AssertionError`）时，总线也会记录错误并继续调用后续处理器。测试时请在处理器内记录结果，投递完成后再断言。
 
 ## 自动生命周期
 

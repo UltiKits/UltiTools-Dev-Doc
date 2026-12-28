@@ -24,8 +24,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.14.0</ultitools.version>
-    <ultitools.testkit.version>7.14.0</ultitools.testkit.version>
+    <ultitools.version>7.14.1</ultitools.version>
+    <ultitools.testkit.version>7.14.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -288,7 +288,7 @@ void warnsAboutAnUnknownKit(CapturedLog log) {
 }
 ```
 
-`assertWarning` 和 `assertError` 分别查找 WARNING 和 SEVERE 级别的日志，内容须等于按服务器语言渲染、去掉样式后的消息。模块日志自带的 `[名称] ` 前缀会被忽略，多出其他文字则不匹配。键没有译文时以 `ULTI-TEST-INPROC-014` 失败。`assertNoWarnings()` 检查当前能看到的全部日志，包括框架自己写的。要检查固定文字或附带的异常，读取 `log.entries()`。
+`assertWarning` 和 `assertError` 分别查找 WARNING 和 SEVERE 级别的日志，内容须等于按服务器语言渲染、去掉样式后的消息。模块日志自带的 `[名称] ` 前缀会被忽略，多出其他文字则不匹配。键没有译文时以 `ULTI-TEST-INPROC-014` 失败。`assertNoWarnings()` 检查当前能看到的全部日志，包括框架自己写的。自 v7.14.1 起，如果新增的启动警告导致断言失败，请先处理警告指出的问题。要检查固定文字或附带的异常，读取 `log.entries()`。
 
 每个测试方法能看到两部分日志：本测试类的模块和插件启动期间写的，以及本方法的准备阶段开始之后写的。调用 `clear()` 可以排除此前的日志。这里只收集 `java.util.logging`，模块和 `JavaPlugin` 的 `getLogger()` 都在其中；SLF4J 的输出和发给控制台的消息不在其中。
 
@@ -896,7 +896,7 @@ class ShopPlayerIT {
 | `awaitScreen(title)` | 等待纯文本标题完全一致的界面打开，最多 30 秒 |
 | `click(slot)` | 左键点击原始槽位，服务器处理完点击后返回 |
 | `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家；点击推迟执行的任务（包括用 `runTask` 推迟的）运行时，玩家已经离开 |
-| `disconnect()` | 断开连接，服务器移除该玩家后返回 |
+| `disconnect()` | 自 v7.14.1 起，等待已发送的数据包处理完毕再断开连接，服务器移除玩家后返回。网络循环停滞时可能超时。 |
 | `offersCommand(label)` | 检查客户端最近一次收到的命令树 |
 
 分别调用 `click` 和 `disconnect` 时，两者在不同的 tick 处理。权限变化后，服务器会异步发送新的命令树，请重复调用 `offersCommand`，直到出现预期的变化。

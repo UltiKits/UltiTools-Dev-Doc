@@ -92,7 +92,7 @@ public final class MyPlugin extends JavaPlugin {
 
 ## 未知的选择 {#unknown-choices}
 
-玩家刚进服时，以及数据库无法读取时，玩家的选择是未知的，此时 `isOn` 返回你的默认值。如果开关只影响玩家看到的内容，这样没有问题。如果答错会让玩家损失物品或金钱，必须用 `whenUnavailable` 指定安全的答案：
+自 v7.14.1 起，只要有已注册的开关，框架就会在登录期间读取选择，`PlayerJoinEvent` 监听器可以直接使用玩家保存的选择。登录最多为此等待 2 秒。选择未知时，`isOn` 返回默认值。如果答错会让玩家损失物品或金钱，请用 `whenUnavailable` 指定安全的答案。
 
 ```java
 package com.example.mine;
@@ -131,7 +131,7 @@ public class MineToggles {
 
 安全的答案不一定是 `false`。自动出售应当关闭，自动上锁应当打开。
 
-框架在玩家进服后读取选择。读取完成之前选择是未知的，在 `PlayerJoinEvent` 的监听器中也是如此。
+数据库读取失败或超过 2 秒、同时登录的玩家过多，或登录到进服间隔超过 10 分钟时，选择仍可能未知。玩家仍能进服，框架会在进服后读取。注册第一个开关时已在线的玩家也要等读取完成。
 
 `isOn` 用于在线玩家。玩家离开后，选择同样是未知的。离线玩家请使用 `storedChoice`。
 

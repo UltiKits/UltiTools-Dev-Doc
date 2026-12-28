@@ -168,17 +168,19 @@ v7.11.0 之前，`change` 在这些位置会被拒绝。需要同时兼容这些
 
 设置 `saveBeforeRemove = true` 并实现 `PlayerCacheSaver`，即可在移除前运行 `savePlayerData(playerUuid)`。它适用于仅存于内存、需要在退出时写入的状态，不适用于已存储行的缓存副本。
 
+在 v7.14.0 及以前，框架在 `NORMAL` 移除条目，早于同优先级的模块和已连接插件监听器。原先因取不到条目而跳过的代码现在可能执行。仍需兼容旧版时，请在 `LOW` 或 `LOWEST` 读取条目。检查优先级从 `NORMAL` 到 `HIGHEST` 的退出监听器。统计剩余人数时排除退出的玩家，避免重复发奖或保存，尤其是在退出期间卸载时还会执行 `@PreDestroy` 的情况。保存后的修改和新增的冷却都会被清除。退出后仍需保留的数据请存放在未标注 `@PlayerCache` 的字段中。请在进服时加载数据，或检查上一次连接的清理是否移除了登录期间准备的数据。
+
 玩家加入本服务器的时间就是这类状态：没有任何已存储的行保存它。下面的服务在玩家退出时为已结束的会话追加一行新记录，不读取也不覆盖任何已存储的行：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlaySessionService.java
 
 卸载模块或停服时，框架先注销跟踪的 Bean，再关闭容器。注销不会清空集合，也不会调用 `savePlayerData`。示例使用独立的 `@PreDestroy` 方法，在容器关闭时写入仍在内存中的会话。不要依赖退出事件来保存这些会话。
 
-退出处理器对每个已注册字段执行以下操作：
+自 v7.14.1 起，框架通常在 `PlayerQuitEvent` 的 `NORMAL` 优先级保存，在 `MONITOR` 移除条目。模块和已连接插件的监听器在 `HIGHEST` 及之前仍能读取条目。要保存的修改请在 `LOWEST` 或 `LOW` 完成。框架对每个字段执行以下操作。
 1. 若 `saveBeforeRemove = true`，调用 `savePlayerData(playerUuid)`，即使该字段为 `null` 或没有该玩家的条目。
-2. 读取集合；集合不是 `null` 时，尝试移除该玩家的条目。
+2. 在 `MONITOR` 从每个非空引用的集合中移除玩家条目。
 
-保存失败不影响随后的移除尝试。移除失败时，条目可能留在集合中。每个失败的操作都会记录一条带有异常或 `Error` 的 `WARNING`，其余字段和 Bean 继续处理。框架不会自动重试。以下日志在两种语言下均直接输出英文，尖括号表示运行时填入的值。
+保存失败不影响随后的移除尝试。移除失败时，条目可能留在集合中。每个失败的操作都会记录一条带有异常或 `Error` 的 `WARNING`，其余字段和 Bean 继续处理。以下日志在两种语言下均直接输出英文，尖括号表示运行时填入的值。
 
 ```text
 Failed to save @PlayerCache field '<field>' on <bean class> for player <UUID> on quit; continuing with the remaining entries
@@ -244,9 +246,7 @@ public interface PlayerCacheSaver {
 
 同一 Bean 有多个启用保存的字段时，每个字段调用一次，前一次调用失败也不例外。后续回调可能看到前面的字段已清理。如果一次回调会保存该 Bean 的全部状态，只为一个字段启用保存，或让保存可安全地重复执行。不同字段的回调并不是重试。
 
-本例中只有 `openInventories` 触发回调。回调体只是保存逻辑的占位，不应假定执行时其他 Map 仍有该玩家的条目。每个字段独立清理。
-
-例如，框架先处理 `scores` 时，等到为 `openInventories` 调用保存回调，玩家在 `scores` 中的条目已被移除。
+这里仅 `openInventories` 要求保存，回调也能读取 `scores`。同一 Bean 有两个或更多字段要求保存时，框架仍在 `NORMAL` 逐个字段保存并移除，在 `MONITOR` 再清理所有字段。两次移除都失败会记录两次警告。退出监听器需要读取条目时，请只给一个字段启用保存，并检查回调是否重复保存了其他字段的值。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/GameService.java
 
