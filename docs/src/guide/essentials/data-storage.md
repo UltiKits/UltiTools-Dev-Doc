@@ -241,7 +241,7 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` specifies the column name, which can differ from the Java field name. Use the mapped column name in queries. `@Column.type` defaults to `VARCHAR(255)` and is used in the SQL table definition; it does not control JSON types. The SQL stores map annotated fields, including inherited fields, and store non-simple values as JSON text without querying inside them. JSON files use Gson's Java field names; the operator translates mapped column names to those fields. Ordinary JSON conditions can also query nested paths. For portable queries, use simple field types and mapped column names.
 
-As of v7.14.1, opening a table can produce three warnings for module authors and external plugin developers. The checks leave the schema and data unchanged.
+As of v7.14.1, opening a table can produce three warnings for module authors and external plugin developers. The checks leave the schema and data unchanged. Server owners should forward the warning to the author. Stop the server and back up the database before changing the schema manually.
 
 - An unmapped SQL column marked `NOT NULL` without a default can block inserts. Migrate existing values before making the column nullable or removing it.
 - `java.util.Date` and its subclasses can lose milliseconds and time zone information in text. Use `long` epoch milliseconds for new timestamps and migrate existing data explicitly.
@@ -648,7 +648,9 @@ As of v7.7.2, `update(column, value, id)` accepts only non-key fields; on SQL ba
 
 As of v7.14.1, single-column updates and their counted form reject values they detect cannot be read back, such as an unknown enum name. They throw `DataAccessException` (`ULTI-3007`) without writing. Pass the field’s own type. SQL checks cannot predict all driver or database conversions. JSON updates honor `@SerializedName`.
 
-An unknown enum name reads as `null`. Saving the row with that field still null preserves the name. On SQL, use the same instance and database. A copy can overwrite the name. To clear it, call `update(column, null, id)` and read the row again. After an unsuccessful write, reread before saving again. For a renamed constant, use `@SerializedName(value = "NEW", alternate = "OLD")`.
+If you rename a column field with `@SerializedName`, include its Java field name in `alternate`, as in `@SerializedName(value = "b", alternate = "balance")` on `balance`. Otherwise SQLite and MySQL reads leave the field at its default value and the next full-row save overwrites the stored value.
+
+An unknown enum name reads as `null`. Saving the row with that field still null preserves the name. On SQL, use the same instance and database. A copy can overwrite the name. To clear it, call `update(column, null, id)` and read the row again. If a write rolls back or its condition fails, reread the entity before saving again. Also reread it before deleting and reinserting a JSON row after clearing the field. Reusing the old instance can lose the original name on SQL or restore it on JSON. When renaming an enum constant, annotate the constant with `@SerializedName(value = "NEW", alternate = "OLD")`.
 
 This protection excludes nested values and custom `@JsonAdapter` mappings on the field, enum or entity. JSON skips the row in a `@Unique` check involving this null field. If duplicates result, a version recognizing the name cannot open the table until you correct them.
 
@@ -768,7 +770,7 @@ Numeric `EQUAL` on a default MySQL text column and on JSON can match neighbourin
 
 ### Numbers That Cannot Be Stored {#non-finite-numbers}
 
-As of v7.14.1, a conversion failure in SQLite or MySQL, including an out-of-range `byte` or `short`, fails the entire read with `DataAccessException` (`ULTI-3007`). It names the table, row and, when known, field. Check the cause and repair the value in the database or with `update(column, value, id)`, which does not read the row.
+As of v7.14.1, a conversion failure in SQLite or MySQL, including an out-of-range value in a directly mapped `byte` or `short` field, fails the entire read with `DataAccessException` (`ULTI-3007`). It names the table, row and, when known, field. Check the cause and repair the value in the database or with `update(column, value, id)`, which does not read the row.
 
 As of v7.10.1, every write refuses NaN and infinities on SQLite, MySQL and JSON. It throws `DataAccessException` with `DATA_ENTITY_INVALID` (`ULTI-3007`) before anything is stored, and the message names the table, the row and the field. If one entity of an `insertAll` or `updateAll` has such a number, no row is written. Check a computed number with `Double.isFinite` first.
 
@@ -981,9 +983,11 @@ As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep 
 
 ### Unreadable Rows (experimental) {#unreadable-rows}
 
-As of v7.14.1, this includes whole numbers outside the range of a `byte`, `short`, `int` or `long` field, even inside collections and nested objects. The file stays intact. Updates write nothing and inserting the same ID throws `DataAccessException`. Stop the server and correct the number or restore the version that wrote it. Check stored ranges before narrowing a field.
+If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set.
 
-If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set. Check it before creating a row because none was found:
+As of v7.14.1, a JSON row is unreadable if a number falls outside the range of a `byte`, `short`, `int` or `long` field, even inside collections and nested objects. The framework truncates fractions toward zero before checking the range. The file stays intact. Updates write nothing and inserting the same ID throws `DataAccessException`. Stop the server and correct the number or restore the version that wrote it. Check stored ranges before narrowing a field.
+
+If a lookup returns `null`, check `unreadableIds()` before creating a row with that ID.
 
 ```java
 // id is a String

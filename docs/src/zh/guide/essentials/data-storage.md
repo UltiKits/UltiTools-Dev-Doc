@@ -241,7 +241,7 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` 指定列名，可与 Java 字段名不同；查询时请使用映射列名。`@Column.type` 默认是 `VARCHAR(255)`，用于 SQL 建表，在 JSON 后端不控制字段类型。SQL 后端映射标注过的字段（包括继承字段），把非简单值写成 JSON 文本，不支持按内部字段查询。JSON 文件则由 Gson 序列化，以 Java 字段名为键；操作器把映射列名转回字段名，普通条件也能查询嵌套路径。为了跨后端可用，查询字段应使用简单类型与映射列名。
 
-自 v7.14.1 起，开表时框架会向模块作者和外部插件开发者提示以下三类问题。检查不会修改表结构或数据。
+自 v7.14.1 起，开表时框架会向模块作者和外部插件开发者提示以下三类问题。检查不会修改表结构或数据。请服主将警告转给作者。手动改表前，请先停服并备份数据库。
 
 - SQL 表中未映射到实体、没有默认值的 `NOT NULL` 列可能阻止插入。请先迁移旧值，再允许该列为空或删除该列。
 - `java.util.Date` 及其子类保存为文本时可能丢失毫秒和时区信息。新时间戳请用 `long` 保存自 Unix 纪元起的毫秒数，已有数据需另行迁移。
@@ -648,7 +648,9 @@ try {
 
 自 v7.14.1 起，单列更新及其返回计数的形式发现值无法读回时（如未知枚举名），会抛出 `DataAccessException`（`ULTI-3007`），不写入数据。请传入字段本身的类型。SQL 检查无法预测所有驱动或数据库转换。JSON 更新识别 `@SerializedName`。
 
-未知枚举名读作 `null`。字段仍为空时保存整行会保留原名。SQL 上须使用原数据库和读到的同一实例，副本可能覆盖原名。要清空该值，调用 `update(column, null, id)` 后重新读取。写入未生效时也要重新读取再保存。常量改名可用 `@SerializedName(value = "NEW", alternate = "OLD")` 保留旧名。
+用 `@SerializedName` 为列字段指定别名时，`alternate` 必须包含 Java 字段名。例如，给 `balance` 字段加上 `@SerializedName(value = "b", alternate = "balance")`。否则，从 SQLite 或 MySQL 读取时该字段保留默认值，下次保存整行会覆盖原值。
+
+未知枚举名读作 `null`。字段仍为空时保存整行会保留原名。SQL 上须使用原数据库和读到的同一实例，副本可能覆盖原名。要清空该值，调用 `update(column, null, id)` 后重新读取。写入因回滚或条件不满足而未生效时，请重新读取实体再保存。在 JSON 中清空该字段后，如需删除并重新插入该行，也要先重新读取实体。复用旧实例可能在 SQL 中丢失原名，或在 JSON 中恢复原名。枚举常量改名时，可在该常量上加 `@SerializedName(value = "NEW", alternate = "OLD")` 保留旧名。
 
 该保护不适用于嵌套值，以及字段、枚举或实体使用 `@JsonAdapter` 的情况。JSON 对包含该空字段的 `@Unique` 约束跳过这一行。若因此产生重复值，能识别该名称的版本在消除重复前无法开表。
 
@@ -768,7 +770,7 @@ MySQL 默认文本列和 JSON 的数值 `EQUAL` 可能同时匹配超出 ±9,007
 
 ### 不能存储的数值 {#non-finite-numbers}
 
-自 v7.14.1 起，SQLite 或 MySQL 转换失败（包括 `byte` 或 `short` 越界）会使整次读取失败，抛出 `DataAccessException`（`ULTI-3007`），指出表、行及能定位到的字段。请检查原始异常，直接在数据库中修正值，或用无需读取该行的 `update(column, value, id)` 修复。
+自 v7.14.1 起，SQLite 或 MySQL 转换失败（包括直接映射的 `byte` 或 `short` 字段越界）会使整次读取失败，抛出 `DataAccessException`（`ULTI-3007`），指出表、行及能定位到的字段。请检查原始异常，直接在数据库中修正值，或用无需读取该行的 `update(column, value, id)` 修复。
 
 自 v7.10.1 起，SQLite、MySQL 和 JSON 上的所有写入都拒绝 NaN 和无穷大：在存储任何内容之前抛出带 `DATA_ENTITY_INVALID`（`ULTI-3007`）的 `DataAccessException`，消息会列出表、行和字段。`insertAll` 或 `updateAll` 中只要有一个实体含有这样的数，就不会写入任何行。请先用 `Double.isFinite` 检查计算得到的数。
 
@@ -981,9 +983,11 @@ UltiTools 不提供租约（lease），即过一段时间自动失效的领取�
 
 ### 无法读取的行（实验性） {#unreadable-rows}
 
-自 v7.14.1 起，整数超出 `byte`、`short`、`int` 或 `long` 字段范围时，该行也无法读取，包括集合与嵌套对象中的值。原文件保留，更新不写入，插入相同 ID 会抛出 `DataAccessException`。请停服修正数值或恢复写入该值的版本。缩小字段类型前请检查已有数据范围。
+如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。
 
-如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。因查不到记录而新建之前，请先检查它：
+自 v7.14.1 起，数值超出 `byte`、`short`、`int` 或 `long` 字段范围时，该行也无法读取，包括集合与嵌套对象中的值。框架先将小数向零截断，再检查范围。原文件保留，更新不写入，插入相同 ID 会抛出 `DataAccessException`。请停服修正数值或恢复写入该值的版本。缩小字段类型前请检查已有数据范围。
+
+如果查询返回 `null`，请先检查 `unreadableIds()`，再决定是否用该 ID 新建记录。
 
 ```java
 // id 的类型为 String

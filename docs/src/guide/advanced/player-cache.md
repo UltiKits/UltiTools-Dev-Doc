@@ -168,7 +168,7 @@ Package the `@Table` entity in the owning module’s JAR. This also applies to `
 
 Set `saveBeforeRemove = true` and implement `PlayerCacheSaver` to run `savePlayerData(playerUuid)` before removal. Use it for state that exists only in memory and needs to be written on quit, not for a cached copy of a stored row.
 
-Check quit listeners at `NORMAL` through `HIGHEST`. Skip the leaving player when counting those left. Avoid paying or saving twice, including in `@PreDestroy` if you unload during quit. Later changes are discarded, including new cooldowns. Load on join or check then that a previous connection’s cleanup has not removed data prepared at login.
+Through v7.14.0, the framework removed entries at `NORMAL` before module and connected plugin listeners ran at that priority. Code that skipped missing entries may now run. If you still support those versions, read entries at `LOW` or `LOWEST`. Check quit listeners at `NORMAL` through `HIGHEST`. Skip the leaving player when counting those left. Avoid paying or saving twice, including in `@PreDestroy` if you unload during quit. Later changes are discarded, including new cooldowns. Load on join or check then that a previous connection’s cleanup has not removed data prepared at login.
 
 The time a player joined this server is such state: no stored row holds it. The service below appends one new row for the finished session when the player quits, and reads or overwrites no stored row:
 
@@ -245,8 +245,6 @@ A missing saver throws `PluginModuleException` (`ULTI-1001`) with the detail `@P
 ## Multiple Maps
 
 A bean with several save-marked fields receives one callback per field, even after an earlier callback fails. Later callbacks can see earlier fields already cleaned. If one callback saves the entire bean’s state, mark only one field or make the save safe to repeat. Separate callbacks are not retries.
-
-In this example only `openInventories` triggers a callback. Treat it as a placeholder for the bean’s save logic; do not assume the other maps are still populated when it runs. Every field is cleaned independently.
 
 Here only `openInventories` requests a save, so the saver can also read `scores`. With two or more save requests on one bean, the framework still saves and removes field by field at `NORMAL` and clears all fields again at `MONITOR`. A removal that fails both times logs twice.
 

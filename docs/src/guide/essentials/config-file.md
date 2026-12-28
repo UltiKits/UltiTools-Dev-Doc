@@ -76,7 +76,9 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 Here `module` is your `UltiToolsPlugin` instance. `getConfig` returns `null` when no entity is registered at that path.
 
-As of v7.14.1, `/ul reload` removes deleted files from a registered directory’s list and loads new `.yml` files. The partial reload report names removals and failed additions. The console lists successful additions. Fix refused files and reload again. An unreadable file at startup still gets an entry with defaults and `isPresentInFile` returns `false`.
+As of v7.14.1, `/ul reload` removes deleted files from a registered directory’s list and loads new `.yml` files. The partial reload report names removals and failed additions. The console lists successful additions. For each new file that fails to load, the report names the module or plugin and tells you to fix the file and run `/ul reload` again without restarting. An unreadable file at startup still gets an entry with defaults and `isPresentInFile` returns `false`.
+
+If you delete a file bundled with a module, the framework recreates it at the next startup. To keep it disabled, use the module’s own setting or contact the author. External plugins are unaffected.
 
 In a module, refresh your list with `getConfigs` in `onReload` or `@OnConfigChange`, even when only the directory contents changed. Old lists stay unchanged. A removed object keeps its values and saving it can recreate the file. Restoring the path creates a new object. Injected references and timing bindings keep the old object until restart. External plugins have no public API to list entries or get new objects by path.
 

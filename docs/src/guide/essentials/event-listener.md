@@ -24,7 +24,7 @@ Bukkit calls the handler on the thread that dispatches the event. UltiTools does
 
 ## Register Event Listener
 
-As of v7.14.1, a scanned class with Bukkit handlers triggers a warning if it lacks `Listener`. A class using `@EventListener` only as a component marker does not. The framework skips repeat registrations of the same active listener and warns once per object. Remove the extra call in `registerSelf()` or use `manualRegister = true` and register once. `getListenerManager().unregister(listener)` releases the instance for all hosts.
+As of v7.14.1, a scanned `@EventListener` class with Bukkit handlers triggers a warning if it lacks `Listener`. A class using `@EventListener` only as a component marker does not. The framework skips repeat registrations of the same active listener and warns once per object. Remove the extra call in `registerSelf()` or use `manualRegister = true` and register once. `getListenerManager().unregister(listener)` releases the instance for all hosts. If you halved a reward to compensate for duplicate calls, restore the original amount.
 
 Put the listener in a scanned package. With listener auto-registration enabled (see [Auto Registration](../advanced/auto-register)), UltiTools looks up annotated `Listener` beans in the module's container and registers them with Bukkit after `registerSelf()` succeeds. `manualRegister` defaults to `false`. Set `@EventListener(manualRegister = true)` to keep a listener bean out of automatic registration, then call `getListenerManager().register(this, JoinListener.class)` from the module's `registerSelf()`. The class must still be a bean: `register` resolves it from the module's container.
 
