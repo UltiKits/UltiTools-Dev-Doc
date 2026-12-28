@@ -896,7 +896,7 @@ class ShopPlayerIT {
 | `awaitScreen(title)` | 等待纯文本标题完全一致的界面打开，最多 30 秒 |
 | `click(slot)` | 左键点击原始槽位，服务器处理完点击后返回 |
 | `clickAndDisconnect(slot)` | 让服务器在同一 tick 内处理点击并移除该玩家；点击推迟执行的任务（包括用 `runTask` 推迟的）运行时，玩家已经离开 |
-| `disconnect()` | 断开连接，服务器移除该玩家后返回 |
+| `disconnect()` | 自 v7.14.1 起，等待已发送的数据包处理完毕再断开连接，服务器移除玩家后返回。网络循环停滞时可能超时。 |
 | `offersCommand(label)` | 检查客户端最近一次收到的命令树 |
 
 分别调用 `click` 和 `disconnect` 时，两者在不同的 tick 处理。权限变化后，服务器会异步发送新的命令树，请重复调用 `offersCommand`，直到出现预期的变化。

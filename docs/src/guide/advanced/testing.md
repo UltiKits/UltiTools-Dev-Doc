@@ -896,7 +896,7 @@ class ShopPlayerIT {
 | `awaitScreen(title)` | Waits up to 30 seconds for a screen whose plain-text title matches exactly |
 | `click(slot)` | Left-clicks a raw slot and returns once the server has handled the click |
 | `clickAndDisconnect(slot)` | Has the server handle the click and remove the player in the same tick, so work the click defers, even with `runTask`, finds the player gone |
-| `disconnect()` | Leaves, and returns once the server has removed the player |
+| `disconnect()` | As of v7.14.1, waits for packets already sent to be processed before closing the connection, then waits for player removal. A stalled network loop can time out. |
 | `offersCommand(label)` | Checks the command tree the client last received |
 
 Separate `click` and `disconnect` calls are handled in different ticks. The server sends a new command tree asynchronously after a permission change, so repeat `offersCommand` until it reports the change.

@@ -92,7 +92,7 @@ The plugin needs UltiTools 7.14.0 or later on the server.
 
 ## Unknown Choices {#unknown-choices}
 
-A player's choice is unknown for a short time after the player joins, and while the database cannot be read. `isOn` then answers with your default value. That is fine for a toggle that only changes what a player sees. If a wrong answer can cost the player items or money, you must name the safe answer with `whenUnavailable`:
+As of v7.14.1, UltiTools reads choices during login if any toggles are registered. A `PlayerJoinEvent` listener can then use the player's saved choice. Login waits up to two seconds for the read. If the choice is unknown, `isOn` uses the default unless you set `whenUnavailable`. Choose a safe answer where items or money are at stake.
 
 ```java
 package com.example.mine;
@@ -131,7 +131,7 @@ public class MineToggles {
 
 The safe answer is not always `false`. For automatic selling it is off, and for automatic locking it is on.
 
-The framework reads the choices after a player has joined. Until then the choice is unknown, also in listeners of `PlayerJoinEvent`.
+A failed or slow database read, many simultaneous logins or a delay of more than ten minutes between login and join can leave the choice unknown. The player can still join. UltiTools reads the choice after join in these cases and also for players already online when the first toggle is registered.
 
 `isOn` is meant for online players. After the player has left, the choice is unknown too. Use `storedChoice` for offline players.
 

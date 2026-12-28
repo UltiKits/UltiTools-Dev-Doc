@@ -27,7 +27,7 @@ public class PlaySessionService implements PlayerCacheSaver {
         joinedAt.put(playerId, System.currentTimeMillis());
     }
 
-    // Called by the framework when the player quits, just before the entry is removed.
+    // As of 7.14.1, save at NORMAL on quit. The framework removes this entry at MONITOR.
     @Override
     public void savePlayerData(UUID playerId) {
         Long start = joinedAt.get(playerId);

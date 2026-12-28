@@ -21,6 +21,8 @@
 
 从 Maven Central 获取编译依赖。不要把 UltiTools-API 打进插件 JAR；Gradle 使用 `compileOnly`。框架 JAR 可从 GitHub Releases 或 Maven Central 下载，详见[快速开始](/zh/guide/quick-start)。
 
+自 v7.14.1 起，如果 Paper 从带 `plugin.yml` 的插件 JAR 加载框架，启动日志会指出插件名。对未加载的内置副本调用 `connect` 也会提示打包问题。若 Paper 选中独立安装的框架，只有 Paper 的 `Ambiguous plugin name 'UltiTools'` 列出两个路径，不说明选中了哪份。请改用 Maven 的 `provided` 或 Gradle 的 `compileOnly`，重新构建并替换插件 JAR 后重启。
+
 若示例导入了 Lombok，还需[配置 Lombok](../quick-start#lombok)，同时声明 `provided` 依赖和注解处理器。
 
 ### 2. 插件描述文件中的依赖
@@ -123,7 +125,7 @@ Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因�
 |---|---|
 | `@Service` | 创建托管 Bean，支持构造器注入和 `@Autowired` 字段注入。自 v7.1.0 起，注入 `Plugin`，或从实际运行类到 `PluginBase`（含两端）的任一类，均得到插件本身，见[插件实例的注入类型](#plugin-injection)。 |
 | `@CmdExecutor` | 除非设置 `manualRegister = true`，否则会把带注解的 `BaseCommandExecutor` Bean 编译成 Brigadier 命令树。框架也会发现托管的 `BrigadierCommand` Bean。 |
-| `@EventListener` | 自动注册实现 Bukkit `Listener` 的 Bean，除非设置 `manualRegister = true`。处理方法使用 Bukkit 的 `@EventHandler`。 |
+| `@EventListener` | 除非设置 `manualRegister = true`，扫描器会以 UltiTools 名义注册实现 Bukkit `Listener` 的 Bean。自 v7.14.1 起，仅经框架重复注册同一生效对象时才跳过并警告。再以任一插件的名义调用 Bukkit 的 `registerEvents` 仍会让 `@EventHandler` 方法执行两次。 |
 | `@Scheduled` | 自 v7.2.0 起，托管 Bean 的定时方法与通过注入的 `Scheduler` 提交的任务使用同一个连接的调度器。断开时，两种来源的排队任务与重复任务都会取消。时间可以使用字面量，也可以[绑定到配置项](#config-bound-timing)。异步的字面量周期按实际时间计时，每配置一 tick 等于 50 毫秒。 |
 | `@PlayerCache` | 注册玩家缓存字段，在玩家退出时处理，包括已配置的保存回调。断开后停止跟踪这些字段。 |
 | `@ModuleEventHandler` | 托管 Bean 的公开方法只接收一个 `ModuleEvent` 或其子类型参数时，可订阅共享事件总线。发布事件使用 `UltiToolsAPI.getEventBus().publish(event)`。 |
@@ -235,11 +237,15 @@ Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因�
 
 自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入托管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。自 v7.13.0 起，保存服主文字（可带颜色和占位符）的 [`ConfigText`](/zh/guide/essentials/config-file#config-texts) 设置在这里同样可用。
 
+自 v7.14.1 起，重载时会扫描已注册目录，读入新增的 `.yml` 文件并移除已删除的条目。回复列出已删除和新增但未能读入的文件，控制台列出成功新增的文件。新增文件读入失败时，控制台会注明所属模块或插件和失败原因。修正文件后再次运行 `/ul reload` 即可，无需重启。外部插件没有公开 API 列出目录条目或按路径取得新对象。旧列表和已移除对象的引用不会自动更新。启动时无法读取的文件仍有使用默认值的条目，`isPresentInFile` 返回 `false`。
+
 UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。配置实体的约束校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-5004`、文件名和 Java 字段名。
 
 在服务器线程调用 `UltiToolsAPI.disconnect(this)`。框架释放已注册的配置实体，对未保存的改动发出警告，但不会保存这些改动。面板配置编辑器不列出或编辑外部插件的配置文件。
 
 通过注入实体的 `addChangeListener(...)` 注册 `ConfigChangeListener`，即可在重载后处理变化。实体重载成功后调用 `onConfigReload`；重载被拒绝时，该实体的运行值保持不变，不通知它的监听器。自 v7.10.0 起，标注 `@OnConfigChange` 或 `@OnReload` 的 Bean 方法不需要监听器也能响应重载，参阅 [Bean 上的重载钩子](/zh/guide/essentials/config-file#bean-reload-hooks)。
+
+自 v7.14.1 起，一个变更监听器缺类或依赖库不兼容时，框架记录警告并继续调用后续监听器。只有模块支持面板编辑。保存后若模块因依赖链接失败而无法重载，面板会提示文件已保存、重载失败。请服主检查警告中提到的依赖。
 
 `/ul reload` 先重载模块，再重载已连接的外部插件，分别报告两组结果。`/ul reload <名称>` 按名称重载一个已连接的插件，不区分大小写，补全也包含已连接插件。模块与插件同名时，命令优先选择模块；要重载同名的外部插件，可以执行完整重载或调用 `UltiToolsAPI.reload(this)`。
 

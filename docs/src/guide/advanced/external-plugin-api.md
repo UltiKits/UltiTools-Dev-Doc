@@ -21,6 +21,8 @@ To generate a project instead of setting it up by hand, run `ultikits create --t
 
 Resolve the build dependency from Maven Central. Do not bundle UltiTools-API in your JAR; Gradle uses `compileOnly`. Download the framework JAR from GitHub Releases or Maven Central, as described in [Quick Start](/guide/quick-start).
 
+As of v7.14.1, if Paper loads UltiTools from a plugin JAR with `plugin.yml`, startup names that plugin. Calling `connect` on an unloaded bundled copy gives a packaging diagnostic. If Paper keeps the standalone copy, only Paper’s `Ambiguous plugin name 'UltiTools'` lists both paths, without saying which it chose. Rebuild with Maven `provided` or Gradle `compileOnly`, replace the plugin JAR and restart.
+
 For examples with Lombok imports, also [configure Lombok](../quick-start#lombok) as a provided dependency and annotation processor.
 
 ### 2. Dependencies in plugin descriptors
@@ -123,7 +125,7 @@ When sharing a compiled output directory, use disjoint packages. For example, a 
 |---|---|
 | `@Service` | Creates a managed bean with constructor or `@Autowired` field injection. As of v7.1.0, requesting `Plugin` or any class from the runtime class through `PluginBase` gives you the plugin itself. See [Plugin injection types](#plugin-injection). |
 | `@CmdExecutor` | An annotated `BaseCommandExecutor` bean is compiled into a Brigadier tree unless `manualRegister = true`. The framework also discovers managed `BrigadierCommand` beans. |
-| `@EventListener` | A bean implementing Bukkit `Listener` is registered unless `manualRegister = true`. Use Bukkit `@EventHandler` on its methods. |
+| `@EventListener` | The scanner registers Bukkit `Listener` beans under UltiTools unless `manualRegister = true`. As of v7.14.1, only repeated framework registrations of the same active object are skipped with a warning. Also calling Bukkit `registerEvents` under either plugin still runs `@EventHandler` methods twice. |
 | `@Scheduled` | As of v7.2.0, scheduled methods on managed beans use the same scheduler as work submitted through the connection's injected `Scheduler`. Disconnect cancels pending and repeating work from both sources. Timings can be literal or [bound to configuration](#config-bound-timing). An asynchronous literal period is measured in wall-clock time at 50 ms per configured tick. |
 | `@PlayerCache` | Registers per-player cache fields for quit handling, including any configured save hook; the fields stop being tracked on disconnect. |
 | `@ModuleEventHandler` | A public method on a managed bean with one `ModuleEvent` parameter (or a subtype) subscribes to the shared EventBus. Publish with `UltiToolsAPI.getEventBus().publish(event)`. |
@@ -235,11 +237,15 @@ As of v7.5.0, if writing the reference copies throws a runtime exception, UltiTo
 
 As of v7.2.0, `UltiToolsAPI.connect(this)` discovers top-level `@ConfigEntity` and `@ConfigConverterFor` classes under your plugin's main package and its subpackages, in its own JAR or compiled class directory. Define entities as in [Configuration](/guide/essentials/config-file) and inject them into managed components. An entity's path is relative to the plugin's data folder, `plugins/<plugin name>/`. Comments written as `{key}` resolve against the plugin's own [message catalogue](#external-plugin-messages). As of v7.13.0, [`ConfigText`](/guide/essentials/config-file#config-texts) settings, which hold an operator's text with colors and placeholders, work here too.
 
+As of v7.14.1, reload scans registered directories for added and removed `.yml` files. The report names removed files and failed additions. The console lists successful additions. If a new file fails to load, the console names the module or plugin and gives the reason. Fix the file and run `/ul reload` again. No restart is needed. The public plugin API cannot list entries or retrieve the new objects by path. Old lists and references to removed objects stay unchanged. An unreadable file at startup still has an entry with defaults and `isPresentInFile` returns `false`.
+
 UltiTools does not copy bundled YAML for an external plugin. If a file is missing, the framework generates it from the entity's field defaults. If you want to start from a bundled YAML template instead, call `saveResource` before `connect`. If an entity fails constraint validation, `connect` throws `IllegalStateException` with a diagnostic that includes `ULTI-5004`, the file name and Java field name.
 
 Call `UltiToolsAPI.disconnect(this)` on the server thread. It releases the registered configuration entities and warns about any unsaved changes without saving them. The panel configuration editor does not list or edit external plugin files.
 
 Register a `ConfigChangeListener` with the injected entity's `addChangeListener(...)` to react to reloads. A successful entity reload calls `onConfigReload`; a rejected reload leaves that entity's running values unchanged and does not notify its listeners. As of v7.10.0, a bean method marked `@OnConfigChange` or `@OnReload` does this without a listener. See [Reload hooks on beans](/guide/essentials/config-file#bean-reload-hooks).
+
+As of v7.14.1, a missing class or incompatible library in one change listener produces a warning and later listeners still run. Only modules support panel edits. If the module fails to reload because a dependency cannot be linked after a save, the panel reports both the saved file and the failed reload. Server owners should check the dependency named in the warning.
 
 `/ul reload` reloads connected external plugins after the modules, with separate results for each group. `/ul reload <name>` targets one connected plugin by name, ignoring case. Completion includes connected plugins; if a module has the same name, the command selects the module. Use the full reload or `UltiToolsAPI.reload(this)` to reach that external plugin instead.
 

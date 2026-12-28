@@ -20,6 +20,8 @@ Every `ModuleEvent` automatically carries:
 
 ## Annotation-Based Handlers
 
+As of v7.14.1, registration warns about non-public handlers and ineffective `ignoreCancelled`. Make `@ModuleEventHandler` methods public and use `com.ultikits.ultitools.events.Cancellable` for cancellation.
+
 Mark a method with `@ModuleEventHandler` in any managed bean. The framework discovers and registers it automatically:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/eventbus/AuditService.java
@@ -104,6 +106,8 @@ When the server thread queues more events under load, a WARNING reports the queu
 
 Queued events reach only handlers registered at publication and still registered at dispatch. Unloading a module or disconnecting an external plugin removes its handlers from future deliveries. At shutdown the bus stops accepting asynchronous events and allows up to five seconds for running and queued deliveries to finish. It then discards the remaining queue and interrupts workers. A running handler may still finish.
 
+As of v7.14.1, rejected or discarded asynchronous deliveries at shutdown produce one warning per event class name. Use `publish` for cleanup while subscribers are still registered.
+
 ```java
 eventBus.publishAsync(event);
 ```
@@ -148,7 +152,7 @@ A handler for `BalanceChangeEvent` will **not** receive other `ModuleEvent` subt
 
 ## Error Isolation
 
-If a handler throws an exception, it is logged and other handlers continue to execute normally. One buggy handler cannot break the entire event chain.
+As of v7.14.1, `EventBus.subscribe` also isolates `Error`, including `AssertionError`. The bus logs the failure and continues with later handlers. In tests, record the result in the handler and assert it after delivery.
 
 ## Automatic Lifecycle
 

@@ -75,7 +75,11 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 `module` 是当前 `UltiToolsPlugin` 实例。按路径找不到已注册的实体时，`getConfig` 返回 `null`。
 
-模块可以在服务器主线程上再次调用 `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))`，加载目录中新增的文件。这个注册方法只接受 `UltiToolsPlugin` 模块。
+自 v7.14.1 起，`/ul reload` 会从已注册目录的列表中移除已删除的文件，读入新增的 `.yml` 文件。部分重载的回复列出已删除和新增但未能读入的文件，控制台列出成功新增的文件。新增文件读入失败时，控制台会注明所属模块或插件和失败原因。修正文件后再次运行 `/ul reload` 即可，无需重启。启动时无法读取的文件仍有使用默认值的条目，`isPresentInFile` 返回 `false`。
+
+删除模块随附的文件后，框架会在下次启动时重新生成该文件。如需长期停用，请使用模块自身的开关或联系作者。外部插件不受影响。
+
+模块可以在 `onReload` 或 `@OnConfigChange` 中调用 `getConfigs` 重新获取列表。仅增删文件也会触发变更钩子。将新列表与重载前的副本比较即可找出新增项。对于已移除的路径，`getConfig(path, type)` 返回 `null`，`saveConfig(path, type)` 抛出 `IllegalStateException`。旧列表不会自动更新。已移除的对象不再接收重载和变更通知，但保留原值，保存它可能重新创建文件。恢复文件后框架会创建新对象，注入的引用和时间绑定在重启前仍使用旧对象。外部插件没有公开 API 列出条目或按路径取得新对象。
 
 在 7.7.3 中，再次注册目录会重建实例并重新读取已修改的文件。自 v7.7.4 起，框架会保留同一配置类的已有实例及其当前值，不再重读这些文件。如果模块原先用 `register` 读取文件改动，请改为调用 `spawn.reload()` 或运行 `/ul reload`。两种方式都会将文件中的改动读入原来的 `spawn` 实例。[#1768](https://github.com/UltiKits/UltiTools-Reborn/pull/1768)
 
@@ -84,6 +88,10 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 #### @ConfigEntry
 
 `@ConfigEntry` 把字段绑定到 YAML。`path` 和 `comment` 默认是空字符串，`previousComments` 默认为空数组。省略 `path` 时使用字段名。
+
+YAML 中的文字值请加引号，例如 `"12:00"`、`"0123"`、`"1.10"`、`"yes"` 和 `"&a欢迎大家"`。自 v7.14.1 起，YAML 改变未加引号的 `String` 或 `ConfigText` 值时，框架会警告并保留解析结果。仅此警告不会导致部分重载，重载只提示新增或变化的读法。UUID 须写满 36 个字符。无效 UUID 使用默认值，或跳过对应列表项或映射条目。
+
+旧的单值妨碍创建新配置节时，启动日志会分别提示对应的 `@RemovedKey` 和无法写入的默认值，并在安全时补齐其他默认值。请移除旧键后重启。
 
 `path = "features.chat"` 可对应嵌套写法或 `features.chat: false` 这样的扁平键；多层路径也可以混合两种写法，如 `a.b:` 下的 `c: 1` 对应 `a.b.c`。`@ConditionalOnConfig` 和 `isPresentInFile` 使用同样的查找规则。启动补缺和写入不会再创建同一设置的第二份；同一设置写成多种形式时，即使值相同也会拒绝加载或重载。映射内部的键则是完整的键，例如 `g.m` 不会被拆开。
 
@@ -658,6 +666,8 @@ public class SideBarService {
 | 代码对该配置调用 `reload()` | 运行 | 不运行 |
 | 启动时首次加载、`save()` | 不运行 | 不运行 |
 | 参数 | 无 | 无，或一个 `ReloadReport` |
+
+自 v7.14.1 起，一个变更监听器缺类或依赖库不兼容时，框架记录警告并继续调用后续监听器。只有模块支持面板编辑。保存后若模块因依赖链接失败而无法重载，面板会提示文件已保存、重载失败。请服主检查警告中提到的依赖。
 
 - 重载整个模块或插件时，两者都在全部配置、配置绑定和消息重载完成后运行。模块主类的 `onReload()` 最后运行。
 - Bean 按创建顺序运行，因此被注入的 Bean 先于使用它的 Bean。

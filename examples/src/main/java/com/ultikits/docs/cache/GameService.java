@@ -21,6 +21,6 @@ public class GameService implements PlayerCacheSaver {
 
     @Override
     public void savePlayerData(UUID playerId) {
-        // Save openInventories.get(playerId) here. The scores entry may already be gone.
+        // Save openInventories.get(playerId) here. With one save field, scores is still available as of 7.14.1.
     }
 }
