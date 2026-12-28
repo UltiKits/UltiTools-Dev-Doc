@@ -208,21 +208,34 @@ UiSession<Ack> session = UiPage.of(1)
 
 ### 表单校验与异步操作 {#form-validation}
 
-按顺序注册规则，使用表单中的同一组输入句柄。`required` 拒绝空白文字，`range` 检查滑块值是否在指定范围内（含两端），`check` 可以检查单个值，也可以同时检查多项。下例中，你提供的 `saveOrder(String, double)` 立即返回 `CompletionStage<Boolean>`。结果为 `false` 时再次显示订单表单。
+按顺序注册规则，使用表单中的同一组输入句柄。`required` 拒绝空白文字，`range` 检查滑块值是否在指定范围内（含两端），`check` 可以检查单个值，也可以同时检查多项。下例中，你提供的 `saveOrder(String, double)` 立即返回 `CompletionStage<Boolean>`。结果为 `false` 时，框架会按新状态重新生成表单。下例将提交值和失败提示存入 `Order`，用作下一页的初始值和状态行。读取回答时，请使用当前页的输入句柄。
 
 ```java
-var name = TextInput.builder("name", Text.plain("Name")).build();
-var count = SliderInput.builder("count", Text.plain("Count"), 1, 10).build();
-var order = Form.builder(Text.plain("Order")).input(name).input(count)
-    .required(name, Text.plain("Enter a name"))
-    .range(count, 1, 5, Text.plain("Choose at most five"))
-    .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
-    .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
-           Text.plain("Guests can order one item"))
-    .build();
-UiPage.of(1).view(step -> order)
-    .onAsync((step, response) -> saveOrder(response.get(name), response.get(count))
-        .thenApply(saved -> saved ? UiPage.<Integer>end() : UiPage.next(step)))
+record Order(TextInput name, SliderInput count, String status) {
+    static Order of(String name, double count, String status) {
+        return new Order(TextInput.builder("name", Text.plain("Name")).initial(name).build(),
+            SliderInput.builder("count", Text.plain("Count"), 1, 10).initial(count).build(), status);
+    }
+
+    Form form() {
+        return Form.builder(Text.plain("Order")).status(Text.plain(status))
+            .input(name).input(count)
+            .required(name, Text.plain("Enter a name"))
+            .range(count, 1, 5, Text.plain("Choose at most five"))
+            .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
+            .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
+                   Text.plain("Guests can order one item"))
+            .build();
+    }
+}
+
+UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
+    .onAsync((order, response) -> {
+        String name = response.get(order.name());
+        double count = response.get(order.count());
+        return saveOrder(name, count).thenApply(saved -> saved ? UiPage.<Order>end()
+            : UiPage.next(Order.of(name, count, "Could not save the order. Try again.")));
+    })
     .show(ui, player);
 ```
 
@@ -260,7 +273,7 @@ dialog-panel:
 
 `#RRGGBB` 颜色值要加引号。颜色无效时日志会给出警告，该项使用默认值。`panel`、`border`、`text`、`secondary`、`status`、`button` 和 `detail` 分别控制底板、边框、文字、摘要、状态、按钮底色和选项补充文字。六种操作色（`default`、`primary`、`success`、`warning`、`danger`、`info`）只改变按钮左侧色条。危险操作的按钮底色和确认状态分别使用 `danger-button` 和 `danger-status`。
 
-执行 `/ul reload` 后，模式和颜色在下次显示时生效。新下载要等玩家重新连接，重载不会移除已安装的包。打开对话框时换包可能留下空白，重新打开后恢复。三个不同玩家下载失败且期间没有成功加载时，框架暂停询问。重启服务器、更换模式或更改自定义地址后，下载失败的玩家可以在重新连接时重试。连续三次渲染出错后，面板停用到下次重启。
+执行 `/ul reload` 后，模式和颜色在下次显示时生效。切换到另一下载来源或修改自定义地址后，即使在线玩家已加载原资源包，接下来也会看到普通对话框，直到重新连接并成功加载新包。重载不会移除已安装的包。打开对话框时换包可能留下空白，重新打开后恢复。三个不同玩家下载失败且期间没有成功加载时，框架暂停询问。重启服务器、更换模式或更改自定义地址后，下载失败的玩家可以在重新连接时重试。连续三次渲染出错后，面板停用到下次重启。
 
 ## 会话如何结束 {#how-a-session-ends}
 
@@ -347,7 +360,7 @@ session.result().thenAccept(result -> {
 
 ## 对话框按钮 {#dialog-buttons}
 
-自 v7.15.0 起，连续页面和带校验规则的表单可以用 Esc 退出。每种对话框都有明确的按钮：
+自 v7.15.0 起，只有连续页面和带校验规则的表单可以用 Esc 退出。单独显示的 `Notice`、`Confirm`、`Choice` 和没有规则的 `Form` 仍不能用 Esc 关闭。每种对话框都有明确的按钮：
 
 | 意图 | 按钮 | 默认标签键 |
 | --- | --- | --- |

@@ -208,21 +208,34 @@ The returned session exposes `result()`, `closeCause()` and `close()`. Its `inte
 
 ### Form validation and asynchronous actions {#form-validation}
 
-Register rules in order, using the same inputs as the form. `required` rejects blank text, `range` checks inclusive slider bounds and `check` accepts a predicate on one value or the whole response. Here your nonblocking `saveOrder(String, double)` returns a `CompletionStage<Boolean>`. A false result displays the order form again.
+Register rules in order, using the same inputs as the form. `required` rejects blank text, `range` checks inclusive slider bounds and `check` accepts a predicate on one value or the whole response. Here your nonblocking `saveOrder(String, double)` returns a `CompletionStage<Boolean>`. If it returns `false`, the next page builds a fresh form. This example stores the submitted values and failure message in `Order` to initialize the inputs and status line. Read each response with the input handles from the page that produced it.
 
 ```java
-var name = TextInput.builder("name", Text.plain("Name")).build();
-var count = SliderInput.builder("count", Text.plain("Count"), 1, 10).build();
-var order = Form.builder(Text.plain("Order")).input(name).input(count)
-    .required(name, Text.plain("Enter a name"))
-    .range(count, 1, 5, Text.plain("Choose at most five"))
-    .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
-    .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
-           Text.plain("Guests can order one item"))
-    .build();
-UiPage.of(1).view(step -> order)
-    .onAsync((step, response) -> saveOrder(response.get(name), response.get(count))
-        .thenApply(saved -> saved ? UiPage.<Integer>end() : UiPage.next(step)))
+record Order(TextInput name, SliderInput count, String status) {
+    static Order of(String name, double count, String status) {
+        return new Order(TextInput.builder("name", Text.plain("Name")).initial(name).build(),
+            SliderInput.builder("count", Text.plain("Count"), 1, 10).initial(count).build(), status);
+    }
+
+    Form form() {
+        return Form.builder(Text.plain("Order")).status(Text.plain(status))
+            .input(name).input(count)
+            .required(name, Text.plain("Enter a name"))
+            .range(count, 1, 5, Text.plain("Choose at most five"))
+            .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
+            .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
+                   Text.plain("Guests can order one item"))
+            .build();
+    }
+}
+
+UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
+    .onAsync((order, response) -> {
+        String name = response.get(order.name());
+        double count = response.get(order.count());
+        return saveOrder(name, count).thenApply(saved -> saved ? UiPage.<Order>end()
+            : UiPage.next(Order.of(name, count, "Could not save the order. Try again.")));
+    })
     .show(ui, player);
 ```
 
@@ -260,7 +273,7 @@ dialog-panel:
 
 Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) change only the left stripe. Use `danger-button` and `danger-status` for the destructive button background and confirmation status.
 
-After `/ul reload`, mode and colors apply on the next display. New downloads wait for reconnection. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
+After `/ul reload`, mode and colors apply on the next display. If you switch download sources or change the custom URL, even players who loaded the previous pack see plain dialogs until they reconnect and load the new pack successfully. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
 
 ## How a session ends
 
@@ -347,7 +360,7 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-As of v7.15.0, Escape exits page sessions and forms with validation rules. Each dialog has explicit buttons:
+As of v7.15.0, Escape exits only page sessions and forms with validation rules. Standalone `Notice`, `Confirm`, `Choice` and rule-free `Form` dialogs still cannot be dismissed with Escape. Each dialog has explicit buttons:
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |
