@@ -13,7 +13,8 @@ UltiTools schedules one INFO message at startup. Its text is English regardless 
 | State | Message |
 |---|---|
 | Vault not installed | `[UltiTools-API] Vault not installed - economy service unavailable.` |
-| Vault present, no registered provider | `[UltiTools-API] Vault detected, but no economy provider is registered - economy service unavailable.` |
+| Vault present, no provider of either kind | `[UltiTools-API] Vault detected, but no economy provider is registered - economy service unavailable.` |
+| Only VaultUnlocked registered (as of v7.14.1) | `[UltiTools-API] <plugin> registered only a VaultUnlocked economy. Enable legacy Vault support in that plugin to make economy features available.` |
 | Available | `[UltiTools-API] Hooked into Vault, economy provider: <provider name>.` |
 
 The façade looks up the current Vault `Economy` registration through Bukkit's `ServicesManager`; the startup result is not cached. If several providers are registered, UltiTools uses the one Bukkit selects by service priority. It does not combine balances, select a provider per module or currency, or try another provider if an operation fails. The framework's `EconomyProvider` interface is internal, not a public registration or multi-currency API.
@@ -30,7 +31,7 @@ The player operations accept `OfflinePlayer` or `UUID` (`transfer` takes two pla
 | `deposit(player, amount)`, `withdraw(player, amount)` | `false` when unavailable, when the amount is not a finite number greater than zero, or when the provider reports failure. As of v7.10.1, this includes `NaN` and positive infinity, which are no longer passed to the provider. Withdrawal also returns `false` if the provider's `has` check fails. |
 | `transfer(from, to, amount)` | Returns `false` for an amount that is not a finite number greater than zero (as of v7.10.1, including `NaN` and positive infinity), a failed funds check, or a failed withdrawal. Otherwise withdraws first, then deposits. If the recipient deposit returns `false`, it attempts to refund the sender and returns `false` without checking the refund result. This is not an atomic transaction. |
 | `format(amount)` | Provider formatting, or `String.format("%.2f", amount)` when unavailable. As of v7.10.0, the same fallback applies when the provider's formatting returns `null` or throws, and one WARNING per provider and server session names it. |
-| `getCurrencyName()`, `getCurrencyNamePlural()` | Provider's singular and plural names respectively; both fall back to `coins`. |
+| `getCurrencyName()`, `getCurrencyNamePlural()` | Singular and plural names. Both default to `coins` when unavailable and, as of v7.14.1, on `null`. Empty names stay empty. Prefer `EconomyUtils.format` for amounts. |
 | `getEconomy()` | Raw Vault `Economy`, or `null` when unavailable. Its signature uses a Vault type; prefer the other methods if your code must not depend on Vault classes. |
 
 Except for `format` as of v7.10.0, the unavailable-service defaults do not handle exceptions thrown by Bukkit or the provider. Those exceptions can propagate; in particular, an exception from the recipient deposit does not trigger the transfer refund. As of v7.10.0, [`purchase`](#purchases-with-refund) reports an exception from the provider as a result instead. Check the operation's result even if an earlier availability check succeeded:
@@ -97,6 +98,8 @@ Declare the UltiTools dependency and call `UltiToolsAPI.connect(this)` from `onE
 ## Unavailable-service warnings
 
 The first unavailable request per attributed module or external plugin name in a server session produces a WARNING. The closest matching call-stack frame is used. Within that frame, the most specific package wins: loaded modules contribute their scan packages and the main class's package, a module being registered contributes those roots on its registering thread, and an external plugin contributes its scan package while connected. If the best package has conflicting owners or no frame matches, the caller is unknown. Unknown callers are deduplicated by caller package when it can be determined. Keep your main class in a package dedicated to your module: a broad package root also matches its subpackages and may attribute unrelated calls to your module.
+
+As of v7.14.1, with only VaultUnlocked registered the warning starts with `[UltiTools-API] Module '<name>' requested the unavailable economy service.` followed by the plugin name and advice from the startup table. Economy remains unavailable until a legacy provider registers. A request before registration uses the ordinary template below and counts as the caller’s one warning.
 
 The warning is also fixed English. In the template below, `<name>` is used in both positions and is literally `an unknown caller` when attribution fails. `<cause>` is either `Vault is not installed on this server` or `Vault is installed, but no economy provider is registered with it`.
 

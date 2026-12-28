@@ -168,17 +168,19 @@ Package the `@Table` entity in the owning module’s JAR. This also applies to `
 
 Set `saveBeforeRemove = true` and implement `PlayerCacheSaver` to run `savePlayerData(playerUuid)` before removal. Use it for state that exists only in memory and needs to be written on quit, not for a cached copy of a stored row.
 
+Check quit listeners at `NORMAL` through `HIGHEST`. Skip the leaving player when counting those left. Avoid paying or saving twice, including in `@PreDestroy` if you unload during quit. Later changes are discarded, including new cooldowns. Load on join or check then that a previous connection’s cleanup has not removed data prepared at login.
+
 The time a player joined this server is such state: no stored row holds it. The service below appends one new row for the finished session when the player quits, and reads or overwrites no stored row:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlaySessionService.java
 
 At module unload or server shutdown, the framework unregisters tracked beans before closing their container. Unregistering neither empties the collections nor invokes `savePlayerData`. The example uses a separate `@PreDestroy` method to write sessions still in memory at container close. Do not rely on a quit event to save them.
 
-For each registered field, the quit handler:
+As of v7.14.1, `PlayerQuitEvent` normally saves at `NORMAL` and removes entries at `MONITOR`. Modules and connected plugins can read them through `HIGHEST`. Make changes to save at `LOWEST` or `LOW`. For each field the framework performs these steps.
 1. Calls `savePlayerData(playerUuid)` if `saveBeforeRemove = true`, even when the field is `null` or has no entry for that player.
-2. Reads the collection and tries to remove the player’s entries if the collection is not `null`.
+2. At `MONITOR`, removes the player’s entries from each non-null collection.
 
-A save failure does not prevent the removal attempt. A removal failure may leave the entry in the collection. Each failed operation logs one `WARNING` with its exception or `Error`; the other fields and beans are still processed. There is no automatic retry. The messages below are logged directly in English on both locales. Angle brackets indicate runtime values.
+A save failure does not prevent the removal attempt. A removal failure may leave the entry in the collection. Each failed operation logs one `WARNING` with its exception or `Error`; the other fields and beans are still processed. The messages below are logged directly in English on both locales. Angle brackets indicate runtime values.
 
 ```text
 Failed to save @PlayerCache field '<field>' on <bean class> for player <UUID> on quit; continuing with the remaining entries
@@ -246,7 +248,7 @@ A bean with several save-marked fields receives one callback per field, even aft
 
 In this example only `openInventories` triggers a callback. Treat it as a placeholder for the bean’s save logic; do not assume the other maps are still populated when it runs. Every field is cleaned independently.
 
-For example, if the framework processes `scores` first, it has already removed the player’s score by the time it calls the saver for `openInventories`.
+Here only `openInventories` requests a save, so the saver can also read `scores`. With two or more save requests on one bean, the framework still saves and removes field by field at `NORMAL` and clears all fields again at `MONITOR`. A removal that fails both times logs twice.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/GameService.java
 

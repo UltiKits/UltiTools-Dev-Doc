@@ -8,6 +8,8 @@ This page describes the framework as of v7.0.0.
 
 ## Language files
 
+As of v7.14.1, an invalid hover or click tag appears literally while other formatting and arguments still render. This covers unknown item, entity or item component names, air, counts outside 1–99, invalid web URLs and control characters in commands. UltiTools warns once per key and language. Item component values are unchecked and can still prevent delivery.
+
 A module ships one UTF-8 file per language under `messages/` at the root of its JAR, that is `src/main/resources/messages/<locale>.yml` in a Maven project:
 
 ```text

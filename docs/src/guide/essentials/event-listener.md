@@ -6,6 +6,8 @@ UltiTools modules can listen to Paper/Bukkit events with `@EventListener`, or su
 
 ## Create a Listener
 
+Direct Bukkit registration is separate. Calling `registerEvents` and letting the scanner register the same object runs handlers twice without a warning, even if you pass UltiTools as the plugin.
+
 Implement `org.bukkit.event.Listener`. Mark the class with `com.ultikits.ultitools.annotations.EventListener` and mark its handler methods with Bukkit's `@EventHandler`. See [Paper's event listener guide](https://docs.papermc.io/paper/dev/event-listeners) for handler signatures and priorities.
 
 ```java
@@ -21,6 +23,8 @@ public class JoinListener implements Listener {
 Bukkit calls the handler on the thread that dispatches the event. UltiTools does not switch threads: a join event runs on Paper's main thread, but an asynchronously dispatched event does not. If work from an async handler needs to access player, world or server state, submit it to the appropriate [scheduler context](../advanced/scheduled-tasks#scheduler-api). A deferred task cannot change the outcome of an event whose dispatch has already completed.
 
 ## Register Event Listener
+
+As of v7.14.1, a scanned class with Bukkit handlers triggers a warning if it lacks `Listener`. A class using `@EventListener` only as a component marker does not. The framework skips repeat registrations of the same active listener and warns once per object. Remove the extra call in `registerSelf()` or use `manualRegister = true` and register once. `getListenerManager().unregister(listener)` releases the instance for all hosts.
 
 Put the listener in a scanned package. With listener auto-registration enabled (see [Auto Registration](../advanced/auto-register)), UltiTools looks up annotated `Listener` beans in the module's container and registers them with Bukkit after `registerSelf()` succeeds. `manualRegister` defaults to `false`. Set `@EventListener(manualRegister = true)` to keep a listener bean out of automatic registration, then call `getListenerManager().register(this, JoinListener.class)` from the module's `registerSelf()`. The class must still be a bean: `register` resolves it from the module's container.
 

@@ -13,7 +13,8 @@ UltiTools 启动时会安排输出一条 INFO 日志。无论选择哪种语言�
 | 状态 | 日志 |
 |---|---|
 | Vault 未安装 | `[UltiTools-API] Vault not installed - economy service unavailable.` |
-| 已安装 Vault，但未注册提供者 | `[UltiTools-API] Vault detected, but no economy provider is registered - economy service unavailable.` |
+| 已安装 Vault，两类提供者都未注册 | `[UltiTools-API] Vault detected, but no economy provider is registered - economy service unavailable.` |
+| 仅注册 VaultUnlocked（自 v7.14.1 起） | `[UltiTools-API] <plugin> registered only a VaultUnlocked economy. Enable legacy Vault support in that plugin to make economy features available.` |
 | 可用 | `[UltiTools-API] Hooked into Vault, economy provider: <provider name>.` |
 
 统一入口通过 Bukkit 的 `ServicesManager` 查询当前的 Vault `Economy` 注册项，不缓存启动时的结果。有多个提供者时，UltiTools 使用 Bukkit 按服务优先级选出的那个，不合并余额、不按模块或币种选择提供者，也不会在操作失败后改用另一个。框架的 `EconomyProvider` 是内部接口，不是公开的注册接口或多币种 API。
@@ -30,7 +31,7 @@ UltiTools 启动时会安排输出一条 INFO 日志。无论选择哪种语言�
 | `deposit(player, amount)`、`withdraw(player, amount)` | 不可用、金额不是大于零的有限数值，或提供者报告失败时返回 `false`。自 v7.10.1 起，这也包括 `NaN` 和正无穷，它们不再传给提供者。提款时，提供者的 `has` 检查未通过也返回 `false`。 |
 | `transfer(from, to, amount)` | 金额不是大于零的有限数值（自 v7.10.1 起也包括 `NaN` 和正无穷）、付款方余额检查未通过或扣款失败时返回 `false`。否则先扣款，再入账。收款方入账返回 `false` 时，会尝试退款，然后返回 `false`，但不检查退款结果。这不是原子事务。 |
 | `format(amount)` | 由提供者格式化；不可用时使用 `String.format("%.2f", amount)`。自 v7.10.0 起，提供者的格式化返回 `null` 或抛出异常时也使用这个格式，每个提供者在每次服务器运行期间记录一条 WARNING。 |
-| `getCurrencyName()`、`getCurrencyNamePlural()` | 分别返回提供者给出的单数、复数币名；不可用时都返回 `coins`。 |
+| `getCurrencyName()`、`getCurrencyNamePlural()` | 分别返回单数和复数币名。服务不可用时返回 `coins`，自 v7.14.1 起提供者返回 `null` 时也如此。空字符串原样保留。显示金额优先使用 `EconomyUtils.format`。 |
 | `getEconomy()` | 返回 Vault 的原始 `Economy` 实例；不可用时返回 `null`。签名引用了 Vault 类型；代码不应依赖 Vault 类型时，请使用其他方法。 |
 
 除自 v7.10.0 起的 `format` 外，服务不可用时的默认值不适用于 Bukkit 或提供者抛出的异常。这些异常可能直接传给调用方；例如，收款方入账抛异常时，转账不会尝试退款。自 v7.10.0 起，[`purchase`](#带退款的购买) 会把提供者抛出的异常作为结果返回。即使之前检查过服务可用，也要检查操作结果：
@@ -97,6 +98,8 @@ EconomyUtils.purchase(scheduler, player, 100, FailedDelivery.REFUND, () -> giveK
 ## 服务不可用警告
 
 同一次服务器运行期间，每个识别出的模块名或外部插件名首次请求不可用的经济服务时，会输出一条 WARNING。归属以调用栈中最近的匹配帧为准；在该帧中，最具体的包优先。已加载模块提供扫描包和主类所在的包；注册中的模块在注册线程上提供同样的包；外部插件连接期间提供其扫描包。最具体的包有归属冲突或没有匹配帧时，调用方记为未知；能辨认调用包时，未知调用方按包去重。请把模块主类放进专用包：宽泛的包根也会匹配子包，可能把无关调用记到你的模块名下。
+
+自 v7.14.1 起，仅注册 VaultUnlocked 时，警告以 `[UltiTools-API] Module '<name>' requested the unavailable economy service.` 开头，随后是启动表中的插件名和建议。请在该插件中开启旧版 Vault 支持，注册旧版服务之前经济仍不可用。注册前的请求使用下方普通模板，也占用该调用方的一次警告。
 
 警告也是固定的英文。以下模板两处 `<name>` 使用同一名称，归属不明时原文是 `an unknown caller`。`<cause>` 的原文是 `Vault is not installed on this server` 或 `Vault is installed, but no economy provider is registered with it`。
 

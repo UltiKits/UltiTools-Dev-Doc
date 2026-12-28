@@ -19,6 +19,8 @@
 
 ## 提供服务
 
+提供游戏内邮件的模块可在实现 `GameMailService` 的 Bean 中调用 `Bukkit.getServicesManager().register(GameMailService.class, this, UltiTools.getInstance(), ServicePriority.Normal)`，卸载时注销同一实例。其他插件调用 `Bukkit.getServicesManager().load(GameMailService.class)`，确认结果不为 `null` 后再调用 `isAvailable()`。没有邮件模块时，框架注入的后备实现通过 `isAvailable()` 返回 `false`。
+
 在 Bean 就绪时注册服务，在 Bean 销毁时注销同一个对象：
 
 ```java

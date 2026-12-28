@@ -6,6 +6,8 @@ UltiTools 模块可以用 `@EventListener` 监听 Paper/Bukkit 事件，也可�
 
 ## 创建监听器
 
+直接调用 Bukkit 的 `registerEvents` 后再让框架扫描注册同一对象，即使传入的插件是 UltiTools，处理方法也会执行两次，且没有重复注册警告。
+
 实现 `org.bukkit.event.Listener`。在类上标注 `com.ultikits.ultitools.annotations.EventListener`，在处理方法上标注 Bukkit 的 `@EventHandler`。处理方法的签名和优先级见 [Paper 的事件监听指南](https://docs.papermc.io/paper/dev/event-listeners)。
 
 ```java
@@ -21,6 +23,8 @@ public class JoinListener implements Listener {
 Bukkit 在派发事件的线程上调用处理方法。UltiTools 不切换线程：玩家加入事件在 Paper 主线程上处理，但异步派发的事件不在主线程上处理。异步处理方法如果需要访问玩家、世界或服务器状态，请把工作提交到对应的[调度上下文](../advanced/scheduled-tasks#调度器-api)。延后执行的任务无法改变已经派发完毕的事件结果。
 
 ## 监听器注册
+
+自 v7.14.1 起，扫描到有 Bukkit 处理方法却未实现 `Listener` 的类时会记录警告。仅用 `@EventListener` 标记组件不会触发警告。框架跳过对同一生效实例的重复注册，每个对象警告一次。请去掉 `registerSelf()` 中多余的注册，或设置 `manualRegister = true` 后自行注册一次。`getListenerManager().unregister(listener)` 会为所有宿主注销该实例。
 
 将监听器放进扫描范围。开启监听器自动注册后（见[自动注册](../advanced/auto-register)），UltiTools 从模块容器中查找带注解的 `Listener` Bean，在 `registerSelf()` 成功后向 Bukkit 注册。`manualRegister` 默认为 `false`。设置 `@EventListener(manualRegister = true)` 可跳过该 Bean 的自动注册，再在模块的 `registerSelf()` 中调用 `getListenerManager().register(this, JoinListener.class)`。该类仍须是 Bean，因为 `register` 从模块容器中获取它。
 

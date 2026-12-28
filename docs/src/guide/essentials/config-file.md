@@ -76,7 +76,9 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 Here `module` is your `UltiToolsPlugin` instance. `getConfig` returns `null` when no entity is registered at that path.
 
-To pick up new files in this directory, call `UltiToolsPlugin.getConfigManager().register(module, new WarpConfig("config/warps"))` again on the server thread. This registration call takes an `UltiToolsPlugin` module.
+As of v7.14.1, `/ul reload` removes deleted files from a registered directory’s list and loads new `.yml` files. The partial reload report names removals and failed additions. The console lists successful additions. Fix refused files and reload again. An unreadable file at startup still gets an entry with defaults and `isPresentInFile` returns `false`.
+
+In a module, refresh your list with `getConfigs` in `onReload` or `@OnConfigChange`, even when only the directory contents changed. Old lists stay unchanged. A removed object keeps its values and saving it can recreate the file. Restoring the path creates a new object. Injected references and timing bindings keep the old object until restart. External plugins have no public API to list entries or get new objects by path.
 
 In 7.7.3, registering the directory again rebuilt the instances and re-read edited files. As of v7.7.4, the framework keeps each registered instance of the same class and its current values without re-reading those files. If your module used `register` to pick up edits, call `spawn.reload()` or run `/ul reload` instead. Both read file edits into the original `spawn` instance. [#1768](https://github.com/UltiKits/UltiTools-Reborn/pull/1768)
 
@@ -85,6 +87,10 @@ If you register while `spawn.yml` is missing, the lookup returns `null` and the 
 #### @ConfigEntry
 
 `@ConfigEntry` binds a field to YAML. `path` and `comment` default to the empty string, and `previousComments` defaults to an empty array. With no `path`, the field name is used.
+
+Quote text such as `"12:00"`, `"0123"`, `"1.10"`, `"yes"` and `"&aWelcome everyone"` in YAML. As of v7.14.1, if YAML changes unquoted `String` or `ConfigText` values, the framework warns and keeps the parsed values. This alone does not make a reload partial. Reload reports only new or changed readings. Use full 36-character UUIDs. An invalid UUID uses the default or skips the affected list item or map entry.
+
+If an old scalar blocks a new section, startup reports its `@RemovedKey` and the blocked defaults separately and adds other defaults where safe. Remove the obsolete key and restart.
 
 `path = "features.chat"` matches nested YAML or a flat `features.chat: false` entry. You can also mix forms, such as `a.b:` with a child `c: 1` for `a.b.c`. `@ConditionalOnConfig` and `isPresentInFile` use the same lookup. Initialization and writes do not create a second form of an existing setting. If two forms define one setting, even with equal values, load or reload is refused. Inside a bound map, a key such as `g.m` is one whole key, not a path.
 
@@ -659,6 +665,8 @@ public class SideBarService {
 | Your code calls `reload()` on the configuration | Runs | Does not run |
 | First load at startup, `save()` | Does not run | Does not run |
 | Parameters | None | None, or one `ReloadReport` |
+
+As of v7.14.1, a missing class or incompatible library in one change listener produces a warning and later listeners still run. Only modules support panel edits. If the module fails to reload because a dependency cannot be linked after a save, the panel reports both the saved file and the failed reload.
 
 - During a reload of the whole module or plugin, both run after all its configurations, configuration bindings and messages are reloaded. A module's main-class `onReload()` runs last.
 - Beans run in the order in which they were created, so an injected bean runs before the bean that uses it.

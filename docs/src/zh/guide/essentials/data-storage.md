@@ -241,6 +241,12 @@ if (entry != null && entry.wasModified()) {
 
 `@Column.value` 指定列名，可与 Java 字段名不同；查询时请使用映射列名。`@Column.type` 默认是 `VARCHAR(255)`，用于 SQL 建表，在 JSON 后端不控制字段类型。SQL 后端映射标注过的字段（包括继承字段），把非简单值写成 JSON 文本，不支持按内部字段查询。JSON 文件则由 Gson 序列化，以 Java 字段名为键；操作器把映射列名转回字段名，普通条件也能查询嵌套路径。为了跨后端可用，查询字段应使用简单类型与映射列名。
 
+自 v7.14.1 起，开表时框架会向模块作者和外部插件开发者提示以下三类问题。检查不会修改表结构或数据。
+
+- SQL 表中未映射到实体、没有默认值的 `NOT NULL` 列可能阻止插入。请先迁移旧值，再允许该列为空或删除该列。
+- `java.util.Date` 及其子类保存为文本时可能丢失毫秒和时区信息。新时间戳请用 `long` 保存自 Unix 纪元起的毫秒数，已有数据需另行迁移。
+- 未加 `@Column` 的字段可能被 JSON 保存，SQL 会忽略它们。需要保存的字段加 `@Column`，临时字段用 `transient`。
+
 在 UltiTools-API 7.7.1 中，SQLite 和 MySQL 可以把已赋值的集合、映射和嵌套对象写成 JSON 文本。读取实体时，SQL 读取器将这段文本作为字符串交给 Gson，未将其解码为数组或对象，因此读取失败。
 
 自 v7.7.2 起，SQLite 和 MySQL 能将 JSON 文本还原为集合、映射、嵌套对象和 Gson 树字段。在 7.7.1 上，请使用映射的 `String` 字段自行序列化和反序列化。对于 `JsonElement` 或 `JsonPrimitive`，重新保存前请核实 `true` 等旧的裸值是否是预期类型，因为这段文本既可能是字符串，也可能是 JSON 字面量。新写入会为原本会改变类型或值的字符串添加引号。请为引号和转义预留空间，必要时单独加宽现有的 MySQL 列。在 MySQL 上，如果 `TEXT` 容量不足，可以使用 `MEDIUMTEXT`。
@@ -640,9 +646,17 @@ try {
 
 自 v7.7.2 起，`update(column, value, id)` 只接受非主键字段；在 SQL 后端请传入已映射的列名。如需改用新 ID，请先以未使用的 ID 插入，确认成功后再删除旧行。如果 JSON 文件的非空 ID 与文件名不一致，请先备份并修正，再打开表。
 
+自 v7.14.1 起，单列更新及其返回计数的形式发现值无法读回时（如未知枚举名），会抛出 `DataAccessException`（`ULTI-3007`），不写入数据。请传入字段本身的类型。SQL 检查无法预测所有驱动或数据库转换。JSON 更新识别 `@SerializedName`。
+
+未知枚举名读作 `null`。字段仍为空时保存整行会保留原名。SQL 上须使用原数据库和读到的同一实例，副本可能覆盖原名。要清空该值，调用 `update(column, null, id)` 后重新读取。写入未生效时也要重新读取再保存。常量改名可用 `@SerializedName(value = "NEW", alternate = "OLD")` 保留旧名。
+
+该保护不适用于嵌套值，以及字段、枚举或实体使用 `@JsonAdapter` 的情况。JSON 对包含该空字段的 `@Unique` 约束跳过这一行。若因此产生重复值，能识别该名称的版本在消除重复前无法开表。
+
 自 v7.7.2 起，SQLite 和 MySQL 在更新实体或检查其是否存在时，对在同一数据源、同一张表中加载或插入的实例使用存储键。查询删除使用 `onLoad()` 前读取到的键。复制为其他键时请用新实例；对已加载实例按另一个键插入会被拒绝。插入使用 `getId()`，回滚会恢复原有绑定。未绑定的实例使用 `getId()`；显式传入 ID 的方法使用该 ID。请先修复缺少存储键的旧行，再更新或删除它们。
 
 读取返回的实体与已存储的数据彼此独立，插入后继续修改原对象也不会改变存储内容。修改字段后必须显式写回。
+
+`update(entity)` 和 `updateAll` 写入全部映射列，旧对象可能覆盖别处刚写入的值。请用 [`modify`](#modify) 修改最新的行，或用 `update(column, value, id)` 只写一列。
 
 `update(T)`、`update(column, value, id)`、`delById` 与 `updateAll` 拒绝 `null` ID，抛出 `DataAccessException`；`updateAll` 在写入之前检查全部实体。
 
@@ -753,6 +767,8 @@ if (!written) {
 MySQL 默认文本列和 JSON 的数值 `EQUAL` 可能同时匹配超出 ±9,007,199,254,740,992（2^53）的相邻整数，因此 `updateIf` 的前提也可能匹配不同于先前读到的值。不要把这类数字用作要求精确匹配的比较后写入（CAS）标记。MySQL 需要精确整数相等时声明 `type = "BIGINT"`；JSON 的条件求值映射已把数字转换为 `double`，声明数值列类型不能恢复精确匹配。
 
 ### 不能存储的数值 {#non-finite-numbers}
+
+自 v7.14.1 起，SQLite 或 MySQL 转换失败（包括 `byte` 或 `short` 越界）会使整次读取失败，抛出 `DataAccessException`（`ULTI-3007`），指出表、行及能定位到的字段。请检查原始异常，直接在数据库中修正值，或用无需读取该行的 `update(column, value, id)` 修复。
 
 自 v7.10.1 起，SQLite、MySQL 和 JSON 上的所有写入都拒绝 NaN 和无穷大：在存储任何内容之前抛出带 `DATA_ENTITY_INVALID`（`ULTI-3007`）的 `DataAccessException`，消息会列出表、行和字段。`insertAll` 或 `updateAll` 中只要有一个实体含有这样的数，就不会写入任何行。请先用 `Double.isFinite` 检查计算得到的数。
 
@@ -964,6 +980,8 @@ UltiTools 不提供租约（lease），即过一段时间自动失效的领取�
 - 只有大小写不同的 id 在不区分大小写的文件系统上会冲突。设备名检查不在所有平台上一律禁止 `COM0` 或 `LPT0`，也不保证所有 Windows 工具或提供者均支持它们。优先使用 UUID id；不要以为字符检查能让任意名称跨平台可用。
 
 ### 无法读取的行（实验性） {#unreadable-rows}
+
+自 v7.14.1 起，整数超出 `byte`、`short`、`int` 或 `long` 字段范围时，该行也无法读取，包括集合与嵌套对象中的值。原文件保留，更新不写入，插入相同 ID 会抛出 `DataAccessException`。请停服修正数值或恢复写入该值的版本。缩小字段类型前请检查已有数据范围。
 
 如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。因查不到记录而新建之前，请先检查它：
 

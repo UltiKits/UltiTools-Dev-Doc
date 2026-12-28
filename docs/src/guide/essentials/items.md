@@ -233,6 +233,8 @@ Module authors who call these methods must declare `api-version` of at least [`7
 
 ## Registering recipes
 
+After you replace or remove a recipe, a crafter may continue to produce the old result. Run `/minecraft:reload` to stop it. Players with an open crafting table should rearrange the ingredients.
+
 As of v7.10.0, a module or connected external plugin can inject `RecipeService` from `com.ultikits.ultitools.services` and register recipes that belong to it:
 
 ```java

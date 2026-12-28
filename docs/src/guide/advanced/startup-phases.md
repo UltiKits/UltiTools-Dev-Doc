@@ -62,6 +62,8 @@ A module without a `bootstrapper:` key starts exactly as before; the hook is opt
 
 ## A failing early hook
 
+As of v7.14.1, a module declaring an `api-version` above the installed level still runs its early hook. Successful contributions remain. If the main class resolves, enable reports `ULTI-6020` before constructing the module. A missing class in the hook also leads to `ULTI-6020` at enable. Upgrade UltiTools or install a compatible module build.
+
 The module's hook fails when it throws any exception or error, and also when the class cannot be loaded, is not inside the module's own JAR, does not implement `ModuleBootstrap`, or has no public no-argument constructor. Only that module is affected: it is not loaded at this start, while the framework and every other module start normally. Virtual machine errors such as `OutOfMemoryError` are not caught.
 
 During bootstrap the server logs an English diagnostic and the stack trace:
