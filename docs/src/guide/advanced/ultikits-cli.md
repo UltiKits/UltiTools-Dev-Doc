@@ -2,10 +2,10 @@
 
 `@ultikits/cli` is the official command-line tool for publishing UltiTools plugin modules to the [UltiCloud](https://panel.ultikits.com/) marketplace. Developers can use it to authenticate, initialize project metadata, upload JAR files, and manage published modules and versions.
 
-This page covers `@ultikits/cli` 3.0.0 to 4.1.0. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
+This page covers `@ultikits/cli` 3.0.0 to 4.1.1. Versions 1.x do not work with UltiCloud; upgrade with `npm install -g @ultikits/cli@latest` and run `ultikits login` again.
 
 ::: info Module template (as of v7.0.0)
-`ultikits create` scaffolds a project for any UltiTools-API 7.x version, with Paper 26.3 and JDK 25. The `create` instructions on this page are for CLI 4.1.0; upgrade earlier versions first, because they lack some options or support only 7.0 and 7.1. Use CLI `2.0.1` if you still need the 6.x template.
+`ultikits create` scaffolds a project for any UltiTools-API 7.x version, with Paper 26.3 and JDK 25. Upgrade to CLI 4.1.1 before following these `create` instructions because earlier versions may offer different options or generate different files. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
 To create a 7.14 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
@@ -95,14 +95,14 @@ ultikits create --template external-plugin
 
 `--template` accepts `module` (the default) and `external-plugin`. Any other value exits with status 2 before any prompt. Both templates support every 7.x version. The `external-plugin` template scaffolds an ordinary Paper plugin, not a module: it declares `depend: [UltiTools]` and calls `UltiToolsAPI.connect(this)`. For 7.1.0 and later it also generates an example command, message catalogues, in-process and headless Paper connection tests, and an `AGENTS.md`.
 
-The first prompt is `Plugin name (e.g., MyPlugin):`. It follows the module name rules and also rejects `JavaPlugin`, `UltiToolsAPI` and `UltiTools` in any letter case. The default Java package is derived from the name under `com.example`. The other prompts are the same as below.
+The first prompt is `Plugin name (e.g., MyPlugin):`. It follows the module name rules and also rejects `JavaPlugin`, `UltiToolsAPI` and `UltiTools` in any letter case. The other prompts are the same as below. Both templates derive the default Java package from the module or plugin name and place it under `com.example`.
 
 ### Interactive Prompts
 
 | Prompt | Default | Accepted input |
 |--------|---------|----------------|
 | `Module name (e.g., UltiHome):` | None | Two or more ASCII letters or digits, starting with an uppercase letter. `UltiToolsPlugin` and `UltiToolsModule` are not allowed. |
-| `Java package name:` | Derived from the module name, e.g. `com.ultikits.plugins.home` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
+| `Java package name:` | Derived from the module name, e.g. `com.example.ultihome` for `UltiHome` | Dot-separated lowercase Java identifiers. Each segment must start with `a`–`z` or `_`, followed by zero or more lowercase letters, digits or underscores. Reserved words are not allowed. |
 | `Short description:` | None | A short description. It must not be blank after trimming. |
 | `Author:` | `git config user.name`, if available | An author name. It must not be blank after trimming. |
 | `UltiTools-API version:` | The newest 7.x release that has a test kit on Maven Central, or `7.12.1` if the CLI [cannot read the releases](#network-access) | A 7.x version written as `X.Y.Z` or `X.Y.Z-SNAPSHOT`, with the suffix in uppercase. Other suffixes, other major versions (for example `8.0.0`) and versions without an API level (for example `7.1.10`) are rejected and the prompt is shown again. |
@@ -145,7 +145,7 @@ UltiHome/
 ├── README.md
 ├── pom.xml
 └── src/main/
-    ├── java/com/ultikits/plugins/home/UltiHome.java
+    ├── java/com/example/ultihome/UltiHome.java
     └── resources/
         ├── plugin.yml
         └── messages/
@@ -154,6 +154,8 @@ UltiHome/
 ```
 
 The CLI also attempts to initialize a Git repository. For 7.0.x it does not create `src/test/java`.
+
+The generated `pom.xml` uses the Java package name as the `groupId`, and `authors` in `plugin.yml` lists only the author you entered. Modules created with CLI 4.1.0 or earlier always use `com.ultikits.plugins` as the `groupId` and also list `UltiKits Team` as an author. Edit these values manually if needed.
 
 The generated `pom.xml` sets the compiler option `--release 25` and includes test dependencies. Install JDK 25 or later and use it to run Maven. The POM adds the Maven Central snapshot repository only if the selected UltiTools-API version ends in `-SNAPSHOT`.
 
@@ -164,12 +166,12 @@ The module descriptor `plugin.yml` contains an unquoted integer `api-version`: t
 The generated main class implements `registerSelf()` and supplies the `onUnregister()` and `onReload()` hooks. It does not override the final `unregisterSelf()` or `reloadSelf()` methods.
 
 ```java
-package com.ultikits.plugins.home;
+package com.example.ultihome;
 
 import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
 import com.ultikits.ultitools.annotations.UltiToolsModule;
 
-@UltiToolsModule(scanBasePackages = "com.ultikits.plugins.home")
+@UltiToolsModule(scanBasePackages = "com.example.ultihome")
 public class UltiHome extends UltiToolsPlugin {
 
     @Override

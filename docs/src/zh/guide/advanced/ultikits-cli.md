@@ -2,10 +2,10 @@
 
 `@ultikits/cli` 是官方命令行工具，用于将 UltiTools 插件模块发布到 [UltiCloud](https://panel.ultikits.com/) 市场。开发者可以使用它进行身份验证、初始化项目元数据、上传 JAR 文件，以及管理已发布的模块和版本。
 
-本页对应 `@ultikits/cli` 3.0.0 至 4.1.0。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
+本页对应 `@ultikits/cli` 3.0.0 至 4.1.1。1.x 版本无法连接 UltiCloud，请用 `npm install -g @ultikits/cli@latest` 升级并重新运行 `ultikits login`。
 
 ::: info 模块模板（自 v7.0.0 起）
-`ultikits create` 可以为任一 UltiTools-API 7.x 版本生成工程，使用 Paper 26.3 和 JDK 25。本页的 `create` 用法以 CLI 4.1.0 为准；更早的版本缺少部分参数，或只支持 7.0 和 7.1，请先升级。仍需 6.x 模板时，请使用 CLI `2.0.1`。
+`ultikits create` 可以为任一 UltiTools-API 7.x 版本生成工程，使用 Paper 26.3 和 JDK 25。本页的 `create` 用法以 CLI 4.1.1 为准，更早版本的可用参数或生成的工程内容可能不同，请先升级。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
 如果要手工创建 7.14 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
@@ -95,14 +95,14 @@ ultikits create --template external-plugin
 
 `--template` 接受 `module`（默认）和 `external-plugin`。其他值会在任何提示之前以状态码 2 退出。两种模板都支持每个 7.x 版本。`external-plugin` 模板生成的是普通 Paper 插件，不是模块：它声明 `depend: [UltiTools]`，并调用 `UltiToolsAPI.connect(this)`。面向 7.1.0 及以上版本时，还会生成示例命令、消息目录、进程内和无客户端 Paper 的连接测试，以及 `AGENTS.md`。
 
-第一个提示是 `Plugin name (e.g., MyPlugin):`。它遵循模块名规则，并且不接受 `JavaPlugin`、`UltiToolsAPI` 和不区分大小写的 `UltiTools`。默认 Java 包名由插件名推导，位于 `com.example` 之下。其余提示与下文相同。
+第一个提示是 `Plugin name (e.g., MyPlugin):`。它遵循模块名规则，并且不接受 `JavaPlugin`、`UltiToolsAPI` 和不区分大小写的 `UltiTools`。其余提示与下文相同。两种模板都根据模块名或插件名在 `com.example` 下生成默认 Java 包名。
 
 ### 交互提示
 
 | 提示原文 | 默认值 | 释义及输入要求 |
 |----------|--------|----------------|
 | `Module name (e.g., UltiHome):` | 无 | 模块名。至少两个 ASCII 字母或数字，首字符须为大写字母。不得使用 `UltiToolsPlugin` 或 `UltiToolsModule`。 |
-| `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.ultikits.plugins.home` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
+| `Java package name:` | 根据模块名推导，例如 `UltiHome` 对应 `com.example.ultihome` | Java 包名，由点分隔的小写标识符组成。每段以 `a`–`z` 或 `_` 开头，后续字符只能是小写字母、数字或下划线。不得使用保留字。 |
 | `Short description:` | 无 | 模块简介。去掉首尾空白后不能为空。 |
 | `Author:` | `git config user.name` 的值（如有） | 作者名。去掉首尾空白后不能为空。 |
 | `UltiTools-API version:` | Maven Central 上有测试包的最新 7.x 正式版；[读不到版本列表](#network-access)时为 `7.12.1` | 框架版本。填写 7.x 版本，格式为 `X.Y.Z` 或 `X.Y.Z-SNAPSHOT`，后缀须为大写。其他后缀、其他主版本（例如 `8.0.0`）和没有对应 API 级别的版本（例如 `7.1.10`）会被拒绝，并要求重新输入。 |
@@ -145,7 +145,7 @@ UltiHome/
 ├── README.md
 ├── pom.xml
 └── src/main/
-    ├── java/com/ultikits/plugins/home/UltiHome.java
+    ├── java/com/example/ultihome/UltiHome.java
     └── resources/
         ├── plugin.yml
         └── messages/
@@ -154,6 +154,8 @@ UltiHome/
 ```
 
 CLI 还会尝试初始化 Git 仓库。面向 7.0.x 时不会创建 `src/test/java` 目录。
+
+生成的 `pom.xml` 将 Java 包名用作 `groupId`，`plugin.yml` 的 `authors` 只列出你填写的作者。用 CLI 4.1.0 或更早版本创建的模块固定使用 `com.ultikits.plugins` 作为 `groupId`，作者列表中还包含 `UltiKits Team`。如果这些值不符合你的需要，请手动修改。
 
 生成的 `pom.xml` 设置了编译参数 `--release 25`，并包含测试依赖。请安装 JDK 25 或更高版本，并用它运行 Maven。只有所选 UltiTools-API 版本以 `-SNAPSHOT` 结尾时，才会添加 Maven Central 快照仓库。
 
@@ -164,12 +166,12 @@ CLI 还会尝试初始化 Git 仓库。面向 7.0.x 时不会创建 `src/test/ja
 生成的主类实现 `registerSelf()`，并提供 `onUnregister()` 和 `onReload()` 两个钩子。它不覆写 `final` 方法 `unregisterSelf()` 和 `reloadSelf()`。
 
 ```java
-package com.ultikits.plugins.home;
+package com.example.ultihome;
 
 import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
 import com.ultikits.ultitools.annotations.UltiToolsModule;
 
-@UltiToolsModule(scanBasePackages = "com.ultikits.plugins.home")
+@UltiToolsModule(scanBasePackages = "com.example.ultihome")
 public class UltiHome extends UltiToolsPlugin {
 
     @Override
