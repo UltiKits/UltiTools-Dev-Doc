@@ -243,9 +243,11 @@ if (entry != null && entry.wasModified()) {
 
 As of v7.14.1, opening a table can produce three warnings for module authors and external plugin developers. The checks leave the schema and data unchanged. Server owners should forward the warning to the author. Stop the server and back up the database before changing the schema manually.
 
-- An unmapped SQL column marked `NOT NULL` without a default can block inserts. Migrate existing values before making the column nullable or removing it.
+- An unmapped SQL column marked `NOT NULL` without a default can block inserts. SQLite treats `DEFAULT NULL` as having no usable default. Before changing or dropping an old column, check that no other entity class uses it and migrate existing values.
 - `java.util.Date` and its subclasses can lose milliseconds and time zone information in text. Use `long` epoch milliseconds for new timestamps and migrate existing data explicitly.
 - SQL ignores fields without `@Column` that JSON can store. Add `@Column` for stored fields or mark temporary fields `transient`.
+
+The checks for date types and missing `@Column` annotations include fields inherited from module or external plugin classes, including abstract classes. Each warning names the class that declares the field. Both checks skip framework base classes.
 
 In UltiTools-API 7.7.1, SQLite and MySQL can write populated collections, maps, and nested objects as JSON text. Entity reads fail when the SQL reader passes that text to Gson as a string instead of decoding it as an array or object.
 
