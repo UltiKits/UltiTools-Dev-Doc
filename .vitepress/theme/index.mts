@@ -52,17 +52,23 @@ export default {
         imageViewer(route);
 
         // The one giscus setup for the whole site (Layout.vue used to run a second
-        // one). giscusTalk() reads its props once, so a `lang` computed here would
+        // one). A fixed `lang` computed here would
         // stay at the first page's language after an in-app locale switch. The
         // plugin instead re-reads <html lang> through `locales` every time it
         // re-creates the widget, which it does on every route change.
+        // Giscus strips the final dot suffix from pathname, including patch numbers.
+        // Its plugin spreads the options again on navigation, so use live getters.
+        const term = () => route.path.replace(/^\//, '').replace(/\.html$/, '');
+        const releaseNote = () => /(^|\/)guide\/release-notes\/\d+\.\d+\.\d+$/.test(term());
         // Configuration from https://giscus.app/
         giscusTalk({
             repo: 'UltiKits/UltiTools-Dev-Doc',
             repoId: 'R_kgDOKHynCA',
             category: 'General',
             categoryId: 'DIC_kwDOKHynCM4Cb4Le',
-            mapping: 'pathname',
+            get mapping(): 'specific' | 'pathname' { return releaseNote() ? 'specific' : 'pathname' },
+            get term() { return term() },
+            get strict(): '1' | '0' { return releaseNote() ? '1' : '0' },
             inputPosition: 'top',
             lang: 'en',
             locales: { 'zh-CN': 'zh-CN', 'en-US': 'en' },

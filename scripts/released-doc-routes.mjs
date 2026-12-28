@@ -67,7 +67,8 @@ export function removedVersionRules({ dist, archived, removed, legacy }) {
           staticRules.push(`${source}/${page}${extension} ${home} 301`);
         }
       }
-      staticRules.push(`${source} ${destination}/ 301`, `${source}.md ${homeMarkdown} 301`);
+      staticRules.push(`${source} ${destination}/ 301`, `${source}.md ${homeMarkdown} 301`,
+        `${source}/index.md ${homeMarkdown} 301`);
       splats.push(`${source}/* ${destination}/:splat 301`);
     }
   }

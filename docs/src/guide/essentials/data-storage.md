@@ -650,7 +650,11 @@ As of v7.7.2, `update(column, value, id)` accepts only non-key fields; on SQL ba
 
 As of v7.14.1, single-column updates and their counted form reject values they detect cannot be read back, such as an unknown enum name. They throw `DataAccessException` (`ULTI-3007`) without writing. Pass the field’s own type. SQL checks cannot predict all driver or database conversions. JSON updates honor `@SerializedName`.
 
-If you rename a column field with `@SerializedName`, include its Java field name in `alternate`, as in `@SerializedName(value = "b", alternate = "balance")` on `balance`. Otherwise SQLite and MySQL reads leave the field at its default value and the next full-row save overwrites the stored value.
+As of v7.14.1, when reading from SQLite or MySQL, the framework loads the stored column value into a `@Column` field renamed with `@SerializedName`. You can keep existing `alternate` names. SQL reads no longer require the Java field name in `alternate`. Check code that relied on the field’s default value, as it now receives the stored value. As with unrenamed fields, SQL `NULL` sets a reference field to `null`. If a stored value cannot be converted to the field’s type, the entire read (including `getAll`) fails with `DataAccessException`.
+
+For entity classes annotated with `@JsonAdapter`, the framework still passes Java field names to the adapter. If it delegates to Gson’s default adapter, you must still include the Java field name in `alternate` for each renamed field.
+
+In v7.14.0 and earlier, if `alternate` omitted the Java field name, a read could return the field’s default value or another field’s value. The next full-row save could then overwrite the original value. Upgrading cannot recover overwritten values.
 
 An unknown enum name reads as `null`. Saving the row with that field still null preserves the name. On SQL, use the same instance and database. A copy can overwrite the name. To clear it, call `update(column, null, id)` and read the row again. If a write rolls back or its condition fails, reread the entity before saving again. Also reread it before deleting and reinserting a JSON row after clearing the field. Reusing the old instance can lose the original name on SQL or restore it on JSON. When renaming an enum constant, annotate the constant with `@SerializedName(value = "NEW", alternate = "OLD")`.
 
