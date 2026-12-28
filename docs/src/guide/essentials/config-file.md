@@ -76,11 +76,11 @@ WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 
 Here `module` is your `UltiToolsPlugin` instance. `getConfig` returns `null` when no entity is registered at that path.
 
-As of v7.14.1, `/ul reload` removes deleted files from a registered directory’s list and loads new `.yml` files. The partial reload report names removals and failed additions. The console lists successful additions. For each new file that fails to load, the report names the module or plugin and tells you to fix the file and run `/ul reload` again without restarting. An unreadable file at startup still gets an entry with defaults and `isPresentInFile` returns `false`.
+As of v7.14.1, `/ul reload` removes deleted files from a registered directory’s list and loads new `.yml` files. The partial reload report names removals and failed additions. The console lists successful additions. If a new file fails to load, the console names the module or plugin and gives the reason. Fix the file and run `/ul reload` again. No restart is needed. An unreadable file at startup still gets an entry with defaults and `isPresentInFile` returns `false`.
 
 If you delete a file bundled with a module, the framework recreates it at the next startup. To keep it disabled, use the module’s own setting or contact the author. External plugins are unaffected.
 
-In a module, refresh your list with `getConfigs` in `onReload` or `@OnConfigChange`, even when only the directory contents changed. Old lists stay unchanged. A removed object keeps its values and saving it can recreate the file. Restoring the path creates a new object. Injected references and timing bindings keep the old object until restart. External plugins have no public API to list entries or get new objects by path.
+In a module, refresh your list with `getConfigs` in `onReload` or `@OnConfigChange`, even when only the directory contents changed. Old lists stay unchanged. Compare the new list with a copy of the old one to find additions. For a removed path, `getConfig(path, type)` returns `null` and `saveConfig(path, type)` throws `IllegalStateException`. A removed object stops receiving reloads and change notifications but keeps its values and saving it can recreate the file. Restoring the path creates a new object. Injected references and timing bindings keep the old object until restart. External plugins have no public API to list entries or get new objects by path.
 
 In 7.7.3, registering the directory again rebuilt the instances and re-read edited files. As of v7.7.4, the framework keeps each registered instance of the same class and its current values without re-reading those files. If your module used `register` to pick up edits, call `spawn.reload()` or run `/ul reload` instead. Both read file edits into the original `spawn` instance. [#1768](https://github.com/UltiKits/UltiTools-Reborn/pull/1768)
 
@@ -668,7 +668,7 @@ public class SideBarService {
 | First load at startup, `save()` | Does not run | Does not run |
 | Parameters | None | None, or one `ReloadReport` |
 
-As of v7.14.1, a missing class or incompatible library in one change listener produces a warning and later listeners still run. Only modules support panel edits. If the module fails to reload because a dependency cannot be linked after a save, the panel reports both the saved file and the failed reload.
+As of v7.14.1, a missing class or incompatible library in one change listener produces a warning and later listeners still run. Only modules support panel edits. If the module fails to reload because a dependency cannot be linked after a save, the panel reports both the saved file and the failed reload. Server owners should check the dependency named in the warning.
 
 - During a reload of the whole module or plugin, both run after all its configurations, configuration bindings and messages are reloaded. A module's main-class `onReload()` runs last.
 - Beans run in the order in which they were created, so an injected bean runs before the bean that uses it.

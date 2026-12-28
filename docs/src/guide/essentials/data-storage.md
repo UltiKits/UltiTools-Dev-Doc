@@ -772,7 +772,7 @@ Numeric `EQUAL` on a default MySQL text column and on JSON can match neighbourin
 
 ### Numbers That Cannot Be Stored {#non-finite-numbers}
 
-As of v7.14.1, a conversion failure in SQLite or MySQL, including an out-of-range value in a directly mapped `byte` or `short` field, fails the entire read with `DataAccessException` (`ULTI-3007`). It names the table, row and, when known, field. Check the cause and repair the value in the database or with `update(column, value, id)`, which does not read the row.
+As of v7.14.1, a conversion failure in SQLite or MySQL, including an out-of-range value in a directly mapped `byte` or `short` field, fails the entire read with `DataAccessException` (`ULTI-3007`). It names the table, row and, when known, field. Check the cause and repair the value in the database or with `update(column, value, id)`, which does not read the row. If you need to delete the row, use `del` with a condition on `id`. `deleteById` reads the row and fails.
 
 As of v7.10.1, every write refuses NaN and infinities on SQLite, MySQL and JSON. It throws `DataAccessException` with `DATA_ENTITY_INVALID` (`ULTI-3007`) before anything is stored, and the message names the table, the row and the field. If one entity of an `insertAll` or `updateAll` has such a number, no row is written. Check a computed number with `Double.isFinite` first.
 
@@ -987,7 +987,7 @@ As of v7.7.2, JSON loads only regular files with the exact `.json` suffix. Keep 
 
 If a JSON row file cannot be read, UltiTools logs its path and skips it. `getById` then returns `null` and queries omit the row, exactly as if it did not exist. As of v7.9.0, `DataOperator.unreadableIds()` returns the ids of these rows as an immutable set.
 
-As of v7.14.1, a JSON row is unreadable if a number falls outside the range of a `byte`, `short`, `int` or `long` field, even inside collections and nested objects. The framework truncates fractions toward zero before checking the range. The file stays intact. Updates write nothing and inserting the same ID throws `DataAccessException`. Stop the server and correct the number or restore the version that wrote it. Check stored ranges before narrowing a field.
+As of v7.14.1, a JSON row is unreadable if a number falls outside the range of a `byte`, `short`, `int` or `long` field, even inside collections and nested objects. The framework truncates fractions toward zero before checking the range. Keep the file. Updates write nothing and inserting the same ID throws `DataAccessException`. Stop the server and correct the number or restore the version that wrote it. Check stored ranges before narrowing a field.
 
 If a lookup returns `null`, check `unreadableIds()` before creating a row with that ID.
 

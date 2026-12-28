@@ -772,7 +772,7 @@ MySQL 默认文本列和 JSON 的数值 `EQUAL` 可能同时匹配超出 ±9,007
 
 ### 不能存储的数值 {#non-finite-numbers}
 
-自 v7.14.1 起，SQLite 或 MySQL 转换失败（包括直接映射的 `byte` 或 `short` 字段越界）会使整次读取失败，抛出 `DataAccessException`（`ULTI-3007`），指出表、行及能定位到的字段。请检查原始异常，直接在数据库中修正值，或用无需读取该行的 `update(column, value, id)` 修复。
+自 v7.14.1 起，SQLite 或 MySQL 转换失败（包括直接映射的 `byte` 或 `short` 字段越界）会使整次读取失败，抛出 `DataAccessException`（`ULTI-3007`），指出表、行及能定位到的字段。请检查原始异常，直接在数据库中修正值，或用无需读取该行的 `update(column, value, id)` 修复。如需删除该行，请用 `del` 并指定 `id` 条件。`deleteById` 会先读取该行，因而失败。
 
 自 v7.10.1 起，SQLite、MySQL 和 JSON 上的所有写入都拒绝 NaN 和无穷大：在存储任何内容之前抛出带 `DATA_ENTITY_INVALID`（`ULTI-3007`）的 `DataAccessException`，消息会列出表、行和字段。`insertAll` 或 `updateAll` 中只要有一个实体含有这样的数，就不会写入任何行。请先用 `Double.isFinite` 检查计算得到的数。
 
@@ -987,7 +987,7 @@ UltiTools 不提供租约（lease），即过一段时间自动失效的领取�
 
 如果某个 JSON 行文件无法读取，UltiTools 会在日志中记录其路径并跳过它。此后 `getById` 返回 `null`，查询结果也不包含该行，与该行不存在时完全相同。自 v7.9.0 起，`DataOperator.unreadableIds()` 以不可变集合返回这些行的 ID。
 
-自 v7.14.1 起，数值超出 `byte`、`short`、`int` 或 `long` 字段范围时，该行也无法读取，包括集合与嵌套对象中的值。框架先将小数向零截断，再检查范围。原文件保留，更新不写入，插入相同 ID 会抛出 `DataAccessException`。请停服修正数值或恢复写入该值的版本。缩小字段类型前请检查已有数据范围。
+自 v7.14.1 起，数值超出 `byte`、`short`、`int` 或 `long` 字段范围时，该行也无法读取，包括集合与嵌套对象中的值。框架先将小数向零截断，再检查范围。请保留原文件。更新不写入，插入相同 ID 会抛出 `DataAccessException`。请停服修正数值或恢复写入该值的版本。缩小字段类型前请检查已有数据范围。
 
 如果查询返回 `null`，请先检查 `unreadableIds()`，再决定是否用该 ID 新建记录。
 

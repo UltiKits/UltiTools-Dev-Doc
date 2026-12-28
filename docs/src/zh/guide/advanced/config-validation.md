@@ -222,7 +222,7 @@ protected void check(ConfigProblems problems) {
 
 ## 行为说明
 
-自 v7.14.1 起，警告在相对路径前注明模块或插件名，键名与字段名不同时写在字段名后，例如 `field 'maxHomes' (key 'home.limit')`。非数字文本会得到 `Expected a number` 提示。密码类键的值不出现在提示里。
+自 v7.14.1 起，警告在相对路径前注明模块或插件名，键名与字段名不同时写在字段名后，例如 `field 'maxHomes' (key 'home.limit')`。非数字文本会得到 `Expected a number` 提示。密码类键的值不出现在提示里。请相应更新匹配这些消息的日志过滤器和测试。
 
 单文件配置实体支持公开的 `(String)` 构造器，或者公开的无参构造器。框架先尝试前者，将配置路径传给 `super(configFilePath)`；不存在才尝试后者，后者应调用 `super("config/config.yml")` 等固定路径。校验声明默认值也会按该顺序创建临时实例，所以构造器应无副作用。目录配置的每个文件要用 `(String)` 构造器，见[配置文件](/zh/guide/essentials/config-file)。
 

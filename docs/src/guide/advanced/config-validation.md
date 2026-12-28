@@ -222,7 +222,7 @@ Modules and connected external plugins can use both features.
 
 ## Behavior
 
-As of v7.14.1, warnings name the module or plugin before the relative path and show the key when it differs from the field, for example `field 'maxHomes' (key 'home.limit')`. Non-numeric text gives `Expected a number`. Password-like keys have their values omitted.
+As of v7.14.1, warnings name the module or plugin before the relative path and show the key when it differs from the field, for example `field 'maxHomes' (key 'home.limit')`. Non-numeric text gives `Expected a number`. Password-like keys have their values omitted. Update log filters and tests that match these messages.
 
 A single-file config entity supports either a public `(String)` constructor or a public no-argument constructor. The framework tries the former first, passing the path to `super(configFilePath)`. If it is absent, the no-argument constructor should call `super("config/config.yml")` or another fixed path. Validation uses the same order to construct a temporary default instance, so keep the constructors side-effect-free. Directory entries need the `(String)` constructor for each file; see [Configuration](/guide/essentials/config-file).
 

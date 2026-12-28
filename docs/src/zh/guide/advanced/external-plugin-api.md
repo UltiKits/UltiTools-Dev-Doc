@@ -237,7 +237,7 @@ Paper 调用插件的 `onDisable()` 之前，UltiTools 已断开该插件，因�
 
 自 v7.2.0 起，`UltiToolsAPI.connect(this)` 从插件自己的 JAR 或编译输出目录中发现 `@ConfigEntity` 和 `@ConfigConverterFor` 顶层类，范围为入口类所在包及其子包。按[配置文件](/zh/guide/essentials/config-file)定义实体，再注入托管组件。实体路径相对于插件数据目录 `plugins/<插件名>/`。`{key}` 形式的注释使用插件自己的[消息目录](#external-plugin-messages)解析。自 v7.13.0 起，保存服主文字（可带颜色和占位符）的 [`ConfigText`](/zh/guide/essentials/config-file#config-texts) 设置在这里同样可用。
 
-自 v7.14.1 起，重载时会扫描已注册目录，读入新增的 `.yml` 文件并移除已删除的条目。回复列出已删除和新增但未能读入的文件，控制台列出成功新增的文件。新增文件读入失败时，回复会在该行注明所属模块或插件，提示你修正文件后再次运行 `/ul reload`，无需重启。外部插件没有公开 API 列出目录条目或按路径取得新对象。旧列表和已移除对象的引用不会自动更新。启动时无法读取的文件仍有使用默认值的条目，`isPresentInFile` 返回 `false`。
+自 v7.14.1 起，重载时会扫描已注册目录，读入新增的 `.yml` 文件并移除已删除的条目。回复列出已删除和新增但未能读入的文件，控制台列出成功新增的文件。新增文件读入失败时，控制台会注明所属模块或插件和失败原因。修正文件后再次运行 `/ul reload` 即可，无需重启。外部插件没有公开 API 列出目录条目或按路径取得新对象。旧列表和已移除对象的引用不会自动更新。启动时无法读取的文件仍有使用默认值的条目，`isPresentInFile` 返回 `false`。
 
 UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实体字段的默认值生成文件。如果需要用随包 YAML 作为模板，在 `connect` 前调用 `saveResource`。配置实体的约束校验失败时，`connect` 抛出 `IllegalStateException`，诊断包含 `ULTI-5004`、文件名和 Java 字段名。
 
@@ -245,7 +245,7 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 通过注入实体的 `addChangeListener(...)` 注册 `ConfigChangeListener`，即可在重载后处理变化。实体重载成功后调用 `onConfigReload`；重载被拒绝时，该实体的运行值保持不变，不通知它的监听器。自 v7.10.0 起，标注 `@OnConfigChange` 或 `@OnReload` 的 Bean 方法不需要监听器也能响应重载，参阅 [Bean 上的重载钩子](/zh/guide/essentials/config-file#bean-reload-hooks)。
 
-自 v7.14.1 起，一个变更监听器缺类或依赖库不兼容时，框架记录警告并继续调用后续监听器。只有模块支持面板编辑。保存后若模块因依赖链接失败而无法重载，面板会提示文件已保存、重载失败。
+自 v7.14.1 起，一个变更监听器缺类或依赖库不兼容时，框架记录警告并继续调用后续监听器。只有模块支持面板编辑。保存后若模块因依赖链接失败而无法重载，面板会提示文件已保存、重载失败。请服主检查警告中提到的依赖。
 
 `/ul reload` 先重载模块，再重载已连接的外部插件，分别报告两组结果。`/ul reload <名称>` 按名称重载一个已连接的插件，不区分大小写，补全也包含已连接插件。模块与插件同名时，命令优先选择模块；要重载同名的外部插件，可以执行完整重载或调用 `UltiToolsAPI.reload(this)`。
 
