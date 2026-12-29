@@ -80,6 +80,26 @@ Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 
 同时显示这七个控件时，使用间距为 2 的竖排，将外观设为 `FULL`。选项卡和单选项从 0 编号，单选项还可以用 −1 表示未选择。页码从 1 开始，超出范围时自动调整到最近的有效页，至少有一页。已选项和越界的增减操作不产生动作。无效的选项索引或超出上下限的数量会引发 `IllegalArgumentException`。
 
+### 禁用控件
+
+![禁用状态下的各项控件](./layout/disabled.webp)
+
+~~~java
+var names = List.of(plain("Home"), plain("Shop"));
+var count = plain("Tickets");
+var page = Layout.<String>builder(plain("Disabled"))
+    .appearance(Layout.Appearance.FULL)
+    .root(column(2,
+        Controls.tabs(names, 0, null),
+        Controls.pages(2, 5, null),
+        Controls.stepper(count, 2, 1, 5, null),
+        Controls.quantityBar(count, 2, 1, 5, null),
+        Controls.toggle(plain("Music"), true, null),
+        Controls.checkbox(plain("Gift"), false, null),
+        Controls.radio(names, 1, null)))
+    .build();
+~~~
+
 ## 卡片、菜单与提示
 
 ### 选择卡片
@@ -114,6 +134,19 @@ Node<String> dropdown = box(Style.builder().width(105).build(), menu);
 ~~~
 
 根据状态设置 `open`。收到 Drop 时展开，收到 Close 或选中选项时收起，选中后更新显示名称。省略号按钮使用 `trigger(PopupMenu.Trigger.MORE)`。横排里的下拉菜单用 `Node.fill` 包裹。菜单内边距共 4 像素，每项高 16，项间距 2，每行详情另加 9。两侧节点较高时还要增加高度。普通对话框直接列出展开的选项和关闭操作。位置限制见[弹层排版](./layout-guide)。
+
+### 省略号菜单
+
+![展开的省略号菜单，Night 已选中，VIP 已禁用](./layout/more.webp)
+
+~~~java
+var day = SelectCard.of(plain("Day"), "Day");
+var night = SelectCard.of(plain("Night"), "Night").selected(true);
+var vip = SelectCard.<String>of(plain("VIP"), null).hint(plain("Needs rank"));
+var more = PopupMenu.builder(plain("More"), List.of(day, night, vip))
+    .trigger(PopupMenu.Trigger.MORE).open(true).openAction("More")
+    .dismiss(plain("Close"), "Close").build();
+~~~
 
 ### 悬停提示
 
@@ -160,6 +193,8 @@ var tile = new Sprite<String>("solid/8x16", 8, 16, 0x2165bf);
 ## 树形列表与日期
 
 ### 树形列表
+
+![第二页选中笔记](./layout/tree.webp)
 
 ~~~java
 var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());

@@ -80,6 +80,26 @@ Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 
 To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL`. Tabs and radio choices start at zero. Radio accepts −1 for no selection. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action. Invalid indices and quantities outside the bounds throw `IllegalArgumentException`.
 
+### Disabled controls
+
+![Controls without actions](./layout/disabled.webp)
+
+~~~java
+var names = List.of(plain("Home"), plain("Shop"));
+var count = plain("Tickets");
+var page = Layout.<String>builder(plain("Disabled"))
+    .appearance(Layout.Appearance.FULL)
+    .root(column(2,
+        Controls.tabs(names, 0, null),
+        Controls.pages(2, 5, null),
+        Controls.stepper(count, 2, 1, 5, null),
+        Controls.quantityBar(count, 2, 1, 5, null),
+        Controls.toggle(plain("Music"), true, null),
+        Controls.checkbox(plain("Gift"), false, null),
+        Controls.radio(names, 1, null)))
+    .build();
+~~~
+
 ## Cards, menus and hints
 
 ### Selection cards
@@ -114,6 +134,19 @@ Node<String> dropdown = box(Style.builder().width(105).build(), menu);
 ~~~
 
 Set `open` from state. Open on Drop, close on Close or selection, and update the displayed name on selection. Use `trigger(PopupMenu.Trigger.MORE)` for an ellipsis. Wrap a dropdown in `Node.fill` in a row. Reserve 4 pixels plus 16 per option, 2 per gap and 9 per detail line. Taller side nodes need extra height. A plain dialog lists open options and a close action inline. See [overlay placement](./layout-guide).
+
+### Ellipsis menu
+
+![Open ellipsis menu with Night selected and VIP disabled](./layout/more.webp)
+
+~~~java
+var day = SelectCard.of(plain("Day"), "Day");
+var night = SelectCard.of(plain("Night"), "Night").selected(true);
+var vip = SelectCard.<String>of(plain("VIP"), null).hint(plain("Needs rank"));
+var more = PopupMenu.builder(plain("More"), List.of(day, night, vip))
+    .trigger(PopupMenu.Trigger.MORE).open(true).openAction("More")
+    .dismiss(plain("Close"), "Close").build();
+~~~
 
 ### Tooltip
 
@@ -160,6 +193,8 @@ var tile = new Sprite<String>("solid/8x16", 8, 16, 0x2165bf);
 ## Trees and dates
 
 ### Tree list
+
+![Notes selected on the second page](./layout/tree.webp)
 
 ~~~java
 var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());
