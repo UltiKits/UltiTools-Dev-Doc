@@ -37,7 +37,11 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 | `ToggleInput` | `render` receives `false` and `true` in turn and returns a face for each. |
 | `ChoiceInput` | `render` receives each value in option order and returns its face. |
 
-Use `TextInput.Builder.maxLines` for multiline panel fields. Wrapped lines count toward the limit. A limit of 2 to 4 gives a 38-pixel box with room for three visible lines. A limit of 5 or more gives a 56-pixel box with room for five. Including the caption, these fields take 51 and 69 pixels respectively. The vanilla client scrolls to keep the cursor visible. Full-screen forms accept only single-line text fields.
+Panels support multiline text fields. Full-screen forms accept only single-line fields. Set the line limit with `TextInput.Builder.maxLines`. A limit of 2 or 3 gives a 38-pixel box with three fully visible lines. A limit of 4 or more gives a 56-pixel box with five fully visible lines. If the fourth or sixth displayed line is partly hidden, scroll manually to see the rest.
+
+Including the caption, these fields take 51 and 69 pixels respectively. Allow 61 and 79 pixels respectively when you include the 10-pixel gap before the next row.
+
+Wrapping preserves existing text at any width. When the original plain form opens as a fallback, its multiline fields keep their panel widths. If explicit line breaks exceed the line limit, submitting the form prompts the player to correct the text and preserves the input. See [Long text](./ui-service#long-text).
 
 Use `label` on all four types to change the panel caption. Keep meaningful labels on the original form for plain dialogs. Toggle and choice faces have 278 × 20 slots. `submitFace` and `leaveFace` replace the button faces in 108 × 20 slots. Faces cannot contain actions. Input text and thumb colors require the [shader pack](./layout-settings).
 
@@ -58,7 +62,7 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## Space and labels
 
-Without a header or rules, a panel fits three labeled single-line text fields, four toggles, four sliders or four choices. `FULL` fits five toggles with the other limits unchanged. These counts are separate. When mixing fields, allow 33 pixels for single-line text, 20 for other fields and 17 for full-screen toggles, with 10 between rows. Reserve space for headers and errors. Excess height fails construction. Smaller windows may require scrolling.
+Without a header or rules, a panel fits three labeled single-line text fields, four toggles, four sliders or four choices. `FULL` fits five toggles with the other limits unchanged. These counts are separate. When mixing fields, allow 33 pixels for single-line text, 20 for sliders, choices and panel toggles and 17 for full-screen toggles, with 10 between rows. Reserve space for headers and errors. Excess height fails construction. Smaller windows may require scrolling.
 
 Each panel toggle is 20 pixels tall. Five toggles exceed the height limit, as do two single-line text fields with a slider and a toggle. Both combinations throw an exception when you build the form page.
 

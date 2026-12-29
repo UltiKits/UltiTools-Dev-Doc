@@ -168,7 +168,8 @@ As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail o
 TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
 ```
 
-- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
+- The client counts wrapped lines toward `maxLines`. Since v7.15.0, both plain `Form` dialogs and panels raise the client limit for multiline fields to the length of the existing text plus one when needed. This preserves the text at any field width or font size.
+- On submission, the server counts only explicit line breaks. For example, `maxLines(3)` allows two line breaks. If the player enters more, the form keeps the input and prompts for a correction. When you build the field, `initial` must already meet the line and length limits.
 - When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
 - The box of an input above 256 characters is at most 16 lines high and scrolls.
 - `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`. Also write a number when the form has other text inputs: `MAX_LENGTH` plus another input is over the combined limit, so `build()` throws after you rebuild.
@@ -240,7 +241,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-A standalone form without rules still closes on submission. With rules, both `ui.show` and `UiPage` keep the window open on error, preserve every field and replace the status at the top with the first error. Only valid answers reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms. Cancel and Escape remain available.
+A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Other standalone forms close on submission. Forms with retries and forms in a `UiPage` keep the window open on error, preserve every field and replace the status at the top with the first error. Only valid answers reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms. Cancel and Escape remain available.
 
 Keep checks fast and free of side effects. If one throws, the framework notifies the player and logs the owner. A standalone form closes with `UNSUPPORTED` and no close cause. An asking grid can resume. A page session closes with `INTERRUPTED`.
 
@@ -363,7 +364,7 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-As of v7.15.0, Escape exits only page sessions and forms with validation rules. Standalone `Notice`, `Confirm`, `Choice` and rule-free `Form` dialogs still cannot be dismissed with Escape. Each dialog has explicit buttons:
+As of v7.15.0, Escape exits only page sessions and standalone forms that support retries. Standalone `Notice`, `Confirm`, `Choice` and `Form` dialogs without retries still cannot be dismissed with Escape. Each dialog has explicit buttons:
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |
