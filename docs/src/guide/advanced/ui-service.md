@@ -255,7 +255,9 @@ Exit, death, disconnect, replacement by another framework screen, timeout or own
 
 For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
 
-As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, forms and dialogs with unmeasurable body or button text keep native controls under a decorated title.
+As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title.
+
+When you show a `Form` directly, short forms that fit use the [form page](./layout-forms) panel automatically. The icon, status, summary and body appear above the fields. The framework switches to the native form before sending it if text does not fit, cannot be measured, is dynamic or uses strikethrough, underline or italics. The same fallback applies if a theme callback fails. Submission results and Esc behavior stay the same.
 
 After the first non-form dialog opens, the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Forms alone never trigger offers. UltiTools does not kick players for declining.
 
@@ -275,7 +277,7 @@ dialog-panel:
     primary: "#4A86FF"
 ```
 
-Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) change only the left stripe. Use `danger-button` and `danger-status` for the destructive button background and confirmation status.
+Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) set the left stripe. Forms also use `primary` for toggles, choices and Submit, and `danger-status` for validation errors. Use `danger-button` and `danger-status` for the destructive button background and confirmation status. On component pages without a theme, these keys also set the [page colors](./layout-settings#colors).
 
 After `/ul reload`, mode and colors apply on the next display. If you switch download sources or change the custom URL, even players who loaded the previous pack see plain dialogs until they reconnect and load the new pack successfully. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
 

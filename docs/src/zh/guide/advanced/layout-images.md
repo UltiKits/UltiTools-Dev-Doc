@@ -7,36 +7,28 @@
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
     .theme(Theme.DARK)
-    .appearance(Layout.Appearance.FULL).backgroundImage("sky").contentFill(false)
-    .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
-        Images.image("seal", 100, 100, plain("Seal")))).build();
+    .appearance(Layout.Appearance.FULL).noTitle().backgroundImage("sky").contentFill(false)
+    .root(row(12, Node.image("badge", 24, 24, plain("Badge")),
+        Node.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
-标题直接画在深色斜纹上，因此示例选用 `Theme.DARK`，让浅色标题更容易辨认。
-
-![斜纹背景上，细线围住模块的徽章和印章，两者均为青绿色底、白色菱形](./layout/image-module.webp)
-
-![斜纹背景上，细线围住独立插件的徽章和印章，两者均为酒红色底、白色圆形](./layout/image-plugin.webp)
+示例用 `noTitle()` 隐藏标题，露出条纹背景。
 
 徽章和印章之间可以看到条纹。背景图固定按 3 倍大小显示，不会拉伸铺满窗口，请准备足够大的图片。
 
 行内图片使用原始尺寸。图片缺失时显示占位图。请为普通对话框提供有意义的替代文字，把说明和操作放在背景图之外。
 
-![青绿色底上带白色菱形的印章](./layout/image.webp)
-
 例如，左侧引用不存在的 `unknown` 时，右侧的印章仍然可见。
 
-![斜纹背景上，细线围住内容区，左侧为深色描边占位图，右侧为白色菱形印章](./layout/missing.webp)
+名称格式有误时，创建节点就会报错。格式正确但找不到图片时，在服务器日志中查找 `Dialog images for` 和 `Unknown image`，核对所有者和请求的图片名。每次注册后同名图片只提醒一次。传入 `badge` 时省略目录和 `.png`，并核对原图尺寸。
 
 关闭内容底板后，占位图仍有自己的底色。条纹背景固定按 3 倍大小显示，不会拉伸铺满窗口，请按目标窗口准备足够大的图片。
 
 ## 背景图
 
-整屏外观下，背景图按原图的三倍大小在顶边居中绘制，不随窗口大小缩放，两侧或底部按钮附近未覆盖的区域会露出主题背景色。标题直接显示在图上，请让图片上方的图案尽量简洁，并选择 `text` 颜色与这部分背景对比清晰的主题。
+整屏外观下，背景图按原图的三倍大小在顶边居中绘制，不随窗口大小缩放，两侧或底部按钮附近未覆盖的区域会露出主题背景色。关闭底板并保留标题时，标题直接显示在图上，请让图片上方的图案尽量简洁，并选择 `text` 颜色与这部分背景对比清晰的主题。
 
-![细线围住内容区，“欢迎来到星港”后方透出斜纹背景](./layout/background.webp)
-
-内容区默认有底板。像上例一样在 `Layout` 构建器上调用 `contentFill(false)`，整屏（`FULL`）和面板（`PANEL`）都能从组件之间的空隙看到背景。关闭底板后，面板边框、圆角和淡入效果也会消失。原版字段需要底板，因此以 `FormPage` 为根节点时关闭底板会在构建时抛出 `IllegalArgumentException`。
+内容区默认有底板。像上例一样在 `Layout` 构建器上调用 `contentFill(false)`，整屏（`FULL`）和面板（`PANEL`）都能从组件之间的空隙看到背景。关闭底板后，面板边框、圆角和淡入效果也会消失。表单里的原版控件和遮罩仍不透明。
 
 内容区外始终有一圈 1 像素宽的细线，用来遮住原版焦点框。把主题的 `background` 设为接近背景图的颜色，可以淡化这条线。
 
@@ -64,6 +56,12 @@ var page = Layout.<String>builder(plain("Badge"))
 
 用 `theme(Theme.LIGHT)` 或 `theme(Theme.DARK)` 选择浅色或深色主题。自定义底色时，请同时指定文字颜色，或从同一个 `Theme` 取用 `surface()` 和 `text()`，并在深浅两套主题下检查文字是否清晰。
 
+可在组件页或 `Choice`、`Confirm`、`Notice`、`Form` 上设置 `theme`。例如，在同一个 `UiPage` 会话中，从浅色组件页打开未指定主题的确认框，确认框会沿用浅色主题。中途单独设色的通知不会改变来源。新的组件页重新确定主题来源。独立调用 `show` 会另开会话。文字版使用原版配色。
+
+![按顺序取第一个适用的主题，依次为作者指定、同会话上一组件页、服主配置和默认配色](./layout/theme-order.webp)
+
+`FormPage.of` 沿用原表单声明的主题，页面可以覆盖。用 `explicitTheme()` 检查是否显式指定。未指定时，在显示前读取 `Layout.theme()` 得到 `Theme.LIGHT`。另见[服主配色](./layout-settings#colors)。
+
 ## 加载提示与淡入
 
 左侧的旋转提示表示正在加载订单，右侧的占位条为汇总数据预留位置。下图使用浅色主题。
@@ -75,8 +73,8 @@ var page = Layout.<String>builder(plain("Badge"))
 ~~~java
 var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
     .fadeIn(Duration.ofMillis(300))
-    .root(row(8, new Spinner<>(plain("Loading orders")),
-        new Skeleton<>(plain("Loading totals"), 80))).build();
+    .root(row(8, Spinner.of(plain("Loading orders")),
+        Skeleton.<String>of(plain("Loading totals")).width(80))).build();
 ~~~
 
 ![青绿色的加载圆环](./layout/spinner.webp)
@@ -86,12 +84,12 @@ var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
 要放大提示，设置部件的内容尺寸。转圈需要正方形，微光可以单独设置宽高。用 `textColor` 着色。尺寸和未装着色器时的效果见[组件自定义](./layout-custom)。
 
 ~~~java
-var spin = new Spinner<String>(plain("Loading"))
-    .style(Spinner.Piece.INDICATOR, (s, state) -> s.width(24).height(24).textColor(0x2158b2));
-var loading = new Skeleton<String>(plain("Loading"), 101)
-    .style(Skeleton.Piece.SHIMMER, (s, state) -> s.height(17).textColor(0x08785d));
+var spin = Spinner.<String>of(plain("Loading"))
+    .style(SpinnerPart.INDICATOR, (s, state) -> s.width(24).height(24).textColor(0x2158b2));
+var loading = Skeleton.<String>of(plain("Loading")).width(101)
+    .style(SkeletonPart.SHIMMER, (s, state) -> s.height(17).textColor(0x08785d));
 ~~~
 
 数据就绪后替换占位组件。高 8 像素的加载提示会向最近的文字行对齐，最多偏移 4 像素。再次打开时从客户端当前帧继续。普通对话框显示传入的文字。
 
-首次打开面板或标题改变时播放淡入，默认 300 毫秒，可设为 0 至 400 毫秒。同一会话内标题不变、使用整屏外观或正文超过 17 行时跳过淡入。另见[服主设置](./layout-settings)。首次打开时客户端可能短暂停顿，淡入动画有时来不及显示，但不影响页面内容。
+带底板的普通组件页在两种外观下都可在首次打开或标题变化时淡入。默认 300 毫秒，可设为 0 至 400 毫秒。占满 18 行时，需显式指定正时长才播放。同一会话内标题不变时跳过淡入。[表单页](./layout-forms)只接受零时长。客户端首次打开时可能因短暂停顿而看不到动画。

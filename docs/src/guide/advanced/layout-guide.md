@@ -6,7 +6,7 @@
 
 ![Panel, title, card grid, pager and preview](./layout/boxes.webp)
 
-The default light panel has 288 × 162 pixels of content. A single title line uses 10 pixels plus a gap of 4. The body and optional footer share 148 pixels. Allow another 4 between the body and footer. With `Layout.Appearance.FULL`, the title sits outside the 162 pixels.
+The framework fixes panel width at 308 pixels, including margins. Both `PANEL` and `FULL` provide 288 × 162 pixels for content. The title uses 10 pixels plus a gap of 4, leaving 148 for the body and footer. Allow 4 between them. Use `noTitle()` to recover all 162 pixels while retaining the plain dialog title. For a narrower design, put a fixed-width box inside the page.
 
 ![Eighteen text lines with a four-line card pitch](./layout/lines.webp)
 
@@ -60,7 +60,20 @@ In a row, `fill` shares the remaining width. In a column it shares the remaining
 Node<String> body = row(6,
     Node.fill(grid(2, 4, card("A"), card("B"), card("C"),
         card("D"), card("E"), card("F"))),
-    new Space<>(114, 130));
+    Node.space(114, 130));
+~~~
+
+### Equal heights and line alignment
+
+`STRETCH` stretches automatically sized boxes to the row height within their limits. Fixed sizes stay fixed. The two boxes share the remaining width in a 2 to 1 ratio. `textAlign` centers each line independently and `maxLines` limits the text to two lines.
+
+~~~java
+var style = Style.builder().padding(4).fill(0xeef4ff).textColor(0x132238)
+    .textAlign(Alignment.CENTER).maxLines(2).build();
+var left = Node.box(style, Node.<String>text(plain("North station and harbor")));
+var right = Node.box(style, Node.<String>text(plain("East")));
+var cards = Node.row(4, Node.fill(left).weight(2), Node.fill(right))
+    .crossAxis(Alignment.STRETCH);
 ~~~
 
 ### Alignment
@@ -70,8 +83,8 @@ Node<String> body = row(6,
 ~~~java
 Node<String> preview = Canvas.<String>builder(114, 130)
     .at(0, 23, box(Style.builder().width(114).height(16).build(),
-        new Align<>(Alignment.CENTER, Alignment.CENTER,
-            new Icon<>(UiIcon.item(org.bukkit.Material.NETHER_STAR), 16))))
+        Node.align(Alignment.CENTER, Alignment.CENTER,
+            Node.icon(UiIcon.item(org.bukkit.Material.NETHER_STAR), 16))))
     .build();
 ~~~
 
@@ -84,7 +97,7 @@ The grid lines are 18 units apart. Each `at` places the top left of a child. An 
 ~~~java
 Node<String> body = Canvas.<String>builder(288, 148)
     .at(0, 18, card("A")).at(86, 18, card("B"))
-    .at(174, 18, new Space<>(114, 130)).build();
+    .at(174, 18, Node.space(114, 130)).build();
 ~~~
 
 ![Oak label and blue circle](./layout/canvas.webp)
@@ -98,7 +111,7 @@ For overlapping graphics, add the foreground last and start it on the same text 
 Wrap the entire card in a target so the blank area beside the label also responds. The points near the top left and bottom right are inside the card. The point in the gap to the right does not trigger the action.
 
 ~~~java
-Node<String> pick = new Target<>(plain("A"), "select", null, "a", card("A"));
+Node<String> pick = Node.target(plain("A"), "select", card("A")).key("a");
 ~~~
 
 ![Overlay diagram with an option over a card and a dismissal area outside](./layout/overlay.webp)
@@ -106,7 +119,7 @@ Node<String> pick = new Target<>(plain("A"), "select", null, "a", card("A"));
 Only the anchor takes up space. The popup opens below it if possible, otherwise above. Its options receive clicks first. An outside click dismisses it without selecting the underlying card. On pages 154–162 pixels high, a strip of 1–7 pixels left above the popup ignores clicks. Other exposed areas still dismiss it. Use only one overlay per page and omit native inputs.
 
 ~~~java
-Node<String> popup = new Overlay<>(card("A"),
-    new Target<>(plain("Option"), "pick", null, "pick", card("Option")),
+Node<String> popup = Node.overlay(card("A"),
+    Node.target(plain("Option"), "pick", card("Option")).key("pick"),
     plain("Close"), "close");
 ~~~

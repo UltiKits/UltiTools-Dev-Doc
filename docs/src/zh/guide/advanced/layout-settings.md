@@ -58,3 +58,27 @@ dialog-panel:
 ## 页面大小
 
 组件 JSON 超过 160 KiB 时，服务器对每个所有者警告一次。超过 256 KiB 或无法安全绘制时，会话改用普通对话框。可以减少组件数量或拆成多页。组件尺寸超过可用空间仍然会导致布局错误。
+
+## 服主配色 {#colors}
+
+在 `config.yml` 的 `dialog-panel.colors` 下填写带引号的颜色值，如 `"#203040"`。执行 `/ul reload` 后，下次显示时生效。只要有一项有效，未指定主题的组件页就以 `Theme.DARK` 为基础套用配置，否则使用 `Theme.LIGHT`。独立对话框面板默认用深色。另见[取色顺序](./layout-images)。
+
+对话框的 15 项颜色可分别设置。两个键对应同一个组件颜色时，按表中顺序取第一个有效值。
+
+| 配置键 | 对话框元素 | 组件颜色 |
+|---|---|---|
+| `panel` | 面板底色 | `background` |
+| `button` | 普通按钮底色 | `surface` |
+| `danger-button` | 危险按钮底色 | 无直接对应项 |
+| `border` | 面板边框 | `border` |
+| `default` | 普通色条 | `border` |
+| `text` | 正文 | `text` |
+| `secondary` | 次要文字 | `muted` |
+| `detail` | 按钮详情 | `muted` |
+| `primary` | 主要操作色条、表单开关、选项和提交按钮 | `accent` |
+| `success` | 成功色条 | `success` |
+| `warning` | 警告色条 | `warning` |
+| `status` | 状态文字 | `warning` |
+| `danger` | 危险色条 | `danger` |
+| `danger-status` | 危险状态文字和表单校验错误 | `danger` |
+| `info` | 信息色条 | `info` |

@@ -7,36 +7,28 @@ Place a 100 × 100 `seal.png` next to the badge. A module and a standalone Paper
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
     .theme(Theme.DARK)
-    .appearance(Layout.Appearance.FULL).backgroundImage("sky").contentFill(false)
-    .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
-        Images.image("seal", 100, 100, plain("Seal")))).build();
+    .appearance(Layout.Appearance.FULL).noTitle().backgroundImage("sky").contentFill(false)
+    .root(row(12, Node.image("badge", 24, 24, plain("Badge")),
+        Node.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
-The title appears directly over the dark stripes, so this example uses `Theme.DARK` for its light text.
+The example hides the title with `noTitle()` to leave the striped background visible.
 
-![The module badge and seal show white diamonds on teal inside a thin outline over diagonal stripes](./layout/image-module.webp)
-
-![The standalone plugin badge and seal show white circles on burgundy inside a thin outline over diagonal stripes](./layout/image-plugin.webp)
-
-The stripes show through the gaps between the images. Backgrounds render at a fixed 3× scale, so supply images large enough for the window. The client does not stretch them to fit.
+The stripes show through the gap between the badge and the seal. Backgrounds render at a fixed 3× scale, so supply images large enough for the window. The client does not stretch them to fit.
 
 Use original dimensions for inline images. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
 
-![Seal with a white diamond on teal](./layout/image.webp)
-
 If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
 
-![A thin line surrounds the striped area with a dark outlined placeholder on the left and a white diamond seal on the right](./layout/missing.webp)
+Invalid names fail when you create the node. For valid but unknown names, look for `Dialog images for` and `Unknown image` in the server log. The warning includes the owner and requested name and is logged once per name for that registration. Pass `badge` without a directory or `.png` and check the original dimensions.
 
 The placeholder keeps its own fill even with the content fill off. The striped background stays at 3× scale without stretching, so size it for the target window.
 
 ## Background images
 
-In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. The title appears directly over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
+In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. With the plate off, a visible title appears over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
-![A thin line surrounds the striped area containing “Welcome to the harbor”](./layout/background.webp)
-
-By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. Building a layout with a `FormPage` root and the fill disabled throws `IllegalArgumentException` because native fields need the backing surface.
+By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. On forms, native controls and their masks remain opaque.
 
 A one-pixel line in the theme’s `background` color always surrounds the content area to cover the vanilla focus outline. Choose a color close to the image to make the line less visible.
 
@@ -64,6 +56,12 @@ Use 1–32 static PNGs. Names before the extension must match `[a-z0-9_-]{1,48}`
 
 Select a light or dark theme with `theme(Theme.LIGHT)` or `theme(Theme.DARK)`. When you set a custom background, also specify the text color or use `surface()` and `text()` from the same `Theme`, then check readability in both themes.
 
+Set `theme` on a layout or on a `Choice`, `Confirm`, `Notice` or `Form`. For example, an unthemed confirmation opened from a light page in the same `UiPage` session inherits its light theme. An intervening notice with its own theme does not change that source. A new layout sets its own source. An independent `show` starts a separate session. Plain dialogs use vanilla colors.
+
+![First applicable theme, from explicit selection through the previous component page and server colors to defaults](./layout/theme-order.webp)
+
+`FormPage.of` starts with the form’s theme unless the page overrides it. Use `explicitTheme()` to check for a declaration. Without one, `Layout.theme()` returns `Theme.LIGHT` before display. See [server colors](./layout-settings#colors).
+
 ## Loading indicators and fades
 
 The spinner indicates that orders are loading. The bar reserves space for the totals. This example uses the light theme.
@@ -75,8 +73,8 @@ The spinner indicates that orders are loading. The bar reserves space for the to
 ~~~java
 var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
     .fadeIn(Duration.ofMillis(300))
-    .root(row(8, new Spinner<>(plain("Loading orders")),
-        new Skeleton<>(plain("Loading totals"), 80))).build();
+    .root(row(8, Spinner.of(plain("Loading orders")),
+        Skeleton.<String>of(plain("Loading totals")).width(80))).build();
 ~~~
 
 ![Small teal loading spinner](./layout/spinner.webp)
@@ -86,12 +84,12 @@ var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
 To enlarge the indicators, set the content dimensions of each part. Use a square for the spinner and independent dimensions for the shimmer. Set the tint with `textColor`. See [custom components](./layout-custom) for limits and rendering without shaders.
 
 ~~~java
-var spin = new Spinner<String>(plain("Loading"))
-    .style(Spinner.Piece.INDICATOR, (s, state) -> s.width(24).height(24).textColor(0x2158b2));
-var loading = new Skeleton<String>(plain("Loading"), 101)
-    .style(Skeleton.Piece.SHIMMER, (s, state) -> s.height(17).textColor(0x08785d));
+var spin = Spinner.<String>of(plain("Loading"))
+    .style(SpinnerPart.INDICATOR, (s, state) -> s.width(24).height(24).textColor(0x2158b2));
+var loading = Skeleton.<String>of(plain("Loading")).width(101)
+    .style(SkeletonPart.SHIMMER, (s, state) -> s.height(17).textColor(0x08785d));
 ~~~
 
 Replace placeholders when data arrives. The 8-pixel indicators snap to a text line by up to 4 pixels and resume at the client’s current frame. Plain dialogs show the supplied labels.
 
-The panel fades in on first open and on title changes. The default is 300 ms, adjustable from 0 to 400 ms. Same-title updates in one session, full pages and pages exceeding 17 body lines skip the fade. See [server settings](./layout-settings). The client may pause briefly on first open and miss the fade without affecting the page content.
+Ordinary pages with a plate can fade in on first display and title changes in both appearances. The default is 300 ms, adjustable from 0 to 400 ms. At 18 rows, request a positive duration explicitly. Same-title updates in the session skip the fade. [Form pages](./layout-forms) require zero. A brief client pause can hide the first fade.

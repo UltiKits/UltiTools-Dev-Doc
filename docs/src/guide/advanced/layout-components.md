@@ -13,10 +13,10 @@ These experimental components are available since 7.15.0 and may change. Use the
 ~~~java
 Node<String> actions = grid(2, 4,
     Controls.button(plain("Disabled"), null),
-    Controls.primaryButton(plain("Go"), "Go"));
+    Controls.button(plain("Go"), "Go", Tone.PRIMARY));
 ~~~
 
-Both `Controls.button(Text name, A action)` and `Controls.primaryButton(Text name, A action)` return `PartComponent<A, ButtonPart, ControlState>`. Pass `null` for the action or action factory to disable a control.
+`Controls.button` uses `Tone.DEFAULT` when you omit the tone. Choose `PRIMARY` for the main action, `SUCCESS` for success, `WARNING` for caution, `DANGER` for destructive actions and `INFO` for information. Include the meaning in the label. Pass `null` for the action or action factory to disable a control.
 
 Disabling a control also disables buttons added inside it by callbacks. Buttons supplied to `leading` and `trailing` on a selection card remain independent even if the card itself is disabled.
 
@@ -82,11 +82,9 @@ var names = List.of(plain("Home"), plain("Shop"));
 Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 ~~~
 
-To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL`. Tabs and radio choices start at zero. Radio accepts −1 for no selection. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action. Invalid indices and quantities outside the bounds throw `IllegalArgumentException`.
+To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL` with `noTitle()`. Tabs and radio choices start at zero. Radio accepts −1 for no selection. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action. Invalid indices and quantities outside the bounds throw `IllegalArgumentException`.
 
 ### Disabled controls
-
-![Disabled tabs, pager, stepper, quantity bar and switches](./layout/disabled.webp)
 
 The active tab keeps its solid fill even when disabled so players can still identify it.
 
@@ -94,7 +92,7 @@ The active tab keeps its solid fill even when disabled so players can still iden
 var names = List.of(plain("Home"), plain("Shop"));
 var count = plain("Tickets");
 var page = Layout.<String>builder(plain("Disabled"))
-    .appearance(Layout.Appearance.FULL)
+    .appearance(Layout.Appearance.FULL).noTitle()
     .root(column(2,
         Controls.tabs(names, 0, null),
         Controls.pages(2, 5, null),
@@ -122,6 +120,8 @@ Node<String> ports = SelectCard.list(List.of(
 ![Oak and Pine](./layout/cards.webp)
 
 `leading` and `trailing` take their natural widths first. A nested target takes priority inside its bounds, even when it only shows a hint.
+
+When you style a list of cards, each card skips parts it lacks. Styling an undeclared part on an individual card raises an error. For example, add detail text before styling `SelectCardPart.DETAIL` on that card.
 
 ~~~java
 Node<String> port = SelectCard.of(plain("Lake"), "Lake")
@@ -163,7 +163,7 @@ var more = PopupMenu.builder(plain("More"), List.of(day, night, vip))
 ![Hover Gift for View gifts](./layout/tooltip.webp)
 
 ~~~java
-Node<String> help = new Tooltip<>(plain("Help"), plain("Pick one"), text(plain("Help")));
+Node<String> help = Tooltip.of(plain("Help"), plain("Pick one"), text(plain("Help")));
 ~~~
 
 ## Text and pixel graphics
@@ -181,8 +181,8 @@ Node<String> label = text(com.ultikits.ultitools.text.Text.literal(words));
 Node<String> labels = column(4, label,
     text(plain("星港 • 龘 • かな • Привет • café")),
     box(Style.builder().width(64).build(),
-        new Label<>(plain("Monday Tuesday Wednesday Thursday"),
-            FontSize.BODY, null, false, Overflow.ELLIPSIS)));
+        Node.<String>text(plain("Monday Tuesday Wednesday Thursday"))
+            .overflow(Overflow.ELLIPSIS)));
 ~~~
 
 A label can combine several colors and bold text on one line. Other formatting is ignored. Hover to read a shortened label. For Adventure components import `net.kyori.adventure.text.Component`, `net.kyori.adventure.text.format.TextColor`, and `net.kyori.adventure.text.format.TextDecoration`.
@@ -197,7 +197,7 @@ A label can combine several colors and bold text on one line. Other formatting i
 var art = new PixelArt<String>(new int[][]{{0xff0000}}, 8, plain("Red square"));
 Node<String> canvas = Canvas.<String>builder(32, 32)
     .at(0, 0, box(Style.builder().width(32).height(32).fill(0xffffff).build(),
-        new Space<>(0, 0)))
+        Node.space(0, 0)))
     .at(4, 4, art).build();
 Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
@@ -228,12 +228,12 @@ var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
 ![Oak expanded, Pine selected](./layout/tree.webp)
 
 ~~~java
-var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());
-var folder = new TreeList.Entry<>("f", plain("Files"), "collapse", List.of(file));
-var tree = new TreeList<>(List.of(folder), Set.of("f"), "n", 2, 1);
+var file = TreeList.Entry.of("n", plain("Notes"), "child", List.of());
+var folder = TreeList.Entry.of("f", plain("Files"), "collapse", List.of(file));
+var tree = TreeList.of(List.of(folder), 1).expanded(Set.of("f")).selected("n").page(2);
 ~~~
 
-Give every entry a unique ID. The remaining arguments specify expanded IDs, selected ID, page and rows per page. This shows Notes on page 2. Allow 14 pixels per visible row. Use `page()` and `pageCount()` for navigation.
+Give every entry a unique ID. The second argument of `TreeList.of` sets the rows per page. Use `expanded`, `selected` and `page` to set the expanded IDs, selection and page number. This shows Notes on page 2. Allow 14 pixels per visible row. Use `page()` and `pageCount()` for navigation.
 
 ### Date picker
 
@@ -255,10 +255,10 @@ Keep the browse date separate from the selection. Save the complete date on brow
 ![Oak selected, 2 and 4 trips](./layout/table.webp)
 
 ~~~java
-var table = new Table<String>(
+var table = Table.<String>of(
     List.of(Table.Column.fixed(plain("Port"), 50), Table.Column.weighted(plain("Trips"), 1)),
-    List.of(new Table.Row<>(plain("Oak"), List.of(plain("Oak"), plain("2")), "oak", true),
-            new Table.Row<>(plain("Pine"), List.of(plain("Pine"), plain("4")), null, false)),
+    List.of(Table.Row.of(plain("Oak"), List.of(plain("Oak"), plain("2")), "oak", true),
+            Table.Row.of(plain("Pine"), List.of(plain("Pine"), plain("4")), null, false)),
     plain("Empty"));
 ~~~
 
@@ -269,7 +269,7 @@ The first column takes 50 pixels. The second takes the remaining space. Oak is s
 ![Progress bar filled to 65%](./layout/progress.webp)
 
 ~~~java
-Node<String> progress = new ProgressBar<>(0.25);
+Node<String> progress = ProgressBar.of(0.25);
 ~~~
 
 The value 0.25 fills one quarter of the bar.
@@ -279,7 +279,7 @@ The value 0.25 fills one quarter of the bar.
 ![Confirm is the current step between selection and completion](./layout/steps.webp)
 
 ~~~java
-Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
+Node<String> steps = StepBar.of(List.of(plain("Pick"), plain("Pay")), 1);
 ~~~
 
 Step indices start at zero. Index 1 highlights Pay.
@@ -289,8 +289,8 @@ Step indices start at zero. Index 1 highlights Pay.
 ![2 and 6 trips](./layout/bars.webp)
 
 ~~~java
-Node<String> bars = new BarChart<>(List.of(
-    new BarChart.Bar(plain("Oak"), 2), new BarChart.Bar(plain("Pine"), 4)));
+Node<String> bars = BarChart.of(List.of(
+    BarChart.Bar.of(plain("Oak"), 2), BarChart.Bar.of(plain("Pine"), 4)));
 ~~~
 
 ## Charts
@@ -302,8 +302,8 @@ Node<String> bars = new BarChart<>(List.of(
 The values from left to right are 2, 6 and 4.
 
 ~~~java
-var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
-                   new Chart.Entry(plain("B"), 3, 0x0000ff));
+var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
+                   Chart.Entry.of(plain("B"), 3, 0x0000ff));
 Node<String> line = Chart.line(data);
 ~~~
 
@@ -314,8 +314,8 @@ Even with the shader pack loaded, a dense line can exceed the processing or size
 ![Blue quarter and green remainder](./layout/pie.webp)
 
 ~~~java
-var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
-                   new Chart.Entry(plain("B"), 3, 0x0000ff));
+var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
+                   Chart.Entry.of(plain("B"), 3, 0x0000ff));
 Node<String> pie = Chart.pie(data);
 ~~~
 
@@ -324,8 +324,8 @@ Node<String> pie = Chart.pie(data);
 ![Blue quarter and green remainder](./layout/ring.webp)
 
 ~~~java
-var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
-                   new Chart.Entry(plain("B"), 3, 0x0000ff));
+var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
+                   Chart.Entry.of(plain("B"), 3, 0x0000ff));
 Node<String> ring = Chart.ring(data);
 ~~~
 
@@ -334,11 +334,11 @@ Use one chart per example view. A line accepts up to 30 points. Pies and rings a
 
 ## Part reference
 
-All entries support `style`, `render` and `layout`. The last column lists what `items` receives. Configure the component before calling [part methods](./layout-custom). `TogglePart` uses `ToggleState`, the other control enums use `ControlState` and data components use `ItemState` for their `Piece` enums.
+Each component below supports `style`, `render` and `layout`. The last column describes `items`. [Part methods](./layout-custom) preserve the component type. `ToggleState` for toggles, `ControlState` for other controls and `ItemState` for data components implement `PartState`. Read `selected()`, `enabled()`, `clickable()` and `index()` on any of them. Indices start at zero and are −1 outside a collection. `ItemState.index()` gives the position in the collection. For table cells, read `column()` for the column number.
 
 | Component | Enum | Parts | `items` |
 |---|---|---|---|
-| `button / primaryButton` | `ButtonPart` | BODY, LABEL | Unsupported |
+| `button` | `ButtonPart` | BODY, LABEL | Unsupported |
 | `tabs` | `TabPart` | BODY, LABEL | Tabs |
 | `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | Unsupported |
 | `stepper` | `StepperPart` | LABEL, DECREASE, VALUE, INCREASE | Unsupported |
@@ -346,19 +346,21 @@ All entries support `style`, `render` and `layout`. The last column lists what `
 | `toggle` | `TogglePart` | TRACK, THUMB, LABEL | Unsupported |
 | `checkbox` | `CheckboxPart` | MARK, LABEL | Unsupported |
 | `radio` | `RadioPart` | BODY, MARK, LABEL | Options |
-| `SelectCard` | `SelectCard.Piece` | CARD, LEADING, LABEL, DETAIL, TRAILING | Cards in list only |
-| `PopupMenu` | `PopupMenu.Piece` | TRIGGER, LABEL, MARKER, PANEL, OPTION | Options |
-| `Tooltip` | `Tooltip.Piece` | CONTENT | Unsupported |
-| `TreeList` | `TreeList.Piece` | ROW, SELECTION, EXPANDER, LABEL | Visible rows |
-| `DatePicker` | `DatePicker.Piece` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | Days |
-| `Table` | `Table.Piece` | HEADER, ROW, CELL, EMPTY | Data rows |
-| `ProgressBar` | `ProgressBar.Piece` | TRACK, FILL | Unsupported |
-| `StepBar` | `StepBar.Piece` | TRACK, LABEL, STEP | Steps |
-| `BarChart` | `BarChart.Piece` | LABEL, VALUE, TRACK, BAR | Bars |
-| `Chart` | `Chart.Piece` | PLOT, LEGEND, MARKER, LABEL, EMPTY | Legend entries |
-| `Spinner` | `Spinner.Piece` | INDICATOR | Unsupported |
-| `Skeleton` | `Skeleton.Piece` | SHIMMER | Unsupported |
+| `SelectCard` | `SelectCardPart` | CARD, LEADING, LABEL, DETAIL, TRAILING | Cards in list only |
+| `PopupMenu` | `PopupMenuPart` | TRIGGER, LABEL, MARKER, PANEL, OPTION | Options |
+| `Tooltip` | `TooltipPart` | CONTENT | Unsupported |
+| `TreeList` | `TreeListPart` | ROW, SELECTION, EXPANDER, LABEL | Visible rows |
+| `DatePicker` | `DatePickerPart` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | Days |
+| `Table` | `TablePart` | HEADER, ROW, CELL, EMPTY | Data rows |
+| `ProgressBar` | `ProgressBarPart` | TRACK, FILL | Unsupported |
+| `StepBar` | `StepBarPart` | TRACK, LABEL, STEP | Steps |
+| `BarChart` | `BarChartPart` | LABEL, VALUE, TRACK, BAR | Bars |
+| `Chart` | `ChartPart` | PLOT, LEGEND, MARKER, LABEL, EMPTY | Legend entries |
+| `Spinner` | `SpinnerPart` | INDICATOR | Unsupported |
+| `Skeleton` | `SkeletonPart` | SHIMMER | Unsupported |
 
-Calling `items` without repeated items throws `IllegalArgumentException`. The table includes parts across states. For example, `get` cannot retrieve `SelectCard.Piece.DETAIL` on a card without details. Configure `Canvas`, `PixelArt`, `Shape` and images through constructors or builders. Wrap them in `Node.box` or `Node.Target` for a border or a click area.
+Calling `items` without repeated items throws `IllegalArgumentException`. The table includes parts across states. For example, `get` cannot retrieve `SelectCardPart.DETAIL` on a card without details. Configure `Canvas`, `PixelArt`, `Shape` and images through constructors or builders. Wrap them in `Node.box` or `Node.target` for a border or a click area.
 
-Use `PopupMenu.Builder.optionParts` to change the `SelectCard` parts inside each option, such as its text, detail and selection mark. `Table.columnLayout` arranges cells separately in the header and each data row. `DatePicker.weekdayLayout` arranges weekday labels. Use `Chart.lineWidth` for line thickness and `Chart.innerDiameter` for the hole in a ring chart.
+Style each `SelectCard` before passing it to `PopupMenu.builder`. Use `table.items(TablePart.CELL, …)` for cells and `picker.items(DatePickerPart.WEEKDAY, …)` for weekdays. Set line thickness with `Chart.lineWidth` and ring hole size with `Chart.innerDiameter`.
+
+For [forms](./layout-forms), `FormPart` includes LABEL, INPUT, TRACK, THUMB, TOGGLE, CHOICE and SUBMIT with `FormPart.State`. `LayoutPart` includes TITLE, LEAVE and PLATE with `LayoutPart.State`. Read the page title with `title()`. Both support `style` and `render` except that THUMB and PLATE only support `style`.

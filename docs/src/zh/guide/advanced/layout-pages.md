@@ -18,7 +18,7 @@ public class Counter {
     public static void open(UiService ui, Player player) {
         UiPage.of(0).<Integer>view(n ->
             Layout.<Integer>builder(plain("Count " + n))
-                .root(Controls.primaryButton(plain("Add"), 1)).build())
+                .root(Controls.button(plain("Add"), 1, Tone.PRIMARY).key("count-add")).build())
             .on((n, step) -> UiPage.next(n + step))
             .show(ui, player);
     }
@@ -29,17 +29,31 @@ public class Counter {
 
 每个现成控件都可以按部件调整外观、替换内容和重排。你也可以从零实现 `UiComponent`，例如[评分星星和方块开关](./layout-custom)。
 
+## 直接显示
+
+只需要一次回答时，把组件页直接传给 `show`，从会话结果中取得所选动作。需要根据动作重绘页面时用 `UiPage`。
+
+~~~java
+var page = Layout.<String>builder(plain("Order"))
+    .root(Controls.button(plain("Save"), "save", Tone.SUCCESS)).build();
+UiSession<String> session = ui.show(player, page);
+~~~
+
 ## 状态与动作
 
 示例里的 `n` 是页面状态。按钮把动作值 `1` 传给 `on`。返回 `UiPage.next(新状态)` 重绘页面，返回 `UiPage.end()` 结束会话。每次显示的页面只接受一次回答。
 
-现成的 `Controls.button` 和 `Controls.primaryButton` 没有点击键。页面重绘后 300 毫秒内，框架会忽略对这些按钮的点击。如果 `Node.Target` 的唯一键和显示位置保持不变，新页可以立即接收点击。操作改变时应换键。
+给动作设置唯一的 `key`，例如 `"count-add"`。重绘前后键和显示位置都相同时，新页在通常的 300 毫秒保护期内也能接收该动作。操作改变时要换键。翻页、加减和点选条会按方向或数值生成键，同页有多个同类控件时，用 `key` 分别指定不同前缀。
+
+只有带点击目标的组件才能设置 `key` 和 `hint`，否则会报错。`tabs` 和 `radio` 会在显式指定的键后附加选项下标，重排选项时请更换前缀。
 
 为避免重复扣款等问题，普通页面每页只接收一次回答。新页到达前的后续点击会被忽略。延迟约 200 毫秒时，快速连点「加一」就可能少算。需要连续点击时，请用[表单页](./layout-forms)的 `below` 按钮。重绘时复用同一个 `Form`，保持按钮的键和位置不变，框架就能排队处理点击。
 
 ## 普通对话框
 
 玩家未能加载面板资源包时会看到普通对话框。你可以向 `Layout.Builder.fallback` 传入动作值相同的 `Choice` 作为备用页。未指定时，框架会把组件转换为文字和可选操作。对 `UiIntent`、`Node` 或布局枚举使用 `switch` 时请保留 `default` 分支。
+
+普通组件页超过可用高度或绘制出错时，框架会记录警告并显示文字版。
 
 例如，下面的页面包含八行文字和一个页脚按钮。在普通对话框中，玩家看完八行文字后，点击下一页就能看到 Save 按钮。
 
@@ -51,7 +65,7 @@ public class Counter {
 var page = Layout.<String>builder(plain("Lines"))
     .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 8)
         .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
-    .footer(Node.button(plain("Save"), "Save")).build();
+    .footer(Controls.button(plain("Save"), "Save")).build();
 ~~~
 
 下列各页的示例沿用上面的导入，另需导入 `com.ultikits.ultitools.text.Text`, `java.util.*`、`java.time.*`，并静态导入 `com.ultikits.ultitools.ui.layout.Node.*`。把节点传给 `root`，在 `view` 中返回构建好的布局。
@@ -64,10 +78,13 @@ var page = Layout.<String>builder(plain("Lines"))
 - 原版滑块负责拖动，数值字体、颜色和已填充部分不能单独设置，也不能在拖动中更新其他组件。加宽后实时数值固定为白字，请配深色轨道。需要联动时可用点选式 `Controls.quantityBar`。
 - 原版滑块约有 `(宽度 − 8) × 界面倍率 + 1` 个停靠位置。选项更多时，鼠标和方向键都可能跳过目标值。步长应整除跨度，且不小于 `跨度 ÷ (宽度 − 8)`。宽 110、范围 0 到 100 时，100 ÷ 102 约为 0.98，可用步长 1。需要更多精确值时，改用文本框并在提交时检查数字。
 - 原版不能逐个指定输入框字色和滑块手柄色。框架通过着色器为整页选取最接近的预设，输入字色 8 种，滑块手柄色 4 种。这些档位由框架选定。请给同页字段配上对比清晰的底色。
-- 合成控件每次点击都经过服务器，网络延迟高时反馈较慢。连续调值可用原版滑块。面板上要保留输入，请用字段下方的 `below` 按钮。原版只在点击时发回当时的值，重绘后保留这些文字和滑块位置，之后补打的字会丢失。等页面更新后再点输入框或按 Tab 继续，长文本会滚到末尾。
+- 合成控件每次点击都经过服务器，网络延迟高时反馈较慢。连续调值可用原版滑块。表单上要保留输入，请用字段下方的 `below` 按钮。原版只在点击时发回当时的值，重绘后保留这些文字和滑块位置，之后补打的字会丢失。等页面更新后再点输入框或按 Tab 继续，长文本会滚到末尾。
 - 原版对话框没有上传文件的控件，可让玩家选择服务器已有的资源。
 
 ## 第一版的已知限制
 
-- 第一版还没有任意宽度，文本框可选 106、194、282，滑块可选 110、178、266。
+- 原版客户端只能在绘制输入控件之前绘制淡入遮罩，因此遮罩盖不住这些控件。请省略 `fadeIn` 或传 `Duration.ZERO`。需要过渡效果时，可先淡入普通组件页，再打开表单。
+- 原版把正文全部排在字段前，表单不接受自定义 `footer`。说明放进 `header`，额外操作放进 `below`。
+- 框架为每种控件预设三档宽度。文本框可选 106、194、282，滑块可选 110、178、266。需要适配其他宽度时，请调整周围留白。
 - 框架只提供预设的动画和悬停提示，不能任意设置悬停效果、动画或透明度。可用提示文字、实色和显式的选中状态表示变化。
+- 框架将面板宽度固定为 308 像素。需要更窄的布局时，在内部放定宽盒子。内容太多时可以分页。

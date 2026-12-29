@@ -58,3 +58,27 @@ If another plugin replaces the active packs and removes the panel pack, the vani
 ## Page size
 
 Above 160 KiB of component JSON the server warns once per owner. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. Reduce the number of components or split the page. A component that exceeds the available dimensions still causes a layout error.
+
+## Server colors {#colors}
+
+Set `dialog-panel.colors` in `config.yml` using quoted values such as `"#203040"`. Run `/ul reload` to apply the new colors on the next display. With at least one valid override, component pages without an explicit theme use `Theme.DARK` plus your overrides. Otherwise they use `Theme.LIGHT`. Standalone dialog panels default to dark colors. See [theme priority](./layout-images).
+
+The 15 dialog colors are independent. When two keys map to one component color, the first valid one in the table wins.
+
+| Key | Dialog element | Component color |
+|---|---|---|
+| `panel` | Panel | `background` |
+| `button` | Button | `surface` |
+| `danger-button` | Destructive button | No direct mapping |
+| `border` | Outline | `border` |
+| `default` | Default stripe | `border` |
+| `text` | Main text | `text` |
+| `secondary` | Secondary text | `muted` |
+| `detail` | Button detail | `muted` |
+| `primary` | Primary stripe, form toggles, choices and Submit | `accent` |
+| `success` | Success stripe | `success` |
+| `warning` | Warning stripe | `warning` |
+| `status` | Status | `warning` |
+| `danger` | Danger stripe | `danger` |
+| `danger-status` | Destructive status and form validation errors | `danger` |
+| `info` | Information stripe | `info` |

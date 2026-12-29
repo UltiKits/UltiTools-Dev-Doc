@@ -13,10 +13,10 @@
 ~~~java
 Node<String> actions = grid(2, 4,
     Controls.button(plain("Disabled"), null),
-    Controls.primaryButton(plain("Go"), "Go"));
+    Controls.button(plain("Go"), "Go", Tone.PRIMARY));
 ~~~
 
-普通按钮 `Controls.button(Text name, A action)` 和主按钮 `Controls.primaryButton(Text name, A action)` 都返回 `PartComponent<A, ButtonPart, ControlState>`。要禁用控件，把动作或生成动作的函数设为 `null`。
+`Controls.button` 省略语气时使用 `Tone.DEFAULT`。主要操作用 `PRIMARY`，成功用 `SUCCESS`，提醒用 `WARNING`，破坏性操作用 `DANGER`，信息提示用 `INFO`。按钮文字也要说明操作含义。要禁用控件，把动作或生成动作的函数设为 `null`。
 
 禁用控件后，通过回调嵌入的按钮也不能点击。选择卡片两侧的 `leading` 和 `trailing` 是独立操作，卡片本身禁用时仍可使用。
 
@@ -82,11 +82,9 @@ var names = List.of(plain("Home"), plain("Shop"));
 Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 ~~~
 
-同时显示这七个控件时，使用间距为 2 的竖排，将外观设为 `FULL`。选项卡和单选项从 0 编号，单选项还可以用 −1 表示未选择。页码从 1 开始，超出范围时自动调整到最近的有效页，至少有一页。已选项和越界的增减操作不产生动作。无效的选项索引或超出上下限的数量会引发 `IllegalArgumentException`。
+同时显示这七个控件时，使用间距为 2 的竖排，将外观设为 `FULL` 并调用 `noTitle()`。选项卡和单选项从 0 编号，单选项还可以用 −1 表示未选择。页码从 1 开始，超出范围时自动调整到最近的有效页，至少有一页。已选项和越界的增减操作不产生动作。无效的选项索引或超出上下限的数量会引发 `IllegalArgumentException`。
 
 ### 禁用控件
-
-![禁用的选项卡、分页按钮、步进器、点选滑条和开关](./layout/disabled.webp)
 
 禁用后，当前选项卡仍保留实底，方便玩家辨认当前页。
 
@@ -94,7 +92,7 @@ Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 var names = List.of(plain("Home"), plain("Shop"));
 var count = plain("Tickets");
 var page = Layout.<String>builder(plain("Disabled"))
-    .appearance(Layout.Appearance.FULL)
+    .appearance(Layout.Appearance.FULL).noTitle()
     .root(column(2,
         Controls.tabs(names, 0, null),
         Controls.pages(2, 5, null),
@@ -122,6 +120,8 @@ Node<String> ports = SelectCard.list(List.of(
 ![橡木和松木](./layout/cards.webp)
 
 卡片先为 `leading` 和 `trailing` 两侧的节点分配所需宽度。嵌套的点击区优先响应，即使它只用于显示悬停提示，也会阻止该区域触发卡片动作。
+
+统一设置卡片列表的样式时，每张卡片会跳过自己没有的部件。单独设置一张卡片时，指定未声明的部件会报错。例如，先添加详情文字，再设置这张卡片的 `SelectCardPart.DETAIL`。
 
 ~~~java
 Node<String> port = SelectCard.of(plain("Lake"), "Lake")
@@ -163,7 +163,7 @@ var more = PopupMenu.builder(plain("More"), List.of(day, night, vip))
 ![悬停礼物显示查看礼物](./layout/tooltip.webp)
 
 ~~~java
-Node<String> help = new Tooltip<>(plain("Help"), plain("Pick one"), text(plain("Help")));
+Node<String> help = Tooltip.of(plain("Help"), plain("Pick one"), text(plain("Help")));
 ~~~
 
 ## 文字与像素图
@@ -181,8 +181,8 @@ Node<String> label = text(com.ultikits.ultitools.text.Text.literal(words));
 Node<String> labels = column(4, label,
     text(plain("星港 • 龘 • かな • Привет • café")),
     box(Style.builder().width(64).build(),
-        new Label<>(plain("Monday Tuesday Wednesday Thursday"),
-            FontSize.BODY, null, false, Overflow.ELLIPSIS)));
+        Node.<String>text(plain("Monday Tuesday Wednesday Thursday"))
+            .overflow(Overflow.ELLIPSIS)));
 ~~~
 
 同一行标签可以使用多种颜色和粗体，其他格式会被忽略。悬停可以查看被截短的完整文字。以下示例还需导入 `net.kyori.adventure.text.Component`、`net.kyori.adventure.text.format.TextColor`、`net.kyori.adventure.text.format.TextDecoration`。
@@ -197,7 +197,7 @@ Node<String> labels = column(4, label,
 var art = new PixelArt<String>(new int[][]{{0xff0000}}, 8, plain("Red square"));
 Node<String> canvas = Canvas.<String>builder(32, 32)
     .at(0, 0, box(Style.builder().width(32).height(32).fill(0xffffff).build(),
-        new Space<>(0, 0)))
+        Node.space(0, 0)))
     .at(4, 4, art).build();
 Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
@@ -228,12 +228,12 @@ var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
 ![橡木展开，选中松木](./layout/tree.webp)
 
 ~~~java
-var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());
-var folder = new TreeList.Entry<>("f", plain("Files"), "collapse", List.of(file));
-var tree = new TreeList<>(List.of(folder), Set.of("f"), "n", 2, 1);
+var file = TreeList.Entry.of("n", plain("Notes"), "child", List.of());
+var folder = TreeList.Entry.of("f", plain("Files"), "collapse", List.of(file));
+var tree = TreeList.of(List.of(folder), 1).expanded(Set.of("f")).selected("n").page(2);
 ~~~
 
-为每个条目指定唯一 ID。根列表之后的参数依次为展开的 ID 集合、选中项 ID、页码和每页行数。示例在第 2 页显示 Notes。每个可见行预留 14 像素，用 `page()` 和 `pageCount()` 判断能否翻页。
+为每个条目指定唯一 ID。`TreeList.of` 的第二个参数是每页行数，`expanded`、`selected` 和 `page` 分别设置展开的 ID 集合、选中项和页码。示例在第 2 页显示 Notes。每个可见行预留 14 像素，用 `page()` 和 `pageCount()` 判断能否翻页。
 
 ### 日期选择器
 
@@ -255,10 +255,10 @@ var dates = DatePicker.builder(start, d -> "pick=" + d, d -> "browse=" + d)
 ![选中橡木，航次 2 和 4](./layout/table.webp)
 
 ~~~java
-var table = new Table<String>(
+var table = Table.<String>of(
     List.of(Table.Column.fixed(plain("Port"), 50), Table.Column.weighted(plain("Trips"), 1)),
-    List.of(new Table.Row<>(plain("Oak"), List.of(plain("Oak"), plain("2")), "oak", true),
-            new Table.Row<>(plain("Pine"), List.of(plain("Pine"), plain("4")), null, false)),
+    List.of(Table.Row.of(plain("Oak"), List.of(plain("Oak"), plain("2")), "oak", true),
+            Table.Row.of(plain("Pine"), List.of(plain("Pine"), plain("4")), null, false)),
     plain("Empty"));
 ~~~
 
@@ -269,7 +269,7 @@ var table = new Table<String>(
 ![进度条已填充 65%](./layout/progress.webp)
 
 ~~~java
-Node<String> progress = new ProgressBar<>(0.25);
+Node<String> progress = ProgressBar.of(0.25);
 ~~~
 
 传入 0.25 时，进度条显示 25%。
@@ -279,7 +279,7 @@ Node<String> progress = new ProgressBar<>(0.25);
 ![选择、确认、完成三步中，当前为确认](./layout/steps.webp)
 
 ~~~java
-Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
+Node<String> steps = StepBar.of(List.of(plain("Pick"), plain("Pay")), 1);
 ~~~
 
 步骤从 0 编号，索引 1 对应 Pay。
@@ -289,8 +289,8 @@ Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
 ![条形图，航次 2 和 6](./layout/bars.webp)
 
 ~~~java
-Node<String> bars = new BarChart<>(List.of(
-    new BarChart.Bar(plain("Oak"), 2), new BarChart.Bar(plain("Pine"), 4)));
+Node<String> bars = BarChart.of(List.of(
+    BarChart.Bar.of(plain("Oak"), 2), BarChart.Bar.of(plain("Pine"), 4)));
 ~~~
 
 ## 图表
@@ -302,8 +302,8 @@ Node<String> bars = new BarChart<>(List.of(
 图中从左到右的数值依次为 2、6、4。
 
 ~~~java
-var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
-                   new Chart.Entry(plain("B"), 3, 0x0000ff));
+var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
+                   Chart.Entry.of(plain("B"), 3, 0x0000ff));
 Node<String> line = Chart.line(data);
 ~~~
 
@@ -314,8 +314,8 @@ Node<String> line = Chart.line(data);
 ![蓝色四分之一，其余绿色](./layout/pie.webp)
 
 ~~~java
-var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
-                   new Chart.Entry(plain("B"), 3, 0x0000ff));
+var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
+                   Chart.Entry.of(plain("B"), 3, 0x0000ff));
 Node<String> pie = Chart.pie(data);
 ~~~
 
@@ -324,8 +324,8 @@ Node<String> pie = Chart.pie(data);
 ![蓝色四分之一，其余绿色](./layout/ring.webp)
 
 ~~~java
-var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
-                   new Chart.Entry(plain("B"), 3, 0x0000ff));
+var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
+                   Chart.Entry.of(plain("B"), 3, 0x0000ff));
 Node<String> ring = Chart.ring(data);
 ~~~
 
@@ -334,11 +334,11 @@ Node<String> ring = Chart.ring(data);
 
 ## 部件一览
 
-表中各组件都支持 `style`、`render` 和 `layout`，最后一列列出 `items` 收到的条目。请先完成组件自身的配置，再调用[部件方法](./layout-custom)。`TogglePart` 使用 `ToggleState`，其余控件枚举使用 `ControlState`，数据组件的 `Piece` 使用 `ItemState`。
+下表组件都支持 `style`、`render` 和 `layout`，最后一列列出 `items` 的条目。[部件方法](./layout-custom)保留组件类型。开关的 `ToggleState`、其他控件的 `ControlState` 和数据组件的 `ItemState` 都实现 `PartState`，可读取 `selected()`、`enabled()`、`clickable()` 和 `index()`。序号从 0 开始，不属于集合时为 −1。`ItemState.index()` 表示条目在集合里的位置。表格的列号另用 `column()` 读取。
 
 | 组件 | 枚举 | 部件 | `items` |
 |---|---|---|---|
-| `button / primaryButton` | `ButtonPart` | BODY, LABEL | 不支持 |
+| `button` | `ButtonPart` | BODY, LABEL | 不支持 |
 | `tabs` | `TabPart` | BODY, LABEL | 选项卡 |
 | `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | 不支持 |
 | `stepper` | `StepperPart` | LABEL, DECREASE, VALUE, INCREASE | 不支持 |
@@ -346,19 +346,21 @@ Node<String> ring = Chart.ring(data);
 | `toggle` | `TogglePart` | TRACK, THUMB, LABEL | 不支持 |
 | `checkbox` | `CheckboxPart` | MARK, LABEL | 不支持 |
 | `radio` | `RadioPart` | BODY, MARK, LABEL | 选项 |
-| `SelectCard` | `SelectCard.Piece` | CARD, LEADING, LABEL, DETAIL, TRAILING | 仅 list 的卡片 |
-| `PopupMenu` | `PopupMenu.Piece` | TRIGGER, LABEL, MARKER, PANEL, OPTION | 菜单项 |
-| `Tooltip` | `Tooltip.Piece` | CONTENT | 不支持 |
-| `TreeList` | `TreeList.Piece` | ROW, SELECTION, EXPANDER, LABEL | 可见行 |
-| `DatePicker` | `DatePicker.Piece` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | 日期 |
-| `Table` | `Table.Piece` | HEADER, ROW, CELL, EMPTY | 数据行 |
-| `ProgressBar` | `ProgressBar.Piece` | TRACK, FILL | 不支持 |
-| `StepBar` | `StepBar.Piece` | TRACK, LABEL, STEP | 步骤 |
-| `BarChart` | `BarChart.Piece` | LABEL, VALUE, TRACK, BAR | 条目 |
-| `Chart` | `Chart.Piece` | PLOT, LEGEND, MARKER, LABEL, EMPTY | 图例项 |
-| `Spinner` | `Spinner.Piece` | INDICATOR | 不支持 |
-| `Skeleton` | `Skeleton.Piece` | SHIMMER | 不支持 |
+| `SelectCard` | `SelectCardPart` | CARD, LEADING, LABEL, DETAIL, TRAILING | 仅 list 的卡片 |
+| `PopupMenu` | `PopupMenuPart` | TRIGGER, LABEL, MARKER, PANEL, OPTION | 菜单项 |
+| `Tooltip` | `TooltipPart` | CONTENT | 不支持 |
+| `TreeList` | `TreeListPart` | ROW, SELECTION, EXPANDER, LABEL | 可见行 |
+| `DatePicker` | `DatePickerPart` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | 日期 |
+| `Table` | `TablePart` | HEADER, ROW, CELL, EMPTY | 数据行 |
+| `ProgressBar` | `ProgressBarPart` | TRACK, FILL | 不支持 |
+| `StepBar` | `StepBarPart` | TRACK, LABEL, STEP | 步骤 |
+| `BarChart` | `BarChartPart` | LABEL, VALUE, TRACK, BAR | 条目 |
+| `Chart` | `ChartPart` | PLOT, LEGEND, MARKER, LABEL, EMPTY | 图例项 |
+| `Spinner` | `SpinnerPart` | INDICATOR | 不支持 |
+| `Skeleton` | `SkeletonPart` | SHIMMER | 不支持 |
 
-`items` 用在没有重复项的组件上会抛出 `IllegalArgumentException`。部件名列出所有状态的并集，例如未设置详情时不能用 `get` 读取 `SelectCard.Piece.DETAIL`。`Canvas`、`PixelArt`、`Shape` 和图片直接通过构造参数或构建器配置。需要边框或点击区时，在外层添加 `Node.box` 或 `Node.Target`。
+`items` 用在没有重复项的组件上会抛出 `IllegalArgumentException`。部件名列出所有状态的并集，例如未设置详情时不能用 `get` 读取 `SelectCardPart.DETAIL`。`Canvas`、`PixelArt`、`Shape` 和图片直接通过构造参数或构建器配置。需要边框或点击区时，在外层添加 `Node.box` 或 `Node.target`。
 
-用 `PopupMenu.Builder.optionParts` 修改每个选项内的 `SelectCard` 部件，例如文字、详情和选中标记。`Table.columnLayout` 分别排列标题行和各数据行中的单元格，`DatePicker.weekdayLayout` 排列星期标签。用 `Chart.lineWidth` 设置折线宽度，用 `Chart.innerDiameter` 设置环图内径。
+先定制每张 `SelectCard`，再把列表传给 `PopupMenu.builder`。用 `table.items(TablePart.CELL, …)` 排列单元格，用 `picker.items(DatePickerPart.WEEKDAY, …)` 排列星期标签。用 `Chart.lineWidth` 设置线宽，`Chart.innerDiameter` 设置环图内径。
+
+[表单页](./layout-forms)的 `FormPart` 包括 LABEL、INPUT、TRACK、THUMB、TOGGLE、CHOICE、SUBMIT，状态为 `FormPart.State`。`LayoutPart` 包括 TITLE、LEAVE、PLATE，状态为 `LayoutPart.State`，可用 `title()` 读取页面标题。两组都支持 `style` 和 `render`，其中 THUMB 和 PLATE 只支持 `style`。

@@ -15,7 +15,7 @@ var theme = Theme.LIGHT.toBuilder()
     .style(TogglePart.THUMB, (s, state) -> s.radius(0)).build();
 var music = Controls.toggle(plain("Music"), true, on -> on)
     .style(TogglePart.TRACK, (s, state) ->
-        s.radius(0).fill(state.on() ? 0x2165bf : 0x64748b));
+        s.radius(0).fill(state.on() ? 0xbb3247 : 0x64748b));
 var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).build();
 ~~~
 
@@ -24,6 +24,27 @@ var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).buil
 框架先应用组件默认样式，再应用主题和实例上的 `style`。每次修改得到一个新组件。同一层对同一部件重复设置同一种回调时，最后一次生效。测量和绘制可能多次调用回调，请把状态更新留给 `UiPage.on`。普通对话框使用组件的文字版本。
 
 `Style.Builder` 可以设置 `textColor`、`fontSize`、`bold`、宽高及其上下限、各边内外边距、边框颜色与宽度、各角圆角和阴影偏移。`fill` 使用 `0xRRGGBB`。`horizontalGradient` 和 `verticalGradient` 用色带绘制渐变，面积较大时请检查[页面大小](./layout-settings)。
+
+在 `Theme.Builder.render` 中替换部件内容，就能让使用该主题的同类组件一起生效。下例在每个开关原有的标签后显示 On 或 Off。组件实例上的 `render` 优先于主题中的同一部件设置。
+
+~~~java
+var theme = Theme.LIGHT.toBuilder()
+    .render(TogglePart.LABEL, c -> Node.row(3, c.content(),
+        Node.text(plain(c.state().on() ? "On" : "Off"))))
+    .build();
+var page = Layout.<Boolean>builder(plain("Audio")).theme(theme)
+    .root(Controls.toggle(plain("Music"), true, next -> next)).build();
+~~~
+
+在组件实例上新增动作时，用 `plain` 提供完整文字版，让没有资源包的玩家也能操作。缺少文字版时，框架会按部件提醒一次。
+
+~~~java
+var port = SelectCard.of(plain("Port"), "open")
+    .render(SelectCardPart.TRAILING, c -> Controls.button(plain("Map"), "map")
+        .style(ButtonPart.BODY, (s, st) -> s.width(0)))
+    .plain(scope -> Node.column(2, Controls.button(plain("Port"), "open"),
+        Controls.button(plain("Map"), "map")));
+~~~
 
 ![星港卡片带渐变底色、蓝色描边和阴影](./layout/style.webp)
 
@@ -35,7 +56,7 @@ var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).buil
 var music = Controls.toggle(plain("Music"), true, on -> on)
     .render(TogglePart.THUMB, c -> c.state().on()
         ? Node.box(Style.builder().width(8).height(8).fill(0x12294b).build(),
-            new Node.Space<>(0, 0))
+            Node.space(0, 0))
         : c.content());
 ~~~
 
@@ -86,14 +107,13 @@ record Stars(int score) implements UiComponent<Integer> {
                 }
             }
             var name = plain(i + "/5");
-            stars.add(new Node.Target<>(name, i, name, "star" + i,
-                new PixelArt<>(pixels, 3, name)));
+            stars.add(Node.target(name, i, new PixelArt<>(pixels, 3, name)).hint(name).key("star" + i));
         }
         return Node.column(6, Node.row(4, stars), Node.text(plain(score + " / 5")));
     }
     public Node<Integer> buildPlain(BuildScope scope) {
         var choices = new ArrayList<Node<Integer>>();
-        for (int i = 1; i <= 5; i++) choices.add(Node.button(plain(i + " / 5"), i));
+        for (int i = 1; i <= 5; i++) choices.add(Controls.button(plain(i + " / 5"), i));
         return Node.column(2, choices);
     }
 }
@@ -115,13 +135,13 @@ record Square(boolean on) implements UiComponent<Boolean> {
     public Node<Boolean> build(BuildScope scope) {
         Node<Boolean> tile = Node.box(Style.builder().width(18).height(18)
             .border(0x2158b2).borderWidth(2).fill(on ? 0x2158b2 : 0xe5efff).build(),
-            new Align<>(Alignment.CENTER, Alignment.CENTER,
-                on ? Shape.check().size(12).color(0xffffff).build() : new Space<>(1, 1)));
-        return new Target<>(plain(on ? "Beacon +" : "Beacon -"), !on, null, on ? "beacon-off" : "beacon-on",
-            Node.row(6, tile, Node.text(plain("Beacon"))));
+            Node.align(Alignment.CENTER, Alignment.CENTER,
+                on ? Shape.check().size(12).color(0xffffff).build() : Node.space(1, 1)));
+        return Node.target(plain(on ? "Beacon +" : "Beacon -"), !on,
+            Node.row(6, tile, Node.text(plain("Beacon")))).key(on ? "beacon-off" : "beacon-on");
     }
     public Node<Boolean> buildPlain(BuildScope scope) {
-        return Node.button(plain(on ? "Turn off" : "Turn on"), !on);
+        return Controls.button(plain(on ? "Turn off" : "Turn on"), !on);
     }
 }
 UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
@@ -136,7 +156,7 @@ UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
 
 ~~~java
 Node<String> shapes = Node.row(4,
-    Shape.circle().size(20).color(0x2165bf).build(),
+    Shape.circle().size(20).fill(0x2165bf).build(),
     Shape.ring().size(24).innerDiameter(16).start(270).sweep(180).build(),
     Shape.sector().size(24).start(0).sweep(90).build(),
     Shape.polyline().width(32).height(20).point(1, 18).point(30, 2).lineWidth(2).build(),

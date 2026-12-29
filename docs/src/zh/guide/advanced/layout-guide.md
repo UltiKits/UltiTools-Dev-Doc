@@ -6,7 +6,7 @@
 
 ![面板、标题带、卡片网格、翻页栏和预览卡的尺寸](./layout/boxes.webp)
 
-默认的浅色面板有 288 × 162 的内容区。单行标题高 10，下方留空 4，正文与可选的页脚共用余下的 148。使用页脚时还要扣除正文与页脚之间的 4。选用 `Layout.Appearance.FULL` 时，标题在 162 之外单独显示。
+框架将面板宽度定为 308 像素（含边距），这是框架的选择。`PANEL` 和 `FULL` 的内容区都是 288 × 162。标题高 10，下方留空 4，正文和页脚共用余下的 148，两者之间另留 4。调用 `noTitle()` 可用满 162 像素，文字版仍有标题。需要较窄的布局时，在页内放一个定宽盒子。
 
 ![18 行文字，相邻两排卡片的起点相隔 4 行](./layout/lines.webp)
 
@@ -60,7 +60,20 @@ Node<String> cards = box(Style.builder().width(168).build(),
 Node<String> body = row(6,
     Node.fill(grid(2, 4, card("A"), card("B"), card("C"),
         card("D"), card("E"), card("F"))),
-    new Space<>(114, 130));
+    Node.space(114, 130));
+~~~
+
+### 等高与逐行对齐
+
+`STRETCH` 在尺寸上限内将自动高度的盒子拉伸到行高，固定高度不变。两个盒子按 2 比 1 分配剩余宽度。`textAlign` 让每行文字分别居中，`maxLines` 限制最多显示两行。
+
+~~~java
+var style = Style.builder().padding(4).fill(0xeef4ff).textColor(0x132238)
+    .textAlign(Alignment.CENTER).maxLines(2).build();
+var left = Node.box(style, Node.<String>text(plain("North station and harbor")));
+var right = Node.box(style, Node.<String>text(plain("East")));
+var cards = Node.row(4, Node.fill(left).weight(2), Node.fill(right))
+    .crossAxis(Alignment.STRETCH);
 ~~~
 
 ### 居中对齐
@@ -70,8 +83,8 @@ Node<String> body = row(6,
 ~~~java
 Node<String> preview = Canvas.<String>builder(114, 130)
     .at(0, 23, box(Style.builder().width(114).height(16).build(),
-        new Align<>(Alignment.CENTER, Alignment.CENTER,
-            new Icon<>(UiIcon.item(org.bukkit.Material.NETHER_STAR), 16))))
+        Node.align(Alignment.CENTER, Alignment.CENTER,
+            Node.icon(UiIcon.item(org.bukkit.Material.NETHER_STAR), 16))))
     .build();
 ~~~
 
@@ -84,7 +97,7 @@ Node<String> preview = Canvas.<String>builder(114, 130)
 ~~~java
 Node<String> body = Canvas.<String>builder(288, 148)
     .at(0, 18, card("A")).at(86, 18, card("B"))
-    .at(174, 18, new Space<>(114, 130)).build();
+    .at(174, 18, Node.space(114, 130)).build();
 ~~~
 
 ![橡木与蓝色圆形](./layout/canvas.webp)
@@ -98,7 +111,7 @@ Node<String> body = Canvas.<String>builder(288, 148)
 用点击区包住整张卡片，文字旁边的空白处也能点中。图中左上角和右下角的两个点都在卡片内，右侧间距里的点不会触发动作。
 
 ~~~java
-Node<String> pick = new Target<>(plain("A"), "select", null, "a", card("A"));
+Node<String> pick = Node.target(plain("A"), "select", card("A")).key("a");
 ~~~
 
 ![弹层示意，选项遮住下方卡片，外侧是关闭区域](./layout/overlay.webp)
@@ -106,7 +119,7 @@ Node<String> pick = new Target<>(plain("A"), "select", null, "a", card("A"));
 只有锚点参与排版。弹层优先在锚点下方展开，放不下时改在上方。点击选项时由弹层响应。点击外部会关闭弹层，不会选中下层卡片。页面高 154 至 162 像素时，如果弹层上方只剩 1 至 7 像素，这条窄带不响应点击，其余露出的区域仍可关闭弹层。每页只能打开一个弹层，不能同时放原生输入控件。
 
 ~~~java
-Node<String> popup = new Overlay<>(card("A"),
-    new Target<>(plain("Option"), "pick", null, "pick", card("Option")),
+Node<String> popup = Node.overlay(card("A"),
+    Node.target(plain("Option"), "pick", card("Option")).key("pick"),
     plain("Close"), "close");
 ~~~
