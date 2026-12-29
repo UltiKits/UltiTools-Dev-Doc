@@ -37,6 +37,8 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 | `ToggleInput` | `render` receives `false` and `true` in turn and returns a face for each. |
 | `ChoiceInput` | `render` receives each value in option order and returns its face. |
 
+Use `TextInput.Builder.maxLines` for multiline panel fields. Wrapped lines count toward the limit. A limit of 2 to 4 gives a 38-pixel box with room for three visible lines. A limit of 5 or more gives a 56-pixel box with room for five. Including the caption, these fields take 51 and 69 pixels respectively. The vanilla client scrolls to keep the cursor visible. Full-screen forms accept only single-line text fields.
+
 Use `label` on all four types to change the panel caption. Keep meaningful labels on the original form for plain dialogs. Toggle and choice faces have 278 × 20 slots. `submitFace` and `leaveFace` replace the button faces in 108 × 20 slots. Faces cannot contain actions. Input text and thumb colors require the [shader pack](./layout-settings).
 
 ~~~java

@@ -37,6 +37,8 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 | `ToggleInput` | `render` 分别接收 `false` 和 `true`，返回对应外观。 |
 | `ChoiceInput` | `render` 按选项顺序接收各选项的值，返回对应外观。 |
 
+只有面板支持多行文本框。用 `TextInput.Builder.maxLines` 限制行数，自动换行也占用行数。上限为 2 到 4 行时，输入区高 38 像素，能显示 3 行。上限为 5 行或更多时，输入区高 56 像素，能显示 5 行。加上标签后分别占 51 和 69 像素。超出可见区域时，原版客户端会随光标滚动。整屏表单只接受单行文本框。
+
 四种字段都可用 `label` 替换面板标签。保留原表单中的说明，供普通对话框使用。开关和选择框每个外观占 278 × 20。`submitFace` 和 `leaveFace` 可以替换提交和退出按钮的外观，各占 108 × 20。外观节点内不能再放动作。输入字色和手柄颜色需要[着色器小包](./layout-settings)。
 
 ~~~java
