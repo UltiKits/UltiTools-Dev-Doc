@@ -6,17 +6,30 @@
 
 在玩家命令的处理方法里调用 `Counter.open(ui, player)`。标题初始为 Count 0，每点一次 Add，数字就加 1。玩家可以按退出按钮或 Esc 关闭页面。
 
+![首次点击前的计数和加一按钮](./layout/count.webp)
+
 ~~~java
 import com.ultikits.ultitools.ui.*;
 import com.ultikits.ultitools.ui.layout.*;
 import static com.ultikits.ultitools.text.Text.plain;
 import org.bukkit.entity.Player;
+import com.ultikits.ultitools.text.Text;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 
 public class Counter {
     public static void open(UiService ui, Player player) {
+        var add = plain("Add");
+        Node<Integer> button = new Node.Target<>(add, 1, null, "add",
+            Node.box(Style.builder().width(96).height(20).fill(0x9addd1).build(),
+                new Node.Align<>(Node.Alignment.CENTER, Node.Alignment.CENTER, Node.text(add))));
         UiPage.of(0).<Integer>view(n ->
-            Layout.<Integer>builder(plain("Count " + n))
-                .root(Controls.primaryButton(plain("Add"), 1))
+            Layout.<Integer>builder(Text.literal(
+                Component.text("Count ", TextColor.color(0x2165bf))
+                    .append(Component.text(n.toString(), TextColor.color(0xf48923),
+                        TextDecoration.BOLD))))
+                .root(button)
                 .build())
             .on((n, step) -> UiPage.next(n + step))
             .show(ui, player);

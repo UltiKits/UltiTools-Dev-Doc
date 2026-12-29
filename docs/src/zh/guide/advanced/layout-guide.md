@@ -93,7 +93,7 @@ Node<String> body = Canvas.<String>builder(288, 148)
 
 ![绿点在卡片内，红点在间距内](./layout/target.webp)
 
-用点击区包住整张卡片，文字旁边的空白处也能点中。
+用点击区包住整张卡片，文字旁边的空白处也能点中。图中左上角和右下角的两个点都在卡片内，右侧间距里的点不会触发动作。
 
 ~~~java
 Node<String> pick = new Target<>(plain("A"), "select", null, "a", card("A"));

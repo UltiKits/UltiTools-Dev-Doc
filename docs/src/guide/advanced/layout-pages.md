@@ -6,17 +6,30 @@ Since 7.15.0, a `UiPage` can display a `Layout` with text, buttons and images in
 
 Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each click on Add increases it by one. Leave or Escape closes the page.
 
+![Count and Add before the first click](./layout/count.webp)
+
 ~~~java
 import com.ultikits.ultitools.ui.*;
 import com.ultikits.ultitools.ui.layout.*;
 import static com.ultikits.ultitools.text.Text.plain;
 import org.bukkit.entity.Player;
+import com.ultikits.ultitools.text.Text;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 
 public class Counter {
     public static void open(UiService ui, Player player) {
+        var add = plain("Add");
+        Node<Integer> button = new Node.Target<>(add, 1, null, "add",
+            Node.box(Style.builder().width(96).height(20).fill(0x9addd1).build(),
+                new Node.Align<>(Node.Alignment.CENTER, Node.Alignment.CENTER, Node.text(add))));
         UiPage.of(0).<Integer>view(n ->
-            Layout.<Integer>builder(plain("Count " + n))
-                .root(Controls.primaryButton(plain("Add"), 1))
+            Layout.<Integer>builder(Text.literal(
+                Component.text("Count ", TextColor.color(0x2165bf))
+                    .append(Component.text(n.toString(), TextColor.color(0xf48923),
+                        TextDecoration.BOLD))))
+                .root(button)
                 .build())
             .on((n, step) -> UiPage.next(n + step))
             .show(ui, player);

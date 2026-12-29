@@ -93,7 +93,7 @@ For overlapping graphics, add the foreground last and start it on the same text 
 
 ![Green points hit the card, the red point falls in the gap](./layout/target.webp)
 
-Wrap the entire card in a target so the blank area beside the label also responds.
+Wrap the entire card in a target so the blank area beside the label also responds. The points near the top left and bottom right are inside the card. The point in the gap to the right does not trigger the action.
 
 ~~~java
 Node<String> pick = new Target<>(plain("A"), "select", null, "a", card("A"));
