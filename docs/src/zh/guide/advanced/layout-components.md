@@ -6,7 +6,7 @@
 
 ### 按钮
 
-按钮和选择卡片未指定宽度时，在横排中按内容取宽，在竖排中占满可用宽度。例如，`row(4, yes, no)` 在两个按钮之间留 4 像素，`grid(2, 4, yes, no)` 将宽度平分给两个按钮。
+横排中的组件默认按内容取宽，竖排中则占满可用宽度。`row(4, yes, no)` 在两个按钮之间留 4 像素。要平分剩余宽度，使用 `row(4, Node.fill(yes), Node.fill(no))`，也可以用两列网格 `grid(2, 4, yes, no)`。
 
 ![白底确认按钮](./layout/button.webp)
 
@@ -84,7 +84,7 @@ var names = List.of(plain("Home"), plain("Shop"));
 Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 ~~~
 
-同时显示这七个控件时，使用间距为 2 的竖排，将外观设为 `FULL` 并调用 `noTitle()`。选项卡和单选项从 0 编号，单选项还可以用 −1 表示未选择。页码从 1 开始，超出范围时自动调整到最近的有效页，至少有一页。已选项和越界的增减操作不产生动作。无效的选项索引或超出上下限的数量会引发 `IllegalArgumentException`。
+同时显示这七个控件时，使用间距为 2 的竖排，将外观设为 `FULL` 并调用 `noTitle()`。选项卡和单选项从 0 编号，索引越界（包括 −1）表示未选择。页码从 1 开始，超出范围时自动调整到最近的有效页，至少有一页。已选项和越界的增减操作不产生动作。
 
 ### 禁用控件
 
@@ -143,7 +143,7 @@ var menu = PopupMenu.builder(plain("Day"), List.of(day, night, vip))
 Node<String> dropdown = box(Style.builder().width(105).build(), menu);
 ~~~
 
-根据状态设置 `open`。收到 Drop 时展开，收到 Close 或选中选项时收起，选中后更新显示名称。省略号按钮使用 `trigger(PopupMenu.Trigger.MORE)`。横排里的下拉菜单用 `Node.fill` 包裹。菜单内边距共 4 像素，每项高 16，项间距 2，每行详情另加 9。两侧节点较高时还要增加高度。普通对话框直接列出展开的选项和关闭操作。位置限制见[弹层排版](./layout-guide)。
+根据状态设置 `open`。收到 Drop 时展开，收到 Close 或选中选项时收起，选中后更新显示名称。省略号按钮使用 `trigger(PopupMenu.Trigger.MORE)`。横排中的下拉菜单默认按内容取宽。菜单内边距共 4 像素，每项高 16，项间距 2，每行详情另加 9。两侧节点较高时还要增加高度。普通对话框直接列出展开的选项和关闭操作。位置限制见[弹层排版](./layout-guide)。
 
 ### 省略号菜单
 
@@ -331,7 +331,20 @@ var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
 Node<String> ring = Chart.ring(data);
 ~~~
 
-示例中的三种图表分别放在不同页面。折线图最多接受 30 个点，饼图和环图各最多接受 16 项。绘制前可以合并较小的扇区。扇区边界按整度取整，悬停在图例上能查看准确数值。宽度不足或客户端未加载资源包时显示文字数值。
+示例中的三种图表分别放在不同页面。折线图超过 30 个点、饼图或环图超过 16 项时，组件改为列出数值。绘制前可以合并较小的扇区。扇区边界按整度取整，悬停在图例上能查看准确数值。宽度不足或客户端未加载资源包时显示文字数值。
+
+## 空数据与越界值
+
+柱状图、步骤条、菜单、选项卡和单选组没有数据时显示 `EMPTY` 部件，默认是短横线（—）。空步骤条的 `current` 为 −1。进度值为 NaN 或无穷大时也显示 `EMPTY`，进度为 0 时仍显示轨道。
+
+日期游标、有限进度、步骤、步进器和数量条的值会调整到最近的有效值。图表将非有限值、负柱值和负扇区值按 0 处理，折线保留负值。空间不足时，选项卡换行，步骤和柱子改用文字。数量范围太大时改用步进器，此时数量条专用的部件、键和提示不生效。
+
+以下写法仍会报错。
+
+- 必填参数为 `null`，显式指定空键、空树节点 ID 或重复的树节点 ID。
+- 每页容量不为正数，上下限颠倒，颜色、尺寸或像素矩阵无效，表格没有列或行与列数不符。
+- 固定列或自定义布局放不下，非空菜单缺少打开动作，构建菜单时缺少 `dismiss`，图形属性与类型不匹配。
+- 使用未声明的能力或无效部件，回调返回 `null` 或抛出异常。
 
 
 ## 部件一览
@@ -341,22 +354,22 @@ Node<String> ring = Chart.ring(data);
 | 组件 | 枚举 | 部件 | `items` |
 |---|---|---|---|
 | `button` | `ButtonPart` | BODY, LABEL | 不支持 |
-| `tabs` | `TabPart` | BODY, LABEL | 选项卡 |
+| `tabs` | `TabPart` | BODY, LABEL, EMPTY | 选项卡 |
 | `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | 不支持 |
 | `stepper` | `StepperPart` | LABEL, DECREASE, VALUE, INCREASE | 不支持 |
 | `quantityBar` | `QuantityPart` | LABEL, CELL, NUMBER, TRACK | 格子 |
 | `toggle` | `TogglePart` | TRACK, THUMB, LABEL | 不支持 |
 | `checkbox` | `CheckboxPart` | MARK, LABEL | 不支持 |
-| `radio` | `RadioPart` | BODY, MARK, LABEL | 选项 |
+| `radio` | `RadioPart` | BODY, MARK, LABEL, EMPTY | 选项 |
 | `SelectCard` | `SelectCardPart` | CARD, LEADING, LABEL, DETAIL, TRAILING | 仅 list 的卡片 |
-| `PopupMenu` | `PopupMenuPart` | TRIGGER, LABEL, MARKER, PANEL, OPTION | 菜单项 |
+| `PopupMenu` | `PopupMenuPart` | TRIGGER, LABEL, MARKER, PANEL, OPTION, EMPTY | 菜单项 |
 | `Tooltip` | `TooltipPart` | CONTENT | 不支持 |
 | `TreeList` | `TreeListPart` | ROW, SELECTION, EXPANDER, LABEL | 可见行 |
 | `DatePicker` | `DatePickerPart` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | 日期 |
 | `Table` | `TablePart` | HEADER, ROW, CELL, EMPTY | 数据行 |
-| `ProgressBar` | `ProgressBarPart` | TRACK, FILL | 不支持 |
-| `StepBar` | `StepBarPart` | TRACK, LABEL, STEP | 步骤 |
-| `BarChart` | `BarChartPart` | LABEL, VALUE, TRACK, BAR | 条目 |
+| `ProgressBar` | `ProgressBarPart` | TRACK, FILL, EMPTY | 不支持 |
+| `StepBar` | `StepBarPart` | TRACK, LABEL, STEP, EMPTY | 步骤 |
+| `BarChart` | `BarChartPart` | LABEL, VALUE, TRACK, BAR, EMPTY | 条目 |
 | `Chart` | `ChartPart` | PLOT, LEGEND, MARKER, LABEL, EMPTY | 图例项 |
 | `Spinner` | `SpinnerPart` | INDICATOR | 不支持 |
 | `Skeleton` | `SkeletonPart` | SHIMMER | 不支持 |

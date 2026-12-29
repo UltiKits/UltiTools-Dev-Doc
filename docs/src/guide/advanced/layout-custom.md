@@ -40,13 +40,29 @@ Add actions on the component instance. Supply the complete text version with `pl
 
 ~~~java
 var port = SelectCard.of(plain("Port"), "open")
-    .render(SelectCardPart.TRAILING, c -> Controls.button(plain("Map"), "map")
-        .style(ButtonPart.BODY, (s, st) -> s.width(0)))
+    .render(SelectCardPart.TRAILING, c -> Controls.button(plain("Map"), "map"))
     .plain(scope -> Node.column(2, Controls.button(plain("Port"), "open"),
         Controls.button(plain("Map"), "map")));
 ~~~
 
 ![Harbor on a gradient card with a blue outline and shadow](./layout/style.webp)
+
+## Dialog themes {#window-theme}
+
+`Choice`, `Confirm` and `Notice` share the same theme parts. This choice dialog sets the title, plate, buttons and exit button separately. The exit button applies the regular button style before `LEAVE`.
+
+~~~java
+var theme = Theme.DARK.toBuilder()
+    .style(LayoutPart.TITLE, (s, st) -> s.textColor(0xffdf85))
+    .style(LayoutPart.PLATE, (s, st) -> s.fill(0x192537))
+    .style(ButtonPart.BODY, (s, st) -> s.fill(0x245691).textColor(0xffffff))
+    .style(LayoutPart.LEAVE, (s, st) -> s.fill(0x374151).textColor(0xffffff))
+    .build();
+ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
+    .option("collect", plain("Collect")).option("store", plain("Store")).build());
+~~~
+
+The plate supports only `style`. Fill and border colors cover the entire plate. Corner radii, shadows and custom border widths apply only to the title band. Vanilla handles scrolling, columns and clicks. Without the pack, the framework skips theme callbacks. If replacement content cannot be measured or fitted, or a callback fails, the framework uses a native dialog.
 
 ## Content and arrangement
 
@@ -124,6 +140,8 @@ UiPage.of(3).<Integer>view(score -> Layout.<Integer>builder(plain("Rating"))
 
 `BuildScope` supplies the theme and available width. Five 27 × 27 stars with four gaps of 4 need 151 pixels. Reduce the cell size from 3 to 2 in narrow columns.
 
+Use `Style.builder().width(scope.defaultWidth())` in a custom component to follow the parent layout. In a row, the default width of zero sizes the component to its content. `scope.width()` gives the available upper bound.
+
 ## A blue square switch
 
 ![Blue Beacon checked](./layout/square.webp)
@@ -147,6 +165,8 @@ record Square(boolean on) implements UiComponent<Boolean> {
 UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
     .root(new Square(on)).build()).on((on, next) -> UiPage.next(next)).show(ui, player);
 ~~~
+
+To let callers rearrange parts with `layout`, declare `arrangeable()` on the `PartComponent` builder and call `arrange` in `packed`. Calling `layout` without that declaration fails. Use `target(title, action, child)` to make a child clickable. For several targets, use `target(title, action, child, suffix, repeatLabel)`. A `null` repeat label disables automatic keys. Otherwise the default prefix is `component.label`. An explicit key replaces the prefix. With a prefix and a nonempty suffix, the framework appends `.suffix`. You can also create pixel art with `PixelArt.of(rows, side, alternative)`.
 
 ## Shape and animation sizes
 

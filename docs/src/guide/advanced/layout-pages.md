@@ -25,7 +25,7 @@ public class Counter {
 }
 ~~~
 
-With the default settings, the first use of dialog panels on a server opens a plain dialog. Rejoin with Java Edition 26.3, accept the resource pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
+On release builds with default settings, the console reports the first recorded use of a component page or non-form dialog. Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
 
 In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
 
@@ -43,13 +43,17 @@ UiSession<String> session = ui.show(player, page);
 
 ## State and actions
 
-Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish. Each view accepts one answer.
+Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish.
 
-Give an action a unique `key` such as `"count-add"`. If its key and visible position stay the same across redraws, the new view can accept it during the usual 300 ms guard. Change the key for a different operation. Pagers, steppers and quantity bars generate keys by direction or value. Give each instance of the same kind a distinct prefix with `key`.
+### Repeated clicks {#page-clicks}
+
+Give each action a unique `key` such as `"count-add"`. Pagers, steppers and quantity bars generate keys by direction or value. Give each instance of the same kind a distinct prefix with `key`. Change the key for a different operation.
 
 Use `key` and `hint` only on components with a click target. Other components reject them. For `tabs` and `radio`, the framework appends the option index to an explicit key. Change the prefix when you reorder the options.
 
-An ordinary page accepts only one answer to prevent duplicate actions such as charging twice. It ignores further clicks before the next page arrives. At about 200 ms of latency, clicking Add rapidly can therefore produce fewer increments than clicks. For repeated actions, use a [form page](./layout-forms) with a `below` button. Reuse the same `Form`, key and button position so clicks can queue across redraws.
+Ordinary component pages and [form page](./layout-forms) `below` buttons support repeated clicks. If the action completes immediately and the unique key, visible hit area and page position stay the same, a delayed click runs the current action. Each frame handles one click. Reuse the same `Form` so its buttons can queue clicks for later frames.
+
+If an action takes time, such as waiting for a purchase result, repeated clicks count only once. The framework drops queued clicks and restores the 300 ms guard on the next page. Deduplicate purchases across sessions by order ID.
 
 ## Plain dialogs
 
@@ -76,11 +80,11 @@ The following examples use the imports above, plus `com.ultikits.ultitools.text.
 
 ## Vanilla client limits {#vanilla-limits}
 
-- On Java Edition 26.3 the drawn page body has a single keyboard focus. While it has focus, the confirm key activates only its first click target. Put a safe action first and ask for separate confirmation before deleting anything.
+- Java Edition 26.3 treats the component page as a single block of text with one keyboard focus. After the page opens, press Tab twice and then Enter to activate the first click target in the body. The arrow keys cannot move focus between buttons in the body. Never put a delete or payment action first. Ask for separate confirmation for these actions.
 - The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
 - The native slider sends no updates to the server while the player drags it. To update other components on each click, use `Controls.quantityBar`.
 - A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
-- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a form, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
+- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a form, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end. Each time the server resends a [form](./layout-forms), the vanilla client scrolls to the top and clears input focus.
 - Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
 - Vanilla draws fields after the dialog body, covering overlays and fade effects in the body. On forms, omit `fadeIn` or use `Duration.ZERO`. For a transition, fade in an ordinary page before opening the form.
 

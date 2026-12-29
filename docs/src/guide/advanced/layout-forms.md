@@ -38,7 +38,8 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
     .style(qty, FormPart.TRACK, (s, st) -> s.width(110).fill(0x253957))
     .style(FormPart.THUMB, (s, st) -> s.fill(0xffffff))
     .below("add", Controls.button(plain("+"), "add")
-        .style(ButtonPart.BODY, (s, st) -> s.height(20).radius(0))).build();
+        .style(ButtonPart.BODY, (s, st) -> s.height(20).radius(0)),
+        r -> "add=" + r.get(note)).build();
 ~~~
 
 | Field | Parts and options |
@@ -91,22 +92,24 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## Drafts and buttons below fields
 
-Each `below` button has a 278 × 20 slot. A custom face should cover the entire slot. Leave and the extra buttons sit outside the panel over opaque native buttons. Use `radius(0)` to keep the light corners underneath from showing through. Submit sits inside the panel and can have rounded corners.
+Each `below` button occupies a 278 × 20 slot inside the panel after Submit. Cover the entire slot with your custom face and leave the bottom 5 pixels of the last button clear for padding and the border. Leave sits outside the panel. Use `radius(0)` there to hide the light corners of the native button underneath.
 
-Each node becomes one native button after Submit with one action and a unique nonblank key. The plus button sends `"add"` for the page to handle. The click carries field values. Only Submit validates them. Keep the `Form` in page state and reuse that instance on redraw to retain edits and queued clicks. For rapid clicks on the same action, keep its key and position stable. The queue holds up to 64 pending clicks. Build a new `Form` for each record even if you reuse field objects. Plain forms omit these buttons, so provide a fallback if necessary.
+Give each button a unique nonblank key and one action. Enter Oak and click the plus button above to send `"add=Oak"`. Omitting the third argument sends the fixed action `"add"`. If the action depends on what the player just entered, use the three-argument `below`. The third argument maps the field values at click time to an action. Values are never `null`, but text can be empty. Missing fields or a malformed response prevent the mapper from running. Return a non-null action. Only Submit runs validation.
+
+Keep the `Form` in page state and reuse that instance on redraw to retain edits. Create a new `Form` for each record, even if you reuse field objects. See [repeated clicks](./layout-pages#page-clicks).
 
 ## Space and labels
 
-With the default title, no header and no rules, the first field begins at y = 28. Each row below assumes a single field type.
+At the vanilla default window size, the interface is 240 units high. The header and footer take 33 each, leaving 174. This table assumes the default panel and title with no custom header, error or extra buttons. The first field is a single-line text input (33 including its label). The others are toggles, sliders or choices (20 each).
 
-| Field | Height | `PANEL` | `FULL` |
-|---|---:|---:|---:|
-| Single-line text | 33 | 3 | 3 |
-| Text, 2–3 lines | 51 | 2 | 2 |
-| Text, 4+ lines | 69 | 1 | 1 |
-| Slider, toggle or choice | 20 | 4 | 4 |
+| Fields | Height including Submit | Scroll distance to see all of Submit |
+|---:|---:|---:|
+| 1 | 99 | 0 |
+| 2 | 129 | 0 |
+| 3 | 159 | 0 |
+| 4 | 189 | 15 |
 
-Allow 10 pixels between fields. Two single-line inputs, a slider and a toggle need 136 pixels, exceeding the 134 available. A header or validation message may reduce the available space. Excess height fails construction. Small windows may require scrolling.
+Total height is `18 + 8 + sum of field heights + 10 × (field count + 1) + 20`. Replacing a toggle with another single-line text field adds 13. Each `below` button adds 22. Small windows allow scrolling. If the content exceeds the drawing area, the framework uses the fallback or the native form.
 
 Translate labels on the server. Both appearances preserve color and bold weight. Submit follows the fields. Hover over Leave in the footer to read shortened labels.
 
@@ -114,9 +117,9 @@ Translate labels on the server. Both appearances preserve color and bold weight.
 
 ## Submission and retries
 
-An explicit `FormPage` omits `body`, `status` and `summary`. The ordinary form omits the drawn header and its navigation. Repeat essential instructions in both views. Use `allowDiscardOnNavigation()` to allow navigation that discards edits.
+A drawn `FormPage` omits `body`, `status` and `summary`. The plain dialog keeps header text and `below` buttons. Use `allowDiscardOnNavigation()` to allow navigation that discards edits.
 
-In the first example, submitting 6 displays Too many and keeps the values. An explicit fallback applies only on first display. If the retry cannot be drawn, the original form opens with the error and submitted values.
+In the first example, submitting 6 displays Too many. When the form reopens after a validation error, it keeps all submitted values, scrolls back to the top and clears focus from the text field. Select the field again to edit it. An explicit fallback takes priority if the initial display or a normal redraw cannot be drawn. If the retry cannot be drawn, the original form opens with the error and submitted values.
 
 ![Too many above Hello, notifications on, quantity 8 and Blue selected](./layout/error.webp)
 
@@ -124,7 +127,7 @@ In the first example, submitting 6 displays Too many and keeps the values. An ex
 
 With the experimental [test kit](./testing), call `dialogs.submit(player, Map.of("note", "Oak", "notify", false, "quantity", 6.0, "color", "Red"))` on the first example’s open form. Provide one typed value per key, including the choice value. Check the error and retry with 5.0. Allow for the 300 ms transition guard.
 
-For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<Text, Component>` for translations. Pass the scope and page to `TestLayout.record(page, scope)`. This checks drawing independently of submissions.
+For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<Text, Component>` for translations. Pass the scope and page to `TestLayout.record(page, scope)`. This checks drawing independently of submissions. The preflight uses default navigation labels and reports fields or buttons that do not fit. `Shown.body()` contains only the drawn body. Read all text with `dialogs.layout(player).orElseThrow().lines()`.
 
 ## Form limits
 

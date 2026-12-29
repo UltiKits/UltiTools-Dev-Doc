@@ -2,6 +2,12 @@
 
 Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [dialog panels](./ui-service#dialog-panel). The API is experimental and may change. Eligible Java Edition 26.3 players can decline and use plain dialogs. UltiTools does not kick them.
 
+## First use
+
+The first non-form dialog or component page records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
+
+The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads. On snapshot builds, set the [panel pack URL](./ui-service#dialog-panel) first.
+
 ## Performance
 
 These measurements on a test machine with the vanilla Java Edition 26.3 client are for reference. On first open, it took about 0.25–0.46 seconds from the server opening the page until the player could see it. Subsequent opens were faster. The first open after server startup paused the server’s main thread for about 0.11–0.16 seconds.
@@ -20,15 +26,19 @@ With this pack, the framework temporarily offsets the game time sent to the view
 
 Smoothing supports GUI scales 1 through 4. Check `assets/minecraft/shaders/core/` in other packs and their overlays for conflicting `text`, `position_tex_color` or `gui` shaders. The server cannot detect local packs. Replacing only one shader stage can break linking. Servers with a required resource pack skip the additional download.
 
-Set `controls` under `dialog-panel`. The default, `auto`, skips the extra pack when compatibility with another shader pack is unknown. Use `"on"` only after confirming compatibility. Choose `merged` if your own pack includes the shaders. If shaders conflict, set `"off"` and have players reconnect.
+Set `controls` under `dialog-panel`. The default, `auto`, skips the extra pack when compatibility with another shader pack is unknown. Use `"on"` only after confirming compatibility. Choose `merged` if your own pack includes the shaders. If shaders conflict, set `"off"` and have players reconnect. When merging, copy the `controls/` directory and its overlay entry in `pack.mcmeta`.
 
 ~~~yaml
 dialog-panel:
-  controls: "auto"
+  mode: auto
+  url: ""
+  controls: auto
   controls-url: ""
 ~~~
 
-An empty `controls-url` selects the official download. For a mirror, set it to a public HTTPS URL serving an identical `ultitools-dialog-controls-1.zip`. Snapshot builds skip the default release URL. Failed downloads by three distinct players pause offers until a restart or a URL change.
+An empty `controls-url` selects the official download. For a mirror, set it to a public HTTP(S) URL serving an identical `ultitools-dialog-controls-1.zip`. Snapshot builds skip the default release URL. Failed downloads by three distinct players pause offers until a restart or a URL change.
+
+Both `mode` and `controls` default to `auto`. Release builds use the official files when `url` and `controls-url` are empty and mirrors when set. Snapshot builds have no default URLs. Both settings accept `merged` (include the assets yourself, with no separate request) and `"off"` (disable the pack). Only `controls` accepts `"on"`. On each configuration read, the framework warns once per key with an unknown mode and disables that pack.
 
 ## Image downloads
 

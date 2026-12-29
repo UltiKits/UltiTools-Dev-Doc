@@ -195,7 +195,7 @@ The original constructor, `of` and accessors remain binary compatible. When reco
 
 ### Page transitions {#page-transitions}
 
-Use immutable state. Each view takes one answer. Return `UiPage.next(state)` to change pages in the same window or `UiPage.end()` to finish.
+Use immutable state. Return `UiPage.next(state)` to change pages in the same window or `UiPage.end()` to finish.
 
 ```java
 UiSession<Ack> session = UiPage.of(1)
@@ -206,7 +206,7 @@ UiSession<Ack> session = UiPage.of(1)
     .show(ui, player);
 ```
 
-The returned session exposes `result()`, `closeCause()` and `close()`. Its `intent()` always refers to the waiting notice. Each page has a fresh ten-minute idle timeout. The first accepts answers immediately. For 300 ms after each subsequent page appears, even after a waiting screen, the server ignores answers and leaves the page open for another attempt. Escape and exit work immediately, including while waiting. Choices keep their cancel label. Confirmations and notices add Leave (`ultitools:ui.leave`) so exiting cannot answer No or acknowledge a notice.
+The returned session exposes `result()`, `closeCause()` and `close()`. Its `intent()` always refers to the waiting notice. Each page has a fresh ten-minute idle timeout. The first accepts answers immediately. For 300 ms after each subsequent page appears, even after a waiting screen, the server ignores answers except for [repeatable component actions](./layout-pages#page-clicks). The page stays open for another attempt. Escape and exit work immediately, including while waiting. Choices keep their cancel label. Confirmations and notices add Leave (`ultitools:ui.leave`) so exiting cannot answer No or acknowledge a notice.
 
 ### Form validation and asynchronous actions {#form-validation}
 
@@ -241,7 +241,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Other standalone forms close on submission. Forms with retries and forms in a `UiPage` keep the window open on error, preserve every field and replace the status at the top with the first error. Only valid answers reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms. Cancel and Escape remain available.
+A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve every field and replace the status at the top with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
 
 Keep checks fast and free of side effects. If one throws, the framework notifies the player and logs the owner. A standalone form closes with `UNSUPPORTED` and no close cause. An asking grid can resume. A page session closes with `INTERRUPTED`.
 
@@ -255,11 +255,11 @@ Exit, death, disconnect, replacement by another framework screen, timeout or own
 
 For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
 
-As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title.
+As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title. `Choice`, `Confirm` and `Notice` can use [one theme](./layout-custom#window-theme) for the title, plate, buttons and exit button.
 
 When you show a `Form` directly, short forms that fit use the [form page](./layout-forms) panel automatically. The icon, status, summary and body appear above the fields. The framework switches to the native form before sending it if text does not fit, cannot be measured, is dynamic or uses strikethrough, underline or italics. The same fallback applies if a theme callback fails. Submission results and Esc behavior stay the same.
 
-After the first non-form dialog opens, the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Forms alone never trigger offers. UltiTools does not kick players for declining.
+On first use of a non-form dialog or component page, the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Standalone forms alone never trigger offers. UltiTools does not kick players for declining.
 
 Set `dialog-panel.mode` in UltiTools’ `config.yml`.
 
@@ -365,7 +365,7 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-As of v7.15.0, Escape exits only page sessions and standalone forms that support retries. Standalone `Notice`, `Confirm`, `Choice` and `Form` dialogs without retries still cannot be dismissed with Escape. Each dialog has explicit buttons:
+As of v7.15.0, Escape exits page sessions and standalone forms with validation rules. Standalone `Notice`, `Confirm`, `Choice` and `Form` dialogs without rules ignore Escape. Each dialog has explicit buttons.
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |

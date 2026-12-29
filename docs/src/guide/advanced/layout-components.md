@@ -6,7 +6,7 @@ These experimental components are available since 7.15.0 and may change. Use the
 
 ### Buttons
 
-Without an explicit width, buttons and selection cards fit their content in a row and fill the available width in a column. For example, `row(4, yes, no)` leaves 4 pixels between two buttons. Use `grid(2, 4, yes, no)` to give them equal widths.
+Components fit their content in a row and take the available width in a column by default. `row(4, yes, no)` leaves 4 pixels between buttons. To split the remaining width equally, use `row(4, Node.fill(yes), Node.fill(no))` or a two-column grid with `grid(2, 4, yes, no)`.
 
 ![White Confirm button](./layout/button.webp)
 
@@ -84,7 +84,7 @@ var names = List.of(plain("Home"), plain("Shop"));
 Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 ~~~
 
-To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL` with `noTitle()`. Tabs and radio choices start at zero. Radio accepts −1 for no selection. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action. Invalid indices and quantities outside the bounds throw `IllegalArgumentException`.
+To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL` with `noTitle()`. Tabs and radio choices start at zero. An out-of-range index, including −1, leaves nothing selected. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action.
 
 ### Disabled controls
 
@@ -143,7 +143,7 @@ var menu = PopupMenu.builder(plain("Day"), List.of(day, night, vip))
 Node<String> dropdown = box(Style.builder().width(105).build(), menu);
 ~~~
 
-Set `open` from state. Open on Drop, close on Close or selection, and update the displayed name on selection. Use `trigger(PopupMenu.Trigger.MORE)` for an ellipsis. Wrap a dropdown in `Node.fill` in a row. Reserve 4 pixels plus 16 per option, 2 per gap and 9 per detail line. Taller side nodes need extra height. A plain dialog lists open options and a close action inline. See [overlay placement](./layout-guide).
+Set `open` from state. Open on Drop, close on Close or selection, and update the displayed name on selection. Use `trigger(PopupMenu.Trigger.MORE)` for an ellipsis. A dropdown in a row fits its content by default. Reserve 4 pixels plus 16 per option, 2 per gap and 9 per detail line. Taller side nodes need extra height. A plain dialog lists open options and a close action inline. See [overlay placement](./layout-guide).
 
 ### Ellipsis menu
 
@@ -331,7 +331,20 @@ var data = List.of(Chart.Entry.of(plain("A"), 1, 0xff0000),
 Node<String> ring = Chart.ring(data);
 ~~~
 
-Use one chart per example view. A line accepts up to 30 points. Pies and rings accept up to 16 entries each. Group small slices before drawing. Hover over the legend for exact values near rounded boundaries. Narrow views and clients without the pack show text values.
+Use one chart per example view. The chart lists values for lines with more than 30 points and pies or rings with more than 16 slices. Group small slices before drawing. Hover over the legend for exact values near rounded boundaries. Narrow views and clients without the pack show text values.
+
+## Empty data and out-of-range values
+
+Empty bar charts, step bars, menus, tabs and radio groups show the `EMPTY` part, a dash (—) by default. An empty step bar has `current` set to −1. NaN and infinite progress also show `EMPTY`. Zero progress still shows the track.
+
+Date cursors, finite progress, steps, steppers and quantity bars clamp to the nearest valid value. Charts treat nonfinite values, negative bars and negative slices as zero. Lines retain negative values. In narrow spaces, tabs wrap and steps and bars switch to text. A quantity range too large for the bar uses a stepper without the bar’s specific parts, keys or hints.
+
+The following still cause errors.
+
+- A required argument is `null`, an explicit key is blank, or a tree ID is blank or duplicated.
+- Page capacity is zero or negative, bounds are reversed, a color, size or pixel matrix is invalid, or a table has no columns or a row of the wrong length.
+- Fixed columns or a custom layout do not fit, a nonempty menu lacks an open action, a menu lacks `dismiss` at build time, or a property does not apply to the shape.
+- A component uses an undeclared capability or an invalid part, or a callback returns `null` or throws.
 
 
 ## Part reference
@@ -341,22 +354,22 @@ Each component below supports `style`, `render` and `layout`. The last column de
 | Component | Enum | Parts | `items` |
 |---|---|---|---|
 | `button` | `ButtonPart` | BODY, LABEL | Unsupported |
-| `tabs` | `TabPart` | BODY, LABEL | Tabs |
+| `tabs` | `TabPart` | BODY, LABEL, EMPTY | Tabs |
 | `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | Unsupported |
 | `stepper` | `StepperPart` | LABEL, DECREASE, VALUE, INCREASE | Unsupported |
 | `quantityBar` | `QuantityPart` | LABEL, CELL, NUMBER, TRACK | Cells |
 | `toggle` | `TogglePart` | TRACK, THUMB, LABEL | Unsupported |
 | `checkbox` | `CheckboxPart` | MARK, LABEL | Unsupported |
-| `radio` | `RadioPart` | BODY, MARK, LABEL | Options |
+| `radio` | `RadioPart` | BODY, MARK, LABEL, EMPTY | Options |
 | `SelectCard` | `SelectCardPart` | CARD, LEADING, LABEL, DETAIL, TRAILING | Cards in list only |
-| `PopupMenu` | `PopupMenuPart` | TRIGGER, LABEL, MARKER, PANEL, OPTION | Options |
+| `PopupMenu` | `PopupMenuPart` | TRIGGER, LABEL, MARKER, PANEL, OPTION, EMPTY | Options |
 | `Tooltip` | `TooltipPart` | CONTENT | Unsupported |
 | `TreeList` | `TreeListPart` | ROW, SELECTION, EXPANDER, LABEL | Visible rows |
 | `DatePicker` | `DatePickerPart` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | Days |
 | `Table` | `TablePart` | HEADER, ROW, CELL, EMPTY | Data rows |
-| `ProgressBar` | `ProgressBarPart` | TRACK, FILL | Unsupported |
-| `StepBar` | `StepBarPart` | TRACK, LABEL, STEP | Steps |
-| `BarChart` | `BarChartPart` | LABEL, VALUE, TRACK, BAR | Bars |
+| `ProgressBar` | `ProgressBarPart` | TRACK, FILL, EMPTY | Unsupported |
+| `StepBar` | `StepBarPart` | TRACK, LABEL, STEP, EMPTY | Steps |
+| `BarChart` | `BarChartPart` | LABEL, VALUE, TRACK, BAR, EMPTY | Bars |
 | `Chart` | `ChartPart` | PLOT, LEGEND, MARKER, LABEL, EMPTY | Legend entries |
 | `Spinner` | `SpinnerPart` | INDICATOR | Unsupported |
 | `Skeleton` | `SkeletonPart` | SHIMMER | Unsupported |

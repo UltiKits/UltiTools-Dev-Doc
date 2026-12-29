@@ -40,13 +40,29 @@ var page = Layout.<Boolean>builder(plain("Audio")).theme(theme)
 
 ~~~java
 var port = SelectCard.of(plain("Port"), "open")
-    .render(SelectCardPart.TRAILING, c -> Controls.button(plain("Map"), "map")
-        .style(ButtonPart.BODY, (s, st) -> s.width(0)))
+    .render(SelectCardPart.TRAILING, c -> Controls.button(plain("Map"), "map"))
     .plain(scope -> Node.column(2, Controls.button(plain("Port"), "open"),
         Controls.button(plain("Map"), "map")));
 ~~~
 
 ![星港卡片带渐变底色、蓝色描边和阴影](./layout/style.webp)
+
+## 对话框主题 {#window-theme}
+
+`Choice`、`Confirm` 和 `Notice` 共用同一套主题部件。下面的选择框分别设置标题、底板、按钮和离开按钮。离开按钮先应用普通按钮样式，再应用 `LEAVE`。
+
+~~~java
+var theme = Theme.DARK.toBuilder()
+    .style(LayoutPart.TITLE, (s, st) -> s.textColor(0xffdf85))
+    .style(LayoutPart.PLATE, (s, st) -> s.fill(0x192537))
+    .style(ButtonPart.BODY, (s, st) -> s.fill(0x245691).textColor(0xffffff))
+    .style(LayoutPart.LEAVE, (s, st) -> s.fill(0x374151).textColor(0xffffff))
+    .build();
+ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
+    .option("collect", plain("Collect")).option("store", plain("Store")).build());
+~~~
+
+底板只支持 `style`。填色和边色覆盖整块底板，圆角、投影和自定义边宽只作用于标题栏。原版仍负责滚动、分列和点击。没有资源包时不调用主题函数。替换内容无法测量、放不下或回调出错时，框架改用原版对话框。
 
 ## 内容和排列
 
@@ -124,6 +140,8 @@ UiPage.of(3).<Integer>view(score -> Layout.<Integer>builder(plain("Rating"))
 
 `BuildScope` 提供当前主题和可用宽度。星星每颗占 27 × 27，间隔 4，共需 151 像素。窄栏里可以把每格边长从 3 改为 2。
 
+自定义组件用 `Style.builder().width(scope.defaultWidth())` 跟随父布局。横排中默认宽度为 0，表示按内容取宽。`scope.width()` 是可用宽度上限。
+
 ## 蓝色方块开关
 
 ![信标蓝色方块打勾](./layout/square.webp)
@@ -147,6 +165,8 @@ record Square(boolean on) implements UiComponent<Boolean> {
 UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
     .root(new Square(on)).build()).on((on, next) -> UiPage.next(next)).show(ui, player);
 ~~~
+
+要让调用方用 `layout` 重排部件，在 `PartComponent` 构建器上声明 `arrangeable()`，再在 `packed` 中调用 `arrange`。未声明时调用 `layout` 会报错。用 `target(title, action, child)` 把子节点设为点击目标。需要区分多个目标时，用 `target(title, action, child, suffix, repeatLabel)`。`repeatLabel` 为 `null` 时不生成默认键，否则默认前缀为 `组件名.标签`。显式键替换前缀。前缀存在且 `suffix` 非空时，框架在末尾追加 `.suffix`。像素图也可以用 `PixelArt.of(rows, side, alternative)` 创建。
 
 ## 图形和动画尺寸
 
