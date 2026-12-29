@@ -25,12 +25,12 @@ var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).buil
 
 ## 内容和排列
 
-`render` 收到带样式的 `content()`，可以保留它或返回别的节点。下面只在开启时把手柄换成深蓝色方块。
+`render` 收到带样式的 `content()`，可以保留它或返回别的节点。下面只在开启时把手柄换成深蓝色方块。开关已为手柄留出外边距，替换节点要放在 8 × 8 的区域内。
 
 ~~~java
 var music = Controls.toggle(plain("Music"), true, on -> on)
     .render(TogglePart.THUMB, c -> c.state().on()
-        ? Node.box(Style.builder().width(8).height(8).margin(1).fill(0x12294b).build(),
+        ? Node.box(Style.builder().width(8).height(8).fill(0x12294b).build(),
             new Node.Space<>(0, 0))
         : c.content());
 ~~~
@@ -47,8 +47,6 @@ var ports = Controls.radio(List.of(plain("Lake"), plain("Bay")), 0, i -> i)
 
 ![fill 预留 86 像素，flexible 仅占 24 像素](./layout/flex.webp)
 
-
-
 ~~~java
 Node<String> bar = Shape.rectangle().width(24).height(10).fill(0x2165bf).build();
 Node<String> mark = Shape.rectangle().size(10).fill(0xe08336).build();
@@ -56,8 +54,6 @@ var rows = Node.box(Style.builder().width(100).build(),
     Node.column(6, Node.row(4, Node.fill(bar), mark),
                    Node.row(4, Node.flexible(bar), mark)));
 ~~~
-
-
 
 ## 从零实现评分星星
 
@@ -117,8 +113,6 @@ record Square(boolean on) implements UiComponent<Boolean> {
 UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
     .root(new Square(on)).build()).on((on, next) -> UiPage.next(next)).show(ui, player);
 ~~~
-
-
 
 ## 图形和动画尺寸
 

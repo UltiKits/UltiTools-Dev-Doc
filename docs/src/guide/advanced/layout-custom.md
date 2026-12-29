@@ -25,12 +25,12 @@ The framework applies the component defaults, then the theme, then the instance'
 
 ## Content and arrangement
 
-`render` receives the styled `content()`. Keep it or return another node. Here the thumb becomes a dark blue square only when the switch is on.
+`render` receives the styled `content()`. Keep it or return another node. Here the thumb becomes a dark blue square only when the switch is on. The switch already reserves the thumb margin, so the replacement must fit inside 8 × 8 pixels.
 
 ~~~java
 var music = Controls.toggle(plain("Music"), true, on -> on)
     .render(TogglePart.THUMB, c -> c.state().on()
-        ? Node.box(Style.builder().width(8).height(8).margin(1).fill(0x12294b).build(),
+        ? Node.box(Style.builder().width(8).height(8).fill(0x12294b).build(),
             new Node.Space<>(0, 0))
         : c.content());
 ~~~
@@ -47,8 +47,6 @@ In a [row or column](./layout-guide), both `fill` and `flexible` share remaining
 
 ![fill reserves 86 pixels and flexible takes 24](./layout/flex.webp)
 
-
-
 ~~~java
 Node<String> bar = Shape.rectangle().width(24).height(10).fill(0x2165bf).build();
 Node<String> mark = Shape.rectangle().size(10).fill(0xe08336).build();
@@ -56,8 +54,6 @@ var rows = Node.box(Style.builder().width(100).build(),
     Node.column(6, Node.row(4, Node.fill(bar), mark),
                    Node.row(4, Node.flexible(bar), mark)));
 ~~~
-
-
 
 ## A star rating from scratch
 
@@ -117,8 +113,6 @@ record Square(boolean on) implements UiComponent<Boolean> {
 UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
     .root(new Square(on)).build()).on((on, next) -> UiPage.next(next)).show(ui, player);
 ~~~
-
-
 
 ## Shape and animation sizes
 
