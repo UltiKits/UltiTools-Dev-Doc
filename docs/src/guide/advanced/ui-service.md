@@ -24,7 +24,7 @@ Each loaded module instance has its own service. As of v7.2.0, each external plu
 
 ## Intents
 
-An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits five types:
+An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits six types:
 
 | Intent | Screen | Result type `R` | Value of `Completed` |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ An intent is an immutable description of one screen. `UiIntent<R>` is sealed and
 | `Confirm` | Dialog | `Boolean` | `true` for yes, `false` for no |
 | `Choice<T>` | Dialog | `T` | The value of the option the player picked |
 | `Form` | Dialog | `FormResponse` | The submitted values |
+| [`Layout<A>`](./layout-pages) (7.15.0, experimental) | Dialog | `A` | The selected action |
 | `Grid` | Chest inventory | `Ack` | None: a grid always ends with `Closed` |
 
 More intent types may be added in a 7.x minor release. Do not switch over `UiIntent` exhaustively without a `default` branch.
@@ -167,7 +168,8 @@ As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail o
 TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
 ```
 
-- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
+- The client counts wrapped lines toward `maxLines`. Since v7.15.0, both plain `Form` dialogs and panels raise the client limit for multiline fields to the length of the existing text plus one when needed. This preserves the text at any field width or font size.
+- On submission, the server counts only explicit line breaks. For example, `maxLines(3)` allows two line breaks. If the player enters more, the form keeps the input and prompts for a correction. When you build the field, `initial` must already meet the line and length limits.
 - When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
 - The box of an input above 256 characters is at most 16 lines high and scrolls.
 - `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`. Also write a number when the form has other text inputs: `MAX_LENGTH` plus another input is over the combined limit, so `build()` throws after you rebuild.
@@ -193,7 +195,7 @@ The original constructor, `of` and accessors remain binary compatible. When reco
 
 ### Page transitions {#page-transitions}
 
-Use immutable state. Each view takes one answer. Return `UiPage.next(state)` to change pages in the same window or `UiPage.end()` to finish.
+Use immutable state. Return `UiPage.next(state)` to change pages in the same window or `UiPage.end()` to finish.
 
 ```java
 UiSession<Ack> session = UiPage.of(1)
@@ -204,7 +206,7 @@ UiSession<Ack> session = UiPage.of(1)
     .show(ui, player);
 ```
 
-The returned session exposes `result()`, `closeCause()` and `close()`. Its `intent()` always refers to the waiting notice. Each page has a fresh ten-minute idle timeout. The first accepts answers immediately. For 300 ms after each subsequent page appears, even after a waiting screen, the server ignores answers and leaves the page open for another attempt. Escape and exit work immediately, including while waiting. Choices keep their cancel label. Confirmations and notices add Leave (`ultitools:ui.leave`) so exiting cannot answer No or acknowledge a notice.
+The returned session exposes `result()`, `closeCause()` and `close()`. Its `intent()` always refers to the waiting notice. Each page has a fresh ten-minute idle timeout. The first accepts answers immediately. For 300 ms after each subsequent page appears, even after a waiting screen, the server ignores answers except for [repeatable component actions](./layout-pages#page-clicks). The page stays open for another attempt. Escape and exit work immediately, including while waiting. Choices keep their cancel label. Confirmations and notices add Leave (`ultitools:ui.leave`) so exiting cannot answer No or acknowledge a notice.
 
 ### Form validation and asynchronous actions {#form-validation}
 
@@ -239,7 +241,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-A standalone form without rules still closes on submission. With rules, both `ui.show` and `UiPage` keep the window open on error, preserve every field and replace the status at the top with the first error. Only valid answers reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms. Cancel and Escape remain available.
+A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve every field and replace the status at the top with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
 
 Keep checks fast and free of side effects. If one throws, the framework notifies the player and logs the owner. A standalone form closes with `UNSUPPORTED` and no close cause. An asking grid can resume. A page session closes with `INTERRUPTED`.
 
@@ -247,31 +249,34 @@ Views and actions run on the viewer’s entity thread. Never block it. The stage
 
 Timing starts when the action runs. Pending work shows a waiting screen after about one second. After about ten seconds the dialog closes with a reminder to check later. Closing does not cancel work. Deduplicate charges by business ID across retries and reopened sessions.
 
-Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework cannot detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
+Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
 
 ## Dialog panels for server owners {#dialog-panel}
 
-As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, forms and dialogs with unmeasurable body or button text keep native controls under a decorated title.
+For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
 
-After the first non-form dialog opens, the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Forms alone never trigger offers. UltiTools does not kick players for declining.
+As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title. `Choice`, `Confirm` and `Notice` can use [one theme](./layout-custom#window-theme) for the title, plate, buttons and exit button.
+
+When you show a `Form` directly, short forms that fit use the [form page](./layout-forms) panel automatically. The icon, status, summary and body appear above the fields. The framework switches to the native form before sending it if text does not fit, cannot be measured, is dynamic or uses strikethrough, underline or italics. The same fallback applies if a theme callback fails. Submission results and Esc behavior stay the same.
+
+On first use of a non-form dialog or component page, the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Standalone forms alone never trigger offers. UltiTools does not kick players for declining.
 
 Set `dialog-panel.mode` in UltiTools’ `config.yml`.
 
-- `github` (default even for older configs) downloads `ultitools-dialog-panel-1.zip` from the v7.15.0 GitHub release. Snapshot builds skip this download.
-- `custom` serves the identical ZIP from a public HTTP(S) direct link if players cannot reach GitHub. Players see `url`, so omit credentials.
+- `auto` (default) uses the official release of `ultitools-dialog-panel-2.zip` when `url` is empty. Snapshot builds have no default download URL. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [shader pack](./layout-settings#optional-shader-pack) mirror.
 - `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
-- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `merged` or `"off"`.
+- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [shader pack](./layout-settings).
 
 ```yaml
 dialog-panel:
-  mode: "custom"
-  url: "https://example.org/ultitools-dialog-panel-1.zip"
+  mode: "auto"
+  url: "https://example.org/ultitools-dialog-panel-2.zip"
   colors:
     panel: "#203040"
     primary: "#4A86FF"
 ```
 
-Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) change only the left stripe. Use `danger-button` and `danger-status` for the destructive button background and confirmation status.
+Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) set the left stripe. Forms also use `primary` for toggles, choices and Submit, and `danger-status` for validation errors. Use `danger-button` and `danger-status` for the destructive button background and confirmation status. On component pages without a theme, these keys also set the [page colors](./layout-settings#colors).
 
 After `/ul reload`, mode and colors apply on the next display. If you switch download sources or change the custom URL, even players who loaded the previous pack see plain dialogs until they reconnect and load the new pack successfully. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
 
@@ -360,7 +365,7 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-As of v7.15.0, Escape exits only page sessions and forms with validation rules. Standalone `Notice`, `Confirm`, `Choice` and rule-free `Form` dialogs still cannot be dismissed with Escape. Each dialog has explicit buttons:
+Use the buttons to close a standalone `Notice`, `Confirm`, `Choice` or `Form` without validation rules shown with `ui.show`. These dialogs ignore Escape. As of v7.15.0, standalone forms with validation rules and `UiPage` sessions support Escape. On a component page, Escape closes the session and returns a single close result (`CloseReason.PLAYER`).
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |

@@ -1,0 +1,100 @@
+# Component pages
+
+Since 7.15.0, a `UiPage` can display a `Layout` with text, buttons and images in one dialog. The layout API is experimental and may change.
+
+## First page
+
+Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each accepted click on Add increases it by one. Leave or Escape closes the page.
+
+![Count 0 above the Add button](./layout/count.webp)
+
+~~~java
+import com.ultikits.ultitools.ui.*;
+import com.ultikits.ultitools.ui.layout.*;
+import static com.ultikits.ultitools.text.Text.plain;
+import org.bukkit.entity.Player;
+
+public class Counter {
+    public static void open(UiService ui, Player player) {
+        UiPage.of(0).<Integer>view(n ->
+            Layout.<Integer>builder(plain("Count " + n))
+                .root(Controls.button(plain("Add"), 1, Tone.PRIMARY).key("count-add")).build())
+            .on((n, step) -> UiPage.next(n + step))
+            .show(ui, player);
+    }
+}
+~~~
+
+On release builds with default settings, the console reports the first recorded use of a component page or non-form dialog. Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
+
+In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
+
+You can style, replace and rearrange the parts of each built-in control. You can also implement `UiComponent` from scratch, as in the [star rating and square switch](./layout-custom) examples.
+
+## Direct display
+
+For one answer, pass the layout directly to `show`. The session returns the selected action. Use `UiPage` when that action should redraw the page.
+
+~~~java
+var page = Layout.<String>builder(plain("Order"))
+    .root(Controls.button(plain("Save"), "save", Tone.SUCCESS)).build();
+UiSession<String> session = ui.show(player, page);
+~~~
+
+## State and actions
+
+Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish.
+
+### Repeated clicks {#page-clicks}
+
+Give each action a unique `key` such as `"count-add"`. Pagers, steppers and quantity bars generate keys by direction or value. Give each instance of the same kind a distinct prefix with `key`. Change the key for a different operation.
+
+Use `key` and `hint` only on components with a click target. Other components reject them. For `tabs` and `radio`, the framework appends the option index to an explicit key. Change the prefix when you reorder the options.
+
+Ordinary component buttons support repeated clicks. If the action completes immediately and the unique `key`, visible hit area and page position stay the same after a redraw, clicks across server ticks each run the current action. The server handles at most one ordinary button click per player per tick. If lag brings several clicks into the same tick, only one counts. Use a text field or slider for an exact quantity.
+
+On a [form page](./layout-forms), `below` buttons can also queue clicks for later frames. Reuse the same `Form` when redrawing the page.
+
+If an action takes time, such as waiting for a purchase result, repeated clicks count only once. The framework drops queued clicks and restores the 300 ms guard on the next page. Deduplicate purchases across sessions by order ID.
+
+## Plain dialogs
+
+Players without a working panel pack see a plain dialog. Supply a `Choice` with matching action values to `Layout.Builder.fallback` for a custom alternative. Otherwise the framework converts the components to text and actions. Include a `default` branch when switching over `UiIntent`, `Node` or layout enums.
+
+If the page exceeds the available height or drawing fails, the framework logs a warning and opens the text version.
+
+This example has eight lines of text and a footer button. In the plain dialog, players read the eight lines and go to the next page to reach Save. The diagrams show how the dialog splits across two pages.
+
+![Plain dialog with lines 1 through 8 and a next page button](./layout/fallback-1.webp)
+
+![Second page with the previous page and Save buttons](./layout/fallback-2.webp)
+
+~~~java
+var page = Layout.<String>builder(plain("Lines"))
+    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 8)
+        .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
+    .footer(Controls.button(plain("Save"), "Save")).build();
+~~~
+
+The following examples use the imports above, plus `com.ultikits.ultitools.text.Text`, `java.util.*`, `java.time.*` and `static com.ultikits.ultitools.ui.layout.Node.*`. Pass a node to `root` and return the built layout from `view`.
+
+[Custom components](./layout-custom) · [Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)
+
+## Vanilla client limits {#vanilla-limits}
+
+- Java Edition 26.3 treats the component page as a single block of text with one keyboard focus. After the page opens, press Tab twice and then Enter to activate the first click target in the body. The arrow keys cannot move focus between buttons in the body. Never put a delete or payment action first. Ask for separate confirmation for these actions.
+- The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
+- The native slider sends no updates to the server while the player drags it. To update other components on each click, use `Controls.quantityBar`.
+- A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
+- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a form, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end. Each time the server resends a [form](./layout-forms), the vanilla client scrolls to the top and clears input focus.
+- Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
+- Vanilla draws fields after the dialog body, covering overlays and fade effects in the body. On forms, omit `fadeIn` or use `Duration.ZERO`. For a transition, fade in an ordinary page before opening the form.
+
+## Known limits in the first release {#framework-limits}
+
+- This release does not support a custom `footer` on forms. Put instructions in `header` and extra actions in `below`.
+- The framework selects the nearest page-wide shader presets from eight input text colors and four slider thumb colors. Wider sliders show the live value in white, so choose a dark track.
+- The framework sets the width of Submit and Leave to 108 pixels. Use `style` to adjust the plate. You cannot replace it with `render`.
+- The framework offers three preset widths per control. Choose 106, 194 or 282 for text fields and 110, 178 or 266 for sliders. Adjust the surrounding spacing to fit.
+- The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
+- The framework fixes the panel width at 308 pixels. Use a narrower inner box or divide larger content across pages.
