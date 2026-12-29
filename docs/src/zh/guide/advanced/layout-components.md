@@ -163,10 +163,10 @@ Node<String> canvas = Canvas.<String>builder(32, 32)
     .at(0, 0, box(Style.builder().width(32).height(32).fill(0xffffff).build(),
         new Space<>(0, 0)))
     .at(4, 4, art).build();
-var tile = new Sprite<String>("solid/8x16", 8, 16, 0x2165bf);
+Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
 
-向 `PixelArt` 依次传入从上到下的 RGB 行、每格边长和替代文字。最多使用 32 × 32 格，合并后不超过 513 个矩形。`solid/WxH` 的宽高分别从 1、2、4、8、16、32、64、128 中选择。
+向 `PixelArt` 依次传入从上到下的 RGB 行、每格边长和替代文字。最多使用 32 × 32 格，合并后不超过 513 个矩形。
 
 ## 树形列表与日期
 
@@ -238,6 +238,8 @@ var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
 Node<String> line = Chart.line(data);
 ~~~
 
+加载着色器小包后，如果折线过密，超出平滑绘制的计算量或数据大小上限，框架会改用像素方式重绘整页。
+
 ### 饼图
 
 ~~~java
@@ -285,3 +287,5 @@ Node<String> ring = Chart.ring(data);
 | `Skeleton` | `Skeleton.Piece` | SHIMMER | 不支持 |
 
 `items` 用在没有重复项的组件上会抛出 `IllegalArgumentException`。部件名列出所有状态的并集，例如未设置详情时不能用 `get` 读取 `SelectCard.Piece.DETAIL`。`Canvas`、`PixelArt`、`Shape` 和图片直接通过构造参数或构建器配置。需要边框或点击区时，在外层添加 `Node.box` 或 `Node.Target`。
+
+用 `PopupMenu.Builder.optionParts` 修改每个选项内的 `SelectCard` 部件，例如文字、详情和选中标记。`Table.columnLayout` 分别排列标题行和各数据行中的单元格，`DatePicker.weekdayLayout` 排列星期标签。用 `Chart.lineWidth` 设置折线宽度，用 `Chart.innerDiameter` 设置环图内径。

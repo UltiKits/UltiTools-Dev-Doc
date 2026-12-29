@@ -60,6 +60,8 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 Without a header or rules, a panel fits three labeled single-line text fields, four toggles, four sliders or four choices. `FULL` fits five toggles with the other limits unchanged. These counts are separate. When mixing fields, allow 33 pixels for single-line text, 20 for other fields and 17 for full-screen toggles, with 10 between rows. Reserve space for headers and errors. Excess height fails construction. Smaller windows may require scrolling.
 
+Each panel toggle is 20 pixels tall. Five toggles exceed the height limit, as do two single-line text fields with a slider and a toggle. Both combinations throw an exception when you build the form page.
+
 Translate labels on the server. Panels retain colors and bold weight, with Submit after the fields and Leave in the footer. Full-screen labels use regular weight and both buttons are in the footer. To read shortened labels, hover over Leave on panels or Submit in full-screen mode.
 
 ## Submission and retries

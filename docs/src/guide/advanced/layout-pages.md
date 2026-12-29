@@ -4,7 +4,7 @@ Since 7.15.0, a `UiPage` can display a `Layout` with text, buttons and images in
 
 ## First page
 
-Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each click on Add increases it by one. Leave or Escape closes the page.
+Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each accepted click on Add increases it by one. Leave or Escape closes the page.
 
 ~~~java
 import com.ultikits.ultitools.ui.*;
@@ -29,7 +29,9 @@ You can style, replace and rearrange the parts of each built-in control. You can
 
 ## State and actions
 
-Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish. Each view accepts one answer. For repeated clicks, keep a unique `Node.Target` key and the same visible position. Change the key when the operation changes so the 300 ms guard rejects stray clicks.
+Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish. Each view accepts one answer.
+
+The built-in `Controls.button` and `Controls.primaryButton` have no click key. The framework ignores clicks on them for 300 ms after a redraw. For rapid increments, replace the argument to `root` above with `new Node.Target<>(plain("Add"), 1, null, "add", Node.text(plain("Add")))`. Keep the same unique key and visible position for the same operation across views. Change the key when the operation changes to prevent stray clicks.
 
 ## Plain dialogs
 

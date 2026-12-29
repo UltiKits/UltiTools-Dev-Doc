@@ -103,7 +103,7 @@ record Square(boolean on) implements UiComponent<Boolean> {
             .border(0x2158b2).borderWidth(2).fill(on ? 0x2158b2 : 0xe5efff).build(),
             new Align<>(Alignment.CENTER, Alignment.CENTER,
                 on ? Shape.check().size(12).color(0xffffff).build() : new Space<>(1, 1)));
-        return new Target<>(plain(on ? "Beacon +" : "Beacon -"), !on, null, "beacon",
+        return new Target<>(plain(on ? "Beacon +" : "Beacon -"), !on, null, on ? "beacon-off" : "beacon-on",
             Node.row(6, tile, Node.text(plain("Beacon"))));
     }
     public Node<Boolean> buildPlain(BuildScope scope) {

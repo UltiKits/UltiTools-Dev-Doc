@@ -12,6 +12,8 @@ The default `github` mode and `"off"` need no changes. For a custom mirror, serv
 
 The optional Java 26.3 controls pack smooths edges, scales loading animations and adjusts native input text and slider thumb colors. With the panel pack alone, controls use a dark appearance and graphics and animations still display.
 
+With this pack, the framework temporarily offsets the game time sent to the viewer. Short animations may jump. Extreme network delay can cause the wrong colors to appear.
+
 Smoothing supports GUI scales 1 through 4. Check `assets/minecraft/shaders/core/` in other packs and their overlays for conflicting `text`, `position_tex_color` or `gui` shaders. The server cannot detect local packs. Replacing only one shader stage can break linking. Servers with a required resource pack skip the additional download.
 
 Set these keys under the existing `dialog-panel` section. The default `"auto"` skips the extra pack when compatibility with another pack is unknown. If another shader conflicts, set `"off"` or clear `controls-url` and have players reconnect. Use `"on"` only after verifying compatibility.

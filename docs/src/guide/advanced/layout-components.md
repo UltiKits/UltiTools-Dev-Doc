@@ -163,10 +163,10 @@ Node<String> canvas = Canvas.<String>builder(32, 32)
     .at(0, 0, box(Style.builder().width(32).height(32).fill(0xffffff).build(),
         new Space<>(0, 0)))
     .at(4, 4, art).build();
-var tile = new Sprite<String>("solid/8x16", 8, 16, 0x2165bf);
+Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
 
-`PixelArt` takes RGB rows from top to bottom, cell size and plain text. Use at most 32 × 32 cells and 513 merged rectangles. For `solid/WxH`, choose each dimension independently from 1, 2, 4, 8, 16, 32, 64 and 128.
+`PixelArt` takes RGB rows from top to bottom, cell size and plain text. Use at most 32 × 32 cells and 513 merged rectangles.
 
 ## Trees and dates
 
@@ -238,6 +238,8 @@ var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
 Node<String> line = Chart.line(data);
 ~~~
 
+Even with the shader pack loaded, a dense line can exceed the processing or size limit for smoothing. The framework then redraws the page with pixel graphics.
+
 ### Pie chart
 
 ~~~java
@@ -285,3 +287,5 @@ All entries support `style`, `render` and `layout`. The last column lists what `
 | `Skeleton` | `Skeleton.Piece` | SHIMMER | Unsupported |
 
 Calling `items` without repeated items throws `IllegalArgumentException`. The table includes parts across states. For example, `get` cannot retrieve `SelectCard.Piece.DETAIL` on a card without details. Configure `Canvas`, `PixelArt`, `Shape` and images through constructors or builders. Wrap them in `Node.box` or `Node.Target` for a border or a click area.
+
+Use `PopupMenu.Builder.optionParts` to change the `SelectCard` parts inside each option, such as its text, detail and selection mark. `Table.columnLayout` arranges cells separately in the header and each data row. `DatePicker.weekdayLayout` arranges weekday labels. Use `Chart.lineWidth` for line thickness and `Chart.innerDiameter` for the hole in a ring chart.

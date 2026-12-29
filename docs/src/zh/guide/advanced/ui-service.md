@@ -261,7 +261,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 在 UltiTools 的 `config.yml` 中设置 `dialog-panel.mode`。
 
 - `github` 是默认值，旧配置也生效。从 GitHub 的 v7.15.0 发布页下载 `ultitools-dialog-panel-2.zip`，快照版跳过下载。
-- `custom` 适用于玩家无法访问 GitHub 的情况。把原样的 ZIP 文件放在自己的下载站，将 `url` 设为公开的 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。
+- `custom` 适用于玩家无法访问 GitHub 的情况。把原样的 ZIP 文件放在自己的下载站，将 `url` 设为公开的 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[着色器小包](./layout-settings#optional-shader-pack)有单独的下载地址。请同时把 `controls-url` 改为小包的镜像地址，或设置 `controls: "off"`。
 - `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
 - `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[着色器小包](./layout-settings)设为 `controls: "off"`。
 

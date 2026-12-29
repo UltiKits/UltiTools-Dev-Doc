@@ -4,7 +4,7 @@
 
 ## 第一个页面
 
-在玩家命令的处理方法里调用 `Counter.open(ui, player)`。标题初始为 Count 0，每点一次 Add，数字就加 1。玩家可以按退出按钮或 Esc 关闭页面。
+在玩家命令的处理方法里调用 `Counter.open(ui, player)`。标题初始为 Count 0，每收到一次 Add 动作，数字就加 1。玩家可以按退出按钮或 Esc 关闭页面。
 
 ~~~java
 import com.ultikits.ultitools.ui.*;
@@ -29,7 +29,9 @@ public class Counter {
 
 ## 状态与动作
 
-示例里的 `n` 是页面状态。按钮把动作值 `1` 传给 `on`。返回 `UiPage.next(新状态)` 重绘页面，返回 `UiPage.end()` 结束会话。每次显示的页面只接受一次回答。需要连续点击时，给 `Node.Target` 指定唯一的键，在相邻两页保持键和显示位置不变。操作改变时换键，让换页后 300 毫秒内的误点失效。
+示例里的 `n` 是页面状态。按钮把动作值 `1` 传给 `on`。返回 `UiPage.next(新状态)` 重绘页面，返回 `UiPage.end()` 结束会话。每次显示的页面只接受一次回答。
+
+现成的 `Controls.button` 和 `Controls.primaryButton` 没有点击键。页面重绘后 300 毫秒内，框架会忽略对这些按钮的点击。若要连续加 1，把上例中传给 `root` 的按钮换成 `new Node.Target<>(plain("Add"), 1, null, "add", Node.text(plain("Add")))`。同一操作在相邻两页要保持键唯一且不变，显示位置也要相同。操作改变时换键，以免误点。
 
 ## 普通对话框
 
