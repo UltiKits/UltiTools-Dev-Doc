@@ -202,7 +202,20 @@ Node<String> canvas = Canvas.<String>builder(32, 32)
 Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
 
-向 `PixelArt` 依次传入从上到下的 RGB 行、每格边长和替代文字。最多使用 32 × 32 格，合并后不超过 513 个矩形。第一版还没有透明格，每一格都要指定颜色。要避免露出方形底色，可以用所在面板或卡片的底色填满空白格，或用 `Canvas` 只画需要显示的色块。
+向 `PixelArt` 依次传入从上到下的各行、每格边长和替代文字。可见格使用 24 位 RGB，透出背景的格子用 `PixelArt.TRANSPARENT`。网格最大为 32 × 32 格。图中有透明格时，框架只绘制连续的可见色块，复杂图案可能更早达到合并后 513 个矩形的上限。可以缩小网格或把同色格排在一起。
+
+导入由透明和不透明像素组成的图片时，先转换 `BufferedImage.getRGB(x, y)` 返回的 ARGB 值。直接传入不透明白色的原始值 `-1` 会抛出 `IllegalArgumentException`。下面的写法把白色保留为 `0xffffff`，将所有透明度通道非零的像素视为不透明。
+
+~~~java
+var image = new java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+image.setRGB(1, 0, 0xffffffff);
+int[][] cells = new int[1][2];
+for (int x = 0; x < 2; x++) {
+    int argb = image.getRGB(x, 0);
+    cells[0][x] = (argb >>> 24) == 0 ? PixelArt.TRANSPARENT : argb & 0xffffff;
+}
+var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
+~~~
 
 ### 物品图标
 

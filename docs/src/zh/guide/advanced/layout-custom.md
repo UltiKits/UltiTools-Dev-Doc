@@ -65,9 +65,11 @@ var rows = Node.box(Style.builder().width(100).build(),
 
 ## 从零实现评分星星
 
-![五颗星选中三颗，底色与面板一致](./layout/rating.webp)
+![三颗金星、两颗灰星，星角之间透出面板底色](./layout/rating.webp)
 
 现成组件也使用公开的节点接口。实现 `UiComponent<Integer>`，用 `build` 把当前分数画成五颗星。每颗星都有独立的 `Target`，点击第三颗就把整数 3 交给页面。普通对话框调用 `buildPlain` 显示五个数字按钮。把以下代码放进接收 `ui` 和 `player` 的方法。
+
+星形之外的格子用 `PixelArt.TRANSPARENT`，同一图案就能用于不同背景。每颗星的点击区仍覆盖整个正方形，包括透明的四角。
 
 ~~~java
 record Stars(int score) implements UiComponent<Integer> {
@@ -80,7 +82,7 @@ record Stars(int score) implements UiComponent<Integer> {
             int[][] pixels = new int[9][9];
             for (int y = 0; y < 9; y++) {
                 for (int x = 0; x < 9; x++) {
-                    pixels[y][x] = mask[y].charAt(x) == '1' ? ink : 0xf6f8fe;
+                    pixels[y][x] = mask[y].charAt(x) == '1' ? ink : PixelArt.TRANSPARENT;
                 }
             }
             var name = plain(i + "/5");

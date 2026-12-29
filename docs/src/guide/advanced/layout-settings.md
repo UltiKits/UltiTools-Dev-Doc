@@ -2,7 +2,11 @@
 
 Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [dialog panels](./ui-service#dialog-panel). The API is experimental and may change. Eligible Java Edition 26.3 players can decline and use plain dialogs. UltiTools does not kick them.
 
-In tests on the vanilla Java Edition 26.3 client, the game used about 175 MB more memory after loading the panel pack. We measured the increase in used heap plus committed off-heap memory after garbage collection, excluding some GPU memory. Task Manager shows a larger increase in process memory because Java holds additional memory in reserve. The amount varies with the client’s memory settings.
+## Performance
+
+These measurements on a test machine with the vanilla Java Edition 26.3 client are for reference. On first open, it took about 0.25–0.46 seconds from the server opening the page until the player could see it. Subsequent opens were faster. The first open after server startup paused the server’s main thread for about 0.11–0.16 seconds.
+
+Loading both the panel and shader packs added about 200 MB of used Java heap and native memory tracked by the JVM after forced garbage collection. This excludes memory tracked separately by graphics drivers and other components. At the same point, the process’s resident set size (RSS) increased by about 0.9–1 GB, including memory Java keeps in reserve and does not immediately return to the operating system.
 
 ## Pack upgrades
 

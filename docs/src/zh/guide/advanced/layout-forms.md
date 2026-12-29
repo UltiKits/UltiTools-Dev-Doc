@@ -57,7 +57,7 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 
 无论输入框多宽，自动折行都不会清空已有文字。退回原来的普通表单时，多行框保留面板上的宽度。手动换行使行数超过上限时，提交后会提示修改并保留输入，详见[长文本](./ui-service#long-text)。
 
-四种字段都可用 `label` 替换面板标签。保留原表单中的说明，供普通对话框使用。开关和选择框每个外观占 278 × 20。`submitFace` 和 `leaveFace` 可以替换提交和退出按钮的外观，各占 108 × 20。外观节点内不能再放动作。输入字色和手柄颜色需要[着色器小包](./layout-settings)。
+四种字段都可用 `label` 替换面板标签。保留原表单中的说明，供普通对话框使用。开关和选择框每个外观占 278 × 20。提交按钮的自定义外观 `submitFace` 可见区域为 108 × 15，高度超过 15 时排版会报错。退出按钮的 `leaveFace` 占 108 × 20。外观节点内不能再放动作。输入字色和手柄颜色需要[着色器小包](./layout-settings)。
 
 ~~~java
 var notify = ToggleInput.of("notify", plain("Notify"), false);
@@ -67,12 +67,12 @@ var form = Form.builder(plain("Options")).input(notify).input(color).submit(plai
 var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
     .render(notify, on -> Node.text(plain(on ? "Notify: yes" : "Notify: no")))
     .render(color, value -> Node.text(plain("Color: " + value)))
-    .submitFace(Node.box(Style.builder().width(108).height(20).radius(4).fill(0x2165bf).build(),
+    .submitFace(Node.box(Style.builder().width(108).height(15).radius(4).fill(0x2165bf).build(),
         new Align<>(Alignment.CENTER, Alignment.CENTER,
-            new Label<>(plain("Save"), null, 0xffffff, null, Overflow.WRAP))))
+            new Label<>(plain("Save"), FontSize.BODY, 0xffffff, false, Overflow.WRAP))))
     .leaveFace(Node.box(Style.builder().width(108).height(20).radius(0).fill(0x374151).build(),
         new Align<>(Alignment.CENTER, Alignment.CENTER,
-            new Label<>(plain("Cancel"), null, 0xffffff, null, Overflow.WRAP))))
+            new Label<>(plain("Cancel"), FontSize.BODY, 0xffffff, false, Overflow.WRAP))))
     .build();
 ~~~
 

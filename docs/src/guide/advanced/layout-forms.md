@@ -57,7 +57,7 @@ Including the caption, these fields take 51 and 69 pixels respectively. Allow 61
 
 Wrapping preserves existing text at any width. When the original plain form opens as a fallback, its multiline fields keep their panel widths. If explicit line breaks exceed the line limit, submitting the form prompts the player to correct the text and preserves the input. See [Long text](./ui-service#long-text).
 
-Use `label` on all four types to change the panel caption. Keep meaningful labels on the original form for plain dialogs. Toggle and choice faces have 278 × 20 slots. `submitFace` and `leaveFace` replace the button faces in 108 × 20 slots. Faces cannot contain actions. Input text and thumb colors require the [shader pack](./layout-settings).
+Use `label` on all four types to change the panel caption. Keep meaningful labels on the original form for plain dialogs. Toggle and choice faces have 278 × 20 slots. The visible slot for `submitFace` measures 108 × 15. A taller face fails during layout. The `leaveFace` slot measures 108 × 20. Faces cannot contain actions. Input text and thumb colors require the [shader pack](./layout-settings).
 
 ~~~java
 var notify = ToggleInput.of("notify", plain("Notify"), false);
@@ -67,12 +67,12 @@ var form = Form.builder(plain("Options")).input(notify).input(color).submit(plai
 var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
     .render(notify, on -> Node.text(plain(on ? "Notify: yes" : "Notify: no")))
     .render(color, value -> Node.text(plain("Color: " + value)))
-    .submitFace(Node.box(Style.builder().width(108).height(20).radius(4).fill(0x2165bf).build(),
+    .submitFace(Node.box(Style.builder().width(108).height(15).radius(4).fill(0x2165bf).build(),
         new Align<>(Alignment.CENTER, Alignment.CENTER,
-            new Label<>(plain("Save"), null, 0xffffff, null, Overflow.WRAP))))
+            new Label<>(plain("Save"), FontSize.BODY, 0xffffff, false, Overflow.WRAP))))
     .leaveFace(Node.box(Style.builder().width(108).height(20).radius(0).fill(0x374151).build(),
         new Align<>(Alignment.CENTER, Alignment.CENTER,
-            new Label<>(plain("Cancel"), null, 0xffffff, null, Overflow.WRAP))))
+            new Label<>(plain("Cancel"), FontSize.BODY, 0xffffff, false, Overflow.WRAP))))
     .build();
 ~~~
 

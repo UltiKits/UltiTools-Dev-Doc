@@ -65,9 +65,11 @@ var rows = Node.box(Style.builder().width(100).build(),
 
 ## A star rating from scratch
 
-![3 out of 5 stars on the panel background](./layout/rating.webp)
+![Three gold stars and two gray stars with the panel visible around each point](./layout/rating.webp)
 
 Built-in components use the same public node APIs. Implement `UiComponent<Integer>` and draw five stars in `build`. Each star has its own `Target`. Clicking the third sends 3 to the page. Plain dialogs use `buildPlain` for five numbered buttons. Put this code in a method that receives `ui` and `player`.
+
+Use `PixelArt.TRANSPARENT` outside the star so the same mask works on any background. Each target still covers the entire square, including its transparent corners.
 
 ~~~java
 record Stars(int score) implements UiComponent<Integer> {
@@ -80,7 +82,7 @@ record Stars(int score) implements UiComponent<Integer> {
             int[][] pixels = new int[9][9];
             for (int y = 0; y < 9; y++) {
                 for (int x = 0; x < 9; x++) {
-                    pixels[y][x] = mask[y].charAt(x) == '1' ? ink : 0xf6f8fe;
+                    pixels[y][x] = mask[y].charAt(x) == '1' ? ink : PixelArt.TRANSPARENT;
                 }
             }
             var name = plain(i + "/5");

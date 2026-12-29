@@ -6,16 +6,16 @@ Place a 100 × 100 `seal.png` next to the badge. A module and a standalone Paper
 
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
-    .appearance(Layout.Appearance.FULL).backgroundImage("sky")
+    .appearance(Layout.Appearance.FULL).backgroundImage("sky").contentFill(false)
     .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
         Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
-![Module badge and seal with white diamonds on teal](./layout/image-module.webp)
+![Stripes visible behind the module badge and seal with white diamonds on teal](./layout/image-module.webp)
 
-![Standalone plugin badge and seal with white circles on burgundy](./layout/image-plugin.webp)
+![Stripes visible behind the standalone plugin badge and seal with white circles on burgundy](./layout/image-plugin.webp)
 
-Both backgrounds render at a fixed 3× scale without stretching to fill the window. Supply large enough images and allow for the solid background behind the central content.
+The stripes show through the gaps between the images. Backgrounds render at a fixed 3× scale, so supply images large enough for the window. The client does not stretch them to fit.
 
 Use original dimensions for inline images. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
 
@@ -23,17 +23,19 @@ Use original dimensions for inline images. Missing images leave placeholders. Su
 
 If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
 
-![Dark outlined placeholder on the left and the seal on the right](./layout/missing.webp)
+![Stripes visible behind the dark outlined placeholder on the left and the seal on the right](./layout/missing.webp)
 
-The missing badge leaves a placeholder on the solid content background. The striped image stays at 3× scale without stretching, so size it for the target window.
+The placeholder keeps its own fill even with the content fill off. The striped background stays at 3× scale without stretching, so size it for the target window.
 
 ## Background images
 
 In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. The title appears directly over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
-![Diagonal stripes and Welcome to the harbor](./layout/background.webp)
+![Diagonal stripes visible behind Welcome to the harbor](./layout/background.webp)
 
-The background renders at a fixed 3× scale. Choose an image large enough for the window. The client does not stretch it to fit, and the central content area has its own fill.
+By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. Building a layout with a `FormPage` root and the fill disabled throws `IllegalArgumentException` because native fields need the backing surface.
+
+A one-pixel line in the theme’s `background` color always surrounds the content area to cover the vanilla focus outline. Choose a color close to the image to make the line less visible.
 
 ## Pack generation
 

@@ -6,16 +6,16 @@
 
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
-    .appearance(Layout.Appearance.FULL).backgroundImage("sky")
+    .appearance(Layout.Appearance.FULL).backgroundImage("sky").contentFill(false)
     .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
         Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
-![模块的徽章和印章，青绿色底上有白色菱形](./layout/image-module.webp)
+![斜纹背景透出，模块的徽章和印章，青绿色底上有白色菱形](./layout/image-module.webp)
 
-![独立插件的徽章和印章，酒红色底上有白色圆形](./layout/image-plugin.webp)
+![斜纹背景透出，独立插件的徽章和印章，酒红色底上有白色圆形](./layout/image-plugin.webp)
 
-这两张背景图均固定按 3 倍大小显示，不会拉伸铺满窗口。请自行准备足够大的图片，并为中间有底色的内容区留出空间。
+徽章和印章之间可以看到条纹。背景图固定按 3 倍大小显示，不会拉伸铺满窗口，请准备足够大的图片。
 
 行内图片使用原始尺寸。图片缺失时显示占位图。请为普通对话框提供有意义的替代文字，把说明和操作放在背景图之外。
 
@@ -23,17 +23,19 @@ var page = Layout.<String>builder(plain("Badge"))
 
 例如，左侧引用不存在的 `unknown` 时，右侧的印章仍然可见。
 
-![左侧徽章显示深色描边占位图，右侧印章正常显示](./layout/missing.webp)
+![斜纹背景透出，左侧徽章显示深色描边占位图，右侧印章正常显示](./layout/missing.webp)
 
-缺失的徽章在有底色的内容区中显示为占位图。条纹背景固定按 3 倍大小显示，不会拉伸铺满窗口，请按目标窗口准备足够大的图片。
+关闭内容底板后，占位图仍有自己的底色。条纹背景固定按 3 倍大小显示，不会拉伸铺满窗口，请按目标窗口准备足够大的图片。
 
 ## 背景图
 
 整屏外观下，背景图按原图的三倍大小在顶边居中绘制，不随窗口大小缩放，两侧或底部按钮附近未覆盖的区域会露出主题背景色。标题直接显示在图上，请让图片上方的图案尽量简洁，并选择 `text` 颜色与这部分背景对比清晰的主题。
 
-![斜纹背景与欢迎来到星港](./layout/background.webp)
+![欢迎来到星港的文字后方透出斜纹背景](./layout/background.webp)
 
-背景图固定按 3 倍大小显示，不会拉伸铺满窗口。请准备足够大的图片。中间的内容区有独立底色。
+内容区默认有底板。像上例一样在 `Layout` 构建器上调用 `contentFill(false)`，整屏（`FULL`）和面板（`PANEL`）都能从组件之间的空隙看到背景。关闭底板后，面板边框、圆角和淡入效果也会消失。原版字段需要底板，因此以 `FormPage` 为根节点时关闭底板会在构建时抛出 `IllegalArgumentException`。
+
+内容区外始终有一圈 1 像素宽的细线，用来遮住原版焦点框。把主题的 `background` 设为接近背景图的颜色，可以淡化这条线。
 
 ## 资源包生成
 

@@ -202,7 +202,20 @@ Node<String> canvas = Canvas.<String>builder(32, 32)
 Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
 
-`PixelArt` takes RGB rows from top to bottom, cell size and plain text. Use at most 32 × 32 cells and 513 merged rectangles. The first release requires a color in every cell and does not support transparent cells. To hide the square background, fill unused cells with the surrounding panel or card color, or draw just the visible blocks with `Canvas`.
+Pass `PixelArt` the rows from top to bottom, the cell size and the plain text alternative. Use 24-bit RGB for visible cells and `PixelArt.TRANSPARENT` for cells that show the background. The grid can contain up to 32 × 32 cells. With transparent cells, the renderer draws only visible runs of color, so complex patterns can reach the limit of 513 merged rectangles sooner. Reduce the grid size or group adjacent cells of the same color.
+
+For an image with transparent and opaque pixels, convert each ARGB value from `BufferedImage.getRGB(x, y)` before passing it to `PixelArt`. Raw opaque white (`-1`) throws `IllegalArgumentException`. The conversion keeps white as `0xffffff` and treats every nonzero alpha as opaque.
+
+~~~java
+var image = new java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+image.setRGB(1, 0, 0xffffffff);
+int[][] cells = new int[1][2];
+for (int x = 0; x < 2; x++) {
+    int argb = image.getRGB(x, 0);
+    cells[0][x] = (argb >>> 24) == 0 ? PixelArt.TRANSPARENT : argb & 0xffffff;
+}
+var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
+~~~
 
 ### Item icons
 
