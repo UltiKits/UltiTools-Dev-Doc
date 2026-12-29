@@ -2,11 +2,7 @@
 
 The experimental [component page](./layout-pages) APIs in 7.15.0 may change. For a badge, put a 24 × 24 PNG at `src/main/resources/dialog-images/badge.png`. Put the background at `src/main/resources/dialog-images/background/sky.png`.
 
-Place a 100 × 100 `seal.png` next to the badge. A module and a standalone Paper plugin can use the same file names. Each displays its own images, as shown here for the module and then the plugin.
-
-![Module badge and seal with white diamonds on teal](./layout/image-module.webp)
-
-![Standalone plugin badge and seal with white circles on burgundy](./layout/image-plugin.webp)
+Place a 100 × 100 `seal.png` next to the badge. A module and a standalone Paper plugin can use the same file names. Each displays its own images.
 
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
@@ -15,11 +11,13 @@ var page = Layout.<String>builder(plain("Badge"))
         Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
-Use original dimensions for inline images. Backgrounds appear at triple scale, centered at the top. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
+Use original dimensions for inline images. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
 
 If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
 
-![White placeholder on the left and the seal on the right](./layout/missing.webp)
+## Background images
+
+In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. The title appears directly over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
 ## Pack generation
 
