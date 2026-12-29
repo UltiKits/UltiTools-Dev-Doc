@@ -15,9 +15,11 @@ var page = FormPage.of(form, r -> "submit=" + r.get(note) + "," + r.get(notify)
     .appearance(Layout.Appearance.FULL).header(text(plain("Delivery")), 9).build();
 ~~~
 
+In 7.15.0, `FULL` keeps the vanilla appearance of text fields, sliders, toggles, choices and both footer buttons. Use the default `PANEL` to override field labels, colors, widths or corner radii, or to supply custom field and button faces.
+
 ## Panel fields
 
-The default appearance is `PANEL`. Pass the exact field objects added to the `Form` to the styling methods. The screenshot shows all four field types. The code below uses two of them so players can edit a note and quantity before clicking the plus button.
+Pass the exact field objects added to the `Form` to the styling methods. The screenshot shows all four field types. The code below uses two of them so players can edit a note and quantity before clicking the plus button.
 
 ![Empty note, amount 3, Gift on and Oak selected above Confirm](./layout/form.webp)
 
@@ -49,7 +51,7 @@ With both packs loaded, the slider track (`track`) and text field background and
 
 ![Oak selected between left and right arrows](./layout/option.webp)
 
-Panels support multiline text fields. Full-screen forms accept only single-line fields. Set the line limit with `TextInput.Builder.maxLines`. A limit of 2 or 3 gives a 38-pixel box with three fully visible lines. A limit of 4 or more gives a 56-pixel box with five fully visible lines. If the fourth or sixth displayed line is partly hidden, scroll manually to see the rest.
+Panels support multiline text fields. Building a `FULL` page with a text field whose `maxLines` exceeds 1 throws `IllegalArgumentException`. Set the line limit with `TextInput.Builder.maxLines`. A limit of 2 or 3 gives a 38-pixel box with three fully visible lines. A limit of 4 or more gives a 56-pixel box with five fully visible lines. If the fourth or sixth displayed line is partly hidden, scroll manually to see the rest.
 
 Including the caption, these fields take 51 and 69 pixels respectively. Allow 61 and 79 pixels respectively when you include the 10-pixel gap before the next row.
 
@@ -82,7 +84,7 @@ Passing `Node.button(...)` directly to `below` fills the 278 × 20 slot and cent
 
 ![Hello retained after Add 1](./layout/add.webp)
 
-`below` is panel-only. Each node becomes one native button after Submit with one action and a unique nonblank key. The plus button sends `"add"` for the page to handle. The click carries field values. Only Submit validates them. Keep the `Form` in page state and reuse that instance on redraw to retain edits and queued clicks. For rapid clicks on the same action, keep its key and position stable. The queue holds up to 64 pending clicks. Build a new `Form` for each record even if you reuse field objects. Plain forms omit these buttons, so provide a fallback if necessary.
+Building a `FULL` page with `below` throws `IllegalArgumentException`. Each node becomes one native button after Submit with one action and a unique nonblank key. The plus button sends `"add"` for the page to handle. The click carries field values. Only Submit validates them. Keep the `Form` in page state and reuse that instance on redraw to retain edits and queued clicks. For rapid clicks on the same action, keep its key and position stable. The queue holds up to 64 pending clicks. Build a new `Form` for each record even if you reuse field objects. Plain forms omit these buttons, so provide a fallback if necessary.
 
 ## Space and labels
 
@@ -113,11 +115,11 @@ For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<
 - The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
 - The vanilla slider controls dragging, the value font and color, and the filled portion. Dragging cannot update other components. Wider sliders show a white live value, so use a dark track. For updates on each click, use `Controls.quantityBar`.
 - A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
-- Vanilla cannot set text and slider thumb colors independently for each field. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields.
+- Vanilla cannot set text and slider thumb colors independently for each field. On panels, the shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields.
 - Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a panel, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
 - Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
 
 ## Known limits in the first release
 
-- The first release offers three widths per control, 106, 194 or 282 for text and 110, 178 or 266 for sliders.
+- In the first release, panel text fields support widths of 106, 194 or 282 and panel sliders support 110, 178 or 266.
 - The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
