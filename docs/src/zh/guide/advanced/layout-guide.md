@@ -29,6 +29,8 @@ static Node<String> card(String name) {
 
 未指定宽度的组件在横排中按内容宽度排列，在竖排中撑满可用宽度。要让两项等宽，可以用两列网格。
 
+![航程面板中返回按钮较窄，预订下一班渡轮按钮较宽](./layout/row-natural.webp)
+
 ![两张卡片左右相隔 4 像素](./layout/row.webp)
 
 ~~~java

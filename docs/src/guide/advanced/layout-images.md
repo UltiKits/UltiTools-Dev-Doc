@@ -16,9 +16,17 @@ The example hides the title with `noTitle()` to leave the striped background vis
 
 The stripes show through the gap between the badge and the seal.
 
+![Module badge and seal with white diamonds over teal stripes](./layout/image-module.webp)
+
+![Standalone plugin badge and seal with white circles over red stripes](./layout/image-plugin.webp)
+
 Use original dimensions for inline images. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
 
+![White diamond on a teal square in the Image panel](./layout/image.webp)
+
 If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
+
+![The left badge is missing and the white diamond seal remains visible](./layout/missing.webp)
 
 Invalid names fail when you create the node. For valid but unknown names, look for `Dialog images for` and `Unknown image` in the server log. The warning includes the owner and requested name and is logged once per name for that registration. Pass `badge` without a directory or `.png` and check the original dimensions.
 
@@ -33,6 +41,8 @@ Divide the maximum width and height of the game UI by three, round each up and l
 With the plate off, a visible title appears over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
 By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. On forms, native controls and their masks remain opaque.
+
+![Welcome to the harbor over teal stripes extending down to the Leave button](./layout/background.webp)
 
 A one-pixel line in the theme’s `background` color always surrounds the content area to cover the vanilla focus outline. Choose a color close to the image to make the line less visible.
 
@@ -63,6 +73,8 @@ Select a light or dark theme with `theme(Theme.LIGHT)` or `theme(Theme.DARK)`. W
 Set `theme` on a layout or on a `Choice`, `Confirm`, `Notice` or `Form`. For example, an unthemed confirmation opened from a light page in the same `UiPage` session inherits its light theme. An intervening notice with its own theme does not change that source. A new layout sets its own source. An independent `show` starts a separate session. Plain dialogs use vanilla colors.
 
 ![First applicable theme, from explicit selection through the previous component page and server colors to defaults](./layout/theme-order.webp)
+
+![Light confirmation dialog asking Visit the harbor? with Yes and No buttons](./layout/solo-light.webp)
 
 `FormPage.of` starts with the form’s theme unless the page overrides it. Use `explicitTheme()` to check for a declaration. Without one, `Layout.theme()` returns `Theme.LIGHT` before display. See [server colors](./layout-settings#colors).
 

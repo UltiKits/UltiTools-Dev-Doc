@@ -64,6 +64,14 @@ ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
 
 The plate supports only `style`. Fill and border colors cover the entire plate. Corner radii, shadows and custom border widths apply only to the title band. Vanilla handles scrolling, columns and clicks. Without the pack, the framework skips theme callbacks. If replacement content cannot be measured or fitted, or a callback fails, the framework uses a native dialog.
 
+The same theme applies to `Choice`, `Confirm` and `Notice`, shown in that order.
+
+![Harbor order review with Charge above Later and Return in the footer](./layout/window-choice.webp)
+
+![Harbor order review with Charge and No side by side](./layout/window-confirm.webp)
+
+![Harbor order review with a single Charge button](./layout/window-notice.webp)
+
 ## Content and arrangement
 
 The same `render` rule applies to components, page titles and buttons, and to `Choice`, `Confirm` and `Notice`. The node from `ctx.content()` already has the part’s style. Return it directly or wrap it in a container to preserve that style. Returning a new node replaces the entire part. The framework does not reapply the part’s style. Even a fully replaced exit button retains a default background and border.

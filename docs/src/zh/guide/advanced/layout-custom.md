@@ -64,6 +64,14 @@ ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
 
 底板只支持 `style`。填色和边色覆盖整块底板，圆角、投影和自定义边宽只作用于标题栏。原版仍负责滚动、分列和点击。没有资源包时不调用主题函数。替换内容无法测量、放不下或回调出错时，框架改用原版对话框。
 
+下面依次是使用同一主题的 `Choice`、`Confirm` 和 `Notice`。
+
+![星港核对订单页中扣款和稍后上下排列，返回在页脚](./layout/window-choice.webp)
+
+![星港核对订单页中扣款和否并排显示](./layout/window-confirm.webp)
+
+![星港核对订单页只有一个扣款按钮](./layout/window-notice.webp)
+
 ## 内容和排列
 
 组件、页面标题和按钮，以及 `Choice`、`Confirm` 和 `Notice` 都遵循同一条 `render` 规则。`ctx.content()` 已带有该部件的样式。直接返回它，或把它放进容器再返回，都能保留样式。返回全新的节点会替换整个部件，框架不会再次应用部件样式。离开按钮即使整块替换，仍有默认底色和边框。

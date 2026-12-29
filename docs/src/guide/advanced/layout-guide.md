@@ -29,6 +29,8 @@ static Node<String> card(String name) {
 
 Without an explicit width, components in a row fit their content. In a column they stretch to the available width. Use a two-column grid for equal widths.
 
+![Voyage panel with a narrow Back button and a wider Book the next ferry button](./layout/row-natural.webp)
+
 ![Two cards separated by 4 pixels](./layout/row.webp)
 
 ~~~java

@@ -22,6 +22,8 @@ Node<String> actions = grid(2, 4,
 
 Disabling a control also disables buttons added inside it by callbacks. Buttons supplied to `leading` and `trailing` on a selection card remain independent even if the card itself is disabled.
 
+![Disabled controls with Home selected, two tickets, music off and Shop selected](./layout/disabled.webp)
+
 ### Tabs
 
 ![Oak is the active tab next to Pine](./layout/tabs.webp)
@@ -336,6 +338,8 @@ Use one chart per example view. The chart lists values for lines with more than 
 ## Empty data and out-of-range values
 
 Empty bar charts, step bars, menus, tabs and radio groups show the `EMPTY` part, a dash (—) by default. An empty step bar has `current` set to −1. NaN and infinite progress also show `EMPTY`. Zero progress still shows the track.
+
+![Dashes in place of empty tabs, radio options, steps and bars](./layout/empty.webp)
 
 Date cursors, finite progress, steps, steppers and quantity bars clamp to the nearest valid value. Charts treat nonfinite values, negative bars and negative slices as zero. Lines retain negative values. Tabs wrap in narrow spaces.
 

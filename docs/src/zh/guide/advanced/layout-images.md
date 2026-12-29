@@ -16,9 +16,17 @@ var page = Layout.<String>builder(plain("Badge"))
 
 徽章和印章之间可以看到条纹。
 
+![模块的徽章和印章是白色菱形，背景为青绿色条纹](./layout/image-module.webp)
+
+![独立插件的徽章和印章是白色圆形，背景为红色条纹](./layout/image-plugin.webp)
+
 行内图片使用原始尺寸。图片缺失时显示占位图。请为普通对话框提供有意义的替代文字，把说明和操作放在背景图之外。
 
+![图片面板中的青绿色方块上有一个白色菱形](./layout/image.webp)
+
 例如，左侧引用不存在的 `unknown` 时，右侧的印章仍然可见。
+
+![左侧徽章缺失，右侧的白色菱形印章仍然可见](./layout/missing.webp)
 
 名称格式有误时，创建节点就会报错。格式正确但找不到图片时，在服务器日志中查找 `Dialog images for` 和 `Unknown image`，核对所有者和请求的图片名。每次注册后同名图片只提醒一次。传入 `badge` 时省略目录和 `.png`，并核对原图尺寸。
 
@@ -33,6 +41,8 @@ var page = Layout.<String>builder(plain("Badge"))
 关闭底板并保留标题时，标题直接显示在图上，请让图片上方的图案尽量简洁，并选择 `text` 颜色与这部分背景对比清晰的主题。
 
 内容区默认有底板。像上例一样在 `Layout` 构建器上调用 `contentFill(false)`，整屏（`FULL`）和面板（`PANEL`）都能从组件之间的空隙看到背景。关闭底板后，面板边框、圆角和淡入效果也会消失。表单里的原版控件和遮罩仍不透明。
+
+![欢迎来到星港下方的青绿色条纹一直延伸到离开按钮](./layout/background.webp)
 
 内容区外始终有一圈 1 像素宽的细线，用来遮住原版焦点框。把主题的 `background` 设为接近背景图的颜色，可以淡化这条线。
 
@@ -63,6 +73,8 @@ var page = Layout.<String>builder(plain("Badge"))
 可在组件页或 `Choice`、`Confirm`、`Notice`、`Form` 上设置 `theme`。例如，在同一个 `UiPage` 会话中，从浅色组件页打开未指定主题的确认框，确认框会沿用浅色主题。中途单独设色的通知不会改变来源。新的组件页重新确定主题来源。独立调用 `show` 会另开会话。文字版使用原版配色。
 
 ![按顺序取第一个适用的主题，依次为作者指定、同会话上一组件页、服主配置和默认配色](./layout/theme-order.webp)
+
+![浅色到访对话框询问要去星港吗，按钮为是和否](./layout/solo-light.webp)
 
 `FormPage.of` 沿用原表单声明的主题，页面可以覆盖。用 `explicitTheme()` 检查是否显式指定。未指定时，在显示前读取 `Layout.theme()` 得到 `Theme.LIGHT`。另见[服主配色](./layout-settings#colors)。
 
