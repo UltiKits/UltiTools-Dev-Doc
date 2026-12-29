@@ -14,9 +14,9 @@ var page = Layout.<String>builder(plain("Badge"))
 
 The title appears directly over the dark stripes, so this example uses `Theme.DARK` for its light text.
 
-![Stripes visible behind the module badge and seal with white diamonds on teal](./layout/image-module.webp)
+![The module badge and seal show white diamonds on teal inside a thin outline over diagonal stripes](./layout/image-module.webp)
 
-![Stripes visible behind the standalone plugin badge and seal with white circles on burgundy](./layout/image-plugin.webp)
+![The standalone plugin badge and seal show white circles on burgundy inside a thin outline over diagonal stripes](./layout/image-plugin.webp)
 
 The stripes show through the gaps between the images. Backgrounds render at a fixed 3× scale, so supply images large enough for the window. The client does not stretch them to fit.
 
@@ -26,7 +26,7 @@ Use original dimensions for inline images. Missing images leave placeholders. Su
 
 If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
 
-![Stripes visible behind the dark outlined placeholder on the left and the seal on the right](./layout/missing.webp)
+![A thin line surrounds the striped area with a dark outlined placeholder on the left and a white diamond seal on the right](./layout/missing.webp)
 
 The placeholder keeps its own fill even with the content fill off. The striped background stays at 3× scale without stretching, so size it for the target window.
 
@@ -34,7 +34,7 @@ The placeholder keeps its own fill even with the content fill off. The striped b
 
 In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. The title appears directly over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
-![Diagonal stripes visible behind Welcome to the harbor](./layout/background.webp)
+![A thin line surrounds the striped area containing “Welcome to the harbor”](./layout/background.webp)
 
 By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. Building a layout with a `FormPage` root and the fill disabled throws `IllegalArgumentException` because native fields need the backing surface.
 

@@ -14,9 +14,9 @@ var page = Layout.<String>builder(plain("Badge"))
 
 标题直接画在深色斜纹上，因此示例选用 `Theme.DARK`，让浅色标题更容易辨认。
 
-![斜纹背景透出，模块的徽章和印章，青绿色底上有白色菱形](./layout/image-module.webp)
+![斜纹背景上，细线围住模块的徽章和印章，两者均为青绿色底、白色菱形](./layout/image-module.webp)
 
-![斜纹背景透出，独立插件的徽章和印章，酒红色底上有白色圆形](./layout/image-plugin.webp)
+![斜纹背景上，细线围住独立插件的徽章和印章，两者均为酒红色底、白色圆形](./layout/image-plugin.webp)
 
 徽章和印章之间可以看到条纹。背景图固定按 3 倍大小显示，不会拉伸铺满窗口，请准备足够大的图片。
 
@@ -26,7 +26,7 @@ var page = Layout.<String>builder(plain("Badge"))
 
 例如，左侧引用不存在的 `unknown` 时，右侧的印章仍然可见。
 
-![斜纹背景透出，左侧徽章显示深色描边占位图，右侧印章正常显示](./layout/missing.webp)
+![斜纹背景上，细线围住内容区，左侧为深色描边占位图，右侧为白色菱形印章](./layout/missing.webp)
 
 关闭内容底板后，占位图仍有自己的底色。条纹背景固定按 3 倍大小显示，不会拉伸铺满窗口，请按目标窗口准备足够大的图片。
 
@@ -34,7 +34,7 @@ var page = Layout.<String>builder(plain("Badge"))
 
 整屏外观下，背景图按原图的三倍大小在顶边居中绘制，不随窗口大小缩放，两侧或底部按钮附近未覆盖的区域会露出主题背景色。标题直接显示在图上，请让图片上方的图案尽量简洁，并选择 `text` 颜色与这部分背景对比清晰的主题。
 
-![欢迎来到星港的文字后方透出斜纹背景](./layout/background.webp)
+![细线围住内容区，“欢迎来到星港”后方透出斜纹背景](./layout/background.webp)
 
 内容区默认有底板。像上例一样在 `Layout` 构建器上调用 `contentFill(false)`，整屏（`FULL`）和面板（`PANEL`）都能从组件之间的空隙看到背景。关闭底板后，面板边框、圆角和淡入效果也会消失。原版字段需要底板，因此以 `FormPage` 为根节点时关闭底板会在构建时抛出 `IllegalArgumentException`。
 
