@@ -6,10 +6,13 @@
 
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
+    .theme(Theme.DARK)
     .appearance(Layout.Appearance.FULL).backgroundImage("sky").contentFill(false)
     .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
         Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
+
+标题直接画在深色斜纹上，因此示例选用 `Theme.DARK`，让浅色标题更容易辨认。
 
 ![斜纹背景透出，模块的徽章和印章，青绿色底上有白色菱形](./layout/image-module.webp)
 

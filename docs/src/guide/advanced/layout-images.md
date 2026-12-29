@@ -6,10 +6,13 @@ Place a 100 × 100 `seal.png` next to the badge. A module and a standalone Paper
 
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
+    .theme(Theme.DARK)
     .appearance(Layout.Appearance.FULL).backgroundImage("sky").contentFill(false)
     .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
         Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
+
+The title appears directly over the dark stripes, so this example uses `Theme.DARK` for its light text.
 
 ![Stripes visible behind the module badge and seal with white diamonds on teal](./layout/image-module.webp)
 
