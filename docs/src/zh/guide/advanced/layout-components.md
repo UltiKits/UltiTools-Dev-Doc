@@ -166,7 +166,7 @@ Node<String> canvas = Canvas.<String>builder(32, 32)
 Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
 
-向 `PixelArt` 依次传入从上到下的 RGB 行、每格边长和替代文字。最多使用 32 × 32 格，合并后不超过 513 个矩形。
+向 `PixelArt` 依次传入从上到下的 RGB 行、每格边长和替代文字。最多使用 32 × 32 格，合并后不超过 513 个矩形。第一版还没有透明格，每一格都要指定颜色。要避免露出方形底色，可以用所在面板或卡片的底色填满空白格，或用 `Canvas` 只画需要显示的色块。
 
 ## 树形列表与日期
 

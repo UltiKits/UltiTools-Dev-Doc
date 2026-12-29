@@ -67,4 +67,4 @@ var loading = new Skeleton<String>(plain("Loading"), 101)
 
 Replace placeholders when data arrives. The 8-pixel indicators snap to a text line by up to 4 pixels and resume at the client’s current frame. Plain dialogs show the supplied labels.
 
-The panel fades in on first open and on title changes. The default is 300 ms, adjustable from 0 to 400 ms. Same-title updates in one session, full pages and pages exceeding 17 body lines skip the fade. See [server settings](./layout-settings).
+The panel fades in on first open and on title changes. The default is 300 ms, adjustable from 0 to 400 ms. Same-title updates in one session, full pages and pages exceeding 17 body lines skip the fade. See [server settings](./layout-settings). The client may pause briefly on first open and miss the fade without affecting the page content.

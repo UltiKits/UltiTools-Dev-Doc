@@ -49,6 +49,8 @@ A missing image leaves a placeholder. Reconnect to retry. Failures from three di
 
 One failed download can discard all pending packs, including another plugin’s. Loaded packs remain active. If its own batch reports a failure, UltiTools retries the discarded companions once. If only another plugin fails, discarded images wait for reconnect. Stagger requests or merge the packs.
 
+If another plugin replaces the active packs and removes the panel pack, the vanilla client does not notify the server of the removal. Text on an open page may turn into boxes. Players can still submit the values they entered. On Paper 26.3, append packs with `Player.addResourcePack(...)` instead of replacing them with `Player.setResourcePack(...)`. For Adventure requests, set `ResourcePackRequest.Builder.replace(false)`.
+
 ## Page size
 
 Above 160 KiB of component JSON the server warns once per owner. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. Reduce the number of components or split the page. A component that exceeds the available dimensions still causes a layout error.

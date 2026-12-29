@@ -31,7 +31,9 @@ You can style, replace and rearrange the parts of each built-in control. You can
 
 Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish. Each view accepts one answer.
 
-The built-in `Controls.button` and `Controls.primaryButton` have no click key. The framework ignores clicks on them for 300 ms after a redraw. For rapid increments, replace the argument to `root` above with `new Node.Target<>(plain("Add"), 1, null, "add", Node.text(plain("Add")))`. Keep the same unique key and visible position for the same operation across views. Change the key when the operation changes to prevent stray clicks.
+The built-in `Controls.button` and `Controls.primaryButton` have no click key. The framework ignores clicks on them for 300 ms after a redraw. A `Node.Target` with the same unique key and visible position can accept a click immediately on the new page. Change the key when the operation changes.
+
+An ordinary page accepts only one answer to prevent duplicate actions such as charging twice. It ignores further clicks before the next page arrives. At about 200 ms of latency, clicking Add rapidly can therefore produce fewer increments than clicks. For repeated actions, use a [form page](./layout-forms) with a `below` button. Reuse the same `Form`, key and button position so clicks can queue across redraws.
 
 ## Plain dialogs
 
@@ -54,11 +56,16 @@ The following examples use the imports above, plus `com.ultikits.ultitools.text.
 
 [Custom components](./layout-custom) · [Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)
 
-## Known limits in the first release
+## Vanilla client limits
 
 - The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
 - The vanilla slider controls dragging, the value font and color, and the filled portion. Dragging cannot update other components. Wider sliders show a white live value, so use a dark track. For updates on each click, use `Controls.quantityBar`.
 - A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
-- Vanilla has no per-field color channel. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields. The first release offers three widths per control, 106, 194 or 282 for text and 110, 178 or 266 for sliders.
+- Vanilla cannot set text and slider thumb colors independently for each field. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields.
 - Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a panel, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
-- Vanilla dialogs have no file upload control. Offer a choice of server resources instead. The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
+- Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
+
+## Known limits in the first release
+
+- The first release offers three widths per control, 106, 194 or 282 for text and 110, 178 or 266 for sliders.
+- The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.

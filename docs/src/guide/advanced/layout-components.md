@@ -166,7 +166,7 @@ Node<String> canvas = Canvas.<String>builder(32, 32)
 Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build();
 ~~~
 
-`PixelArt` takes RGB rows from top to bottom, cell size and plain text. Use at most 32 × 32 cells and 513 merged rectangles.
+`PixelArt` takes RGB rows from top to bottom, cell size and plain text. Use at most 32 × 32 cells and 513 merged rectangles. The first release requires a color in every cell and does not support transparent cells. To hide the square background, fill unused cells with the surrounding panel or card color, or draw just the visible blocks with `Canvas`.
 
 ## Trees and dates
 
