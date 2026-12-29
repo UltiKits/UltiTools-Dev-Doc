@@ -66,7 +66,9 @@ The plate supports only `style`. Fill and border colors cover the entire plate. 
 
 ## Content and arrangement
 
-`render` receives the styled `content()`. Keep it or return another node. Here the thumb becomes a dark blue square only when the switch is on. The switch already reserves the thumb margin, so the replacement must fit inside 8 × 8 pixels.
+The same `render` rule applies to components, page titles and buttons, and to `Choice`, `Confirm` and `Notice`. The node from `ctx.content()` already has the part’s style. Return it directly or wrap it in a container to preserve that style. Returning a new node replaces the entire part. The framework does not reapply the part’s style. Even a fully replaced exit button retains a default background and border.
+
+Here the thumb becomes a dark blue square only when the switch is on. The switch already reserves the thumb margin, so the replacement must fit inside 8 × 8 pixels.
 
 ~~~java
 var music = Controls.toggle(plain("Music"), true, on -> on)

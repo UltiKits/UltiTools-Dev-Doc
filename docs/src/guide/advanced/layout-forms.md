@@ -38,7 +38,7 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
     .style(qty, FormPart.TRACK, (s, st) -> s.width(110).fill(0x253957))
     .style(FormPart.THUMB, (s, st) -> s.fill(0xffffff))
     .below("add", Controls.button(plain("+"), "add")
-        .style(ButtonPart.BODY, (s, st) -> s.height(20).radius(0)),
+        .style(ButtonPart.BODY, (s, st) -> s.height(15).radius(0)),
         r -> "add=" + r.get(note)).build();
 ~~~
 
@@ -49,7 +49,9 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 | `ToggleInput` | `TOGGLE` supplies both faces through `c.state().on()`. |
 | `ChoiceInput` | `CHOICE` exposes `c.state().value()` and zero-based `index()` for each option. |
 
-With both packs loaded, the slider track (`fill` on `TRACK`) and text field background and border (`fill` on `INPUT`, `border`) show the specified colors. With only the main pack, a translucent tint makes them look darker. Wider sliders still display the live value in white, so choose a dark track.
+With both packs loaded, the slider track (`fill` on `TRACK`) and text field background and border (`fill` on `INPUT`, `border`) show the specified colors. With only the main pack, a translucent tint makes them look darker.
+
+The vanilla client draws slider values and typed text. You cannot set their colors per control. By default, the framework uses a dark background for white slider values and chooses black or white for text fields to contrast with the shared input text color. If you set a fill on `FormPart.TRACK` or `FormPart.INPUT`, check its contrast with the white digits or the shared input text color, respectively.
 
 ![Empty Note field above Confirm](./layout/input.webp)
 
@@ -92,7 +94,9 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## Drafts and buttons below fields
 
-Each `below` button occupies a 278 × 20 slot inside the panel after Submit. Cover the entire slot with your custom face and leave the bottom 5 pixels of the last button clear for padding and the border. Leave sits outside the panel. Use `radius(0)` there to hide the light corners of the native button underneath.
+Each `below` button appears after Submit and has a visible area of 278 × 15, the same height as Submit. The native hit area is 278 × 20. A disabled button still takes up a row and cannot be clicked. Without the pack, it appears as a line of text.
+
+Leave sits outside the panel. Use `radius(0)` there to hide the light corners of the native button underneath.
 
 Give each button a unique nonblank key and one action. Enter Oak and click the plus button above to send `"add=Oak"`. Omitting the third argument sends the fixed action `"add"`. If the action depends on what the player just entered, use the three-argument `below`. The third argument maps the field values at click time to an action. Values are never `null`, but text can be empty. Missing fields or a malformed response prevent the mapper from running. Return a non-null action. Only Submit runs validation.
 
@@ -117,7 +121,7 @@ Translate labels on the server. Both appearances preserve color and bold weight.
 
 ## Submission and retries
 
-A drawn `FormPage` omits `body`, `status` and `summary`. The plain dialog keeps header text and `below` buttons. Use `allowDiscardOnNavigation()` to allow navigation that discards edits.
+A drawn `FormPage` omits `body`, `status` and `summary`. To allow header actions that discard unsaved edits on navigation, call `allowDiscardOnNavigation()`. This restriction also applies without the pack. Without that declaration, the plain dialog shows only the text of those controls and the framework logs a console warning.
 
 In the first example, submitting 6 displays Too many. When the form reopens after a validation error, it keeps all submitted values, scrolls back to the top and clears focus from the text field. Select the field again to edit it. An explicit fallback takes priority if the initial display or a normal redraw cannot be drawn. If the retry cannot be drawn, the original form opens with the error and submitted values.
 

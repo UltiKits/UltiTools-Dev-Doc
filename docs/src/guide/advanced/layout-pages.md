@@ -51,7 +51,9 @@ Give each action a unique `key` such as `"count-add"`. Pagers, steppers and quan
 
 Use `key` and `hint` only on components with a click target. Other components reject them. For `tabs` and `radio`, the framework appends the option index to an explicit key. Change the prefix when you reorder the options.
 
-Ordinary component pages and [form page](./layout-forms) `below` buttons support repeated clicks. If the action completes immediately and the unique key, visible hit area and page position stay the same, a delayed click runs the current action. Each frame handles one click. Reuse the same `Form` so its buttons can queue clicks for later frames.
+Ordinary component buttons support repeated clicks. If the action completes immediately and the unique `key`, visible hit area and page position stay the same after a redraw, clicks across server ticks each run the current action. The server handles at most one ordinary button click per player per tick. If lag brings several clicks into the same tick, only one counts. Use a text field or slider for an exact quantity.
+
+On a [form page](./layout-forms), `below` buttons can also queue clicks for later frames. Reuse the same `Form` when redrawing the page.
 
 If an action takes time, such as waiting for a purchase result, repeated clicks count only once. The framework drops queued clicks and restores the 300 ms guard on the next page. Deduplicate purchases across sessions by order ID.
 

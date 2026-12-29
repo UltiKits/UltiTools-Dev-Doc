@@ -66,7 +66,9 @@ ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
 
 ## 内容和排列
 
-`render` 收到带样式的 `content()`，可以保留它或返回别的节点。下面只在开启时把手柄换成深蓝色方块。开关已为手柄留出外边距，替换节点要放在 8 × 8 的区域内。
+组件、页面标题和按钮，以及 `Choice`、`Confirm` 和 `Notice` 都遵循同一条 `render` 规则。`ctx.content()` 已带有该部件的样式。直接返回它，或把它放进容器再返回，都能保留样式。返回全新的节点会替换整个部件，框架不会再次应用部件样式。离开按钮即使整块替换，仍有默认底色和边框。
+
+下例只在开关开启时把手柄换成深蓝色方块。开关已为手柄留出外边距，替换节点要放在 8 × 8 的区域内。
 
 ~~~java
 var music = Controls.toggle(plain("Music"), true, on -> on)

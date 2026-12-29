@@ -26,7 +26,11 @@ The placeholder keeps its own fill even with the content fill off.
 
 ## Background images
 
-Choose a background large enough for the target window. In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. With the plate off, a visible title appears over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
+In a full-screen layout, `Layout.backgroundImage` draws the image at three times its original size, centered at the top. It does not scale with the window. The theme background color shows through at the sides or bottom wherever the image ends.
+
+Divide the maximum width and height of the game UI by three, round each up and leave a little extra space. For example, a 960 × 540 UI needs at least 320 × 180 pixels. A 340 × 200 image covers it with room to spare.
+
+With the plate off, a visible title appears over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
 By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. On forms, native controls and their masks remain opaque.
 
@@ -92,4 +96,6 @@ var loading = Skeleton.<String>of(plain("Loading")).width(101)
 
 Replace placeholders when data arrives. The 8-pixel indicators snap to a text line by up to 4 pixels and resume at the client’s current frame. Plain dialogs show the supplied labels.
 
-Ordinary pages with a plate can fade in on first display and title changes in both appearances. The default is 300 ms, adjustable from 0 to 400 ms. At 18 rows, request a positive duration explicitly. Same-title updates in the session skip the fade. [Form pages](./layout-forms) require zero. A brief client pause can hide the first fade.
+Ordinary pages with a plate can fade in on first display and title changes in both appearances. The default is 300 ms, adjustable from 0 to 400 ms. At 18 rows, request a positive duration explicitly. Same-title updates in the session skip the fade. [Form pages](./layout-forms) require zero.
+
+The first time a player opens a component page after joining, the client needs to load the fonts. The fade may finish before the page becomes visible, making it appear instantly. Reopening the page or changing its title usually shows the fade as expected.

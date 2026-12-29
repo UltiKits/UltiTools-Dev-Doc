@@ -38,7 +38,7 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
     .style(qty, FormPart.TRACK, (s, st) -> s.width(110).fill(0x253957))
     .style(FormPart.THUMB, (s, st) -> s.fill(0xffffff))
     .below("add", Controls.button(plain("+"), "add")
-        .style(ButtonPart.BODY, (s, st) -> s.height(20).radius(0)),
+        .style(ButtonPart.BODY, (s, st) -> s.height(15).radius(0)),
         r -> "add=" + r.get(note)).build();
 ~~~
 
@@ -49,7 +49,9 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 | `ToggleInput` | 用 `TOGGLE` 的 `c.state().on()` 区分开、关两种外观。 |
 | `ChoiceInput` | `CHOICE` 通过 `c.state().value()` 和从 0 开始的 `index()` 提供各选项的值和序号。 |
 
-两个资源包都加载后，滑块轨道（`TRACK` 的 `fill`）、输入框底色（`INPUT` 的 `fill`）和边框（`border`）都显示指定颜色。只加载主包时，半透明着色会让颜色偏暗。加宽滑块的实时数值仍为白字，请选用足够深的轨道颜色。
+两个资源包都加载后，滑块轨道（`TRACK` 的 `fill`）、输入框底色（`INPUT` 的 `fill`）和边框（`border`）都显示指定颜色。只加载主包时，半透明着色会让颜色偏暗。
+
+原版客户端绘制滑块数值和输入文字，不能为单个控件单独设置字色。默认情况下，框架为白色滑块数值选用深色背景，并根据全页输入字色为输入框选择黑色或白色背景。自定义 `FormPart.TRACK` 和 `FormPart.INPUT` 的底色时，请分别检查它们与白色数值、全页共用的输入字色是否有足够的对比度。
 
 ![确认按钮上方是空白备注输入框](./layout/input.webp)
 
@@ -92,7 +94,9 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## 草稿与下方按钮
 
-每个 `below` 按钮在提交按钮下方占 278 × 20 的位置，底板覆盖这些按钮。自定义外观请覆盖整个位置，最后一个按钮底部的 5 像素留给内边距和边框。离开按钮在底板外，使用 `radius(0)` 可以遮住下层原版按钮的浅色边角。
+每个 `below` 按钮都显示在提交按钮下方，可见尺寸为 278 × 15，与提交按钮等高。原版点击区域为 278 × 20。禁用的按钮仍占一行，玩家无法点击。未加载资源包时，禁用的按钮显示为一行文字。
+
+离开按钮在底板外，使用 `radius(0)` 可以遮住下层原版按钮的浅色边角。
 
 每个按钮需要一个唯一的非空白键和一个动作。上例中输入 Oak 后点击加号，页面收到 `"add=Oak"`。省略第三个参数时，页面收到固定动作 `"add"`。如果动作取决于玩家刚填的内容，请用三参数的 `below`，在第三个参数中把点击时的字段值转换成动作。字段值不会是 `null`，文本可以是空串。缺少字段或响应格式无效时，框架不调用转换函数。转换函数必须返回非空动作。只有提交才执行表单校验。
 
@@ -117,7 +121,7 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## 提交与重试
 
-显式构建的 `FormPage` 在绘制时不显示 `body`、`status` 和 `summary`。普通对话框保留页眉的文字和 `below` 按钮。调用 `allowDiscardOnNavigation()` 可允许换页并丢弃尚未提交的修改。
+显式构建的 `FormPage` 在绘制时不显示 `body`、`status` 和 `summary`。如果页眉中的操作会在换页时丢弃未提交的输入，请先调用 `allowDiscardOnNavigation()` 允许丢弃。未加载资源包时也有这项限制。未声明时，框架只显示这些控件的文字，并在控制台发出警告。
 
 在首个示例中，数量填 6 后提交，页面显示 Too many。校验失败后重新打开表单时，所有已提交的字段值都会保留，但页面会回到顶部，输入框会失去焦点。请重新选中输入框再修改。首次显示或普通重绘时如果无法绘制，优先使用自定义备用页。校验失败后如果无法绘制，框架会打开原表单，带上错误信息和已提交的值。
 

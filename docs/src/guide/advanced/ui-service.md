@@ -365,7 +365,7 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-As of v7.15.0, Escape exits page sessions and standalone forms with validation rules. Standalone `Notice`, `Confirm`, `Choice` and `Form` dialogs without rules ignore Escape. Each dialog has explicit buttons.
+Use the buttons to close a standalone `Notice`, `Confirm`, `Choice` or `Form` without validation rules shown with `ui.show`. These dialogs ignore Escape. As of v7.15.0, standalone forms with validation rules and `UiPage` sessions support Escape. On a component page, Escape closes the session and returns a single close result (`CloseReason.PLAYER`).
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |

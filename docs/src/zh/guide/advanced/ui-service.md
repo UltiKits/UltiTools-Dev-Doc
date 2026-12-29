@@ -365,7 +365,7 @@ session.result().thenAccept(result -> {
 
 ## 对话框按钮 {#dialog-buttons}
 
-自 v7.15.0 起，连续页面和设置了校验规则的独立表单可以用 Esc 退出。单独显示的 `Notice`、`Confirm`、`Choice` 和未设置校验规则的 `Form` 不能用 Esc 关闭。每种对话框都有明确的按钮。
+单独用 `ui.show` 打开的 `Notice`、`Confirm`、`Choice` 和未设置校验规则的 `Form` 需要用按钮关闭，按 Esc 无效。自 v7.15.0 起，设置了校验规则的独立表单和 `UiPage` 支持按 Esc 退出。在组件页按 Esc 会关闭会话，只返回一次关闭结果（`CloseReason.PLAYER`）。
 
 | 意图 | 按钮 | 默认标签键 |
 | --- | --- | --- |

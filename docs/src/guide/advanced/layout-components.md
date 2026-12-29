@@ -337,7 +337,15 @@ Use one chart per example view. The chart lists values for lines with more than 
 
 Empty bar charts, step bars, menus, tabs and radio groups show the `EMPTY` part, a dash (—) by default. An empty step bar has `current` set to −1. NaN and infinite progress also show `EMPTY`. Zero progress still shows the track.
 
-Date cursors, finite progress, steps, steppers and quantity bars clamp to the nearest valid value. Charts treat nonfinite values, negative bars and negative slices as zero. Lines retain negative values. In narrow spaces, tabs wrap and steps and bars switch to text. A quantity range too large for the bar uses a stepper without the bar’s specific parts, keys or hints.
+Date cursors, finite progress, steps, steppers and quantity bars clamp to the nearest valid value. Charts treat nonfinite values, negative bars and negative slices as zero. Lines retain negative values. Tabs wrap in narrow spaces.
+
+When the range is too large for `quantityBar`, the framework uses a stepper. It keeps `key`, `hint` and the `LABEL` style. The button key suffixes change to `DECREASE` and `INCREASE`. The stepper has no equivalents for `CELL`, `NUMBER` or `TRACK`.
+
+When space is limited, these components switch to lists.
+
+- Step bars keep `STEP` and `LABEL` and omit `TRACK`.
+- Bar charts keep `LABEL` and `VALUE` and omit `TRACK` and `BAR`.
+- Line charts keep `LEGEND` and `LABEL` and omit `PLOT` and `MARKER`.
 
 The following still cause errors.
 
