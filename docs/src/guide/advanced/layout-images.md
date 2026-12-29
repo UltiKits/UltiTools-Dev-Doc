@@ -41,16 +41,18 @@ Use 1–32 static PNGs. Names before the extension must match `[a-z0-9_-]{1,48}`
 
 - At most 128 tiles (256 × 256 inline, 85 × 85 background), 512 bitmap providers and 2,000,000 glyph pixels. Each tile counts at least seven rows. Inline tiles need nine alignments, so each uses nine providers and counts nine times toward the glyph limit. Background tiles use one each.
 
+## Themes
+
+Select a light or dark theme with `theme(Theme.LIGHT)` or `theme(Theme.DARK)`. When you set a custom background, also specify the text color or use `surface()` and `text()` from the same `Theme`, then check readability in both themes.
+
 ## Loading indicators and fades
 
-The spinner indicates that orders are loading. The bar reserves space for the totals. The two views use `Theme.DARK` and `Theme.LIGHT`, respectively.
-
-![Spinner on the left and a skeleton bar on the right in the dark theme](./layout/dark.webp)
+The spinner indicates that orders are loading. The bar reserves space for the totals. This example uses the light theme.
 
 ![Spinner and skeleton bar in the light theme](./layout/light.webp)
 
 ~~~java
-var page = Layout.<String>builder(plain("Orders")).theme(Theme.DARK)
+var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
     .fadeIn(Duration.ofMillis(300))
     .root(row(8, new Spinner<>(plain("Loading orders")),
         new Skeleton<>(plain("Loading totals"), 80))).build();

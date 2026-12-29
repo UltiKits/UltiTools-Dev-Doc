@@ -2,6 +2,8 @@
 
 Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [dialog panels](./ui-service#dialog-panel). The API is experimental and may change. Eligible Java Edition 26.3 players can decline and use plain dialogs. UltiTools does not kick them.
 
+Loading the panel pack increased memory use by about 175 MB on the vanilla Java Edition 26.3 client in testing. This measurement includes committed JVM heap and native memory and does not cover all GPU memory.
+
 ## Pack upgrades
 
 The default `github` mode and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.

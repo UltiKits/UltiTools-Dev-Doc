@@ -41,16 +41,18 @@ var page = Layout.<String>builder(plain("Badge"))
 
 - 最多 128 块（行内按 256 × 256 切分，背景按 85 × 85 切分）、512 个位图提供器和 2,000,000 个字形像素。每块至少按 7 行计算。行内图片需要 9 种对齐位置，每块占 9 个提供器，字形像素也按 9 倍计。背景每块只计一次。
 
+## 主题
+
+用 `theme(Theme.LIGHT)` 或 `theme(Theme.DARK)` 选择浅色或深色主题。自定义底色时，请同时指定文字颜色，或从同一个 `Theme` 取用 `surface()` 和 `text()`，并在深浅两套主题下检查文字是否清晰。
+
 ## 加载提示与淡入
 
-左侧的旋转提示表示正在加载订单，右侧的占位条为汇总数据预留位置。两图依次使用 `Theme.DARK` 和 `Theme.LIGHT`。
-
-![深色主题下左侧为旋转提示，右侧为占位条](./layout/dark.webp)
+左侧的旋转提示表示正在加载订单，右侧的占位条为汇总数据预留位置。下图使用浅色主题。
 
 ![浅色主题下的旋转提示和占位条](./layout/light.webp)
 
 ~~~java
-var page = Layout.<String>builder(plain("Orders")).theme(Theme.DARK)
+var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
     .fadeIn(Duration.ofMillis(300))
     .root(row(8, new Spinner<>(plain("Loading orders")),
         new Skeleton<>(plain("Loading totals"), 80))).build();
