@@ -2,7 +2,7 @@
 
 Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [dialog panels](./ui-service#dialog-panel). The API is experimental and may change. Eligible Java Edition 26.3 players can decline and use plain dialogs. UltiTools does not kick them.
 
-Loading the panel pack increased memory use by about 175 MB on the vanilla Java Edition 26.3 client in testing. This measurement includes committed JVM heap and native memory and does not cover all GPU memory.
+In tests on the vanilla Java Edition 26.3 client, the game used about 175 MB more memory after loading the panel pack. We measured the increase in used heap plus committed off-heap memory after garbage collection, excluding some GPU memory. Task Manager shows a larger increase in process memory because Java holds additional memory in reserve. The amount varies with the client’s memory settings.
 
 ## Pack upgrades
 
