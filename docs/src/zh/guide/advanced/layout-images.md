@@ -2,13 +2,24 @@
 
 7.15.0 的[整页组件界面](./layout-pages) API 仍处于实验阶段，后续可能调整。将 24 × 24 的徽章放在 `src/main/resources/dialog-images/badge.png`，背景图放在 `src/main/resources/dialog-images/background/sky.png`。
 
+在徽章所在目录放入 100 × 100 的 `seal.png`。模块和独立 Paper 插件可以使用相同的文件名，各自显示自己资源包里的图片。下图分别来自模块和独立插件。
+
+![模块的徽章和印章，青绿色底上有白色菱形](./layout/image-module.webp)
+
+![独立插件的徽章和印章，酒红色底上有白色圆形](./layout/image-plugin.webp)
+
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
     .appearance(Layout.Appearance.FULL).backgroundImage("sky")
-    .root(Images.image("badge", 24, 24, plain("Badge"))).build();
+    .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
+        Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
 行内图片使用原始尺寸，背景图按三倍显示并在顶部居中。图片缺失时显示占位图。请为普通对话框提供有意义的替代文字，把说明和操作放在背景图之外。
+
+例如，左侧引用不存在的 `unknown` 时，右侧的印章仍然可见。
+
+![左侧徽章显示白色占位图，右侧印章正常显示](./layout/missing.webp)
 
 ## 资源包生成
 
@@ -32,10 +43,16 @@ var page = Layout.<String>builder(plain("Badge"))
 
 ## 加载提示与淡入
 
+左侧的旋转提示表示正在加载订单，右侧的占位条为汇总数据预留位置。两图依次使用 `Theme.DARK` 和 `Theme.LIGHT`。
+
+![深色主题下左侧为旋转提示，右侧为占位条](./layout/dark.webp)
+
+![浅色主题下的旋转提示和占位条](./layout/light.webp)
+
 ~~~java
 var page = Layout.<String>builder(plain("Orders")).theme(Theme.DARK)
     .fadeIn(Duration.ofMillis(300))
-    .root(column(10, new Spinner<>(plain("Loading orders")),
+    .root(row(8, new Spinner<>(plain("Loading orders")),
         new Skeleton<>(plain("Loading totals"), 80))).build();
 ~~~
 

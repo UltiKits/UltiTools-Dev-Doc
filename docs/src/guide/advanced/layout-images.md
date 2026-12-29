@@ -2,13 +2,24 @@
 
 The experimental [component page](./layout-pages) APIs in 7.15.0 may change. For a badge, put a 24 × 24 PNG at `src/main/resources/dialog-images/badge.png`. Put the background at `src/main/resources/dialog-images/background/sky.png`.
 
+Place a 100 × 100 `seal.png` next to the badge. A module and a standalone Paper plugin can use the same file names. Each displays its own images, as shown here for the module and then the plugin.
+
+![Module badge and seal with white diamonds on teal](./layout/image-module.webp)
+
+![Standalone plugin badge and seal with white circles on burgundy](./layout/image-plugin.webp)
+
 ~~~java
 var page = Layout.<String>builder(plain("Badge"))
     .appearance(Layout.Appearance.FULL).backgroundImage("sky")
-    .root(Images.image("badge", 24, 24, plain("Badge"))).build();
+    .root(row(12, Images.image("badge", 24, 24, plain("Badge")),
+        Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
 Use original dimensions for inline images. Backgrounds appear at triple scale, centered at the top. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
+
+If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
+
+![White placeholder on the left and the seal on the right](./layout/missing.webp)
 
 ## Pack generation
 
@@ -32,10 +43,16 @@ Use 1–32 static PNGs. Names before the extension must match `[a-z0-9_-]{1,48}`
 
 ## Loading indicators and fades
 
+The spinner indicates that orders are loading. The bar reserves space for the totals. The two views use `Theme.DARK` and `Theme.LIGHT`, respectively.
+
+![Spinner on the left and a skeleton bar on the right in the dark theme](./layout/dark.webp)
+
+![Spinner and skeleton bar in the light theme](./layout/light.webp)
+
 ~~~java
 var page = Layout.<String>builder(plain("Orders")).theme(Theme.DARK)
     .fadeIn(Duration.ofMillis(300))
-    .root(column(10, new Spinner<>(plain("Loading orders")),
+    .root(row(8, new Spinner<>(plain("Loading orders")),
         new Skeleton<>(plain("Loading totals"), 80))).build();
 ~~~
 

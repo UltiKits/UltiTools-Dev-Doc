@@ -221,8 +221,6 @@ Keep the browse date separate from the selection. Save the complete date on brow
 
 ### Table
 
-![Selected Oak row and inactive Pine row](./layout/table.webp)
-
 ~~~java
 var table = new Table<String>(
     List.of(Table.Column.fixed(plain("Port"), 50), Table.Column.weighted(plain("Trips"), 1)),

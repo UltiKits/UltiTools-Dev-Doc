@@ -47,6 +47,19 @@ Here `n` is the page state. The button returns the action `1` to `on`. Return `U
 
 Players without a working panel pack see a plain dialog. Supply a `Choice` with matching action values to `Layout.Builder.fallback` for a custom alternative. Otherwise the framework converts the components to text and actions. Include a `default` branch when switching over `UiIntent`, `Node` or layout enums.
 
+This example has eight lines of text and a footer button. In the plain dialog, players read the eight lines and go to the next page to reach Save.
+
+![Plain dialog with lines 1 through 8 and a next page button](./layout/fallback-1.webp)
+
+![Second page with the previous page and Save buttons](./layout/fallback-2.webp)
+
+~~~java
+var page = Layout.<String>builder(plain("Lines"))
+    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 8)
+        .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
+    .footer(Node.button(plain("Save"), "Save")).build();
+~~~
+
 The following examples use the imports above, plus `java.util.*`, `java.time.*` and `static com.ultikits.ultitools.ui.layout.Node.*`. Pass a node to `root` and return the built layout from `view`.
 
 [Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)

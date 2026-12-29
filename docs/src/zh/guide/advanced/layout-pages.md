@@ -47,6 +47,19 @@ public class Counter {
 
 玩家未能加载面板资源包时会看到普通对话框。你可以向 `Layout.Builder.fallback` 传入动作值相同的 `Choice` 作为备用页。未指定时，框架会把组件转换为文字和可选操作。对 `UiIntent`、`Node` 或布局枚举使用 `switch` 时请保留 `default` 分支。
 
+例如，下面的页面包含八行文字和一个页脚按钮。在普通对话框中，玩家看完八行文字后，点击下一页就能看到 Save 按钮。
+
+![普通对话框第一页显示第 1 至 8 行和下一页按钮](./layout/fallback-1.webp)
+
+![第二页显示上一页和 Save 按钮](./layout/fallback-2.webp)
+
+~~~java
+var page = Layout.<String>builder(plain("Lines"))
+    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 8)
+        .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
+    .footer(Node.button(plain("Save"), "Save")).build();
+~~~
+
 下列各页的示例沿用上面的导入，另需导入 `java.util.*`、`java.time.*`，并静态导入 `com.ultikits.ultitools.ui.layout.Node.*`。把节点传给 `root`，在 `view` 中返回构建好的布局。
 
 [页面排版](./layout-guide) · [组件参考](./layout-components) · [表单页](./layout-forms) · [图片与动画](./layout-images) · [服主设置](./layout-settings)

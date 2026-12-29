@@ -221,8 +221,6 @@ var dates = DatePicker.builder(start, d -> "pick=" + d, d -> "browse=" + d)
 
 ### 表格
 
-![已选中的 Oak 行和禁用的 Pine 行](./layout/table.webp)
-
 ~~~java
 var table = new Table<String>(
     List.of(Table.Column.fixed(plain("Port"), 50), Table.Column.weighted(plain("Trips"), 1)),
