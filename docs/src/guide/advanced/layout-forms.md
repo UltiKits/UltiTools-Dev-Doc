@@ -155,6 +155,6 @@ For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<
 
 ## Form limits
 
-On the standard plate, hovering over Submit or focusing it with the keyboard turns its top, left and right edges white. The bottom edge stays black. The four corners of toggle and choice rows keep their color. On a custom plate or a form with extra buttons, Submit looks the same on hover and keyboard focus. The server draws these elements without access to the client’s hover state. You can still submit the form normally.
+On the standard plate, hovering over Submit or focusing it with the keyboard turns its top, left and right edges white. The bottom edge stays black. The four corners of toggle and choice rows keep their color. On a custom plate or a form with extra buttons, neither Submit nor the extra buttons change on hover or keyboard focus. Players who use only the keyboard cannot see which of these buttons is selected. The server draws these elements without access to the client’s hover state. You can still submit the form normally.
 
 See [vanilla client limits](./layout-pages#vanilla-limits) for input handling, slider precision and overlay order. See [first-release limits](./layout-pages#framework-limits) for footers, control widths and color presets.
