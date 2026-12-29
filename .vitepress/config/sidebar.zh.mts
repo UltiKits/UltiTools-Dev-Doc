@@ -181,6 +181,30 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/ui-service'
             },
             {
+                text: '整页组件界面',
+                link: 'advanced/layout-pages'
+            },
+            {
+                text: '页面排版',
+                link: 'advanced/layout-guide'
+            },
+            {
+                text: '组件参考',
+                link: 'advanced/layout-components'
+            },
+            {
+                text: '表单页',
+                link: 'advanced/layout-forms'
+            },
+            {
+                text: '图片与动画',
+                link: 'advanced/layout-images'
+            },
+            {
+                text: '整页组件界面的服主设置',
+                link: 'advanced/layout-settings'
+            },
+            {
                 text: 'GUI 界面',
                 link: 'advanced/gui'
             },

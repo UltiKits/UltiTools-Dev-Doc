@@ -1,0 +1,44 @@
+# 图片与动画
+
+7.15.0 的[整页组件界面](./layout-pages) API 仍处于实验阶段，后续可能调整。将 24 × 24 的徽章放在 `src/main/resources/dialog-images/badge.png`，背景图放在 `src/main/resources/dialog-images/background/sky.png`。
+
+~~~java
+var page = Layout.<String>builder(plain("Badge"))
+    .appearance(Layout.Appearance.FULL).backgroundImage("sky")
+    .root(Images.image("badge", 24, 24, plain("Badge"))).build();
+~~~
+
+行内图片使用原始尺寸，背景图按三倍显示并在顶部居中。图片缺失时显示占位图。请为普通对话框提供有意义的替代文字，把说明和操作放在背景图之外。
+
+## 资源包生成
+
+每个所有者有一个 `DialogImages` 服务。启动时在服务器线程调用一次。
+
+- 模块在 `registerSelf()` 中用 `getBeanRegistry().getBean(DialogImages.class)` 获取服务。
+
+- 独立 Paper 插件先调用 `UltiToolsAPI.connect(this)`，再用 `UltiToolsAPI.getBeanRegistry(this).getBean(DialogImages.class)` 获取服务。
+
+首次调用 `generate()`，按日志给出的路径找到 ZIP 并原样上传。后续启动时把这次调用换成 `offer(httpsUrl, sha1)`。传入公开 HTTPS 直链和 ZIP 的 40 位十六进制 SHA-1。玩家直接连接下载站，地址中不要包含凭据。下载失败或校验不符时只保留本地资源。重复调用不生效。
+
+## 图片限制
+
+每包使用 1 至 32 张静态 PNG，扩展名前的文件名须符合 `[a-z0-9_-]{1,48}`。任一图片无效都会导致整包生成失败。像素越多，启动时生成资源包的耗时越长。
+
+- 行内图片不超过 288 × 162，背景不超过 1024 × 1024，总计不超过 450,000 像素。
+
+- 单张 PNG 和生成的 ZIP 各不超过 2,000,000 字节，所有 PNG 合计不超过 4,000,000 字节。
+
+- 最多 128 块（行内按 256 × 256 切分，背景按 85 × 85 切分）、512 个位图提供器和 2,000,000 个字形像素。每块至少按 7 行计算。行内图片需要 9 种对齐位置，每块占 9 个提供器，字形像素也按 9 倍计。背景每块只计一次。
+
+## 加载提示与淡入
+
+~~~java
+var page = Layout.<String>builder(plain("Orders")).theme(Theme.DARK)
+    .fadeIn(Duration.ofMillis(300))
+    .root(column(10, new Spinner<>(plain("Loading orders")),
+        new Skeleton<>(plain("Loading totals"), 80))).build();
+~~~
+
+数据就绪后替换占位组件。高 8 像素的加载提示会向最近的文字行对齐，最多偏移 4 像素。再次打开时从客户端当前帧继续。普通对话框显示传入的文字。
+
+首次打开面板或标题改变时播放淡入，默认 300 毫秒，可设为 0 至 400 毫秒。同一会话内标题不变、使用整屏外观或正文超过 17 行时跳过淡入。另见[服主设置](./layout-settings)。

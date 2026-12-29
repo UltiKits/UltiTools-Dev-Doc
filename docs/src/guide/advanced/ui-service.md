@@ -24,7 +24,7 @@ Each loaded module instance has its own service. As of v7.2.0, each external plu
 
 ## Intents
 
-An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits five types:
+An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits six types:
 
 | Intent | Screen | Result type `R` | Value of `Completed` |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ An intent is an immutable description of one screen. `UiIntent<R>` is sealed and
 | `Confirm` | Dialog | `Boolean` | `true` for yes, `false` for no |
 | `Choice<T>` | Dialog | `T` | The value of the option the player picked |
 | `Form` | Dialog | `FormResponse` | The submitted values |
+| [`Layout<A>`](./layout-pages) (7.15.0, experimental) | Dialog | `A` | The selected action |
 | `Grid` | Chest inventory | `Ack` | None: a grid always ends with `Closed` |
 
 More intent types may be added in a 7.x minor release. Do not switch over `UiIntent` exhaustively without a `default` branch.
@@ -251,13 +252,15 @@ Exit, death, disconnect, replacement by another framework screen, timeout or own
 
 ## Dialog panels for server owners {#dialog-panel}
 
+For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
+
 As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, forms and dialogs with unmeasurable body or button text keep native controls under a decorated title.
 
 After the first non-form dialog opens, the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Forms alone never trigger offers. UltiTools does not kick players for declining.
 
 Set `dialog-panel.mode` in UltiTools’ `config.yml`.
 
-- `github` (default even for older configs) downloads `ultitools-dialog-panel-1.zip` from the v7.15.0 GitHub release. Snapshot builds skip this download.
+- `github` (default even for older configs) downloads `ultitools-dialog-panel-2.zip` from the v7.15.0 GitHub release. Snapshot builds skip this download.
 - `custom` serves the identical ZIP from a public HTTP(S) direct link if players cannot reach GitHub. Players see `url`, so omit credentials.
 - `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
 - `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `merged` or `"off"`.
@@ -265,7 +268,7 @@ Set `dialog-panel.mode` in UltiTools’ `config.yml`.
 ```yaml
 dialog-panel:
   mode: "custom"
-  url: "https://example.org/ultitools-dialog-panel-1.zip"
+  url: "https://example.org/ultitools-dialog-panel-2.zip"
   colors:
     panel: "#203040"
     primary: "#4A86FF"

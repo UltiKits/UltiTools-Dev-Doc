@@ -24,7 +24,7 @@ public class ArenaScreens {
 
 ## 意图 {#intents}
 
-意图是对一个界面的不可变描述。`UiIntent<R>` 是密封接口，允许五种类型：
+意图是对一个界面的不可变描述。`UiIntent<R>` 是密封接口，允许六种类型：
 
 | 意图 | 界面 | 结果类型 `R` | `Completed` 的值 |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ public class ArenaScreens {
 | `Confirm` | 对话框 | `Boolean` | 是为 `true`，否为 `false` |
 | `Choice<T>` | 对话框 | `T` | 玩家所选选项的值 |
 | `Form` | 对话框 | `FormResponse` | 提交的各项值 |
+| [`Layout<A>`](./layout-pages)（7.15.0，实验） | 对话框 | `A` | 玩家选中的动作 |
 | `Grid` | 箱子物品栏 | `Ack` | 无：网格界面总是以 `Closed` 结束 |
 
 7.x 的次版本可能增加意图类型。不要在没有 `default` 分支的情况下对 `UiIntent` 做穷尽式 switch。
@@ -251,13 +252,15 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 
 ## 服主的对话框面板设置 {#dialog-panel}
 
+资源包升级、动画和可选图片下载见[整页组件界面的服主设置](./layout-settings)。
+
 自 v7.15.0 起，原有对话框可以显示深色底板和边框，开发者无需改动代码。面板只适用于能识别的 Java 版 26.3 客户端。基岩版、其他版本、资源包尚未加载或玩家拒绝下载时使用普通对话框。标题过宽或无法测量时也使用普通对话框。资源包加载后，表单以及正文或按钮文字无法测量的对话框会保留原生控件，只装饰标题。
 
 首次打开非表单对话框后，服务器用 `dialog-used` 记录使用情况。升级后，符合条件的玩家每次重新连接时可能多看到一次资源包下载询问，有时世界还在加载。只使用表单不会触发询问。玩家拒绝下载时，UltiTools 不会将其踢出服务器。
 
 在 UltiTools 的 `config.yml` 中设置 `dialog-panel.mode`。
 
-- `github` 是默认值，旧配置也生效。从 GitHub 的 v7.15.0 发布页下载 `ultitools-dialog-panel-1.zip`，快照版跳过下载。
+- `github` 是默认值，旧配置也生效。从 GitHub 的 v7.15.0 发布页下载 `ultitools-dialog-panel-2.zip`，快照版跳过下载。
 - `custom` 适用于玩家无法访问 GitHub 的情况。把原样的 ZIP 文件放在自己的下载站，将 `url` 设为公开的 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。
 - `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
 - `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `merged` 或 `"off"`。
@@ -265,7 +268,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 ```yaml
 dialog-panel:
   mode: "custom"
-  url: "https://example.org/ultitools-dialog-panel-1.zip"
+  url: "https://example.org/ultitools-dialog-panel-2.zip"
   colors:
     panel: "#203040"
     primary: "#4A86FF"
