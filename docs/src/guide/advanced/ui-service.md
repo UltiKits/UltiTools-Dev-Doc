@@ -263,7 +263,7 @@ Set `dialog-panel.mode` in UltiTools’ `config.yml`.
 - `github` (default even for older configs) downloads `ultitools-dialog-panel-2.zip` from the v7.15.0 GitHub release. Snapshot builds skip this download.
 - `custom` serves the identical ZIP from a public HTTP(S) direct link if players cannot reach GitHub. Players see `url`, so omit credentials.
 - `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
-- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `merged` or `"off"`.
+- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [shader pack](./layout-settings).
 
 ```yaml
 dialog-panel:

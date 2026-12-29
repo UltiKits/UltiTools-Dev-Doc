@@ -1,6 +1,6 @@
 # Form pages
 
-Since 7.15.0, `FormPage` adds a drawn header to a native form. This experimental API may change. Use the [page imports](./layout-pages) and return `page` from the view.
+Since 7.15.0, the experimental `FormPage` combines native fields with custom controls. This API may change. Use the [page imports](./layout-pages). This full-screen example checks the quantity on submit.
 
 ~~~java
 var note = TextInput.builder("note", plain("Note")).build();
@@ -15,20 +15,68 @@ var page = FormPage.of(form, r -> "submit=" + r.get(note) + "," + r.get(notify)
     .appearance(Layout.Appearance.FULL).header(text(plain("Delivery")), 9).build();
 ~~~
 
+## Panel fields
+
+The default appearance is `PANEL`. Pass the exact field objects added to the `Form` to the styling methods. This panel lets players edit a note and quantity before clicking the plus button.
+
+~~~java
+var note = TextInput.builder("note", plain("Note")).build();
+var qty = SliderInput.builder("quantity", plain("Quantity"), 0, 100).step(1).initial(1).build();
+var form = Form.builder(plain("Order")).input(note).input(qty).submit(plain("Save")).build();
+var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intValue())
+    .label(note, plain("Delivery note")).width(note, 194).radius(note, 4)
+    .background(note, 0xeef4ff).border(note, 0x2165bf).textColor(0x132238)
+    .width(qty, 110).track(qty, 0x253957).thumbColor(0xffffff)
+    .below("add", Node.button(plain("+"), "add")).build();
+~~~
+
+| Field | Panel options |
+|---|---|
+| `TextInput` | Single or multiline. `width` accepts 106, 194 (default) or 282. `radius` ranges from 0 to 8. Set the tint and outline with `background` and `border`. `textColor` applies to all text fields. |
+| `SliderInput` | `width` accepts 110 (default), 178 or 266. Set the track with `track`. `thumbColor` applies to all sliders. |
+| `ToggleInput` | `render` receives `false` and `true` in turn and returns a face for each. |
+| `ChoiceInput` | `render` receives each value in option order and returns its face. |
+
+Use `label` on all four types to change the panel caption. Keep meaningful labels on the original form for plain dialogs. Toggle and choice faces have 278 × 20 slots. `submitFace` and `leaveFace` replace the button faces in 108 × 20 slots. Faces cannot contain actions. Input text and thumb colors require the [shader pack](./layout-settings).
+
+~~~java
+var notify = ToggleInput.of("notify", plain("Notify"), false);
+var color = ChoiceInput.of("color", plain("Color"), List.of(
+    ChoiceOption.of("Red", plain("Red")), ChoiceOption.of("Blue", plain("Blue"))), "Red");
+var form = Form.builder(plain("Options")).input(notify).input(color).submit(plain("Save")).build();
+var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
+    .render(notify, on -> Node.text(plain(on ? "Notify: yes" : "Notify: no")))
+    .render(color, value -> Node.text(plain("Color: " + value)))
+    .submitFace(Node.text(plain("Save"))).leaveFace(Node.text(plain("Cancel"))).build();
+~~~
+
+## Drafts and buttons below fields
+
+`below` is panel-only. Each node becomes one native button after Submit with one action and a unique nonblank key. The plus button sends `"add"` for the page to handle. The click carries field values. Only Submit validates them. Keep the `Form` in page state and reuse that instance on redraw to retain edits and queued clicks. For rapid clicks on the same action, keep its key and position stable. Build a new `Form` for each record even if you reuse field objects. Plain forms omit these buttons, so provide a fallback if necessary.
+
 ## Space and labels
 
-Without a header or validation rules, both appearances fit three labeled single-line text fields, five toggles, four sliders or four choices. These are separate examples. Mixed forms share the height. Text takes 33 pixels per row, toggles 17 and other fields 20, with 10 between rows. Reserve room for the header and validation message. Construction fails if a field does not fit.
+Without a header or rules, a panel fits three labeled single-line text fields, four toggles, four sliders or four choices. `FULL` fits five toggles with the other limits unchanged. These counts are separate. When mixing fields, allow 33 pixels for single-line text, 20 for other fields and 17 for full-screen toggles, with 10 between rows. Reserve space for headers and errors. Excess height fails construction. Smaller windows may require scrolling.
 
-Use server-localized labels. Native labels retain colors at regular weight. Hover over Submit to read shortened labels in full.
+Translate labels on the server. Panels retain colors and bold weight, with Submit after the fields and Leave in the footer. Full-screen labels use regular weight and both buttons are in the footer. To read shortened labels, hover over Leave on panels or Submit in full-screen mode.
 
 ## Submission and retries
 
-The drawn view omits `body`, `status` and `summary`. The ordinary form omits the drawn header and its navigation. Repeat essential instructions in both views. Only Submit sends values. Use `allowDiscardOnNavigation()` to allow navigation that discards edits.
+The drawn view omits `body`, `status` and `summary`. The ordinary form omits the drawn header and its navigation. Repeat essential instructions in both views. Use `allowDiscardOnNavigation()` to allow navigation that discards edits.
 
-Submitting 6 displays Too many and keeps the values. An explicit fallback applies only on first display. If the retry cannot be drawn, the original form opens with the error and submitted values.
+In the first example, submitting 6 displays Too many and keeps the values. An explicit fallback applies only on first display. If the retry cannot be drawn, the original form opens with the error and submitted values.
 
 ## In-process tests
 
-With the experimental [test kit](./testing), call `dialogs.submit(player, Map.of("note", "Oak", "notify", false, "quantity", 6.0, "color", "Red"))` on the open form. Provide one typed value per key, including the choice value. Check the error and retry with 5.0. Allow for the 300 ms transition guard.
+With the experimental [test kit](./testing), call `dialogs.submit(player, Map.of("note", "Oak", "notify", false, "quantity", 6.0, "color", "Red"))` on the first example’s open form. Provide one typed value per key, including the choice value. Check the error and retry with 5.0. Allow for the 300 ms transition guard.
 
 For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<Text, Component>` for translations. Pass the scope and page to `TestLayout.record(page, scope)`. This checks drawing independently of submissions.
+
+## Known limits in the first release
+
+- The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
+- The vanilla slider controls dragging, the value font and color, and the filled portion. Dragging cannot update other components. Wider sliders show a white live value, so use a dark track. For updates on each click, use `Controls.quantityBar`.
+- A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
+- Vanilla has no per-field color channel. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields. The first release offers three widths per control, 106, 194 or 282 for text and 110, 178 or 266 for sliders.
+- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a panel, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
+- Vanilla dialogs have no file upload control. Offer a choice of server resources instead. The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.

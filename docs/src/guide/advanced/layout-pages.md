@@ -6,31 +6,17 @@ Since 7.15.0, a `UiPage` can display a `Layout` with text, buttons and images in
 
 Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each click on Add increases it by one. Leave or Escape closes the page.
 
-![Count and Add before the first click](./layout/count.webp)
-
 ~~~java
 import com.ultikits.ultitools.ui.*;
 import com.ultikits.ultitools.ui.layout.*;
 import static com.ultikits.ultitools.text.Text.plain;
 import org.bukkit.entity.Player;
-import com.ultikits.ultitools.text.Text;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 
 public class Counter {
     public static void open(UiService ui, Player player) {
-        var add = plain("Add");
-        Node<Integer> button = new Node.Target<>(add, 1, null, "add",
-            Node.box(Style.builder().width(96).height(20).fill(0x9addd1).build(),
-                new Node.Align<>(Node.Alignment.CENTER, Node.Alignment.CENTER, Node.text(add))));
         UiPage.of(0).<Integer>view(n ->
-            Layout.<Integer>builder(Text.literal(
-                Component.text("Count ", TextColor.color(0x2165bf))
-                    .append(Component.text(n.toString(), TextColor.color(0xf48923),
-                        TextDecoration.BOLD))))
-                .root(button)
-                .build())
+            Layout.<Integer>builder(plain("Count " + n))
+                .root(Controls.primaryButton(plain("Add"), 1)).build())
             .on((n, step) -> UiPage.next(n + step))
             .show(ui, player);
     }
@@ -38,6 +24,8 @@ public class Counter {
 ~~~
 
 In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
+
+You can style, replace and rearrange the parts of each built-in control. You can also implement `UiComponent` from scratch, as in the [star rating and square switch](./layout-custom) examples.
 
 ## State and actions
 
@@ -60,6 +48,15 @@ var page = Layout.<String>builder(plain("Lines"))
     .footer(Node.button(plain("Save"), "Save")).build();
 ~~~
 
-The following examples use the imports above, plus `java.util.*`, `java.time.*` and `static com.ultikits.ultitools.ui.layout.Node.*`. Pass a node to `root` and return the built layout from `view`.
+The following examples use the imports above, plus `com.ultikits.ultitools.text.Text`, `java.util.*`, `java.time.*` and `static com.ultikits.ultitools.ui.layout.Node.*`. Pass a node to `root` and return the built layout from `view`.
 
-[Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)
+[Custom components](./layout-custom) · [Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)
+
+## Known limits in the first release
+
+- The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
+- The vanilla slider controls dragging, the value font and color, and the filled portion. Dragging cannot update other components. Wider sliders show a white live value, so use a dark track. For updates on each click, use `Controls.quantityBar`.
+- A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
+- Vanilla has no per-field color channel. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields. The first release offers three widths per control, 106, 194 or 282 for text and 110, 178 or 266 for sliders.
+- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a panel, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
+- Vanilla dialogs have no file upload control. Offer a choice of server resources instead. The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.

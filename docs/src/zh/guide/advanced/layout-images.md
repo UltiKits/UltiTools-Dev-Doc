@@ -56,6 +56,15 @@ var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
         new Skeleton<>(plain("Loading totals"), 80))).build();
 ~~~
 
+要放大提示，设置部件的内容尺寸。转圈需要正方形，微光可以单独设置宽高。用 `textColor` 着色。尺寸和未装着色器时的效果见[组件自定义](./layout-custom)。
+
+~~~java
+var spin = new Spinner<String>(plain("Loading"))
+    .style(Spinner.Piece.INDICATOR, (s, state) -> s.width(24).height(24).textColor(0x2158b2));
+var loading = new Skeleton<String>(plain("Loading"), 101)
+    .style(Skeleton.Piece.SHIMMER, (s, state) -> s.height(17).textColor(0x08785d));
+~~~
+
 数据就绪后替换占位组件。高 8 像素的加载提示会向最近的文字行对齐，最多偏移 4 像素。再次打开时从客户端当前帧继续。普通对话框显示传入的文字。
 
 首次打开面板或标题改变时播放淡入，默认 300 毫秒，可设为 0 至 400 毫秒。同一会话内标题不变、使用整屏外观或正文超过 17 行时跳过淡入。另见[服主设置](./layout-settings)。

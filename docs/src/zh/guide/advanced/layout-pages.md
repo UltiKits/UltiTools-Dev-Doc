@@ -6,31 +6,17 @@
 
 在玩家命令的处理方法里调用 `Counter.open(ui, player)`。标题初始为 Count 0，每点一次 Add，数字就加 1。玩家可以按退出按钮或 Esc 关闭页面。
 
-![首次点击前的计数和加一按钮](./layout/count.webp)
-
 ~~~java
 import com.ultikits.ultitools.ui.*;
 import com.ultikits.ultitools.ui.layout.*;
 import static com.ultikits.ultitools.text.Text.plain;
 import org.bukkit.entity.Player;
-import com.ultikits.ultitools.text.Text;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 
 public class Counter {
     public static void open(UiService ui, Player player) {
-        var add = plain("Add");
-        Node<Integer> button = new Node.Target<>(add, 1, null, "add",
-            Node.box(Style.builder().width(96).height(20).fill(0x9addd1).build(),
-                new Node.Align<>(Node.Alignment.CENTER, Node.Alignment.CENTER, Node.text(add))));
         UiPage.of(0).<Integer>view(n ->
-            Layout.<Integer>builder(Text.literal(
-                Component.text("Count ", TextColor.color(0x2165bf))
-                    .append(Component.text(n.toString(), TextColor.color(0xf48923),
-                        TextDecoration.BOLD))))
-                .root(button)
-                .build())
+            Layout.<Integer>builder(plain("Count " + n))
+                .root(Controls.primaryButton(plain("Add"), 1)).build())
             .on((n, step) -> UiPage.next(n + step))
             .show(ui, player);
     }
@@ -38,6 +24,8 @@ public class Counter {
 ~~~
 
 模块作者可以在托管 Bean 中注入 `UiService`。独立 Paper 插件需要声明 `depend: [UltiTools]`，在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，然后通过 `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)` 获取服务。在 `onDisable()` 中断开连接。详见[获取服务](./ui-service#obtaining-the-service)。
+
+每个现成控件都可以按部件调整外观、替换内容和重排。你也可以从零实现 `UiComponent`，例如[评分星星和方块开关](./layout-custom)。
 
 ## 状态与动作
 
@@ -60,6 +48,15 @@ var page = Layout.<String>builder(plain("Lines"))
     .footer(Node.button(plain("Save"), "Save")).build();
 ~~~
 
-下列各页的示例沿用上面的导入，另需导入 `java.util.*`、`java.time.*`，并静态导入 `com.ultikits.ultitools.ui.layout.Node.*`。把节点传给 `root`，在 `view` 中返回构建好的布局。
+下列各页的示例沿用上面的导入，另需导入 `com.ultikits.ultitools.text.Text`, `java.util.*`、`java.time.*`，并静态导入 `com.ultikits.ultitools.ui.layout.Node.*`。把节点传给 `root`，在 `view` 中返回构建好的布局。
 
-[页面排版](./layout-guide) · [组件参考](./layout-components) · [表单页](./layout-forms) · [图片与动画](./layout-images) · [服主设置](./layout-settings)
+[组件自定义](./layout-custom) · [页面排版](./layout-guide) · [组件参考](./layout-components) · [表单页](./layout-forms) · [图片与动画](./layout-images) · [服主设置](./layout-settings)
+
+## 第一版的已知限制
+
+- 原版输入框负责打字，字体、字号和光标形状固定。它不逐键回传内容，无法边打边校验、自动联想或给密码打码。把提示放在标签上，提交时校验，固定选项用选择框。请勿在表单里收集密码。
+- 原版滑块负责拖动，数值字体、颜色和已填充部分不能单独设置，也不能在拖动中更新其他组件。加宽后实时数值固定为白字，请配深色轨道。需要联动时可用点选式 `Controls.quantityBar`。
+- 原版滑块约有 `(宽度 − 8) × 界面倍率 + 1` 个停靠位置。选项更多时，鼠标和方向键都可能跳过目标值。步长应整除跨度，且不小于 `跨度 ÷ (宽度 − 8)`。宽 110、范围 0 到 100 时，100 ÷ 102 约为 0.98，可用步长 1。需要更多精确值时，改用文本框并在提交时检查数字。
+- 原版没有逐字段传色的接口。框架通过着色器为整页选取最接近的预设，输入字色 8 种，滑块手柄色 4 种。这些档位由框架选定。请给同页字段配上对比清晰的底色。第一版还没有任意宽度，文本框可选 106、194、282，滑块可选 110、178、266。
+- 合成控件每次点击都经过服务器，网络延迟高时反馈较慢。连续调值可用原版滑块。面板上要保留输入，请用字段下方的 `below` 按钮。原版只在点击时发回当时的值，重绘后保留这些文字和滑块位置，之后补打的字会丢失。等页面更新后再点输入框或按 Tab 继续，长文本会滚到末尾。
+- 原版对话框没有上传文件的控件，可让玩家选择服务器已有的资源。框架只提供预设的动画和悬停提示，不能任意设置悬停效果、动画或透明度。可用提示文字、实色和显式的选中状态表示变化。

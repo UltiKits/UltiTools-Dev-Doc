@@ -187,6 +187,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/layout-pages'
             },
             {
+                text: 'Custom components',
+                link: 'advanced/layout-custom'
+            },
+            {
                 text: 'Page layout',
                 link: 'advanced/layout-guide'
             },

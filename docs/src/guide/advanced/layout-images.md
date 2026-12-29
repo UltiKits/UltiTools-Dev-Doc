@@ -56,6 +56,15 @@ var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
         new Skeleton<>(plain("Loading totals"), 80))).build();
 ~~~
 
+To enlarge the indicators, set the content dimensions of each part. Use a square for the spinner and independent dimensions for the shimmer. Set the tint with `textColor`. See [custom components](./layout-custom) for limits and rendering without shaders.
+
+~~~java
+var spin = new Spinner<String>(plain("Loading"))
+    .style(Spinner.Piece.INDICATOR, (s, state) -> s.width(24).height(24).textColor(0x2158b2));
+var loading = new Skeleton<String>(plain("Loading"), 101)
+    .style(Skeleton.Piece.SHIMMER, (s, state) -> s.height(17).textColor(0x08785d));
+~~~
+
 Replace placeholders when data arrives. The 8-pixel indicators snap to a text line by up to 4 pixels and resume at the client’s current frame. Plain dialogs show the supplied labels.
 
 The panel fades in on first open and on title changes. The default is 300 ms, adjustable from 0 to 400 ms. Same-title updates in one session, full pages and pages exceeding 17 body lines skip the fade. See [server settings](./layout-settings).

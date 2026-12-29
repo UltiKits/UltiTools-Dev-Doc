@@ -1,6 +1,6 @@
 # 表单页
 
-自 7.15.0 起，`FormPage` 可以在原生表单上方绘制页眉。这项实验性 API 后续可能调整。按[页面示例](./layout-pages)导入类型，在视图中返回 `page`。
+以下接口后续可能调整。从 7.15.0 起，实验性 `FormPage` 可以在同一页组合原版字段和自定义控件。按[页面示例](./layout-pages)导入类型。下面的整屏表单在提交时检查数量。
 
 ~~~java
 var note = TextInput.builder("note", plain("Note")).build();
@@ -15,20 +15,68 @@ var page = FormPage.of(form, r -> "submit=" + r.get(note) + "," + r.get(notify)
     .appearance(Layout.Appearance.FULL).header(text(plain("Delivery")), 9).build();
 ~~~
 
+## 面板字段
+
+默认外观是 `PANEL`。把加入 `Form` 的同一个字段对象传给样式方法。下面的面板让玩家在填备注时调整数量，再点加号。
+
+~~~java
+var note = TextInput.builder("note", plain("Note")).build();
+var qty = SliderInput.builder("quantity", plain("Quantity"), 0, 100).step(1).initial(1).build();
+var form = Form.builder(plain("Order")).input(note).input(qty).submit(plain("Save")).build();
+var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intValue())
+    .label(note, plain("Delivery note")).width(note, 194).radius(note, 4)
+    .background(note, 0xeef4ff).border(note, 0x2165bf).textColor(0x132238)
+    .width(qty, 110).track(qty, 0x253957).thumbColor(0xffffff)
+    .below("add", Node.button(plain("+"), "add")).build();
+~~~
+
+| 字段 | 面板设置 |
+|---|---|
+| `TextInput` | 支持单行和多行。`width` 为 106、194（默认）或 282。`radius` 为 0 到 8。`background`、`border` 设置底色和边框，`textColor` 设置全页输入字色。 |
+| `SliderInput` | `width` 为 110（默认）、178 或 266。`track` 设置轨道颜色，`thumbColor` 设置全页手柄颜色。 |
+| `ToggleInput` | `render` 分别接收 `false` 和 `true`，返回对应外观。 |
+| `ChoiceInput` | `render` 按选项顺序接收各选项的值，返回对应外观。 |
+
+四种字段都可用 `label` 替换面板标签。保留原表单中的说明，供普通对话框使用。开关和选择框每个外观占 278 × 20。`submitFace` 和 `leaveFace` 可以替换提交和退出按钮的外观，各占 108 × 20。外观节点内不能再放动作。输入字色和手柄颜色需要[着色器小包](./layout-settings)。
+
+~~~java
+var notify = ToggleInput.of("notify", plain("Notify"), false);
+var color = ChoiceInput.of("color", plain("Color"), List.of(
+    ChoiceOption.of("Red", plain("Red")), ChoiceOption.of("Blue", plain("Blue"))), "Red");
+var form = Form.builder(plain("Options")).input(notify).input(color).submit(plain("Save")).build();
+var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
+    .render(notify, on -> Node.text(plain(on ? "Notify: yes" : "Notify: no")))
+    .render(color, value -> Node.text(plain("Color: " + value)))
+    .submitFace(Node.text(plain("Save"))).leaveFace(Node.text(plain("Cancel"))).build();
+~~~
+
+## 草稿与下方按钮
+
+`below` 仅用于面板。每个节点对应提交按钮下方的一个原版按钮，只能有一个动作，键必须非空且唯一。上例中的加号会发出 `"add"`，具体操作由页面处理。点击时会带回字段值，只有提交才执行校验。把 `Form` 保存在页面状态中，重绘时复用同一个实例以保留草稿和排队的点击。连续点击同一操作还要保持键和位置不变。编辑另一条记录时新建 `Form`，即使复用了字段对象也一样。普通表单没有这些按钮，必要时提供备用页。
+
 ## 空间与标签
 
-没有页眉和校验规则时，两种外观都能放下 3 个带标签的单行文本框、5 个开关、4 个滑块或 4 个选择框。这些数量分别计算。混排时共用可用高度，文本框每行高 33，开关高 17，其余控件高 20，行间距为 10。还需为页眉和校验信息留出空间。控件放不下时构建失败。
+没有页眉和校验规则时，面板可放 3 个带标签的单行文本框、4 个开关、4 个滑块或 4 个选择框。整屏 `FULL` 可放 5 个开关，其余数量相同。各项单独计算。混排时单行文本框高 33，其他字段高 20，整屏开关高 17，行间距 10。为页眉和错误消息留出空间，超高时构建失败。较小的窗口可能需要滚动。
 
-请在服务器端完成标签翻译。原生标签保留颜色，使用常规字重。标签被截短时，将鼠标移到提交按钮上可查看全文。
+请在服务器端翻译标签。面板标签保留颜色和粗体，提交按钮在字段后面，退出按钮在页脚。整屏标签使用常规字重，两个按钮都在页脚。标签截短时，在面板上悬停退出按钮，在整屏上悬停提交按钮，即可查看全文。
 
 ## 提交与重试
 
-绘制的表单页不显示 `body`、`status` 和 `summary`。普通表单不显示绘制的页眉和其中的导航。请在两种视图里都写明必要说明。只有提交按钮发送字段值。调用 `allowDiscardOnNavigation()` 可允许换页并丢弃尚未提交的修改。
+绘制的表单页不显示 `body`、`status` 和 `summary`。普通表单不显示绘制的页眉和其中的导航。请在两种视图里都写明必要说明。调用 `allowDiscardOnNavigation()` 可允许换页并丢弃尚未提交的修改。
 
-数量填 6 后提交，页面显示 Too many 并保留输入。自定义备用页只用于首次显示。校验失败后如果无法绘制，框架会打开原表单，带上错误信息和已提交的值。
+在首个示例中，数量填 6 后提交，页面显示 Too many 并保留输入。自定义备用页只用于首次显示。校验失败后如果无法绘制，框架会打开原表单，带上错误信息和已提交的值。
 
 ## 进程内测试
 
-使用实验性[测试包](./testing)时，对已打开的表单调用 `dialogs.submit(player, Map.of("note", "Oak", "notify", false, "quantity", 6.0, "color", "Red"))`。每个键都要提供对应类型的值，选择框传选项值。检查错误后把数量改为 5.0 再提交，注意换页后的 300 毫秒保护时间。
+使用实验性[测试包](./testing)时，对首个示例中已打开的表单调用 `dialogs.submit(player, Map.of("note", "Oak", "notify", false, "quantity", 6.0, "color", "Red"))`。每个键都要提供对应类型的值，选择框传选项值。检查错误后把数量改为 5.0 再提交，注意换页后的 300 毫秒保护时间。
 
 要检查排版，可用 `TestLayout.scope(page, locale, resolve)` 创建绘制上下文，翻译函数的类型是 `Function<Text, Component>`。再调用 `TestLayout.record(page, scope)` 检查绘制结果。表单提交需要另行模拟。
+
+## 第一版的已知限制
+
+- 原版输入框负责打字，字体、字号和光标形状固定。它不逐键回传内容，无法边打边校验、自动联想或给密码打码。把提示放在标签上，提交时校验，固定选项用选择框。请勿在表单里收集密码。
+- 原版滑块负责拖动，数值字体、颜色和已填充部分不能单独设置，也不能在拖动中更新其他组件。加宽后实时数值固定为白字，请配深色轨道。需要联动时可用点选式 `Controls.quantityBar`。
+- 原版滑块约有 `(宽度 − 8) × 界面倍率 + 1` 个停靠位置。选项更多时，鼠标和方向键都可能跳过目标值。步长应整除跨度，且不小于 `跨度 ÷ (宽度 − 8)`。宽 110、范围 0 到 100 时，100 ÷ 102 约为 0.98，可用步长 1。需要更多精确值时，改用文本框并在提交时检查数字。
+- 原版没有逐字段传色的接口。框架通过着色器为整页选取最接近的预设，输入字色 8 种，滑块手柄色 4 种。这些档位由框架选定。请给同页字段配上对比清晰的底色。第一版还没有任意宽度，文本框可选 106、194、282，滑块可选 110、178、266。
+- 合成控件每次点击都经过服务器，网络延迟高时反馈较慢。连续调值可用原版滑块。面板上要保留输入，请用字段下方的 `below` 按钮。原版只在点击时发回当时的值，重绘后保留这些文字和滑块位置，之后补打的字会丢失。等页面更新后再点输入框或按 Tab 继续，长文本会滚到末尾。
+- 原版对话框没有上传文件的控件，可让玩家选择服务器已有的资源。框架只提供预设的动画和悬停提示，不能任意设置悬停效果、动画或透明度。可用提示文字、实色和显式的选中状态表示变化。

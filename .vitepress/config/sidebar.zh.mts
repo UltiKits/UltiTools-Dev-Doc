@@ -185,6 +185,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/layout-pages'
             },
             {
+                text: '组件自定义',
+                link: 'advanced/layout-custom'
+            },
+            {
                 text: '页面排版',
                 link: 'advanced/layout-guide'
             },

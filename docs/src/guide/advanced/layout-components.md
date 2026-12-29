@@ -6,19 +6,17 @@ These experimental components are available since 7.15.0 and may change. Use the
 
 ### Buttons
 
-![Disabled button and primary Go action](./layout/buttons.webp)
-
 ~~~java
 Node<String> actions = grid(2, 4,
     Controls.button(plain("Disabled"), null),
     Controls.primaryButton(plain("Go"), "Go"));
 ~~~
 
-Both `Controls.button(Text name, A action)` and `Controls.primaryButton(Text name, A action)` return `UiComponent<A>`. Pass `null` for the action or action factory to disable a control.
+Both `Controls.button(Text name, A action)` and `Controls.primaryButton(Text name, A action)` return `PartComponent<A, ButtonPart, ControlState>`. Pass `null` for the action or action factory to disable a control.
+
+Disabling a control also disables buttons added inside it by callbacks. Buttons supplied to `leading` and `trailing` on a selection card remain independent even if the card itself is disabled.
 
 ### Tabs
-
-![Home selected beside Shop](./layout/tabs.webp)
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -26,8 +24,6 @@ Node<String> control = Controls.tabs(names, 0, i -> "tab" + i);
 ~~~
 
 ### Pagination
-
-![First page of five](./layout/pages.webp)
 
 ~~~java
 Node<String> control = Controls.pages(1, 5, i -> "page" + i);
@@ -37,16 +33,12 @@ Pagination uses `ui.page`, `ui.previous_page` and `ui.next_page`. When space is 
 
 ### Stepper
 
-![Two tickets with decrease and increase buttons](./layout/stepper.webp)
-
 ~~~java
 var count = plain("Tickets");
 Node<String> control = Controls.stepper(count, 2, 1, 5, i -> "count" + i);
 ~~~
 
 ### Quantity bar
-
-![Two of five quantity segments filled](./layout/quantity.webp)
 
 ~~~java
 var count = plain("Tickets");
@@ -55,23 +47,17 @@ Node<String> control = Controls.quantityBar(count, 2, 1, 5, i -> "count" + i);
 
 ### Switch
 
-![Music enabled](./layout/toggle.webp)
-
 ~~~java
 Node<String> control = Controls.toggle(plain("Music"), true, v -> "music" + v);
 ~~~
 
 ### Checkbox
 
-![Gift unchecked](./layout/checkbox.webp)
-
 ~~~java
 Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
 ~~~
 
 ### Radio buttons
-
-![Shop selected](./layout/radio.webp)
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -81,8 +67,6 @@ Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL`. Tabs and radio choices start at zero. Radio accepts −1 for no selection. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action. Invalid indices and quantities outside the bounds throw `IllegalArgumentException`.
 
 ### Disabled controls
-
-![Controls without actions](./layout/disabled.webp)
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -104,8 +88,6 @@ var page = Layout.<String>builder(plain("Disabled"))
 
 ### Selection cards
 
-![Lake and Bay selection cards](./layout/card.webp)
-
 ~~~java
 Node<String> ports = SelectCard.list(List.of(
     SelectCard.of(plain("Lake"), "Lake"),
@@ -122,8 +104,6 @@ Node<String> port = SelectCard.of(plain("Lake"), "Lake")
 
 ### Dropdown menu
 
-![Day selected with VIP disabled](./layout/menu.webp)
-
 ~~~java
 var day = SelectCard.of(plain("Day"), "Day").selected(true);
 var night = SelectCard.of(plain("Night"), "Night");
@@ -136,8 +116,6 @@ Node<String> dropdown = box(Style.builder().width(105).build(), menu);
 Set `open` from state. Open on Drop, close on Close or selection, and update the displayed name on selection. Use `trigger(PopupMenu.Trigger.MORE)` for an ellipsis. Wrap a dropdown in `Node.fill` in a row. Reserve 4 pixels plus 16 per option, 2 per gap and 9 per detail line. Taller side nodes need extra height. A plain dialog lists open options and a close action inline. See [overlay placement](./layout-guide).
 
 ### Ellipsis menu
-
-![Open ellipsis menu with Night selected and VIP disabled](./layout/more.webp)
 
 ~~~java
 var day = SelectCard.of(plain("Day"), "Day");
@@ -194,8 +172,6 @@ var tile = new Sprite<String>("solid/8x16", 8, 16, 0x2165bf);
 
 ### Tree list
 
-![Notes selected on the second page](./layout/tree.webp)
-
 ~~~java
 var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());
 var folder = new TreeList.Entry<>("f", plain("Files"), "collapse", List.of(file));
@@ -205,8 +181,6 @@ var tree = new TreeList<>(List.of(folder), Set.of("f"), "n", 2, 1);
 Give every entry a unique ID. The remaining arguments specify expanded IDs, selected ID, page and rows per page. This shows Notes on page 2. Allow 14 pixels per visible row. Use `page()` and `pageCount()` for navigation.
 
 ### Date picker
-
-![September 2 selected and September 3 unavailable](./layout/date.webp)
 
 ~~~java
 var start = LocalDate.of(2024, 9, 1);
@@ -233,8 +207,6 @@ The first column takes 50 pixels. The second takes the remaining space. Oak is s
 
 ### Progress bar
 
-![Quarter-full progress bar](./layout/progress.webp)
-
 ~~~java
 Node<String> progress = new ProgressBar<>(0.25);
 ~~~
@@ -243,8 +215,6 @@ The value 0.25 fills one quarter of the bar.
 
 ### Step bar
 
-![Pay highlighted as the current step](./layout/steps.webp)
-
 ~~~java
 Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
 ~~~
@@ -252,8 +222,6 @@ Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
 Step indices start at zero. Index 1 highlights Pay.
 
 ### Bar chart
-
-![Two and four trips](./layout/bars.webp)
 
 ~~~java
 Node<String> bars = new BarChart<>(List.of(
@@ -264,8 +232,6 @@ Node<String> bars = new BarChart<>(List.of(
 
 ### Line chart
 
-![Line from one to three](./layout/line.webp)
-
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
                    new Chart.Entry(plain("B"), 3, 0x0000ff));
@@ -273,8 +239,6 @@ Node<String> line = Chart.line(data);
 ~~~
 
 ### Pie chart
-
-![One quarter red and three quarters blue](./layout/pie.webp)
 
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
@@ -284,8 +248,6 @@ Node<String> pie = Chart.pie(data);
 
 ### Ring chart
 
-![One quarter red and three quarters blue in a ring](./layout/ring.webp)
-
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
                    new Chart.Entry(plain("B"), 3, 0x0000ff));
@@ -293,3 +255,33 @@ Node<String> ring = Chart.ring(data);
 ~~~
 
 Use one chart per example view. A line accepts up to 30 points. Pies and rings accept up to 16 entries each. Group small slices before drawing. Hover over the legend for exact values near rounded boundaries. Narrow views and clients without the pack show text values.
+
+
+## Part reference
+
+All entries support `style`, `render` and `layout`. The last column lists what `items` receives. Configure the component before calling [part methods](./layout-custom). `TogglePart` uses `ToggleState`, the other control enums use `ControlState` and data components use `ItemState` for their `Piece` enums.
+
+| Component | Enum | Parts | `items` |
+|---|---|---|---|
+| `button / primaryButton` | `ButtonPart` | BODY, LABEL | Unsupported |
+| `tabs` | `TabPart` | BODY, LABEL | Tabs |
+| `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | Unsupported |
+| `stepper` | `StepperPart` | LABEL, DECREASE, VALUE, INCREASE | Unsupported |
+| `quantityBar` | `QuantityPart` | LABEL, CELL, NUMBER, TRACK | Cells |
+| `toggle` | `TogglePart` | TRACK, THUMB, LABEL | Unsupported |
+| `checkbox` | `CheckboxPart` | MARK, LABEL | Unsupported |
+| `radio` | `RadioPart` | BODY, MARK, LABEL | Options |
+| `SelectCard` | `SelectCard.Piece` | CARD, LEADING, LABEL, DETAIL, TRAILING | Cards in list only |
+| `PopupMenu` | `PopupMenu.Piece` | TRIGGER, LABEL, MARKER, PANEL, OPTION | Options |
+| `Tooltip` | `Tooltip.Piece` | CONTENT | Unsupported |
+| `TreeList` | `TreeList.Piece` | ROW, SELECTION, EXPANDER, LABEL | Visible rows |
+| `DatePicker` | `DatePicker.Piece` | PREVIOUS, TITLE, NEXT, WEEKDAY, DAY | Days |
+| `Table` | `Table.Piece` | HEADER, ROW, CELL, EMPTY | Data rows |
+| `ProgressBar` | `ProgressBar.Piece` | TRACK, FILL | Unsupported |
+| `StepBar` | `StepBar.Piece` | TRACK, LABEL, STEP | Steps |
+| `BarChart` | `BarChart.Piece` | LABEL, VALUE, TRACK, BAR | Bars |
+| `Chart` | `Chart.Piece` | PLOT, LEGEND, MARKER, LABEL, EMPTY | Legend entries |
+| `Spinner` | `Spinner.Piece` | INDICATOR | Unsupported |
+| `Skeleton` | `Skeleton.Piece` | SHIMMER | Unsupported |
+
+Calling `items` without repeated items throws `IllegalArgumentException`. The table includes parts across states. For example, `get` cannot retrieve `SelectCard.Piece.DETAIL` on a card without details. Configure `Canvas`, `PixelArt`, `Shape` and images through constructors or builders. Wrap them in `Node.box` or `Node.Target` for a border or a click area.
