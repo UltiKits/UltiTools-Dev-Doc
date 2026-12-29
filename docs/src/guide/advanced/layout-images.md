@@ -14,7 +14,7 @@ var page = Layout.<String>builder(plain("Badge"))
 
 The example hides the title with `noTitle()` to leave the striped background visible.
 
-The stripes show through the gap between the badge and the seal. Backgrounds render at a fixed 3× scale, so supply images large enough for the window. The client does not stretch them to fit.
+The stripes show through the gap between the badge and the seal.
 
 Use original dimensions for inline images. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
 
@@ -22,11 +22,11 @@ If the left image refers to a missing name such as `unknown`, the seal on the ri
 
 Invalid names fail when you create the node. For valid but unknown names, look for `Dialog images for` and `Unknown image` in the server log. The warning includes the owner and requested name and is logged once per name for that registration. Pass `badge` without a directory or `.png` and check the original dimensions.
 
-The placeholder keeps its own fill even with the content fill off. The striped background stays at 3× scale without stretching, so size it for the target window.
+The placeholder keeps its own fill even with the content fill off.
 
 ## Background images
 
-In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. With the plate off, a visible title appears over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
+Choose a background large enough for the target window. In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. With the plate off, a visible title appears over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
 
 By default, the content area has its own fill. Call `contentFill(false)` on the `Layout` builder as shown above to reveal the background through gaps in either `FULL` or `PANEL`. This also removes the panel border, rounded corners and fade. On forms, native controls and their masks remain opaque.
 

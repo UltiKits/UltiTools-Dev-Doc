@@ -25,6 +25,8 @@ public class Counter {
 }
 ~~~
 
+With the default settings, the first use of dialog panels on a server opens a plain dialog. Rejoin with Java Edition 26.3, accept the resource pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
+
 In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
 
 You can style, replace and rearrange the parts of each built-in control. You can also implement `UiComponent` from scratch, as in the [star rating and square switch](./layout-custom) examples.
@@ -55,7 +57,7 @@ Players without a working panel pack see a plain dialog. Supply a `Choice` with 
 
 If the page exceeds the available height or drawing fails, the framework logs a warning and opens the text version.
 
-This example has eight lines of text and a footer button. In the plain dialog, players read the eight lines and go to the next page to reach Save.
+This example has eight lines of text and a footer button. In the plain dialog, players read the eight lines and go to the next page to reach Save. The diagrams show how the dialog splits across two pages.
 
 ![Plain dialog with lines 1 through 8 and a next page button](./layout/fallback-1.webp)
 
@@ -72,19 +74,21 @@ The following examples use the imports above, plus `com.ultikits.ultitools.text.
 
 [Custom components](./layout-custom) · [Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)
 
-## Vanilla client limits
+## Vanilla client limits {#vanilla-limits}
 
+- On Java Edition 26.3 the drawn page body has a single keyboard focus. While it has focus, the confirm key activates only its first click target. Put a safe action first and ask for separate confirmation before deleting anything.
 - The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
-- The vanilla slider controls dragging, the value font and color, and the filled portion. Dragging cannot update other components. Wider sliders show a white live value, so use a dark track. For updates on each click, use `Controls.quantityBar`.
+- The native slider sends no updates to the server while the player drags it. To update other components on each click, use `Controls.quantityBar`.
 - A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
-- Vanilla cannot set text and slider thumb colors independently for each field. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields.
 - Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a form, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
 - Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
+- Vanilla draws fields after the dialog body, covering overlays and fade effects in the body. On forms, omit `fadeIn` or use `Duration.ZERO`. For a transition, fade in an ordinary page before opening the form.
 
-## Known limits in the first release
+## Known limits in the first release {#framework-limits}
 
-- Vanilla draws the fade before native inputs, so it cannot cover them. Leave `fadeIn` unset or use `Duration.ZERO`. For a transition, fade in an ordinary page before opening the form.
-- Vanilla places all body content before the fields. A form rejects `footer`. Put instructions in `header` and extra actions in `below`.
+- This release does not support a custom `footer` on forms. Put instructions in `header` and extra actions in `below`.
+- The framework selects the nearest page-wide shader presets from eight input text colors and four slider thumb colors. Wider sliders show the live value in white, so choose a dark track.
+- The framework sets the width of Submit and Leave to 108 pixels. Use `style` to adjust the plate. You cannot replace it with `render`.
 - The framework offers three preset widths per control. Choose 106, 194 or 282 for text fields and 110, 178 or 266 for sliders. Adjust the surrounding spacing to fit.
 - The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
 - The framework fixes the panel width at 308 pixels. Use a narrower inner box or divide larger content across pages.

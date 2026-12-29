@@ -249,7 +249,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 
 从动作开始执行时计时，约 1 秒后仍未完成就显示等待页面，约 10 秒后关闭窗口并提醒玩家稍后查看。关窗不会取消后台操作。扣款等操作请按业务编号去重，避免玩家重试或重新打开窗口时重复执行。
 
-玩家退出、死亡、断开连接、框架显示其他界面、会话超时或所有者卸载后，迟到的结果会被丢弃。切换世界、重生和打开物品栏只在第一页显示后才会打断会话。框架无法检测其他插件直接调用 `Player.showDialog`，迟到的结果可能覆盖该对话框，超时也可能将其关闭。
+玩家退出、死亡、断开连接、框架显示其他界面、会话超时或所有者卸载后，迟到的结果会被丢弃。切换世界、重生和打开物品栏只在第一页显示后才会打断会话。这一版框架不会检查其他插件是否直接调用了 `Player.showDialog`。迟到的结果可能覆盖该对话框，超时也可能将其关闭。
 
 ## 服主的对话框面板设置 {#dialog-panel}
 
@@ -263,14 +263,13 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 
 在 UltiTools 的 `config.yml` 中设置 `dialog-panel.mode`。
 
-- `github` 是默认值，旧配置也生效。从 GitHub 的 v7.15.0 发布页下载 `ultitools-dialog-panel-2.zip`，快照版跳过下载。
-- `custom` 适用于玩家无法访问 GitHub 的情况。把原样的 ZIP 文件放在自己的下载站，将 `url` 设为公开的 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[着色器小包](./layout-settings#optional-shader-pack)有单独的下载地址。请同时把 `controls-url` 改为小包的镜像地址，或设置 `controls: "off"`。
+- `auto`（默认）在 `url` 留空时使用官方发布页的 `ultitools-dialog-panel-2.zip`。快照版没有默认下载地址。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[着色器小包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
 - `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
 - `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[着色器小包](./layout-settings)设为 `controls: "off"`。
 
 ```yaml
 dialog-panel:
-  mode: "custom"
+  mode: "auto"
   url: "https://example.org/ultitools-dialog-panel-2.zip"
   colors:
     panel: "#203040"

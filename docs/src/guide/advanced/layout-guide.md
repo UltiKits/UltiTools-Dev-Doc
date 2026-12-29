@@ -4,6 +4,8 @@
 
 ## Panel dimensions
 
+The diagrams use a collection page to show the bounds and spacing of each region.
+
 ![Panel, title, card grid, pager and preview](./layout/boxes.webp)
 
 The framework fixes panel width at 308 pixels, including margins. Both `PANEL` and `FULL` provide 288 × 162 pixels for content. The title uses 10 pixels plus a gap of 4, leaving 148 for the body and footer. Allow 4 between them. Use `noTitle()` to recover all 162 pixels while retaining the plain dialog title. For a narrower design, put a fixed-width box inside the page.
@@ -14,7 +16,7 @@ The client draws 18 lines of 9 pixels. A 32-pixel card and a gap of 4 put the ne
 
 ## Automatic layout
 
-These examples reproduce the bounds of the collection cards. Use this helper in the same class. The screenshot shows custom badges inside the cards. Here a plain label takes their place.
+These examples reproduce the bounds of the collection cards. Use this helper in the same class. The diagram shows custom badges inside the cards. Here a plain label takes their place.
 
 ~~~java
 static Node<String> card(String name) {
@@ -24,6 +26,8 @@ static Node<String> card(String name) {
 ~~~
 
 ### Row
+
+Without an explicit width, components in a row fit their content. In a column they stretch to the available width. Use a two-column grid for equal widths.
 
 ![Two cards separated by 4 pixels](./layout/row.webp)
 

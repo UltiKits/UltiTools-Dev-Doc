@@ -249,7 +249,7 @@ Views and actions run on the viewer’s entity thread. Never block it. The stage
 
 Timing starts when the action runs. Pending work shows a waiting screen after about one second. After about ten seconds the dialog closes with a reminder to check later. Closing does not cancel work. Deduplicate charges by business ID across retries and reopened sessions.
 
-Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework cannot detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
+Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
 
 ## Dialog panels for server owners {#dialog-panel}
 
@@ -263,14 +263,13 @@ After the first non-form dialog opens, the server records use in `dialog-used`. 
 
 Set `dialog-panel.mode` in UltiTools’ `config.yml`.
 
-- `github` (default even for older configs) downloads `ultitools-dialog-panel-2.zip` from the v7.15.0 GitHub release. Snapshot builds skip this download.
-- `custom` serves the identical ZIP from a public HTTP(S) direct link if players cannot reach GitHub. Players see `url`, so omit credentials. The [shader pack](./layout-settings#optional-shader-pack) has a separate URL. Point `controls-url` to a mirror of that pack too, or set `controls: "off"`.
+- `auto` (default) uses the official release of `ultitools-dialog-panel-2.zip` when `url` is empty. Snapshot builds have no default download URL. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [shader pack](./layout-settings#optional-shader-pack) mirror.
 - `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
 - `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [shader pack](./layout-settings).
 
 ```yaml
 dialog-panel:
-  mode: "custom"
+  mode: "auto"
   url: "https://example.org/ultitools-dialog-panel-2.zip"
   colors:
     panel: "#203040"

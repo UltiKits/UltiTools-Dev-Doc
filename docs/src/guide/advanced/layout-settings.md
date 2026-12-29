@@ -10,7 +10,7 @@ Loading both the panel and shader packs added about 200 MB of used Java heap and
 
 ## Pack upgrades
 
-The default `github` mode and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
+The `auto` mode with the official URL and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
 
 ## Optional shader pack
 
@@ -20,15 +20,15 @@ With this pack, the framework temporarily offsets the game time sent to the view
 
 Smoothing supports GUI scales 1 through 4. Check `assets/minecraft/shaders/core/` in other packs and their overlays for conflicting `text`, `position_tex_color` or `gui` shaders. The server cannot detect local packs. Replacing only one shader stage can break linking. Servers with a required resource pack skip the additional download.
 
-Set these keys under the existing `dialog-panel` section. The default `"auto"` skips the extra pack when compatibility with another pack is unknown. If another shader conflicts, set `"off"` or clear `controls-url` and have players reconnect. Use `"on"` only after verifying compatibility.
+Set `controls` under `dialog-panel`. The default, `auto`, skips the extra pack when compatibility with another shader pack is unknown. Use `"on"` only after confirming compatibility. Choose `merged` if your own pack includes the shaders. If shaders conflict, set `"off"` and have players reconnect.
 
 ~~~yaml
 dialog-panel:
   controls: "auto"
-  controls-url: "https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.15.0/ultitools-dialog-controls-1.zip"
+  controls-url: ""
 ~~~
 
-Snapshot builds skip the default release URL. To use a mirror, host the identical ZIP at a public HTTPS URL and set `controls-url` to that address. Failed downloads by three distinct players pause offers until a restart or a URL change.
+An empty `controls-url` selects the official download. For a mirror, set it to a public HTTPS URL serving an identical `ultitools-dialog-controls-1.zip`. Snapshot builds skip the default release URL. Failed downloads by three distinct players pause offers until a restart or a URL change.
 
 ## Image downloads
 
@@ -38,7 +38,7 @@ In UltiTools’ `config.yml`, use the exact keys from the log. This example bloc
 
 ~~~yaml
 dialog-panel:
-  mode: "github"
+  mode: "auto"
   animations: false
   images:
     disabled: ["module:Star Bay"]
@@ -57,7 +57,7 @@ If another plugin replaces the active packs and removes the panel pack, the vani
 
 ## Page size
 
-Above 160 KiB of component JSON the server warns once per owner. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. Reduce the number of components or split the page. A component that exceeds the available dimensions still causes a layout error.
+Above 160 KiB of component JSON the server warns once per owner. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. Reduce the number of components or split the page. If a component exceeds the space on an ordinary page, the server logs a warning and opens a plain dialog.
 
 ## Server colors {#colors}
 

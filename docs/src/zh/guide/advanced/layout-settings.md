@@ -10,7 +10,7 @@
 
 ## 资源包升级
 
-默认的 `github` 模式和 `"off"` 无需修改。自建下载站请提供与当前版本匹配的原始 `ultitools-dialog-panel-2.zip`。合并到自己的资源包时，整棵替换 `assets/ultitools` 目录，保留其中的授权文件。缺失或损坏一张纹理可能导致引用它的字体丢失全部图形。
+使用官方地址的 `auto` 模式和 `"off"` 无需修改。自建下载站请提供与当前版本匹配的原始 `ultitools-dialog-panel-2.zip`。合并到自己的资源包时，整棵替换 `assets/ultitools` 目录，保留其中的授权文件。缺失或损坏一张纹理可能导致引用它的字体丢失全部图形。
 
 ## 可选着色器小包 {#optional-shader-pack}
 
@@ -20,15 +20,15 @@ Java 版 26.3 的控件小包用于平滑图形边缘、缩放加载动画，以
 
 平滑效果适用于界面倍率 1 到 4。启用前请检查其他包及其覆盖层的 `assets/minecraft/shaders/core/`，确认没有冲突的 `text`、`position_tex_color` 或 `gui` 着色器。服务器看不到玩家本地的资源包。只替换一部分着色器可能导致链接失败。服务器强制使用资源包时不追加小包下载。
 
-将以下设置写入现有的 `dialog-panel` 节。默认 `"auto"` 遇到未经确认兼容的资源包会跳过小包。其他包也带着色器时，若出现冲突，改用 `"off"` 或清空 `controls-url`，再让玩家重连。仅在确认兼容后使用 `"on"`。
+在 `dialog-panel` 下设置 `controls`。默认的 `auto` 遇到兼容性未知的着色器包会跳过小包。确认兼容后才可用 `"on"` 继续发送。已把小包合入自己的资源包时选 `merged`。发生冲突时选 `"off"` 并让玩家重新连接。
 
 ~~~yaml
 dialog-panel:
   controls: "auto"
-  controls-url: "https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.15.0/ultitools-dialog-controls-1.zip"
+  controls-url: ""
 ~~~
 
-快照版跳过小包的默认发布地址。使用镜像时，把原样 ZIP 放到公开的 HTTPS 地址，用该地址替换 `controls-url`。3 名不同玩家下载失败后，框架暂停发送小包，直到重启或更换地址。
+`controls-url` 留空使用官方地址，填写地址则使用镜像。请在公开的 HTTPS 地址提供原样的 `ultitools-dialog-controls-1.zip`。快照版跳过小包的默认发布地址。3 名不同玩家下载失败后，框架暂停发送小包，直到重启或更换地址。
 
 ## 图片下载
 
@@ -38,7 +38,7 @@ dialog-panel:
 
 ~~~yaml
 dialog-panel:
-  mode: "github"
+  mode: "auto"
   animations: false
   images:
     disabled: ["module:Star Bay"]
@@ -57,7 +57,7 @@ dialog-panel:
 
 ## 页面大小
 
-组件 JSON 超过 160 KiB 时，服务器对每个所有者警告一次。超过 256 KiB 或无法安全绘制时，会话改用普通对话框。可以减少组件数量或拆成多页。组件尺寸超过可用空间仍然会导致布局错误。
+组件 JSON 超过 160 KiB 时，服务器对每个所有者警告一次。超过 256 KiB 或无法安全绘制时，会话改用普通对话框。可以减少组件数量或拆成多页。普通组件页的组件超出可用空间时，服务器会记录警告并改用普通对话框。
 
 ## 服主配色 {#colors}
 

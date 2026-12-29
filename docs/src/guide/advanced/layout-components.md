@@ -6,6 +6,8 @@ These experimental components are available since 7.15.0 and may change. Use the
 
 ### Buttons
 
+Without an explicit width, buttons and selection cards fit their content in a row and fill the available width in a column. For example, `row(4, yes, no)` leaves 4 pixels between two buttons. Use `grid(2, 4, yes, no)` to give them equal widths.
+
 ![White Confirm button](./layout/button.webp)
 
 ![Teal primary Confirm button](./layout/primary.webp)

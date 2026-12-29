@@ -126,19 +126,6 @@ With the experimental [test kit](./testing), call `dialogs.submit(player, Map.of
 
 For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<Text, Component>` for translations. Pass the scope and page to `TestLayout.record(page, scope)`. This checks drawing independently of submissions.
 
-## Vanilla client limits
+## Form limits
 
-- The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
-- The vanilla slider controls dragging, the value font and color, and the filled portion. Dragging cannot update other components. Wider sliders show a white live value, so use a dark track. For updates on each click, use `Controls.quantityBar`.
-- A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
-- Vanilla cannot set text and slider thumb colors independently for each field. The shader uses the nearest page-wide presets chosen by the framework, with eight text colors and four slider thumb colors. Choose contrasting backgrounds for all fields.
-- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a form, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end.
-- Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
-
-## Known limits in the first release
-
-- Vanilla draws the fade before native inputs, so it cannot cover them. Leave `fadeIn` unset or use `Duration.ZERO`. For a transition, fade in an ordinary page before opening the form.
-- Vanilla places all body content before the fields. A form rejects `footer`. Put instructions in `header` and extra actions in `below`.
-- The framework offers three preset widths per control. Choose 106, 194 or 282 for text fields and 110, 178 or 266 for sliders. Adjust the surrounding spacing to fit.
-- The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
-- The framework fixes the panel width at 308 pixels. Use a narrower inner box or divide larger content across pages.
+See [vanilla client limits](./layout-pages#vanilla-limits) for input handling, slider precision and overlay order. See [first-release limits](./layout-pages#framework-limits) for footers, control widths and color presets.
