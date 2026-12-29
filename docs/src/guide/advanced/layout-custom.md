@@ -19,9 +19,13 @@ var music = Controls.toggle(plain("Music"), true, on -> on)
 var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).build();
 ~~~
 
+![Music enabled with a red track](./layout/part-color.webp)
+
 The framework applies the component defaults, then the theme, then the instance's `style`. Each change returns a new component. At a given level the last callback of each kind for a part wins. Measurement and drawing can invoke callbacks repeatedly. Update state in `UiPage.on`. Plain dialogs use the component's text version.
 
 `Style.Builder` accepts `textColor`, `fontSize`, `bold`, dimensions and their limits, padding and margins per side, border color and width, individual corner radii and shadow offsets. Use `0xRRGGBB` for `fill`. The bands in `horizontalGradient` and `verticalGradient` can increase [page size](./layout-settings) on large surfaces.
+
+![Harbor on a gradient card with a blue outline and shadow](./layout/style.webp)
 
 ## Content and arrangement
 
@@ -35,6 +39,8 @@ var music = Controls.toggle(plain("Music"), true, on -> on)
         : c.content());
 ~~~
 
+![Enabled switch with a caption indicating the sound is on](./layout/part-content.webp)
+
 Use `layout` within one item. Ask `get` only for parts present in that item and keep its outer styling with `wrapBody`. Use `items` for the group. Here the radio mark follows the label and each option has its own row.
 
 ~~~java
@@ -42,6 +48,8 @@ var ports = Controls.radio(List.of(plain("Lake"), plain("Bay")), 0, i -> i)
     .layout(c -> c.wrapBody(Node.row(2, c.get(RadioPart.LABEL), c.get(RadioPart.MARK))))
     .items((scope, options) -> Node.column(4, options));
 ~~~
+
+![Music label above the enabled switch](./layout/part-layout.webp)
 
 In a [row or column](./layout-guide), both `fill` and `flexible` share remaining space by weight. `fill` reserves its entire share. `flexible` takes the measured size of its child. The 100-pixel row below leaves 86 after the right square and gap. With 24 pixels of content, the square starts at x = 90 or x = 28.
 
@@ -56,6 +64,8 @@ var rows = Node.box(Style.builder().width(100).build(),
 ~~~
 
 ## A star rating from scratch
+
+![3 out of 5 stars on the panel background](./layout/rating.webp)
 
 Built-in components use the same public node APIs. Implement `UiComponent<Integer>` and draw five stars in `build`. Each star has its own `Target`. Clicking the third sends 3 to the page. Plain dialogs use `buildPlain` for five numbered buttons. Put this code in a method that receives `ui` and `player`.
 
@@ -94,6 +104,8 @@ UiPage.of(3).<Integer>view(score -> Layout.<Integer>builder(plain("Rating"))
 
 ## A blue square switch
 
+![Blue Beacon checked](./layout/square.webp)
+
 For one action, wrap a square in a `Target`. Keep a Boolean page state and pass the new value back to the view.
 
 ~~~java
@@ -116,6 +128,8 @@ UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
 
 ## Shape and animation sizes
 
+![Red disk, blue and green rings and a rounded rectangle](./layout/shape.webp)
+
 Sizes are in pixels. Place these nodes in a container with enough room.
 
 ~~~java
@@ -131,5 +145,7 @@ Node<String> shapes = Node.row(4,
 - Rectangles and polylines are 1 to 288 wide and 1 to 162 high. Use at least two integer points inside the canvas. Strokes are 1 to 162 wide and clip at the edges. Checks and arrows measure 4 to 162 per side. Arrows rotate in 90-degree steps.
 - Circles, rings and sectors have diameters of 1 to 162. Only rings accept an inner diameter, from 0 to the outer diameter minus 1. Angles run clockwise from the top. Rings and sectors start at 0 to 359 degrees and sweep through 1 to 360 degrees.
 - Spinners measure 8 to 162 per side. Shimmers are 8 to 288 wide and 8 to 162 high. Smooth edges and scaled animations need the [shader pack](./layout-settings). With only the panel pack, curves use pixel rendering and thin arcs can disappear. The requested space remains reserved around a centered 8 × 8 spinner or a centered strip of whole 8 × 8 shimmer tiles. Describe graphics in `buildPlain` for plain dialogs.
+
+![Enlarged orange spinner and blue shimmer bar](./layout/scaled.webp)
 
 [Part reference](./layout-components) · [Forms](./layout-forms)

@@ -77,7 +77,7 @@ Node<String> preview = Canvas.<String>builder(114, 130)
 
 ## 画布坐标
 
-![正文左上角为原点，x 向右，y 向下](./layout/canvas.webp)
+![正文左上角为原点，x 向右，y 向下](./layout/canvas-coordinates.webp)
 
 图中辅助线相隔 18 个单位。`at` 指定子节点左上角的位置。子节点放不下时，布局错误会指出节点路径、所需空间和可用空间。
 
@@ -86,6 +86,8 @@ Node<String> body = Canvas.<String>builder(288, 148)
     .at(0, 18, card("A")).at(86, 18, card("B"))
     .at(174, 18, new Space<>(114, 130)).build();
 ~~~
+
+![橡木与蓝色圆形](./layout/canvas.webp)
 
 图形重叠时，最后添加前景，让它从背景所在的文字行或更低的行开始。客户端先画上面的行。高图形如果从更高的行开始，重叠部分可能被背景遮住。
 

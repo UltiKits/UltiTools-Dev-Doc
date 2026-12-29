@@ -17,7 +17,9 @@ var page = FormPage.of(form, r -> "submit=" + r.get(note) + "," + r.get(notify)
 
 ## Panel fields
 
-The default appearance is `PANEL`. Pass the exact field objects added to the `Form` to the styling methods. This panel lets players edit a note and quantity before clicking the plus button.
+The default appearance is `PANEL`. Pass the exact field objects added to the `Form` to the styling methods. The screenshot shows all four field types. The code below uses two of them so players can edit a note and quantity before clicking the plus button.
+
+![Empty note, amount 3, Gift on and Oak selected above Confirm](./layout/form.webp)
 
 ~~~java
 var note = TextInput.builder("note", plain("Note")).build();
@@ -39,9 +41,19 @@ var page = FormPage.of(form, r -> "save=" + r.get(note) + "," + r.get(qty).intVa
 
 With both packs loaded, the slider track (`track`) and text field background and border (`background`, `border`) show the specified colors. With only the main pack, a translucent tint makes them look darker. Wider sliders still display the live value in white, so choose a dark track.
 
+![Empty Note field above Confirm](./layout/input.webp)
+
+![Amount slider set to 3](./layout/slider.webp)
+
+![Gift switch enabled above Confirm](./layout/switch.webp)
+
+![Oak selected between left and right arrows](./layout/option.webp)
+
 Panels support multiline text fields. Full-screen forms accept only single-line fields. Set the line limit with `TextInput.Builder.maxLines`. A limit of 2 or 3 gives a 38-pixel box with three fully visible lines. A limit of 4 or more gives a 56-pixel box with five fully visible lines. If the fourth or sixth displayed line is partly hidden, scroll manually to see the rest.
 
 Including the caption, these fields take 51 and 69 pixels respectively. Allow 61 and 79 pixels respectively when you include the 10-pixel gap before the next row.
+
+![Three lines of announcement text in one field](./layout/multiline.webp)
 
 Wrapping preserves existing text at any width. When the original plain form opens as a fallback, its multiline fields keep their panel widths. If explicit line breaks exceed the line limit, submitting the form prompts the player to correct the text and preserves the input. See [Long text](./ui-service#long-text).
 
@@ -68,6 +80,8 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 Passing `Node.button(...)` directly to `below` fills the 278 × 20 slot and centers the label. A custom face should cover the entire slot. Leave and the extra buttons sit outside the panel over opaque native buttons. Use `radius(0)` to keep the light corners underneath from showing through. Submit sits inside the panel and can have rounded corners.
 
+![Hello retained after Add 1](./layout/add.webp)
+
 `below` is panel-only. Each node becomes one native button after Submit with one action and a unique nonblank key. The plus button sends `"add"` for the page to handle. The click carries field values. Only Submit validates them. Keep the `Form` in page state and reuse that instance on redraw to retain edits and queued clicks. For rapid clicks on the same action, keep its key and position stable. The queue holds up to 64 pending clicks. Build a new `Form` for each record even if you reuse field objects. Plain forms omit these buttons, so provide a fallback if necessary.
 
 ## Space and labels
@@ -78,11 +92,15 @@ Each panel toggle is 20 pixels tall. Five toggles exceed the height limit, as do
 
 Translate labels on the server. Panels retain colors and bold weight, with Submit after the fields and Leave in the footer. Full-screen labels use regular weight and both buttons are in the footer. To read shortened labels, hover over Leave on panels or Submit in full-screen mode.
 
+![Delivery with Hello, notifications off, quantity 1 and Red selected](./layout/delivery.webp)
+
 ## Submission and retries
 
 The drawn view omits `body`, `status` and `summary`. The ordinary form omits the drawn header and its navigation. Repeat essential instructions in both views. Use `allowDiscardOnNavigation()` to allow navigation that discards edits.
 
 In the first example, submitting 6 displays Too many and keeps the values. An explicit fallback applies only on first display. If the retry cannot be drawn, the original form opens with the error and submitted values.
+
+![Too many above Hello, notifications on, quantity 8 and Blue selected](./layout/error.webp)
 
 ## In-process tests
 

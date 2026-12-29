@@ -77,7 +77,7 @@ Node<String> preview = Canvas.<String>builder(114, 130)
 
 ## Canvas coordinates
 
-![Origin at the top left of the body, x to the right and y down](./layout/canvas.webp)
+![Origin at the top left of the body, x to the right and y down](./layout/canvas-coordinates.webp)
 
 The grid lines are 18 units apart. Each `at` places the top left of a child. An oversized child causes a layout error with its path and required and available space.
 
@@ -86,6 +86,8 @@ Node<String> body = Canvas.<String>builder(288, 148)
     .at(0, 18, card("A")).at(86, 18, card("B"))
     .at(174, 18, new Space<>(114, 130)).build();
 ~~~
+
+![Oak label and blue circle](./layout/canvas.webp)
 
 For overlapping graphics, add the foreground last and start it on the same text line as the background or lower. The client draws higher lines first, so a tall foreground starting higher can end up behind the background.
 

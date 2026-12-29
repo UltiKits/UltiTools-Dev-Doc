@@ -1,10 +1,14 @@
 # 组件参考
 
-以下实验性组件自 7.15.0 起提供，后续可能调整。导入方式见[第一个页面](./layout-pages)。每段示例都为视图构建节点。把当前值保存在页面状态中，收到动作后重新构建视图。
+以下实验性组件自 7.15.0 起提供，后续可能调整。导入方式见[第一个页面](./layout-pages)。每段示例都为视图构建节点。把当前值保存在页面状态中，收到动作后重新构建视图。 截图展示组件的不同状态，代码示例中的数据和选中项可能与截图不同。
 
 ## 按钮与控件
 
 ### 按钮
+
+![白底确认按钮](./layout/button.webp)
+
+![青绿色实底的确认主按钮](./layout/primary.webp)
 
 ~~~java
 Node<String> actions = grid(2, 4,
@@ -18,12 +22,16 @@ Node<String> actions = grid(2, 4,
 
 ### 选项卡
 
+![橡木选项卡已选中，右侧为松木](./layout/tabs.webp)
+
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
 Node<String> control = Controls.tabs(names, 0, i -> "tab" + i);
 ~~~
 
 ### 分页
+
+![第 3 页，共 7 页](./layout/pages.webp)
 
 ~~~java
 Node<String> control = Controls.pages(1, 5, i -> "page" + i);
@@ -33,12 +41,16 @@ Node<String> control = Controls.pages(1, 5, i -> "page" + i);
 
 ### 步进器
 
+![减号和加号之间的数量为 3](./layout/stepper.webp)
+
 ~~~java
 var count = plain("Tickets");
 Node<String> control = Controls.stepper(count, 2, 1, 5, i -> "count" + i);
 ~~~
 
 ### 数量条
+
+![数量 3，上限 7](./layout/quantity.webp)
 
 ~~~java
 var count = plain("Tickets");
@@ -47,17 +59,23 @@ Node<String> control = Controls.quantityBar(count, 2, 1, 5, i -> "count" + i);
 
 ### 开关
 
+![礼物开启](./layout/toggle.webp)
+
 ~~~java
 Node<String> control = Controls.toggle(plain("Music"), true, v -> "music" + v);
 ~~~
 
 ### 复选框
 
+![勾选礼物](./layout/checkbox.webp)
+
 ~~~java
 Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
 ~~~
 
 ### 单选项
+
+![选中橡木](./layout/radio.webp)
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -67,6 +85,10 @@ Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 同时显示这七个控件时，使用间距为 2 的竖排，将外观设为 `FULL`。选项卡和单选项从 0 编号，单选项还可以用 −1 表示未选择。页码从 1 开始，超出范围时自动调整到最近的有效页，至少有一页。已选项和越界的增减操作不产生动作。无效的选项索引或超出上下限的数量会引发 `IllegalArgumentException`。
 
 ### 禁用控件
+
+![禁用的选项卡、分页按钮、步进器、点选滑条和开关](./layout/disabled.webp)
+
+禁用后，当前选项卡仍保留实底，方便玩家辨认当前页。
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -88,12 +110,16 @@ var page = Layout.<String>builder(plain("Disabled"))
 
 ### 选择卡片
 
+![橡木和两次航行](./layout/card.webp)
+
 ~~~java
 Node<String> ports = SelectCard.list(List.of(
     SelectCard.of(plain("Lake"), "Lake"),
     SelectCard.of(plain("Bay"), "Bay"),
     SelectCard.of(plain("Sea"), "Sea")));
 ~~~
+
+![橡木和松木](./layout/cards.webp)
 
 卡片先为 `leading` 和 `trailing` 两侧的节点分配所需宽度。嵌套的点击区优先响应，即使它只用于显示悬停提示，也会阻止该区域触发卡片动作。
 
@@ -103,6 +129,8 @@ Node<String> port = SelectCard.of(plain("Lake"), "Lake")
 ~~~
 
 ### 下拉菜单
+
+![展开橡木和松木](./layout/dropdown.webp)
 
 ~~~java
 var day = SelectCard.of(plain("Day"), "Day").selected(true);
@@ -117,6 +145,8 @@ Node<String> dropdown = box(Style.builder().width(105).build(), menu);
 
 ### 省略号菜单
 
+![展开的省略号菜单列出橡木和松木](./layout/menu.webp)
+
 ~~~java
 var day = SelectCard.of(plain("Day"), "Day");
 var night = SelectCard.of(plain("Night"), "Night").selected(true);
@@ -126,9 +156,11 @@ var more = PopupMenu.builder(plain("More"), List.of(day, night, vip))
     .dismiss(plain("Close"), "Close").build();
 ~~~
 
+![省略号菜单已展开，夜晚已选中，白天可选，VIP 已禁用](./layout/more.webp)
+
 ### 悬停提示
 
-![鼠标悬停时的帮助提示](./layout/tooltip.webp)
+![悬停礼物显示查看礼物](./layout/tooltip.webp)
 
 ~~~java
 Node<String> help = new Tooltip<>(plain("Help"), plain("Pick one"), text(plain("Help")));
@@ -137,6 +169,8 @@ Node<String> help = new Tooltip<>(plain("Help"), plain("Pick one"), text(plain("
 ## 文字与像素图
 
 ### 文字标签
+
+![蓝色的航次和橙色的 12](./layout/text.webp)
 
 ![同一行的两种颜色和截短的标签](./layout/label.webp)
 
@@ -155,6 +189,8 @@ Node<String> labels = column(4, label,
 
 ### 像素图
 
+![橙发绿眼的像素头像](./layout/pixels.webp)
+
 ![画布中的红色方块](./layout/pixel.webp)
 
 ~~~java
@@ -168,9 +204,15 @@ Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build()
 
 向 `PixelArt` 依次传入从上到下的 RGB 行、每格边长和替代文字。最多使用 32 × 32 格，合并后不超过 513 个矩形。第一版还没有透明格，每一格都要指定颜色。要避免露出方形底色，可以用所在面板或卡片的底色填满空白格，或用 `Canvas` 只画需要显示的色块。
 
+### 物品图标
+
+![16 像素下界之星](./layout/icon.webp)
+
 ## 树形列表与日期
 
 ### 树形列表
+
+![橡木展开，选中松木](./layout/tree.webp)
 
 ~~~java
 var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());
@@ -181,6 +223,8 @@ var tree = new TreeList<>(List.of(folder), Set.of("f"), "n", 2, 1);
 为每个条目指定唯一 ID。根列表之后的参数依次为展开的 ID 集合、选中项 ID、页码和每页行数。示例在第 2 页显示 Notes。每个可见行预留 14 像素，用 `page()` 和 `pageCount()` 判断能否翻页。
 
 ### 日期选择器
+
+![选中 9 月 2 日](./layout/date.webp)
 
 ~~~java
 var start = LocalDate.of(2024, 9, 1);
@@ -195,6 +239,8 @@ var dates = DatePicker.builder(start, d -> "pick=" + d, d -> "browse=" + d)
 
 ### 表格
 
+![选中橡木，航次 2 和 4](./layout/table.webp)
+
 ~~~java
 var table = new Table<String>(
     List.of(Table.Column.fixed(plain("Port"), 50), Table.Column.weighted(plain("Trips"), 1)),
@@ -207,6 +253,8 @@ var table = new Table<String>(
 
 ### 进度条
 
+![进度条已填充 65%](./layout/progress.webp)
+
 ~~~java
 Node<String> progress = new ProgressBar<>(0.25);
 ~~~
@@ -214,6 +262,8 @@ Node<String> progress = new ProgressBar<>(0.25);
 传入 0.25 时，进度条显示 25%。
 
 ### 步骤条
+
+![选择、确认、完成三步中，当前为确认](./layout/steps.webp)
 
 ~~~java
 Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
@@ -223,6 +273,8 @@ Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
 
 ### 条形图
 
+![条形图，航次 2 和 6](./layout/bars.webp)
+
 ~~~java
 Node<String> bars = new BarChart<>(List.of(
     new BarChart.Bar(plain("Oak"), 2), new BarChart.Bar(plain("Pine"), 4)));
@@ -231,6 +283,10 @@ Node<String> bars = new BarChart<>(List.of(
 ## 图表
 
 ### 折线图
+
+![三个点连成的折线先上升再回落](./layout/line.webp)
+
+图中从左到右的数值依次为 2、6、4。
 
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
@@ -242,6 +298,8 @@ Node<String> line = Chart.line(data);
 
 ### 饼图
 
+![蓝色四分之一，其余绿色](./layout/pie.webp)
+
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
                    new Chart.Entry(plain("B"), 3, 0x0000ff));
@@ -249,6 +307,8 @@ Node<String> pie = Chart.pie(data);
 ~~~
 
 ### 环图
+
+![蓝色四分之一，其余绿色](./layout/ring.webp)
 
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),

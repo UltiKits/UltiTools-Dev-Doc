@@ -11,13 +11,29 @@ var page = Layout.<String>builder(plain("Badge"))
         Images.image("seal", 100, 100, plain("Seal")))).build();
 ~~~
 
+![Module badge and seal with white diamonds on teal](./layout/image-module.webp)
+
+![Standalone plugin badge and seal with white circles on burgundy](./layout/image-plugin.webp)
+
+Both backgrounds render at a fixed 3× scale without stretching to fill the window. Supply large enough images and allow for the solid background behind the central content.
+
 Use original dimensions for inline images. Missing images leave placeholders. Supply meaningful text for plain dialogs and keep instructions and actions outside the background.
 
+![Seal with a white diamond on teal](./layout/image.webp)
+
 If the left image refers to a missing name such as `unknown`, the seal on the right remains visible.
+
+![Dark outlined placeholder on the left and the seal on the right](./layout/missing.webp)
+
+The missing badge leaves a placeholder on the solid content background. The striped image stays at 3× scale without stretching, so size it for the target window.
 
 ## Background images
 
 In a full-screen layout, the background image stays centered at the top at three times its original size regardless of window size, so the theme background color shows through at the sides or near the bottom buttons wherever the image ends. The title appears directly over the image, so keep the top of the image simple and choose a theme whose `text` color contrasts with that area.
+
+![Diagonal stripes and Welcome to the harbor](./layout/background.webp)
+
+The background renders at a fixed 3× scale. Choose an image large enough for the window. The client does not stretch it to fit, and the central content area has its own fill.
 
 ## Pack generation
 
@@ -49,12 +65,18 @@ The spinner indicates that orders are loading. The bar reserves space for the to
 
 ![Spinner and skeleton bar in the light theme](./layout/light.webp)
 
+![Spinner on the left and a skeleton bar on the right in the dark theme](./layout/dark.webp)
+
 ~~~java
 var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
     .fadeIn(Duration.ofMillis(300))
     .root(row(8, new Spinner<>(plain("Loading orders")),
         new Skeleton<>(plain("Loading totals"), 80))).build();
 ~~~
+
+![Small teal loading spinner](./layout/spinner.webp)
+
+![Gray placeholder bar with lighter bands](./layout/shimmer.webp)
 
 To enlarge the indicators, set the content dimensions of each part. Use a square for the spinner and independent dimensions for the shimmer. Set the tint with `textColor`. See [custom components](./layout-custom) for limits and rendering without shaders.
 

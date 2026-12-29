@@ -6,6 +6,8 @@ Since 7.15.0, a `UiPage` can display a `Layout` with text, buttons and images in
 
 Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each accepted click on Add increases it by one. Leave or Escape closes the page.
 
+![Count 0 above the Add button](./layout/count.webp)
+
 ~~~java
 import com.ultikits.ultitools.ui.*;
 import com.ultikits.ultitools.ui.layout.*;

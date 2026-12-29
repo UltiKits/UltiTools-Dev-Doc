@@ -19,9 +19,13 @@ var music = Controls.toggle(plain("Music"), true, on -> on)
 var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).build();
 ~~~
 
+![音乐已开启，轨道为红色](./layout/part-color.webp)
+
 框架先应用组件默认样式，再应用主题和实例上的 `style`。每次修改得到一个新组件。同一层对同一部件重复设置同一种回调时，最后一次生效。测量和绘制可能多次调用回调，请把状态更新留给 `UiPage.on`。普通对话框使用组件的文字版本。
 
 `Style.Builder` 可以设置 `textColor`、`fontSize`、`bold`、宽高及其上下限、各边内外边距、边框颜色与宽度、各角圆角和阴影偏移。`fill` 使用 `0xRRGGBB`。`horizontalGradient` 和 `verticalGradient` 用色带绘制渐变，面积较大时请检查[页面大小](./layout-settings)。
+
+![星港卡片带渐变底色、蓝色描边和阴影](./layout/style.webp)
 
 ## 内容和排列
 
@@ -35,6 +39,8 @@ var music = Controls.toggle(plain("Music"), true, on -> on)
         : c.content());
 ~~~
 
+![开关已开启，旁边显示声音已开](./layout/part-content.webp)
+
 `layout` 排列单项内部的部件。`get` 只取当前项提供的部件，`wrapBody` 保留外层样式。`items` 排列整组条目。这个例子把单选标记移到文字后面，每项单独占一行。
 
 ~~~java
@@ -42,6 +48,8 @@ var ports = Controls.radio(List.of(plain("Lake"), plain("Bay")), 0, i -> i)
     .layout(c -> c.wrapBody(Node.row(2, c.get(RadioPart.LABEL), c.get(RadioPart.MARK))))
     .items((scope, options) -> Node.column(4, options));
 ~~~
+
+![音乐标签位于开启的开关上方](./layout/part-layout.webp)
 
 在[横排和竖排](./layout-guide)里，`fill` 和 `flexible` 都按权重分配剩余空间。`fill` 占满分到的位置，`flexible` 只占内容测量出来的大小。下例的横排宽 100，扣掉右侧方块和间距后剩 86。内容宽 24，右侧方块从横坐标 90 或 28 开始。
 
@@ -56,6 +64,8 @@ var rows = Node.box(Style.builder().width(100).build(),
 ~~~
 
 ## 从零实现评分星星
+
+![五颗星选中三颗，底色与面板一致](./layout/rating.webp)
 
 现成组件也使用公开的节点接口。实现 `UiComponent<Integer>`，用 `build` 把当前分数画成五颗星。每颗星都有独立的 `Target`，点击第三颗就把整数 3 交给页面。普通对话框调用 `buildPlain` 显示五个数字按钮。把以下代码放进接收 `ui` 和 `player` 的方法。
 
@@ -94,6 +104,8 @@ UiPage.of(3).<Integer>view(score -> Layout.<Integer>builder(plain("Rating"))
 
 ## 蓝色方块开关
 
+![信标蓝色方块打勾](./layout/square.webp)
+
 只需要一个动作时，给方块包一层 `Target` 即可。用布尔值作页面状态，把收到的新值传回视图。
 
 ~~~java
@@ -116,6 +128,8 @@ UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
 
 ## 图形和动画尺寸
 
+![红色实心圆、蓝绿两个圆环和圆角矩形](./layout/shape.webp)
+
 图形以像素为单位。把下列节点放进有足够空间的容器。
 
 ~~~java
@@ -131,5 +145,7 @@ Node<String> shapes = Node.row(4,
 - 矩形和折线宽 1 到 288，高 1 到 162。折线至少有两个画布内的整数点，线宽 1 到 162，越界的笔画会被裁切。勾号和箭头边长 4 到 162，箭头每次旋转 90 度。
 - 圆、环和扇区直径 1 到 162。仅环可以设置内径，从 0 到外径减 1。角度从正上方顺时针计算。环和扇区的起始角为 0 到 359 度，扫过 1 到 360 度。
 - 转圈边长 8 到 162，微光宽 8 到 288、高 8 到 162。平滑边缘和缩放动画需要[着色器小包](./layout-settings)。只加载面板包时，曲线按像素绘制，细弧可能消失。转圈按 8 × 8 居中，微光用整块 8 × 8 图块居中，布局仍保留请求的空间。普通对话框请通过 `buildPlain` 说明图形的含义。
+
+![放大的橙色转圈和蓝色微光条](./layout/scaled.webp)
 
 [部件一览](./layout-components) · [表单页](./layout-forms)

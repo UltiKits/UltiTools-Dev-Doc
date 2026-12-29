@@ -6,6 +6,8 @@
 
 在玩家命令的处理方法里调用 `Counter.open(ui, player)`。标题初始为 Count 0，每收到一次 Add 动作，数字就加 1。玩家可以按退出按钮或 Esc 关闭页面。
 
+![加一按钮上方显示计数 0](./layout/count.webp)
+
 ~~~java
 import com.ultikits.ultitools.ui.*;
 import com.ultikits.ultitools.ui.layout.*;

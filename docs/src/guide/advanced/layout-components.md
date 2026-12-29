@@ -1,10 +1,14 @@
 # Component reference
 
-These experimental components are available since 7.15.0 and may change. Use the [page example and imports](./layout-pages). Each snippet builds nodes for a view. Keep the current values in page state and rebuild after an action.
+These experimental components are available since 7.15.0 and may change. Use the [page example and imports](./layout-pages). The screenshots show sample states. The snippets use separate examples to build nodes for a view. Keep the current values in page state and rebuild after an action.
 
 ## Buttons and controls
 
 ### Buttons
+
+![White Confirm button](./layout/button.webp)
+
+![Teal primary Confirm button](./layout/primary.webp)
 
 ~~~java
 Node<String> actions = grid(2, 4,
@@ -18,12 +22,16 @@ Disabling a control also disables buttons added inside it by callbacks. Buttons 
 
 ### Tabs
 
+![Oak is the active tab next to Pine](./layout/tabs.webp)
+
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
 Node<String> control = Controls.tabs(names, 0, i -> "tab" + i);
 ~~~
 
 ### Pagination
+
+![Page 3 of 7](./layout/pages.webp)
 
 ~~~java
 Node<String> control = Controls.pages(1, 5, i -> "page" + i);
@@ -33,12 +41,16 @@ Pagination uses `ui.page`, `ui.previous_page` and `ui.next_page`. When space is 
 
 ### Stepper
 
+![Amount set to 3 between minus and plus buttons](./layout/stepper.webp)
+
 ~~~java
 var count = plain("Tickets");
 Node<String> control = Controls.stepper(count, 2, 1, 5, i -> "count" + i);
 ~~~
 
 ### Quantity bar
+
+![Amount 3 of 7](./layout/quantity.webp)
 
 ~~~java
 var count = plain("Tickets");
@@ -47,17 +59,23 @@ Node<String> control = Controls.quantityBar(count, 2, 1, 5, i -> "count" + i);
 
 ### Switch
 
+![Gift on](./layout/toggle.webp)
+
 ~~~java
 Node<String> control = Controls.toggle(plain("Music"), true, v -> "music" + v);
 ~~~
 
 ### Checkbox
 
+![Gift checked](./layout/checkbox.webp)
+
 ~~~java
 Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
 ~~~
 
 ### Radio buttons
+
+![Oak selected](./layout/radio.webp)
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -67,6 +85,10 @@ Node<String> control = Controls.radio(names, 1, i -> "destination" + i);
 To show all seven controls together, use a column with a gap of 2 and set the appearance to `FULL`. Tabs and radio choices start at zero. Radio accepts −1 for no selection. Pages start at one and clamp to the available range, with at least one page. A selected option or a step beyond a bound has no action. Invalid indices and quantities outside the bounds throw `IllegalArgumentException`.
 
 ### Disabled controls
+
+![Disabled tabs, pager, stepper, quantity bar and switches](./layout/disabled.webp)
+
+The active tab keeps its solid fill even when disabled so players can still identify it.
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -88,12 +110,16 @@ var page = Layout.<String>builder(plain("Disabled"))
 
 ### Selection cards
 
+![Oak and Two trips](./layout/card.webp)
+
 ~~~java
 Node<String> ports = SelectCard.list(List.of(
     SelectCard.of(plain("Lake"), "Lake"),
     SelectCard.of(plain("Bay"), "Bay"),
     SelectCard.of(plain("Sea"), "Sea")));
 ~~~
+
+![Oak and Pine](./layout/cards.webp)
 
 `leading` and `trailing` take their natural widths first. A nested target takes priority inside its bounds, even when it only shows a hint.
 
@@ -103,6 +129,8 @@ Node<String> port = SelectCard.of(plain("Lake"), "Lake")
 ~~~
 
 ### Dropdown menu
+
+![Open Oak and Pine options](./layout/dropdown.webp)
 
 ~~~java
 var day = SelectCard.of(plain("Day"), "Day").selected(true);
@@ -117,6 +145,8 @@ Set `open` from state. Open on Drop, close on Close or selection, and update the
 
 ### Ellipsis menu
 
+![Ellipsis menu open with Oak and Pine](./layout/menu.webp)
+
 ~~~java
 var day = SelectCard.of(plain("Day"), "Day");
 var night = SelectCard.of(plain("Night"), "Night").selected(true);
@@ -126,9 +156,11 @@ var more = PopupMenu.builder(plain("More"), List.of(day, night, vip))
     .dismiss(plain("Close"), "Close").build();
 ~~~
 
+![Night selected in the open menu, with Day available and VIP disabled](./layout/more.webp)
+
 ### Tooltip
 
-![Hint over Help](./layout/tooltip.webp)
+![Hover Gift for View gifts](./layout/tooltip.webp)
 
 ~~~java
 Node<String> help = new Tooltip<>(plain("Help"), plain("Pick one"), text(plain("Help")));
@@ -137,6 +169,8 @@ Node<String> help = new Tooltip<>(plain("Help"), plain("Pick one"), text(plain("
 ## Text and pixel graphics
 
 ### Labels
+
+![Trips in blue and 12 in orange](./layout/text.webp)
 
 ![Two colors and a shortened label](./layout/label.webp)
 
@@ -155,6 +189,8 @@ A label can combine several colors and bold text on one line. Other formatting i
 
 ### Pixel art
 
+![Pixel portrait with orange hair and green eyes](./layout/pixels.webp)
+
 ![Red square inset in the canvas](./layout/pixel.webp)
 
 ~~~java
@@ -168,9 +204,15 @@ Node<String> tile = Shape.rectangle().width(8).height(16).fill(0x2165bf).build()
 
 `PixelArt` takes RGB rows from top to bottom, cell size and plain text. Use at most 32 × 32 cells and 513 merged rectangles. The first release requires a color in every cell and does not support transparent cells. To hide the square background, fill unused cells with the surrounding panel or card color, or draw just the visible blocks with `Canvas`.
 
+### Item icons
+
+![Nether star at 16 px](./layout/icon.webp)
+
 ## Trees and dates
 
 ### Tree list
+
+![Oak expanded, Pine selected](./layout/tree.webp)
 
 ~~~java
 var file = new TreeList.Entry<>("n", plain("Notes"), "child", List.of());
@@ -181,6 +223,8 @@ var tree = new TreeList<>(List.of(folder), Set.of("f"), "n", 2, 1);
 Give every entry a unique ID. The remaining arguments specify expanded IDs, selected ID, page and rows per page. This shows Notes on page 2. Allow 14 pixels per visible row. Use `page()` and `pageCount()` for navigation.
 
 ### Date picker
+
+![September 2 selected](./layout/date.webp)
 
 ~~~java
 var start = LocalDate.of(2024, 9, 1);
@@ -195,6 +239,8 @@ Keep the browse date separate from the selection. Save the complete date on brow
 
 ### Table
 
+![Oak selected, 2 and 4 trips](./layout/table.webp)
+
 ~~~java
 var table = new Table<String>(
     List.of(Table.Column.fixed(plain("Port"), 50), Table.Column.weighted(plain("Trips"), 1)),
@@ -207,6 +253,8 @@ The first column takes 50 pixels. The second takes the remaining space. Oak is s
 
 ### Progress bar
 
+![Progress bar filled to 65%](./layout/progress.webp)
+
 ~~~java
 Node<String> progress = new ProgressBar<>(0.25);
 ~~~
@@ -214,6 +262,8 @@ Node<String> progress = new ProgressBar<>(0.25);
 The value 0.25 fills one quarter of the bar.
 
 ### Step bar
+
+![Confirm is the current step between selection and completion](./layout/steps.webp)
 
 ~~~java
 Node<String> steps = new StepBar<>(List.of(plain("Pick"), plain("Pay")), 1);
@@ -223,6 +273,8 @@ Step indices start at zero. Index 1 highlights Pay.
 
 ### Bar chart
 
+![2 and 6 trips](./layout/bars.webp)
+
 ~~~java
 Node<String> bars = new BarChart<>(List.of(
     new BarChart.Bar(plain("Oak"), 2), new BarChart.Bar(plain("Pine"), 4)));
@@ -231,6 +283,10 @@ Node<String> bars = new BarChart<>(List.of(
 ## Charts
 
 ### Line chart
+
+![Three points rising to a peak and falling partway](./layout/line.webp)
+
+The values from left to right are 2, 6 and 4.
 
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
@@ -242,6 +298,8 @@ Even with the shader pack loaded, a dense line can exceed the processing or size
 
 ### Pie chart
 
+![Blue quarter and green remainder](./layout/pie.webp)
+
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
                    new Chart.Entry(plain("B"), 3, 0x0000ff));
@@ -249,6 +307,8 @@ Node<String> pie = Chart.pie(data);
 ~~~
 
 ### Ring chart
+
+![Blue quarter and green remainder](./layout/ring.webp)
 
 ~~~java
 var data = List.of(new Chart.Entry(plain("A"), 1, 0xff0000),
