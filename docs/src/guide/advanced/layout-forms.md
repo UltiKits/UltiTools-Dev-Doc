@@ -73,7 +73,7 @@ Use `FormPart.LABEL` to change a caption. Keep meaningful labels on the original
 
 For Leave, Submit, the plate, toggles and choices, `style` starts with the default appearance. Change just the border on `LayoutPart.PLATE` to keep its fill. The plate accepts radii from 0 to 7 pixels. Larger corners would expose the white focus outline of the native button. A `LayoutPart` callback receives `LayoutPart.State` with the original page title in `title()`.
 
-With the controls pack at GUI scales 1 through 4, the default switch, switch and choice row borders, text field corners and panel outline have smooth edges. Only the straight edges of switch and choice rows brighten on hover. The default full-screen background keeps square corners. To cover the native focus outline, plate radii of 5 to 7 pixels keep their vertical radius but extend only 4 pixels horizontally.
+Both a `Form` opened directly with `ui.show(player, form)` and a `FormPage` support smooth edges. With the controls pack at GUI scales 1 through 4, the default switch, switch and choice row borders, text field corners and panel outline have smooth edges. Only the straight edges of switch and choice rows brighten on hover. The default full-screen background keeps square corners. To cover the native focus outline, plate radii of 5 to 7 pixels keep their vertical radius but extend only 4 pixels horizontally.
 
 With only the panel pack or at GUI scale 5 and above, curves use bitmaps. At these higher scales with the controls pack, individual rows along rounded corners on a custom plate or a form’s button area may shift sideways by one screen pixel. The switch and its hit area stay in place.
 
@@ -143,11 +143,13 @@ These examples use only the panel pack, the default plate and short labels. Cust
 | 17 single-choice fields with 5 options each | 277 KiB |
 | 17 single-choice fields with 10 options each | 455 KiB |
 
-With 12 short options per field, the last form stays 528 pixels tall but can exceed 512 KiB and fall back. Split the form into steps or reduce the number of options and buttons per step.
+With 12 short options per field, the last form stays 528 pixels tall but can exceed 512 KiB and fall back. With both packs loaded, the same `Form` opened directly may still fit because the smooth plate uses fewer bytes. Split the form into steps or reduce the number of options and buttons per step.
 
 ### Fallback and logs
 
-If any limit is exceeded, the original form opens with native controls unless an explicit fallback applies. If both height limits are exceeded, one log entry lists both measured heights and their limits. For a size overflow, the log lists the measured size and limit in bytes. The server logs height and size overflows separately, each once per owner, at `FINE` for a directly displayed `Form` and as a warning for `FormPage`.
+For a directly displayed `Form`, the framework retries once with bitmap graphics if smooth rendering exceeds the size limit or a curve cannot be encoded. Theme callbacks may run again, so avoid changing state in them.
+
+If the form exceeds a height limit or the final component JSON exceeds the size limit, the original form opens with native controls unless an explicit fallback applies. If both height limits are exceeded, one log entry lists both measured heights and their limits. For a size overflow, the log lists the measured size and limit in bytes. The server logs height and size overflows separately, each once per owner, at `FINE` for a directly displayed `Form` and as a warning for `FormPage`.
 
 ### Client scrolling
 

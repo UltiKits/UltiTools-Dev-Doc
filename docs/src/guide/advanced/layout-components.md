@@ -362,7 +362,7 @@ var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
 
 ![A downward chevron marks Oak as expanded and a vertical bar marks Pine as selected](./layout/tree.webp)
 
-A tree chevron points right when collapsed and down when expanded. A vertical bar marks the selected row. Plain dialogs use `+` for collapsed nodes and `-` for expanded ones. Each row reserves 12 pixels before the label, even for leaves. In narrow columns the label may shorten sooner. Hover to see the full name.
+A tree chevron points right when collapsed and down when expanded. A vertical bar marks the selected row. Plain dialogs use `+` for collapsed nodes and `-` for expanded ones. By default, each row reserves 14 pixels after indentation and before the label, even for leaves. In narrow columns the label may shorten sooner. Hover to see the full name.
 
 ~~~java
 var file = TreeList.Entry.of("n", plain("Notes"), "child", List.of());
