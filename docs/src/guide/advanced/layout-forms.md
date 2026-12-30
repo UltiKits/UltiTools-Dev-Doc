@@ -196,6 +196,8 @@ In a long sequence of 110-pixel sliders, some rows use a wider value box (92 pix
 
 On Java Edition 26.3, each disabled `below` button on a drawn form adds one invisible Tab stop. Press Tab again to move past it. Enter does not trigger its action.
 
-On the standard plate, hovering over Submit or focusing it with the keyboard turns its top, left and right edges white. The bottom edge stays black. The four corners of toggle and choice rows keep their color. On a custom plate or a form with extra buttons, neither Submit nor the extra buttons change on hover or keyboard focus. Players who use only the keyboard cannot see which of these buttons is selected. The server draws these elements without access to the client’s hover state. You can still submit the form normally.
+With the panel pack loaded, a form with the default plate, the default Submit button and no `below` buttons shows three white edges when you hover over Submit or focus it with the keyboard. The bottom edge stays black. The four corners of toggle and choice rows keep their color.
+
+If you add buttons with `below`, customize the plate or change the appearance of Submit, you can still click Submit, but it shows no visible change on hover or keyboard focus. The extra buttons also lack these cues. The server draws these buttons without access to the client’s hover state. Keyboard users cannot see which button is selected.
 
 See [vanilla client limits](./layout-pages#vanilla-limits) for input handling, slider precision and overlay order. See [first-release limits](./layout-pages#framework-limits) for footers, control widths and color presets.

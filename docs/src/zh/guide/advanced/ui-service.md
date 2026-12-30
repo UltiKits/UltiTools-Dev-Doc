@@ -261,7 +261,14 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 
 首次使用非表单对话框或组件页（含表单页）时，服务器用 `dialog-used` 记录使用情况。升级后，符合条件的玩家每次重新连接时可能多看到一次资源包下载询问，有时世界还在加载。只使用独立表单不会触发询问。玩家拒绝下载时，UltiTools 不会将其踢出服务器。
 
-在 UltiTools 的 `config.yml` 中设置 `dialog-panel.mode`。
+升级时，UltiTools 不会在已有的 `plugins/UltiTools/config.yml` 中补写 `dialog-panel`，缺少这一节时仍使用默认值。要关闭面板或更换下载地址，请手动添加这个顶层配置节。使用镜像时，将 `mode` 设为 `auto`，并在同一节中用 `url` 指定面板包的下载地址。服务器运行时修改配置后，请执行 `/ul reload`。要在升级前关闭面板，请先停服，添加以下配置，再替换框架 JAR。
+
+```yaml
+dialog-panel:
+  mode: "off"
+```
+
+以下是 `dialog-panel.mode` 的可选值。
 
 - `auto`（默认）在 `url` 留空时使用官方发布页的 `ultitools-dialog-panel-2.zip`。快照版没有默认下载地址。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[着色器小包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
 - `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。

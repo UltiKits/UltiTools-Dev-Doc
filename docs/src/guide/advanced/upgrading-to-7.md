@@ -662,6 +662,13 @@ When the entity and `@ConfigEntity` specify the same path, its last component ha
 
 Upgrading can add an optional pack prompt when players join. If a plugin kicks players on refusal or download failure without checking the pack ID, set [dialog panels](./ui-service#dialog-panel) to `"off"` before upgrading or include the assets in the server pack and select `merged`.
 
+UltiTools uses the defaults on upgrade without adding `dialog-panel` to an existing `plugins/UltiTools/config.yml`. Add this top-level section yourself to disable panels or change the download URL. For a mirror, set `mode` to `auto` and set `url` in the same section to the panel pack URL. Run `/ul reload` after editing the file while the server is running. To disable panels before upgrading, stop the server, add the following settings and then replace the framework JAR.
+
+```yaml
+dialog-panel:
+  mode: "off"
+```
+
 Modules that rely on these behaviors should declare at least `api-version: 71500`. External plugins should document their minimum UltiTools version separately. See the [7.15.0 release notes](../release-notes/7.15.0).
 
 ## Rebuild and check the artifact {#rebuild-and-check}

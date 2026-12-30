@@ -261,7 +261,14 @@ When you show a `Form` directly, forms within the [form page limits](./layout-fo
 
 On first use of a non-form dialog or component page (including a form page), the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Standalone forms alone never trigger offers. UltiTools does not kick players for declining.
 
-Set `dialog-panel.mode` in UltiTools’ `config.yml`.
+UltiTools uses the defaults on upgrade without adding `dialog-panel` to an existing `plugins/UltiTools/config.yml`. Add this top-level section yourself to disable panels or change the download URL. For a mirror, set `mode` to `auto` and set `url` in the same section to the panel pack URL. Run `/ul reload` after editing the file while the server is running. To disable panels before upgrading, stop the server, add the following settings and then replace the framework JAR.
+
+```yaml
+dialog-panel:
+  mode: "off"
+```
+
+The following values are available for `dialog-panel.mode`.
 
 - `auto` (default) uses the official release of `ultitools-dialog-panel-2.zip` when `url` is empty. Snapshot builds have no default download URL. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [shader pack](./layout-settings#optional-shader-pack) mirror.
 - `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
