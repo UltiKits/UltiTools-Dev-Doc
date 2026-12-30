@@ -348,7 +348,7 @@ class SessionExpiryTest {
 
 ## 对话框测试
 
-自 v7.15.0 起，模块和外部插件的进程内测试都可以在 `@UltiToolsTest` 测试方法中接收实验性的 `TestDialogs`，后续版本可能调整。请使用 7.15.0 的框架和测试包。以下示例与 `WelcomeModule` 放在同一个包中。
+自 v7.15.0 起，模块和外部插件的进程内测试都可以在 `@UltiToolsTest` 测试方法中接收实验性的 `TestDialogs`，后续版本可能调整。框架和测试包都请使用 7.15.0 或更高版本，且主版本和次版本一致。以下示例与 `WelcomeModule` 放在同一个包中。
 
 `current(player)` 返回服务器当前显示的内容，包括等待页面。用 `title()`、`body()`、`buttons()`、`labels()` 和 `values()` 读取标题、正文、按钮、字段标签和输入值。`click` 接受选项的值、确认的布尔值或 `Ack.ACK`。`submit` 按字段键提供全部值，`close` 模拟玩家取消。测试包无法验证客户端的实际外观。
 

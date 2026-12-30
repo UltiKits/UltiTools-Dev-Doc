@@ -30,7 +30,7 @@ dialog-panel:
   self-host: false
 ~~~
 
-Set `self-host` to `false` or `off` to disable downloads on the game port, or to `true` or `on` to enable them. All four values are case-insensitive and accept optional quotes. For other values, UltiTools warns once and keeps downloads enabled by default. If `dialog-panel` itself is not a configuration section (for example, `dialog-panel: off`), the game server does not serve the packs.
+Set `self-host` to `false` or `off` to disable downloads on the game port, or to `true` or `on` to enable them. All four values are case-insensitive and accept optional quotes. For other values, UltiTools warns once and keeps downloads enabled by default. If `dialog-panel` itself is not a configuration section (for example, `dialog-panel: off`), UltiTools skips both game server and GitHub downloads. Players see only plain dialogs.
 
 - Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
 - If a TCP tunnel such as frp presents a single address to the server, all players share four download slots. If a request exceeds the limit, release builds retry from GitHub on download failure. Players can reconnect to try again.

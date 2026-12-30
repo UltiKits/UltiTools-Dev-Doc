@@ -30,7 +30,7 @@ dialog-panel:
   self-host: false
 ~~~
 
-将 `self-host` 设为 `false` 或 `off` 可关闭游戏端口下载，设为 `true` 或 `on` 可开启。四个值都可以加引号，且不区分大小写。其他值会触发一次警告，框架仍按默认值开启下载。若把整个 `dialog-panel` 写成单个值（如 `dialog-panel: off`）而非配置节，游戏服务器就不会提供资源包。
+将 `self-host` 设为 `false` 或 `off` 可关闭游戏端口下载，设为 `true` 或 `on` 可开启。四个值都可以加引号，且不区分大小写。其他值会触发一次警告，框架仍按默认值开启下载。若把整个 `dialog-panel` 写成单个值（如 `dialog-panel: off`）而非配置节，游戏服务器就不会提供资源包，框架也不会改用 GitHub。玩家只会看到普通对话框。
 
 - 启用 Velocity 或 BungeeCord 转发、使用 PROXY 协议、进服地址无效或框架无法监听游戏端口时，正式版直接使用 GitHub。
 - 使用 frp 等 TCP 隧道时，如果服务器只看到同一个隧道地址，全服就共用 4 个下载名额。超出限额导致下载失败时，正式版改用 GitHub，玩家可重新进服再试。
