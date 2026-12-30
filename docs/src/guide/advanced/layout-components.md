@@ -34,7 +34,7 @@ The table maps common shadcn/ui patterns to component pages. For entries without
 
 ## Content and actions {#content-actions}
 
-These diagrams illustrate the layout. Use the imports from the first page plus `java.util.List` and `java.util.Set`. See the [part table](#part-reference) for styling hooks.
+Use the imports from the first page plus `java.util.List` and `java.util.Set`. See the [part table](#part-reference) for styling hooks.
 
 ### Card
 
@@ -45,7 +45,7 @@ var trip = Card.<String>builder().title(plain("Ferry"))
     .description(plain("Pier 2")).content(Node.text(plain("09:00"))).build();
 ~~~
 
-![Ferry card with Pier 2 and 09:00](./layout/trip-card.webp)
+![Trip card showing Ferry, Pier 2 and 09:00 on separate lines](./layout/trip-card.webp)
 
 ### Badge
 
@@ -55,7 +55,7 @@ Place a short status beside a name. Include the status in the label so it is cle
 var ready = Badge.<String>of(plain("Ready"), Tone.SUCCESS);
 ~~~
 
-![Ready badge beside Ferry](./layout/badge.webp)
+![Green Ready badge next to Ferry on the Status page](./layout/badge.webp)
 
 ### Separator
 
@@ -65,7 +65,7 @@ Separate groups of entries. In a row use `Node.fill(today)` to give the rule spa
 var today = Separator.<String>horizontal(plain("Today"));
 ~~~
 
-![Today between two horizontal lines](./layout/separator.webp)
+![Today centered between two horizontal lines on the Schedule page](./layout/separator.webp)
 
 ### Alert
 
@@ -76,7 +76,7 @@ var delay = Alert.<String>builder(plain("Departure delayed"))
     .tone(Tone.WARNING).action(plain("Details"), "details").build();
 ~~~
 
-![Departure delayed with a Details button](./layout/alert.webp)
+![Departure delayed in an amber frame with a Details button below the message](./layout/alert.webp)
 
 ### EmptyState
 
@@ -87,7 +87,7 @@ var empty = EmptyState.<String>builder(plain("No bookings"))
     .action(plain("Book a trip"), "book").build();
 ~~~
 
-![Book a trip below No bookings](./layout/empty-state.webp)
+![No bookings centered above the Book a trip button](./layout/empty-state.webp)
 
 ### GroupItem
 
@@ -109,7 +109,9 @@ UiPage.of(Set.<String>of()).<String>view(open ->
 
 In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
 
-![Opening Pier reveals Gate 2](./layout/accordion.webp)
+![A plus sign marks the collapsed Pier section on the Boarding page](./layout/accordion-closed.webp)
+
+![A minus sign marks the expanded Pier section with Gate 2 below it](./layout/accordion-open.webp)
 
 ### ButtonGroup
 
@@ -127,7 +129,7 @@ UiPage.of("list").<String>view(id ->
 
 In a plain dialog, single selection uses `(*)` for selected items and `( )` for unselected items. Multiple selection uses `[x]` and `[ ]` respectively. Action buttons have no selection prefix.
 
-![List selected beside Grid](./layout/button-group.webp)
+![List is selected on the left and Grid is unselected on the right](./layout/button-group.webp)
 
 ## Buttons and controls
 

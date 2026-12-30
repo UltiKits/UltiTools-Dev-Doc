@@ -34,7 +34,7 @@
 
 ## 内容与操作 {#content-actions}
 
-下图是排版示意图。在第一个页面的导入基础上，另导入 `java.util.List` 和 `java.util.Set`。可调整的部件见[部件一览](#部件一览)。
+在第一个页面的导入基础上，另导入 `java.util.List` 和 `java.util.Set`。可调整的部件见[部件一览](#部件一览)。
 
 ### Card
 
@@ -45,7 +45,7 @@ var trip = Card.<String>builder().title(plain("Ferry"))
     .description(plain("Pier 2")).content(Node.text(plain("09:00"))).build();
 ~~~
 
-![渡轮卡片显示 2 号码头和 09:00](./layout/trip-card.webp)
+![航程卡片分三行显示渡轮、2 号码头和 09:00](./layout/trip-card.webp)
 
 ### Badge
 
@@ -55,7 +55,7 @@ var trip = Card.<String>builder().title(plain("Ferry"))
 var ready = Badge.<String>of(plain("Ready"), Tone.SUCCESS);
 ~~~
 
-![渡轮旁的就绪徽章](./layout/badge.webp)
+![状态页的渡轮右侧有绿色边框的就绪徽章](./layout/badge.webp)
 
 ### Separator
 
@@ -65,7 +65,7 @@ var ready = Badge.<String>of(plain("Ready"), Tone.SUCCESS);
 var today = Separator.<String>horizontal(plain("Today"));
 ~~~
 
-![今天两侧各有一条横线](./layout/separator.webp)
+![时刻表中，今天居中显示在两条横线之间](./layout/separator.webp)
 
 ### Alert
 
@@ -76,7 +76,7 @@ var delay = Alert.<String>builder(plain("Departure delayed"))
     .tone(Tone.WARNING).action(plain("Details"), "details").build();
 ~~~
 
-![发船延误提示和详情按钮](./layout/alert.webp)
+![橙色边框内显示发船延误，提示下方是详情按钮](./layout/alert.webp)
 
 ### EmptyState
 
@@ -87,7 +87,7 @@ var empty = EmptyState.<String>builder(plain("No bookings"))
     .action(plain("Book a trip"), "book").build();
 ~~~
 
-![暂无预订下方是预订航程按钮](./layout/empty-state.webp)
+![暂无预订和下方的预订航程按钮居中显示](./layout/empty-state.webp)
 
 ### GroupItem
 
@@ -109,7 +109,9 @@ UiPage.of(Set.<String>of()).<String>view(open ->
 
 文字版对话框用 `+` 标记收起的标题，用 `-` 标记展开的标题。展开的内容也计入整页 162 像素的上限。允许同时展开多节时，请检查全部展开后的高度，否则整页可能退回文字版。
 
-![展开码头后显示 2 号入口](./layout/accordion.webp)
+![登船页的码头一节已收起，标题前显示加号](./layout/accordion-closed.webp)
+
+![码头一节已展开，标题前显示减号，下方显示 2 号入口](./layout/accordion-open.webp)
 
 ### ButtonGroup
 
@@ -127,7 +129,7 @@ UiPage.of("list").<String>view(id ->
 
 文字版对话框中，单选用 `(*)` 和 `( )` 分别标记已选和未选，多选用 `[x]` 和 `[ ]`。普通操作按钮没有选择标记。
 
-![列表和网格并排，列表已选中](./layout/button-group.webp)
+![左侧的列表已选中，右侧的网格未选中](./layout/button-group.webp)
 
 ## 按钮与控件
 

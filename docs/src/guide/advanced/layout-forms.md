@@ -122,6 +122,10 @@ With a title and validation rules alone, the first field starts at `18 + 9 + 10 
 
 With a title, one status line, one summary line and validation, the heading takes `14 + 8 + 2 + 8 = 32` pixels before rounding and `36 + 9 = 45` after reserving the error line. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
 
+If you keep all seven fields on one page without specifying a fallback, the player sees the native form.
+
+![Bottom of the native Order form showing fields 6 and 7 above Save and Cancel](./layout/long-native.webp)
+
 ### Component JSON size
 
 Each form allows up to 512 KiB of component JSON. Submit and `below` buttons do not count toward the height limits, but they count toward this size along with the drawing, tooltips, options and current field values. A form with many options or buttons can exceed the limit even if its height fits. A form that opens successfully can also exceed the limit on redraw after a player enters a long value.
