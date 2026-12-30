@@ -30,13 +30,15 @@ dialog-panel:
   self-host: false
 ~~~
 
-Set `self-host` to `false`, `"false"` or `"off"` to disable downloads on the game port. Use `true`, `"true"` or `"on"` to enable them.
+Set `self-host` to `false` or `off` to disable downloads on the game port, or to `true` or `on` to enable them. All four values are case-insensitive and accept optional quotes. For other values, UltiTools warns once and keeps downloads enabled by default. If `dialog-panel` itself is not a configuration section (for example, `dialog-panel: off`), the game server does not serve the packs.
 
 - Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
 - If a TCP tunnel such as frp presents a single address to the server, all players share four download slots. If a request exceeds the limit, release builds retry from GitHub on download failure. Players can reconnect to try again.
 - When the tunnel and server use the PROXY protocol, release builds go straight to GitHub. Some tunnels, hosting providers and DDoS filters block HTTP. Release builds automatically try GitHub when the client reports a failed download. Disable `self-host` on game-only routes. If players cannot reach GitHub either, set your own `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source.
 
-UltiTools handles only requests for the two ZIP files and passes all other connections through unchanged. Plugins can serve web pages or WebSocket connections on the same game port.
+UltiTools handles only `GET` requests that match one of the two ZIP paths exactly. It passes other connections to the next handler unchanged, so plugins can serve web pages or handle WebSocket connections on the same game port.
+
+If your plugin serves files on the game port, send the `Connection: close` response header and close the connection after sending the file. Otherwise, the client may reuse that connection and ask your plugin for a dialog pack. If the download fails, release builds retry once from GitHub.
 
 To check the 7.15.1 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
 
