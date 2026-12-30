@@ -95,7 +95,7 @@ var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
 
 ![青绿色的加载圆环](./layout/spinner.webp)
 
-![灰色占位条上有浅色光带](./layout/shimmer.webp)
+![灰色占位条上有两条深色渐变带](./layout/shimmer.webp)
 
 要放大提示，设置部件的内容尺寸。转圈需要正方形，微光可以单独设置宽高。用 `textColor` 着色。尺寸和未装着色器时的效果见[组件自定义](./layout-custom)。
 

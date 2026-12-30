@@ -107,11 +107,11 @@ UiPage.of(Set.<String>of()).<String>view(open ->
     .show(ui, player);
 ~~~
 
-With the panel pack, the arrow points right when closed and down when open. In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
+With the panel pack, the chevron points right when closed and down when open. In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
 
-![A right-pointing arrow beside the collapsed Pier section](./layout/accordion-closed.webp)
+![A right-pointing chevron beside the collapsed Pier section](./layout/accordion-closed.webp)
 
-![A downward arrow beside Pier with Gate 2 below](./layout/accordion-open.webp)
+![A downward chevron beside Pier with Gate 2 below](./layout/accordion-open.webp)
 
 ### ButtonGroup
 
@@ -151,7 +151,7 @@ Node<String> actions = grid(2, 4,
 
 Disabling a control also disables buttons added inside it by callbacks. Buttons supplied to `leading` and `trailing` on a selection card remain independent even if the card itself is disabled.
 
-![Disabled controls with Home selected, two tickets, music off and Shop selected](./layout/disabled.webp)
+![Disabled controls with Home selected, two tickets, music on and Shop selected](./layout/disabled.webp)
 
 ### Tabs
 
@@ -360,9 +360,9 @@ var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
 
 ### Tree list
 
-![A downward arrow marks Oak as expanded and a vertical bar marks Pine as selected](./layout/tree.webp)
+![A downward chevron marks Oak as expanded and a vertical bar marks Pine as selected](./layout/tree.webp)
 
-A tree arrow points right when collapsed and down when expanded. A vertical bar marks the selected row. Plain dialogs use `+` for collapsed nodes and `-` for expanded ones. Each row reserves 12 pixels before the label, even for leaves. In narrow columns the label may shorten sooner. Hover to see the full name.
+A tree chevron points right when collapsed and down when expanded. A vertical bar marks the selected row. Plain dialogs use `+` for collapsed nodes and `-` for expanded ones. Each row reserves 12 pixels before the label, even for leaves. In narrow columns the label may shorten sooner. Hover to see the full name.
 
 ~~~java
 var file = TreeList.Entry.of("n", plain("Notes"), "child", List.of());

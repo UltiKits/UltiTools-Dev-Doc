@@ -95,7 +95,7 @@ var page = Layout.<String>builder(plain("Orders")).theme(Theme.LIGHT)
 
 ![Small teal loading spinner](./layout/spinner.webp)
 
-![Gray placeholder bar with lighter bands](./layout/shimmer.webp)
+![Gray placeholder bar with two darker bands](./layout/shimmer.webp)
 
 To enlarge the indicators, set the content dimensions of each part. Use a square for the spinner and independent dimensions for the shimmer. Set the tint with `textColor`. See [custom components](./layout-custom) for limits and rendering without shaders.
 
