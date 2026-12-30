@@ -14,7 +14,7 @@ As of v7.15.1, the game server offers the panel pack and optional [controls pack
 
 ![Default panel pack on release builds. If the game server download fails, the client tries GitHub, then uses a plain dialog if that fails.](./layout/pack-delivery.svg)
 
-On release builds, if the client reports a failed download or an invalid URL, the framework retries once from GitHub with the same pack ID and digest. Players need only accept once. Declining never triggers a retry. If the panel pack fails to load, players see plain dialogs. If only the controls pack fails, the panel still works. Snapshot builds can serve both packs locally but have no GitHub fallback.
+On release builds, if the client reports a failed download or an invalid URL, the framework retries once from GitHub with the same pack ID and digest. Players need only accept once. Declining never triggers a retry. Players see plain dialogs if the panel pack fails to load or if the client later fails to reload it. If only the controls pack fails, the panel still works. Snapshot builds can serve both packs locally but have no GitHub fallback.
 
 Only requests that never reach the server count against a join address. Cache hits, busy responses and time spent waiting for other packs do not count. After three distinct players encounter this problem at the same address without an intervening success, later connections skip local downloads there. A restart, a late local success or eviction of the old record restores local delivery. Other addresses are unaffected.
 
@@ -22,7 +22,7 @@ If the client keeps waiting for a response, sending another URL cannot interrupt
 
 ### Server settings
 
-To restore 7.15.0 delivery, edit `plugins/UltiTools/config.yml`. If `dialog-panel` is missing, append this block at the end of the file. Otherwise, add or update only `self-host` in that section. Leave `false` unquoted. Save the file, run `/ul reload` and have players reconnect.
+To restore 7.15.0 delivery, edit `plugins/UltiTools/config.yml`. If `dialog-panel` is missing, append this block at the end of the file. Otherwise, add or update only `self-host` in that section. Save the file, run `/ul reload` and have players reconnect.
 
 ~~~yaml
 dialog-panel:
@@ -30,11 +30,15 @@ dialog-panel:
   self-host: false
 ~~~
 
+Set `self-host` to `false`, `"false"` or `"off"` to disable downloads on the game port. Use `true`, `"true"` or `"on"` to enable them.
+
 - Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
 - If a TCP tunnel such as frp presents a single address to the server, all players share four download slots. If a request exceeds the limit, release builds retry from GitHub on download failure. Players can reconnect to try again.
 - When the tunnel and server use the PROXY protocol, release builds go straight to GitHub. Some tunnels, hosting providers and DDoS filters block HTTP. Release builds automatically try GitHub when the client reports a failed download. Disable `self-host` on game-only routes. If players cannot reach GitHub either, set your own `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source.
 
-An empty browser response at the game port’s root URL is normal. To check the 7.15.1 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
+UltiTools handles only requests for the two ZIP files and passes all other connections through unchanged. Plugins can serve web pages or WebSocket connections on the same game port.
+
+To check the 7.15.1 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
 
 ### Download limits
 
