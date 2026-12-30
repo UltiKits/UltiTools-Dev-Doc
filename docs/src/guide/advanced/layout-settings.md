@@ -10,7 +10,7 @@ The download prompt never interrupts the current page. Eligible players can acce
 
 ## Pack sources {#pack-sources}
 
-As of v7.15.1, the game server offers the panel and optional controls packs at the host and port reported by the client. Players with Chinese usernames can also download both packs. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
+As of v7.15.1, the game server offers the panel and optional controls packs at the host and port reported by the client. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
 
 ![Default panel pack on release builds. If the game server download fails, the client tries GitHub, then uses a plain dialog if that fails.](./layout/pack-delivery.svg)
 

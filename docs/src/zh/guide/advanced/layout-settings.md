@@ -10,7 +10,7 @@
 
 ## 资源包来源 {#pack-sources}
 
-自 v7.15.1 起，玩家默认从客户端报告的进服地址和端口下载面板包和可选的控件包。使用中文名的玩家也可以下载这两个包。旧配置中没有 `dialog-panel.self-host` 时也按 `true` 处理。模块和调用 `UltiToolsAPI.connect(this)` 的独立 Paper 插件都无需修改代码。
+自 v7.15.1 起，玩家默认从客户端报告的进服地址和端口下载面板包和可选的控件包。旧配置中没有 `dialog-panel.self-host` 时也按 `true` 处理。模块和调用 `UltiToolsAPI.connect(this)` 的独立 Paper 插件都无需修改代码。
 
 ![正式版的面板包下载顺序。从游戏服务器下载失败后尝试 GitHub，再失败则使用普通对话框。](./layout/pack-delivery.svg)
 
