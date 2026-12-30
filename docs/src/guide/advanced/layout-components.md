@@ -16,6 +16,12 @@ The table maps common shadcn/ui patterns to component pages. For entries without
 | Checkbox / Switch / Radio Group | `Controls.checkbox` / `toggle` / `radio` | Use actions to update values. |
 | Input / Textarea / Slider | `TextInput` / `SliderInput` | Set `maxLines` on a form text field. |
 | Dropdown Menu / Tooltip | `PopupMenu` / `Tooltip` | Open a list or show a text hint. |
+| Table | `Table` | Arrange data in rows and columns. |
+| Chart | `Chart` / `BarChart` | Draw a line, pie, ring or bar chart. |
+| Progress | `ProgressBar` | Show how much of a task is complete. |
+| Skeleton / Spinner | `Skeleton` / `Spinner` | Show a [loading animation](./layout-images). |
+| Calendar / Date Picker | `DatePicker` | Select a date. |
+| Select | `ChoiceInput` / `PopupMenu` | Use a choice field on a form or update the selection from a menu action. |
 | Scroll Area | No direct equivalent | Page through a list. A long form scrolls as a whole. |
 | Combobox | No direct equivalent | Submit a search field, then show filtered options. No filtering while typing. |
 | Input OTP | No direct equivalent | Validate the entire code in one field. |
@@ -101,6 +107,8 @@ UiPage.of(Set.<String>of()).<String>view(open ->
     .show(ui, player);
 ~~~
 
+In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
+
 ![Opening Pier reveals Gate 2](./layout/accordion.webp)
 
 ### ButtonGroup
@@ -116,6 +124,8 @@ UiPage.of("list").<String>view(id ->
     .on((current, clicked) -> UiPage.next(clicked))
     .show(ui, player);
 ~~~
+
+In a plain dialog, single selection uses `(*)` for selected items and `( )` for unselected items. Multiple selection uses `[x]` and `[ ]` respectively. Action buttons have no selection prefix.
 
 ![List selected beside Grid](./layout/button-group.webp)
 

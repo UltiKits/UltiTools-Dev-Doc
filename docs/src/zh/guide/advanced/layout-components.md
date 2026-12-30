@@ -16,6 +16,12 @@
 | Checkbox / Switch / Radio Group | `Controls.checkbox` / `toggle` / `radio` | 通过动作更新值。 |
 | Input / Textarea / Slider | `TextInput` / `SliderInput` | 用表单文本框的 `maxLines` 指定行数。 |
 | Dropdown Menu / Tooltip | `PopupMenu` / `Tooltip` | 打开菜单或显示文字提示。 |
+| Table | `Table` | 按行和列排列数据。 |
+| Chart | `Chart` / `BarChart` | 绘制折线图、饼图、环图或条形图。 |
+| Progress | `ProgressBar` | 显示任务的完成进度。 |
+| Skeleton / Spinner | `Skeleton` / `Spinner` | 显示[加载动画](./layout-images)。 |
+| Calendar / Date Picker | `DatePicker` | 选择日期。 |
+| Select | `ChoiceInput` / `PopupMenu` | 在表单中使用选择框，或通过菜单操作更新选中项。 |
 | Scroll Area | 无直接对应 | 列表用分页。长表单可以整体滚动。 |
 | Combobox | 无直接对应 | 无法边输入边筛选。提交搜索词后再显示筛选结果。 |
 | Input OTP | 无直接对应 | 用一个输入框接收完整验证码，提交时校验。 |
@@ -101,6 +107,8 @@ UiPage.of(Set.<String>of()).<String>view(open ->
     .show(ui, player);
 ~~~
 
+文字版对话框用 `+` 标记收起的标题，用 `-` 标记展开的标题。展开的内容也计入整页 162 像素的上限。允许同时展开多节时，请检查全部展开后的高度，否则整页可能退回文字版。
+
 ![展开码头后显示 2 号入口](./layout/accordion.webp)
 
 ### ButtonGroup
@@ -116,6 +124,8 @@ UiPage.of("list").<String>view(id ->
     .on((current, clicked) -> UiPage.next(clicked))
     .show(ui, player);
 ~~~
+
+文字版对话框中，单选用 `(*)` 和 `( )` 分别标记已选和未选，多选用 `[x]` 和 `[ ]`。普通操作按钮没有选择标记。
 
 ![列表和网格并排，列表已选中](./layout/button-group.webp)
 

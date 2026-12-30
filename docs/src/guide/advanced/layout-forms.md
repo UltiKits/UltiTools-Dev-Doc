@@ -110,19 +110,21 @@ For the same `Form`, the framework identifies each `below` button by its row and
 
 ### Framework canvas
 
-A form can use up to 540 pixels from the top through the last field. The heading counts toward that total and has its own limit of 162 pixels. Submit and `below` buttons are outside both limits. Ordinary component pages still have 162 pixels for the entire layout.
+A form can use up to 540 pixels from the top through the last field. The heading counts toward that total and has its own limit of 162 pixels. Submit and `below` buttons are outside both limits. Ordinary component pages still have 162 pixels for the entire layout. Enlarging the client window does not raise these limits.
 
 Estimate the height from the top of the panel to the bottom of the last field.
 
-1. Start with 14 for the title (0 if hidden) and add the custom header height. Allow 9 for each single line of `status`, `summary` and `body`, with 2 between these lines.
+1. Start with 14 for the title (0 if hidden) and add the custom header height. Count `status`, `summary` and each `body` entry separately. Allow 8 per displayed line, including wrapped lines, and 2 between entries. An error replaces the status, so omit `status` in that case. The icon sits beside the text. With an icon, allow at least 8 for this text block even when it is empty.
 2. Round up to a multiple of 9. Add 9 if the form has validation rules or an error. Use at least 18 for this subtotal. Check it against the heading limit, then add 10 before the first field.
 3. Add 20 per toggle, slider or choice. A text field needs 13 for its label plus 20 for one line, 38 for two or three lines, or 56 for four or more, based on `maxLines`. Add 10 between adjacent fields.
 
 With a title and validation rules alone, the first field starts at `18 + 9 + 10 = 37`. A single-line name, toggle, slider and choice fit in `37 + 33 + 3 × 20 + 3 × 10 = 160` units.
 
-With a title, one status line, one summary line and validation, the heading takes `14 + 9 + 2 + 9 = 34` pixels before rounding and `36 + 9 = 45` after reserving the error line. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
+With a title, one status line, one summary line and validation, the heading takes `14 + 8 + 2 + 8 = 32` pixels before rounding and `36 + 9 = 45` after reserving the error line. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
 
 If either limit is exceeded, the original form opens with native controls unless an explicit fallback applies. Check the server log for the owner, required height and limit. A regular `Form` logs at `FINE` and a `FormPage` logs a warning, each once per owner for height overflow.
+
+The framework also limits the amount of data it can send per page. A form with many choices or extra buttons can exceed that limit and fall back even when its height fits. Split the choices across steps or reduce the number of buttons.
 
 ### Client scrolling
 
