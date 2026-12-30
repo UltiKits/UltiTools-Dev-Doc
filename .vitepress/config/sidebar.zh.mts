@@ -315,6 +315,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '发布说明',
         items: [
             {
+                text: '7.15.1',
+                link: 'release-notes/7.15.1'
+            },
+            {
                 text: '7.15.0',
                 link: 'release-notes/7.15.0'
             },
