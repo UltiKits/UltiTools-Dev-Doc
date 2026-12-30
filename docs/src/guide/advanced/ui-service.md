@@ -272,9 +272,9 @@ dialog-panel:
 
 The following values are available for `dialog-panel.mode`.
 
-- `auto` (default) follows the [pack source settings](./layout-settings#pack-sources) when `url` is empty. As of v7.15.1, the game server is the first source for `ultitools-dialog-panel-2.zip`. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [shader pack](./layout-settings#optional-shader-pack) mirror.
+- `auto` (default) follows the [pack source settings](./layout-settings#pack-sources) when `url` is empty. As of v7.15.1, the game server is the first source for `ultitools-dialog-panel-2.zip`. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [controls pack](./layout-settings#optional-shader-pack) mirror.
 - `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
-- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [shader pack](./layout-settings).
+- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [controls pack](./layout-settings#optional-shader-pack).
 
 ```yaml
 dialog-panel:

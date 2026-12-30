@@ -10,7 +10,7 @@ The download prompt never interrupts the current page. Eligible players can acce
 
 ## Pack sources {#pack-sources}
 
-As of v7.15.1, the game server offers the panel and optional controls packs at the host and port reported by the client. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
+As of v7.15.1, the game server offers the panel pack and optional [controls pack](#optional-shader-pack) at the host and port reported by the client. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
 
 ![Default panel pack on release builds. If the game server download fails, the client tries GitHub, then uses a plain dialog if that fails.](./layout/pack-delivery.svg)
 
@@ -22,9 +22,19 @@ If the client keeps waiting for a response, sending another URL cannot interrupt
 
 ### Server settings
 
-- To restore 7.15.0 behavior, set `dialog-panel.self-host` to `false` in UltiTools’ `config.yml`. On release builds, packs without a mirror then come directly from GitHub.
+To restore 7.15.0 delivery, edit `plugins/UltiTools/config.yml`. If `dialog-panel` is missing, append this block at the end of the file. Otherwise, add or update only `self-host` in that section. Leave `false` unquoted. Save the file, run `/ul reload` and have players reconnect.
+
+~~~yaml
+dialog-panel:
+  # Release builds use GitHub directly for packs without mirrors
+  self-host: false
+~~~
+
 - Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
-- With port forwarding, check that HTTP requests to the public game address and port reach the same server. With SRV records, the client may report the resolved target and port. If a DDoS protection service or tunnel passes only game traffic, disable `self-host`. If players cannot reach GitHub either, set `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source, even on failure.
+- If a TCP tunnel such as frp presents a single address to the server, all players share four download slots. If a request exceeds the limit, release builds retry from GitHub on download failure. Players can reconnect to try again.
+- When the tunnel and server use the PROXY protocol, release builds go straight to GitHub. Some tunnels, hosting providers and DDoS filters block HTTP. Release builds automatically try GitHub when the client reports a failed download. Disable `self-host` on game-only routes. If players cannot reach GitHub either, set your own `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source.
+
+An empty browser response at the game port’s root URL is normal. To check the 7.15.1 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
 
 ### Download limits
 
@@ -40,13 +50,13 @@ The game port serves only two fixed ZIP files. Authors’ image packs use separa
 
 These measurements on a test machine with the vanilla Java Edition 26.3 client are for reference. On first open, it took about 0.25–0.46 seconds from the server opening the page until the player could see it. Subsequent opens were faster. The first open after server startup paused the server’s main thread for about 0.11–0.16 seconds.
 
-Loading both the panel and shader packs added about 200 MB of used Java heap and native memory tracked by the JVM after forced garbage collection. This excludes memory tracked separately by graphics drivers and other components. At the same point, the process’s resident set size (RSS) increased by about 0.9–1 GB, including memory Java keeps in reserve and does not immediately return to the operating system.
+Loading both the panel and controls packs added about 200 MB of used Java heap and native memory tracked by the JVM after forced garbage collection. This excludes memory tracked separately by graphics drivers and other components. At the same point, the process’s resident set size (RSS) increased by about 0.9–1 GB, including memory Java keeps in reserve and does not immediately return to the operating system.
 
 ## Pack upgrades
 
 The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
 
-## Optional shader pack
+## Optional controls pack {#optional-shader-pack}
 
 The optional Java 26.3 controls pack smooths edges, scales loading animations and adjusts native input text and slider thumb colors. With the panel pack alone, controls use a dark appearance and graphics and animations still display.
 
