@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 310" font-family="system-ui, sans-serif" text-anchor="middle">
+  <rect width="560" height="310" rx="16" fill="#152438"/>
+  <path d="M140 66v58m0 62v58" stroke="#acd6fa" stroke-width="3"/>
+  <path d="M132 116l8 10 8-10M132 236l8 10 8-10" fill="#acd6fa"/>
+  <g fill="#d4edff">
+    <rect x="20" y="12" width="240" height="54" rx="9"/>
+    <rect x="20" y="128" width="240" height="58" rx="9"/>
+    <rect x="20" y="248" width="240" height="50" rx="9" fill="#e2e8f0"/>
+  </g>
+  <g fill="#142438" font-size="23" font-weight="600">
+    <text x="140" y="47">游戏服务器</text>
+    <text x="140" y="165">GitHub</text>
+    <text x="140" y="281">普通对话框</text>
+  </g>
+  <g fill="#f1f7ff" text-anchor="start" font-size="21">
+    <text x="163" y="103">下载失败或地址无效</text>
+    <text x="163" y="223">下载失败</text>
+  </g>
+</svg>

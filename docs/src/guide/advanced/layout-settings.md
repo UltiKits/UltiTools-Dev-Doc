@@ -6,19 +6,63 @@ Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [d
 
 The first non-form dialog or component page (including a form page) records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
 
-The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads. On snapshot builds, set the [panel pack URL](./ui-service#dialog-panel) first.
+The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads.
+
+## Pack sources {#pack-sources}
+
+As of v7.15.1, the game server offers the panel pack and optional [controls pack](#optional-shader-pack) at the host and port reported by the client. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
+
+![Default panel pack on release builds. If the game server download fails, the client tries GitHub, then uses a plain dialog if that fails.](./layout/pack-delivery.svg)
+
+On release builds, if the client reports a failed download or an invalid URL, the framework retries once from GitHub with the same pack ID and digest. Players need only accept once. Declining never triggers a retry. Players see plain dialogs if the panel pack fails to load or if the client later fails to reload it. If only the controls pack fails, the panel still works. Snapshot builds can serve both packs locally but have no GitHub fallback.
+
+Only requests that never reach the server count against a join address. Cache hits, busy responses and time spent waiting for other packs do not count. After three distinct players encounter this problem at the same address without an intervening success, later connections skip local downloads there. A restart, a late local success or eviction of the old record restores local delivery. Other addresses are unaffected.
+
+If the client keeps waiting for a response, sending another URL cannot interrupt that wait. Other packs may be delayed.
+
+### Server settings
+
+To restore 7.15.0 delivery, edit `plugins/UltiTools/config.yml`. If `dialog-panel` is missing, append this block at the end of the file. Otherwise, add or update only `self-host` in that section. Save the file, run `/ul reload` and have players reconnect.
+
+~~~yaml
+dialog-panel:
+  # Release builds use GitHub directly for packs without mirrors
+  self-host: false
+~~~
+
+Set `self-host` to `false` or `off` to disable downloads on the game port, or to `true` or `on` to enable them. All four values are case-insensitive and accept optional quotes. For other values, UltiTools warns once and keeps downloads enabled by default. If `dialog-panel` itself is not a configuration section (for example, `dialog-panel: off`), UltiTools skips both game server and GitHub downloads. Players see only plain dialogs.
+
+- Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
+- If a TCP tunnel such as frp presents a single address to the server, all players share four download slots. If a request exceeds the limit, release builds retry from GitHub on download failure. Players can reconnect to try again.
+- When the tunnel and server use the PROXY protocol, release builds go straight to GitHub. Some tunnels, hosting providers and DDoS filters block HTTP. Release builds automatically try GitHub when the client reports a failed download. Disable `self-host` on game-only routes. If players cannot reach GitHub either, set your own `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source.
+
+UltiTools handles only `GET` requests that match one of the two ZIP paths exactly. It passes other connections to the next handler unchanged, so plugins can serve web pages or handle WebSocket connections on the same game port.
+
+If your plugin serves files on the game port, send the `Connection: close` response header and close the connection after sending the file. Otherwise, the client may reuse that connection and ask your plugin for a dialog pack. If the download fails, release builds retry once from GitHub.
+
+To check the 7.15.1 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
+
+### Download limits
+
+The server handles up to 32 simultaneous downloads, with four per IPv4 address or IPv6 /64. Players sharing a public address share those four slots. When all slots are in use, requests can queue briefly. If no slot opens, the server returns HTTP 503 (busy). Release builds retry from GitHub when the client reports the failure.
+
+The server caps total upload bandwidth for packs at 10 Mbit/s. Both packs together use about 2.1 MB of upload per new player. At 10 Mbit/s of available upload bandwidth, 20 simultaneous first downloads take about 34 seconds. Clients can reuse cached packs.
+
+### Transport and verification
+
+The game port serves only two fixed ZIP files. Authors’ image packs use separate sources. The vanilla client already sends the player name and UUID in clear text before login encryption starts. Downloads on the same port use plain HTTP, so observers can read the player name and UUID in the request headers. The client checks the file against its content digest. This check provides no encryption. For encrypted downloads, configure HTTPS mirrors for both packs.
 
 ## Performance
 
 These measurements on a test machine with the vanilla Java Edition 26.3 client are for reference. On first open, it took about 0.25–0.46 seconds from the server opening the page until the player could see it. Subsequent opens were faster. The first open after server startup paused the server’s main thread for about 0.11–0.16 seconds.
 
-Loading both the panel and shader packs added about 200 MB of used Java heap and native memory tracked by the JVM after forced garbage collection. This excludes memory tracked separately by graphics drivers and other components. At the same point, the process’s resident set size (RSS) increased by about 0.9–1 GB, including memory Java keeps in reserve and does not immediately return to the operating system.
+Loading both the panel and controls packs added about 200 MB of used Java heap and native memory tracked by the JVM after forced garbage collection. This excludes memory tracked separately by graphics drivers and other components. At the same point, the process’s resident set size (RSS) increased by about 0.9–1 GB, including memory Java keeps in reserve and does not immediately return to the operating system.
 
 ## Pack upgrades
 
-The `auto` mode with the official URL and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
+The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
 
-## Optional shader pack
+## Optional controls pack {#optional-shader-pack}
 
 The optional Java 26.3 controls pack smooths edges, scales loading animations and adjusts native input text and slider thumb colors. With the panel pack alone, controls use a dark appearance and graphics and animations still display.
 
@@ -31,14 +75,15 @@ Set `controls` under `dialog-panel`. The default, `auto`, skips the extra pack w
 ~~~yaml
 dialog-panel:
   mode: auto
+  self-host: true
   url: ""
   controls: auto
   controls-url: ""
 ~~~
 
-An empty `controls-url` selects the official download. For a mirror, set it to a public HTTP(S) URL serving an identical `ultitools-dialog-controls-1.zip`. Snapshot builds skip the default release URL. Failed downloads by three distinct players pause offers until a restart or a URL change.
+For a controls mirror, serve the identical `ultitools-dialog-controls-1.zip` at a public HTTP(S) URL. Failed downloads from the final source by three distinct players pause controls offers until a restart or a URL change.
 
-Both `mode` and `controls` default to `auto`. Release builds use the official files when `url` and `controls-url` are empty and mirrors when set. Snapshot builds have no default URLs. Both settings accept `merged` (include the assets yourself, with no separate request) and `"off"` (disable the pack). Only `controls` accepts `"on"`. On each configuration read, the framework warns once per key with an unknown mode and disables that pack.
+Both `mode` and `controls` default to `auto`. Both settings accept `merged` (include the assets yourself, with no separate request) and `"off"` (disable the pack). Only `controls` accepts `"on"`. On each configuration read, the framework warns once per key with an unknown mode and disables that pack.
 
 ## Image downloads
 

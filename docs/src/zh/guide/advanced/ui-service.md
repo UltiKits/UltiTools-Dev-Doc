@@ -272,9 +272,9 @@ dialog-panel:
 
 以下是 `dialog-panel.mode` 的可选值。
 
-- `auto`（默认）在 `url` 留空时使用官方发布页的 `ultitools-dialog-panel-2.zip`。快照版没有默认下载地址。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[着色器小包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
+- `auto`（默认）在 `url` 留空时按[资源包来源](./layout-settings#pack-sources)选择下载地址。自 v7.15.1 起，优先由游戏服务器提供 `ultitools-dialog-panel-2.zip`。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[控件包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
 - `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
-- `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[着色器小包](./layout-settings)设为 `controls: "off"`。
+- `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[控件包](./layout-settings#optional-shader-pack)设为 `controls: "off"`。
 
 ```yaml
 dialog-panel:
