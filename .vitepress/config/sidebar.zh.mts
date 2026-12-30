@@ -181,6 +181,34 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/ui-service'
             },
             {
+                text: '整页组件界面',
+                link: 'advanced/layout-pages'
+            },
+            {
+                text: '组件自定义',
+                link: 'advanced/layout-custom'
+            },
+            {
+                text: '页面排版',
+                link: 'advanced/layout-guide'
+            },
+            {
+                text: '组件参考',
+                link: 'advanced/layout-components'
+            },
+            {
+                text: '表单页',
+                link: 'advanced/layout-forms'
+            },
+            {
+                text: '图片与动画',
+                link: 'advanced/layout-images'
+            },
+            {
+                text: '整页组件界面的服主设置',
+                link: 'advanced/layout-settings'
+            },
+            {
                 text: 'GUI 界面',
                 link: 'advanced/gui'
             },
@@ -286,6 +314,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布说明',
         items: [
+            {
+                text: '7.15.0',
+                link: 'release-notes/7.15.0'
+            },
             {
                 text: '7.14.1',
                 link: 'release-notes/7.14.1'

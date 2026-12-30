@@ -11,7 +11,7 @@ import java.util.Map;
 
 @Getter
 @Setter
-@ConfigEntity("some/path/to/config")
+@ConfigEntity("some/path/to/config.yml")
 public class SomeConfig extends AbstractConfigEntity {
     @ConfigEntry(path = "somepath", comment = "somecomment")
     private boolean something = false;

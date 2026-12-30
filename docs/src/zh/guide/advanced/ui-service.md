@@ -24,7 +24,7 @@ public class ArenaScreens {
 
 ## 意图 {#intents}
 
-意图是对一个界面的不可变描述。`UiIntent<R>` 是密封接口，允许五种类型：
+意图是对一个界面的不可变描述。`UiIntent<R>` 是密封接口，允许六种类型：
 
 | 意图 | 界面 | 结果类型 `R` | `Completed` 的值 |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ public class ArenaScreens {
 | `Confirm` | 对话框 | `Boolean` | 是为 `true`，否为 `false` |
 | `Choice<T>` | 对话框 | `T` | 玩家所选选项的值 |
 | `Form` | 对话框 | `FormResponse` | 提交的各项值 |
+| [`Layout<A>`](./layout-pages)（7.15.0，实验） | 对话框 | `A` | 玩家选中的动作 |
 | `Grid` | 箱子物品栏 | `Ack` | 无：网格界面总是以 `Closed` 结束 |
 
 7.x 的次版本可能增加意图类型。不要在没有 `default` 分支的情况下对 `UiIntent` 做穷尽式 switch。
@@ -88,7 +89,7 @@ player.sendMessage(Component.text("Delete this home?").appendNewline().append(ye
 
 ### Choice {#choice}
 
-`Choice<T>` 为每个选项显示一个按钮。选项只有文字标签和可选的提示（tooltip），没有物品图标；需要图标时使用 `Grid`。至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
+`Choice<T>` 为每个选项显示一个按钮。选项有文字标签和可选的提示（tooltip）。至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
 
 ```java
 Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
@@ -167,7 +168,8 @@ public final class HomeFormExample {
 TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
 ```
 
-- `maxLines` 按客户端显示的行数计算，自动换行产生的行也算在内。行数用满后，即使还没到 `maxLength`，客户端也不再接受输入。如果 `initial` 文本需要的行数超过它，客户端会显示空的输入框。大约每 20 个字符留一行。
+- 客户端计算 `maxLines` 时会计入自动折行。自 v7.15.0 起，普通 `Form` 和面板都会在必要时把客户端的多行输入上限提高到已有文字的长度加 1，避免文字因字体或输入框宽度变化而显示为空。
+- 提交时，服务器只按显式换行符计算行数。比如 `maxLines(3)` 允许两个换行符。超过上限时，表单保留输入并提示玩家修改。构建字段时，`initial` 本身也必须符合行数和长度限制。
 - 表单中只要有一个输入超过 256 个字符，全部文本输入的上限加起来就不能超过 8192，否则 `Form.Builder.build()` 抛出 `IllegalArgumentException`。玩家提交过大的表单会被服务器断开连接，这个上限就是为了避开它。
 - 超过 256 个字符的输入框最多显示 16 行高，内容在框内滚动。
 - `TextInput.MAX_LENGTH` 是编译期常量。用旧版本编译的代码在重新构建之前仍然使用 256。如果你的存储列只能放 256 个字符，请直接写 `maxLength(256)`。表单还有其他文本输入时，也请写具体数字：`MAX_LENGTH` 加上另一个输入就超过合计上限，重新构建后 `build()` 会抛出异常。
@@ -178,6 +180,114 @@ TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2
 滑块的值是 `min + k * step`（`k` 为整数，按 `double` 运算），最大的 `k` 对应的值恰好是 `max`。`max - min` 必须是步长的整数倍。因此，从 0 到 10、步长 0.1 的滑块在第 73 步返回 `7.300000000000001` 而不是 `7.3`；显示时请自行取整。
 
 Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个滑块都符合这一精度的表单：较大绝对值端点处的 `float` 间距不超过半个步长，并且 `min`、`max` 与 `initial` 各自与其 `float` 值相差不超过四分之一步长。从 0 到 100,000,000、步长 1 的滑块不满足这个条件。这样的表单完全不会显示，会话以 `Closed(UNSUPPORTED)` 结束。它不会回退为箱子界面，因为箱子后端只显示网格。
+
+## 对话框内容与连续页面 {#dialog-pages}
+
+自 v7.15.0 起，模块作者和已连接的外部插件开发者都可以使用以下实验性接口，后续次版本可能调整。依赖这些行为的模块应声明至少 `api-version: 71500`。外部插件请另行说明所需的 UltiTools 最低版本，Paper 的 `api-version` 不检查这项要求。
+
+### 外观 {#dialog-appearance}
+
+各类对话框的构建器都可以用 `icon(UiIcon.item(Material.APPLE))`、`summary(Text)` 和 `status(Text)` 设置图标、摘要和状态。确认删除等操作时，可以用 `yesTone(Tone.DANGER)` 标记确认按钮。`Choice` 可以用 `columns(1)` 到 `columns(3)` 设置列数（默认一列），用 `cancel(Text)` 设置取消按钮的文字。普通对话框按三列排列时，每个按钮宽 100 GUI 像素。启用强制 Unicode 字体且窗口较窄（约 240 GUI 像素）时，两侧按钮可能超出窗口。
+
+用 `ChoiceOption.builder(value, label).tooltip(hint).tone(Tone.PRIMARY).icon(icon).detail(price).build()` 设置选项。普通对话框省略图标和操作色，依次显示状态、摘要和正文，选项的补充文字以两侧带空格的 `·` 分隔并附在标签后。请用文字写明必要信息。
+
+原构造器、`of` 和访问方法保持二进制兼容。重新编译时，请改用访问方法，或按 `value`、`label`、`tooltip`、`tone`、`icon`、`detail` 的顺序解构全部六个字段。相等比较、哈希值和字符串表示也包含新增字段。
+
+### 页面切换 {#page-transitions}
+
+用不可变对象记录状态。返回 `UiPage.next(state)` 在同一个窗口内换页，返回 `UiPage.end()` 结束会话。
+
+```java
+UiSession<Ack> session = UiPage.of(1)
+    .view(step -> step == 1
+        ? Choice.<Integer>builder(Text.plain("Start")).option(2, Text.plain("Next")).build()
+        : Choice.<Integer>builder(Text.plain("Review")).option(0, Text.plain("Finish")).build())
+    .on((step, answer) -> answer == 0 ? UiPage.end() : UiPage.next(answer))
+    .show(ui, player);
+```
+
+返回的会话提供 `result()`、`closeCause()` 和 `close()`，其中 `intent()` 始终指向等待提示。每页单独计算 10 分钟的空闲超时。第一页可以立即作答。除支持[连续点击](./layout-pages#page-clicks)的组件动作外，此后每次发出新页面（包括等待后的页面），服务器都会忽略前 300 毫秒内的回答，页面保持打开，玩家可以再点一次。Esc 和退出按钮立即生效，等待时也能退出。`Choice` 保留取消按钮的文字，`Confirm` 和 `Notice` 增加“离开”按钮（`ultitools:ui.leave`），退出不会被当作选择“否”或已读。
+
+### 表单校验与异步操作 {#form-validation}
+
+按顺序注册规则，使用表单中的同一组输入句柄。`required` 拒绝空白文字，`range` 检查滑块值是否在指定范围内（含两端），`check` 可以检查单个值，也可以同时检查多项。下例中，你提供的 `saveOrder(String, double)` 立即返回 `CompletionStage<Boolean>`。结果为 `false` 时，框架会按新状态重新生成表单。下例将提交值和失败提示存入 `Order`，用作下一页的初始值和状态行。读取回答时，请使用当前页的输入句柄。
+
+```java
+record Order(TextInput name, SliderInput count, String status) {
+    static Order of(String name, double count, String status) {
+        return new Order(TextInput.builder("name", Text.plain("Name")).initial(name).build(),
+            SliderInput.builder("count", Text.plain("Count"), 1, 10).initial(count).build(), status);
+    }
+
+    Form form() {
+        return Form.builder(Text.plain("Order")).status(Text.plain(status))
+            .input(name).input(count)
+            .required(name, Text.plain("Enter a name"))
+            .range(count, 1, 5, Text.plain("Choose at most five"))
+            .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
+            .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
+                   Text.plain("Guests can order one item"))
+            .build();
+    }
+}
+
+UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
+    .onAsync((order, response) -> {
+        String name = response.get(order.name());
+        double count = response.get(order.count());
+        return saveOrder(name, count).thenApply(saved -> saved ? UiPage.<Order>end()
+            : UiPage.next(Order.of(name, count, "Could not save the order. Try again.")));
+    })
+    .show(ui, player);
+```
+
+单独用 `ui.show` 显示的表单在设置了校验规则，或多行框的 `initial.length() >= maxLines` 时支持重试。没有校验规则的独立表单即使支持重试，也保留原版提交和取消按钮，Esc 不关闭。校验失败时，支持重试的表单和 `UiPage` 中的表单会保留各项输入，第一条错误替换摘要上方的状态。只有通过校验的提交才会传给结果或页面动作。重试会重置空闲超时，前 300 毫秒内的提交无效。
+
+检查应快速完成且没有副作用。如果检查抛出异常，框架会通知玩家并记录所有者。独立表单以 `UNSUPPORTED` 结束，没有打断原因，发起提问的网格可以恢复。页面会话以 `INTERRUPTED` 结束。
+
+视图和动作在观看者的实体线程上执行，不要阻塞该线程。异步操作可以在任意线程完成。动作直接抛出 `Refusal` 或以该异常结束时，框架结束会话并发送其中的文字。其他视图或动作异常会关闭对话框、通知玩家并记录所有者。
+
+从动作开始执行时计时，约 1 秒后仍未完成就显示等待页面，约 10 秒后关闭窗口并提醒玩家稍后查看。关窗不会取消后台操作。扣款等操作请按业务编号去重，避免玩家重试或重新打开窗口时重复执行。
+
+玩家退出、死亡、断开连接、框架显示其他界面、会话超时或所有者卸载后，迟到的结果会被丢弃。切换世界、重生和打开物品栏只在第一页显示后才会打断会话。这一版框架不会检查其他插件是否直接调用了 `Player.showDialog`。迟到的结果可能覆盖该对话框，超时也可能将其关闭。
+
+## 服主的对话框面板设置 {#dialog-panel}
+
+资源包升级、动画和可选图片下载见[整页组件界面的服主设置](./layout-settings)。
+
+自 v7.15.0 起，原有对话框可以显示深色底板和边框，开发者无需改动代码。面板只适用于能识别的 Java 版 26.3 客户端。基岩版、其他版本、资源包尚未加载或玩家拒绝下载时使用普通对话框。标题过宽或无法测量时也使用普通对话框。资源包加载后，正文或按钮文字无法测量的对话框可以只装饰标题，保留原生控件。`Choice`、`Confirm` 和 `Notice` 可以用[同一个主题](./layout-custom#window-theme)设置标题、底板、按钮和离开按钮。
+
+直接显示 `Form` 时，符合[表单页限制](./layout-forms)的表单自动使用面板外观。图标、状态、摘要和正文显示在字段上方。表单有校验规则或多行框满足 `maxLength >= maxLines` 时，面板从首次显示起就预留提示区，与初始文本无关。提示区高 16 像素，状态折行后更高时按实际高度计算。错误提示原位替换状态，超出的文字以省略号结尾，字段、提交按钮和附加按钮的位置不变。
+
+其他文字放不下、无法测量、包含动态内容、删除线、下划线或斜体时，框架会在发送前改用原版表单。主题回调出错时也会这样处理。提交结果和 Esc 退出规则保持不变。
+
+首次使用非表单对话框或组件页（含表单页）时，服务器用 `dialog-used` 记录使用情况。升级后，符合条件的玩家每次重新连接时可能多看到一次资源包下载询问，有时世界还在加载。只使用独立表单不会触发询问。玩家拒绝下载时，UltiTools 不会将其踢出服务器。
+
+升级时，UltiTools 不会在已有的 `plugins/UltiTools/config.yml` 中补写 `dialog-panel`，缺少这一节时仍使用默认值。要关闭面板或更换下载地址，请手动添加这个顶层配置节。使用镜像时，将 `mode` 设为 `auto`，并在同一节中用 `url` 指定面板包的下载地址。服务器运行时修改配置后，请执行 `/ul reload`。要在升级前关闭面板，请先停服，添加以下配置，再替换框架 JAR。
+
+```yaml
+dialog-panel:
+  mode: "off"
+```
+
+以下是 `dialog-panel.mode` 的可选值。
+
+- `auto`（默认）在 `url` 留空时使用官方发布页的 `ultitools-dialog-panel-2.zip`。快照版没有默认下载地址。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[着色器小包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
+- `merged` 直接绘制面板，不单独下载。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
+- `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[着色器小包](./layout-settings)设为 `controls: "off"`。
+
+```yaml
+dialog-panel:
+  mode: "auto"
+  url: "https://example.org/ultitools-dialog-panel-2.zip"
+  colors:
+    panel: "#203040"
+    primary: "#4A86FF"
+```
+
+`#RRGGBB` 颜色值要加引号。颜色无效时日志会给出警告，该项使用默认值。`panel`、`border`、`text`、`secondary`、`status`、`button` 和 `detail` 分别控制底板、边框、文字、摘要、状态、按钮底色和选项补充文字。六种操作色（`default`、`primary`、`success`、`warning`、`danger`、`info`）控制按钮左侧色条。`primary` 还用于表单开关、选项和提交按钮，`danger-status` 也用于校验错误。危险操作的按钮底色和确认状态分别使用 `danger-button` 和 `danger-status`。这些配置还会影响未指定主题的组件页，详见[服主配色](./layout-settings#colors)。
+
+执行 `/ul reload` 后，模式和颜色在下次显示时生效。切换到另一下载来源或修改自定义地址后，即使在线玩家已加载原资源包，接下来也会看到普通对话框，直到重新连接并成功加载新包。重载不会移除已安装的包。打开对话框时换包可能留下空白，重新打开后恢复。三个不同玩家下载失败且期间没有成功加载时，框架暂停询问。重启服务器、更换模式或更改自定义地址后，下载失败的玩家可以在重新连接时重试。连续三次渲染出错后，面板停用到下次重启。
 
 ## 会话如何结束 {#how-a-session-ends}
 
@@ -264,7 +374,7 @@ session.result().thenAccept(result -> {
 
 ## 对话框按钮 {#dialog-buttons}
 
-对话框不能用 Esc 关闭。每种对话框都有明确的按钮：
+单独用 `ui.show` 打开的 `Notice`、`Confirm`、`Choice` 和未设置校验规则的 `Form` 需要用按钮关闭，按 Esc 无效。自 v7.15.0 起，设置了校验规则的独立表单和 `UiPage` 支持按 Esc 退出。在组件页按 Esc 会关闭会话，只返回一次关闭结果（`CloseReason.PLAYER`）。
 
 | 意图 | 按钮 | 默认标签键 |
 | --- | --- | --- |
@@ -273,7 +383,7 @@ session.result().thenAccept(result -> {
 | `Form` | 提交、取消 | `ultitools:ui.submit`、`ultitools:ui.cancel` |
 | `Choice` | 每个选项一个按钮，外加取消 | `ultitools:ui.cancel` |
 
-框架消息目录把这些键在中文下渲染为 确定、是、否、提交、取消，在英文下渲染为 OK、Yes、No、Submit、Cancel。模块可以按意图替换标签：`Notice.Builder.button(Text)`、`Confirm.Builder.yes(Text)` 与 `no(Text)`、`Form.Builder.submit(Text)`。取消按钮的标签没有设置方法。
+框架消息目录把这些键在中文下渲染为 确定、是、否、提交、取消，在英文下渲染为 OK、Yes、No、Submit、Cancel。模块可以按意图替换标签：`Notice.Builder.button(Text)`、`Confirm.Builder.yes(Text)` 与 `no(Text)`、`Form.Builder.submit(Text)`。自 v7.15.0 起，`Choice.Builder.cancel(Text)` 可替换取消按钮的文字。
 
 `Choice` 会在每个选项按钮上显示其提示。表单中 `ChoiceInput` 的选项不显示提示，因为 Paper 的选项条目没有提示字段。
 

@@ -24,8 +24,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.14.1</ultitools.version>
-    <ultitools.testkit.version>7.14.1</ultitools.testkit.version>
+    <ultitools.version>7.15.0</ultitools.version>
+    <ultitools.testkit.version>7.15.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -345,6 +345,68 @@ class SessionExpiryTest {
 If your module or plugin declares its own `Clock` bean, your beans receive that one and `TestTime` does not move it. The same applies to code that calls `System.currentTimeMillis()` or `Instant.now()` without a clock. The framework's `Clock` cannot be replaced with `BeanOverrides`, which replaces only beans that the module declares itself. Declare your own `Clock` bean if a test needs a fixed instant.
 
 A test field receives the `Clock` through a listed module. With several modules, it receives the `Clock` that one of them declares, or the framework's if none does. If two modules declare different ones, the field fails with `ULTI-TEST-INPROC-006`; inject a service of the module you mean instead. In a class that lists only external plugins, read the time through your plugin instance.
+
+## Dialog tests
+
+As of v7.15.0, in-process module and external plugin tests can receive `TestDialogs` in an `@UltiToolsTest` test method. This experimental API may change. Use version 7.15.0 of both the framework and test kit. Place this example in the same package as `WelcomeModule`.
+
+`current(player)` exposes server-side content, including the waiting screen. Read `title()`, `body()`, `buttons()`, `labels()` and `values()` for the title, body, buttons, field labels and inputs. Pass a choice value, a confirmation boolean or `Ack.ACK` to `click`. Supply every field by key to `submit`. Use `close` to simulate cancellation. This cannot verify client rendering.
+
+```java
+import com.ultikits.ultitools.annotations.Autowired;
+import com.ultikits.ultitools.testkit.UltiToolsTest;
+import com.ultikits.ultitools.testkit.time.TestTime;
+import com.ultikits.ultitools.testkit.ui.TestDialogs;
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.*;
+import java.time.Duration;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.ServerMock;
+import static org.junit.jupiter.api.Assertions.*;
+
+@UltiToolsTest(WelcomeModule.class)
+class OrderTest {
+    @Autowired private UiService ui;
+
+    @Test void retry(ServerMock server, TestDialogs dialogs) {
+        var time = new TestTime(server);
+        var player = server.addPlayer();
+        var choice = Choice.<Integer>builder(Text.plain("Menu"))
+            .option(7, Text.plain("Order")).build();
+        var menu = ui.show(player, choice);
+        time.advanceTicks(4);
+        assertEquals("Menu", dialogs.current(player).orElseThrow().title());
+        dialogs.click(player, 7);
+        time.advanceTicks(4);
+        assertEquals(new UiResult.Completed<>(7), menu.result().toCompletableFuture().getNow(null));
+
+        var name = TextInput.builder("name", Text.plain("Name")).build();
+        var form = Form.builder(Text.plain("Order")).input(name)
+            .required(name, Text.plain("Missing")).build();
+        var session = ui.show(player, form);
+        time.advanceTicks(4);
+        dialogs.submit(player, Map.of("name", ""));
+        time.advanceTicks(4);
+        var retry = dialogs.current(player).orElseThrow();
+        assertEquals("Missing", retry.body().getFirst());
+        assertEquals("", retry.values().get("name"));
+        time.advance(Duration.ofSeconds(1));
+        dialogs.submit(player, Map.of("name", "Alex"));
+        time.advanceTicks(4);
+        assertEquals("Alex", session.result().toCompletableFuture().getNow(null).value().get(name));
+
+        var next = ui.show(player, choice);
+        time.advanceTicks(4);
+        dialogs.close(player);
+        time.advanceTicks(4);
+        assertEquals(new UiResult.Closed<>(CloseReason.PLAYER),
+                     next.result().toCompletableFuture().getNow(null));
+    }
+}
+```
+
+After a page change, the server ignores answers for 300 ms except for [repeated clicks on unchanged targets](./layout-pages#page-clicks). After a validation retry, it ignores submissions for 300 ms. Use `TestTime.advance` to allow reading time, `advanceTicks` for timeouts and `player.setHealth(0)` for death. Inspect `result()` and `closeCause()` to check how the session ended.
 
 ## Message files
 
@@ -679,6 +741,8 @@ class WelcomeServerIT {
 ```
 
 `RealServer.console` returns synchronous plain-text replies to the console sender, not broadcasts or later async output. `assertNoErrors()` checks console errors and exception traces since startup. Allow-list entries match case-sensitive substrings on the opening line only. Inspect `console.log` and `results.jsonl` in the fresh run directory under `target/ultitools-server/<class>/`; Failsafe also writes its usual report.
+
+As of v7.15.0, both `RealServer.assertNoErrors` overloads ignore Paper’s `Thread failed main thread check: Accessing poi chunk off-main` and the resulting `Error executing task on Server` only during shutdown and only if every frame belongs to a recognized server or JDK class. Plugin or unknown frames keep the error reportable.
 
 As of v7.7.1, if the probe cannot mark the end of the log being checked, the test still fails with the probe diagnostic. Any unallowed errors already present in `console.log` appear in its “What happened” section, and the probe's original cause, if any, remains the direct cause.
 

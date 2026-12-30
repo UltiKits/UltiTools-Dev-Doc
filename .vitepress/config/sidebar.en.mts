@@ -183,6 +183,34 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/ui-service'
             },
             {
+                text: 'Component pages',
+                link: 'advanced/layout-pages'
+            },
+            {
+                text: 'Custom components',
+                link: 'advanced/layout-custom'
+            },
+            {
+                text: 'Page layout',
+                link: 'advanced/layout-guide'
+            },
+            {
+                text: 'Component reference',
+                link: 'advanced/layout-components'
+            },
+            {
+                text: 'Form pages',
+                link: 'advanced/layout-forms'
+            },
+            {
+                text: 'Images and animation',
+                link: 'advanced/layout-images'
+            },
+            {
+                text: 'Component pages for server owners',
+                link: 'advanced/layout-settings'
+            },
+            {
                 text: 'GUI Interface',
                 link: 'advanced/gui'
             },
@@ -302,6 +330,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.15.0',
+                link: 'release-notes/7.15.0'
+            },
             {
                 text: '7.14.1',
                 link: 'release-notes/7.14.1'

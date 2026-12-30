@@ -233,7 +233,9 @@ Module authors who call these methods must declare `api-version` of at least [`7
 
 ## Registering recipes
 
-After you replace or remove a recipe, a crafter may continue to produce the old result. Run `/minecraft:reload` to stop it. This command also removes recipes that other plugins added with `Bukkit.addRecipe`. Restart the server if those plugins cannot restore them. Players with an open crafting table should rearrange the ingredients.
+As of v7.15.0, when you remove a recipe through `RecipeService`, a crafter with a cached match checks its ingredients again. It produces the current result or stops if nothing matches. If the new recipe has no fixed output, as with book copying, crafting stops until the cache expires to preserve the ingredients. Operators can run `/minecraft:reload` to clear the cache immediately.
+
+If the crafter tried those ingredients before you added the recipe, run `/minecraft:reload` to clear the cached miss. This command also removes recipes that other plugins added with `Bukkit.addRecipe`. Restart the server if those plugins cannot restore them. Players with an open crafting table should rearrange the ingredients.
 
 As of v7.10.0, a module or connected external plugin can inject `RecipeService` from `com.ultikits.ultitools.services` and register recipes that belong to it:
 

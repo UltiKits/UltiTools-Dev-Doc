@@ -16,7 +16,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/config/SomeConfig.java
 
-下面是一个完整的 7.14 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
+下面是一个完整的 7.15 单文件配置类。`@ConfigEntry` 指定 YAML 键和注释，字段初始值就是默认值。示例直接声明访问方法，不需要 Lombok。
 
 ```java
 package com.example.mymodule.config;
@@ -50,11 +50,13 @@ public class ExampleConfig extends AbstractConfigEntity {
 
 #### @ConfigEntity
 
-`value` 指定模块配置目录下的相对路径。扫描注册单文件时优先调用 `public MyConfig(String configFilePath)`；没有这个构造器才尝试公开无参构造器，此时 `super("config/config.yml")` 里的路径应与注解一致。`SomeConfig` 示例用的是无扩展名的单文件路径；通常使用 `.yml`，例如 `config/config.yml`。
+`value` 指定模块配置目录下的相对路径。扫描注册单文件时优先调用 `public MyConfig(String configFilePath)`；没有这个构造器才尝试公开无参构造器，此时 `super("config/config.yml")` 里的路径应与注解一致。
 
 自 v7.8.0 起，扫描注册失败时，错误消息会指出配置类是否缺少这两种构造器，或选中的构造器是否不可访问。如果构造器抛出了异常，消息会显示异常类型。如果类中声明了 `(String)` 构造器，请将它设为公开并修复它抛出的异常。仅添加无参构造器不会改变框架的选择。
 
-目录模式要求路径在注册时已经是一个目录。如果路径不存在，框架按单文件处理，不会把它创建为目录。框架仅扫描直属的 `.yml` 文件，不递归，每个文件用同一个配置类的 `(String)` 构造器实例化。要让新服务器上也有这个目录，把其中的文件放在 JAR 的 `config/` 下，例如 `src/main/resources/config/warps/spawn.yml`：`config/` 下自带的文件会在注册之前复制出来，注册时目录已经存在：
+自 v7.15.0 起，如果配置实体与 `@ConfigEntity` 指向同一路径，末段不含点，且启动时磁盘和暂存资源中都没有该路径，框架按空目录处理，并在 INFO 日志中列出所有者和路径。已有文件仍可加载。要生成单文件，请使用 `settings.yml` 这样的名称，或在注册前放好无扩展名的文件。服主可以恢复目录和其中的 `.yml` 文件，再执行 `/ul reload`。请保留名称含点的目录，以免重启时被创建为文件。
+
+框架仅扫描直属的 `.yml` 文件，不递归，每个文件用同一个配置类的 `(String)` 构造器实例化。要让新服务器上也有这个目录，把其中的文件放在 JAR 的 `config/` 下，例如 `src/main/resources/config/warps/spawn.yml`：`config/` 下自带的文件会在注册之前复制出来，注册时目录已经存在：
 
 ```java
 @ConfigEntity("config/warps")
@@ -311,7 +313,7 @@ boolean something = someConfig.isSomething();
 ```java
 @Override
 public List<AbstractConfigEntity> getAllConfigs() {
-    return List.of(new SomeConfig("some/path/to/config"));
+    return List.of(new SomeConfig("some/path/to/config.yml"));
 }
 ```
 
@@ -460,19 +462,17 @@ try {
 
 ### 被拒绝的写入
 
-文件无法读取或解析、使用了 YAML 锚点、别名或合并键、读取后被改动，或者排版无法被渲染器逐字节写回时，写入会被拒绝。排版引起的拒绝会给出要修改的行号，例如 `the file's layout outside the keys this write owns would change (line 16)`。
+文件无法读取或解析、使用了 YAML 锚点、别名或合并键、读取后被改动，或者无法单独修改指定的键时，框架拒绝写入，保留原文件。诊断会列出键和原因，能定位时还会指出行号。如果其他程序保存了文件，请先执行 `/ul reload` 并核对改动。
 
 YAML 库在应用、渲染或校验一次写入时抛出的运行时异常也按拒绝处理。把映射写入一个值为 `null` 且带行内注释的条目（`foo: ~  # placeholder`）就是这样的排版。原因会给出键、失败的步骤和异常类名，例如 `the file cannot be written at autoreply.rules.foo: rendering the document failed (EmitterException)`。
 
-以下排版可能导致写入被拒绝：只含空格的行、值后面的行尾空格、用多个空格对齐的行内注释、冒号后多于一个空格、流式方括号内侧的空格（`[ a ]`）、`---` 或 `...` 标记、缩进比下面的键更深的注释，以及同一文件中的两种缩进宽度。请改掉警告指出的那一行；如果原因是「文件在读取后已被改动」，则先执行 `/ul reload`，再重试。
+自 v7.15.0 起，框架直接复制无关行，再解析文件，核对所有值。其他键的对齐空格、混用的换行符、前导零（`007`）、`[minecraft:stone, minecraft:dirt]`、多行文本、`!!binary` 值和块式集合可以保留原样。读取规则不变，可能被解析为数字的文字仍要加引号。不要用二进制值作键。
 
-在 UltiTools 7.7.0 中，如果本次写入范围之外的某一行的行尾与文件第一行的行尾不同，框架会拒绝修改，不会统一该行的行尾。
+- 如果写入会移动或丢失注释，框架可能拒绝写入。例如，映射末尾有注释掉的条目时，请手工编辑或单独写入新键。改成多行文本前，把行内注释移到键上方。替换整个小节或改变列表长度仍可能丢失子项注释，请先另存。
+- 修改小节失败时，先统一该节与文件其他部分的缩进宽度。字节顺序标记（BOM）紧接 `---` 之前时，修改首键可能失败。带 BOM 的文件中其他行写法特殊时，删除首键也可能失败。请另存为不带 BOM 的 UTF-8。
+- 空文件以及只含空行、空格或注释（包括缩进注释）的文件在启动时可补入声明的键。`save()` 不补键。只有 BOM 时请先手工添加设置。
 
-在 UltiTools 7.7.0 和 Paper 26.3 build 258 的测试中，只有待写入的键所在行使用 CRLF 时，`OperatorFiles.write` 成功将 `owned: old\r\n` 替换为 `owned: new\n`。其余行原本使用 LF，逐字节保留。另一项测试中，流式映射的同一行还有本次写入范围之外的键，只修改其中一个键被拒绝，文件未改变。
-
-补缺项时，框架可以保留未修改的块标量（`|`、`>`）原有写法、截断标记、行内注释和尾部空行。无法证明写入能保留原文时，框架拒绝写入；此时请手工添加键。
-
-0 字节文件、只有空行的文件和只含行首注释的文件视为空文件：启动时补入声明的键。只含空格的文件、含缩进注释的纯注释文件和只含 BOM 的文件按排版拒绝。
+在 Windows 上，若其他程序占用目标文件导致移动失败，框架会在重试前核对目标，依次等待 10、20、40、80 毫秒，最多尝试 5 次，共等待 150 毫秒。若连读取也被阻止，框架立即停止。请关闭占用文件的程序后再试。
 
 自 v6.3.2 起，框架可在冒号后没有值的键（如 `c:`）之后直接插入缺失的同级键。即使新设置带有声明的注释，也会逐字节保留原来那一行（[#628](https://github.com/UltiKits/UltiTools-Reborn/issues/628)）。如果要写入的键与本次写入范围之外的键共用一行，框架会拒绝写入并报告 `a key this write owns shares line N with a key it does not own`，其中 `N` 为行号。没有值的键会读为 `null`，不是空字符串；自 v7.13.0 起，[`ConfigText`](#config-texts) 会把它读为空文字。要将文本设置留空，请写 `key: ''`。
 

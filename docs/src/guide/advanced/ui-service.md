@@ -24,7 +24,7 @@ Each loaded module instance has its own service. As of v7.2.0, each external plu
 
 ## Intents
 
-An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits five types:
+An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits six types:
 
 | Intent | Screen | Result type `R` | Value of `Completed` |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ An intent is an immutable description of one screen. `UiIntent<R>` is sealed and
 | `Confirm` | Dialog | `Boolean` | `true` for yes, `false` for no |
 | `Choice<T>` | Dialog | `T` | The value of the option the player picked |
 | `Form` | Dialog | `FormResponse` | The submitted values |
+| [`Layout<A>`](./layout-pages) (7.15.0, experimental) | Dialog | `A` | The selected action |
 | `Grid` | Chest inventory | `Ack` | None: a grid always ends with `Closed` |
 
 More intent types may be added in a 7.x minor release. Do not switch over `UiIntent` exhaustively without a `default` branch.
@@ -88,7 +89,7 @@ Properties to plan for:
 
 ### Choice
 
-A `Choice<T>` shows one button per option. Options have text labels and an optional tooltip, no item icons; use a `Grid` for icons. At least one option is required, option values must be unique, and they should be immutable.
+A `Choice<T>` shows one button per option. Options have text labels and an optional tooltip. At least one option is required, option values must be unique, and they should be immutable.
 
 ```java
 Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
@@ -167,7 +168,8 @@ As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail o
 TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2000).maxLines(100).build();
 ```
 
-- `maxLines` counts the lines the client displays, wrapped lines included. When they are full, the client accepts no more typing, even below `maxLength`. If the `initial` text needs more lines, the client shows an empty box. Allow about one line for every 20 characters.
+- The client counts wrapped lines toward `maxLines`. Since v7.15.0, both plain `Form` dialogs and panels raise the client limit for multiline fields to the length of the existing text plus one when needed. This preserves the text at any field width or font size.
+- On submission, the server counts only explicit line breaks. For example, `maxLines(3)` allows two line breaks. If the player enters more, the form keeps the input and prompts for a correction. When you build the field, `initial` must already meet the line and length limits.
 - When a form has an input above 256 characters, all its text inputs together may allow at most 8192. `Form.Builder.build()` throws `IllegalArgumentException` above that. The server disconnects a player who submits an oversized form, and this limit keeps clear of it.
 - The box of an input above 256 characters is at most 16 lines high and scrolls.
 - `TextInput.MAX_LENGTH` is a compile-time constant. Code compiled against an older version keeps 256 until you rebuild it. If your storage column holds 256 characters, write `maxLength(256)`. Also write a number when the form has other text inputs: `MAX_LENGTH` plus another input is over the combined limit, so `build()` throws after you rebuild.
@@ -178,6 +180,114 @@ TextInput report = TextInput.builder("report", Text.plain("Report")).maxLength(2
 A slider value is `min + k * step` for a whole number `k`, computed in `double` arithmetic, or exactly `max` for the largest `k`. `max - min` must be a whole number of steps. A slider from 0 to 10 with step 0.1 therefore returns `7.300000000000001` at step 73, not `7.3`; round the value when you display it.
 
 Paper's dialog carries slider numbers as `float`. The dialog backend accepts a form only if every slider fits that precision: the `float` spacing at the larger absolute endpoint must be at most half a step, and `min`, `max` and `initial` must each be within a quarter step of their `float` value. A slider from 0 to 100,000,000 with step 1 fails this check. Such a form is not shown at all: the session ends with `Closed(UNSUPPORTED)`. It does not fall back to a chest screen, because the chest backend shows only grids.
+
+## Dialog content and pages {#dialog-pages}
+
+As of v7.15.0, module authors and connected external plugin developers can use the following experimental APIs. They may change in a later minor release. Modules relying on this behavior should declare at least `api-version: 71500`. For external plugins, document the UltiTools minimum separately. Paper’s `api-version` does not enforce it.
+
+### Appearance {#dialog-appearance}
+
+Use `icon(UiIcon.item(Material.APPLE))`, `summary(Text)` and `status(Text)` on any dialog builder. Set `yesTone(Tone.DANGER)` on a confirmation for a destructive action. A choice accepts `columns(1)` through `columns(3)` (one column by default) and `cancel(Text)`. In plain three-column dialogs each button is 100 GUI pixels wide. With Force Unicode Font and a narrow window (about 240 GUI pixels), the outer buttons can extend off screen.
+
+Use `ChoiceOption.builder(value, label).tooltip(hint).tone(Tone.PRIMARY).icon(icon).detail(price).build()` to add details. Plain dialogs omit icons and tone colors, show status, summary and body in order, and append details with a space on each side of `·`. Keep essential information in text.
+
+The original constructor, `of` and accessors remain binary compatible. When recompiling, use accessors or match all six record components in order (`value`, `label`, `tooltip`, `tone`, `icon`, `detail`). Equality, hashing and string representation include the new components.
+
+### Page transitions {#page-transitions}
+
+Use immutable state. Return `UiPage.next(state)` to change pages in the same window or `UiPage.end()` to finish.
+
+```java
+UiSession<Ack> session = UiPage.of(1)
+    .view(step -> step == 1
+        ? Choice.<Integer>builder(Text.plain("Start")).option(2, Text.plain("Next")).build()
+        : Choice.<Integer>builder(Text.plain("Review")).option(0, Text.plain("Finish")).build())
+    .on((step, answer) -> answer == 0 ? UiPage.end() : UiPage.next(answer))
+    .show(ui, player);
+```
+
+The returned session exposes `result()`, `closeCause()` and `close()`. Its `intent()` always refers to the waiting notice. Each page has a fresh ten-minute idle timeout. The first accepts answers immediately. For 300 ms after each subsequent page appears, even after a waiting screen, the server ignores answers except for [repeatable component actions](./layout-pages#page-clicks). The page stays open for another attempt. Escape and exit work immediately, including while waiting. Choices keep their cancel label. Confirmations and notices add Leave (`ultitools:ui.leave`) so exiting cannot answer No or acknowledge a notice.
+
+### Form validation and asynchronous actions {#form-validation}
+
+Register rules in order, using the same inputs as the form. `required` rejects blank text, `range` checks inclusive slider bounds and `check` accepts a predicate on one value or the whole response. Here your nonblocking `saveOrder(String, double)` returns a `CompletionStage<Boolean>`. If it returns `false`, the next page builds a fresh form. This example stores the submitted values and failure message in `Order` to initialize the inputs and status line. Read each response with the input handles from the page that produced it.
+
+```java
+record Order(TextInput name, SliderInput count, String status) {
+    static Order of(String name, double count, String status) {
+        return new Order(TextInput.builder("name", Text.plain("Name")).initial(name).build(),
+            SliderInput.builder("count", Text.plain("Count"), 1, 10).initial(count).build(), status);
+    }
+
+    Form form() {
+        return Form.builder(Text.plain("Order")).status(Text.plain(status))
+            .input(name).input(count)
+            .required(name, Text.plain("Enter a name"))
+            .range(count, 1, 5, Text.plain("Choose at most five"))
+            .check(name, s -> s.length() <= 20, Text.plain("Name too long"))
+            .check(r -> !r.get(name).equals("Guest") || r.get(count) == 1,
+                   Text.plain("Guests can order one item"))
+            .build();
+    }
+}
+
+UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
+    .onAsync((order, response) -> {
+        String name = response.get(order.name());
+        double count = response.get(order.count());
+        return saveOrder(name, count).thenApply(saved -> saved ? UiPage.<Order>end()
+            : UiPage.next(Order.of(name, count, "Could not save the order. Try again.")));
+    })
+    .show(ui, player);
+```
+
+A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve every field and replace the status above the summary with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
+
+Keep checks fast and free of side effects. If one throws, the framework notifies the player and logs the owner. A standalone form closes with `UNSUPPORTED` and no close cause. An asking grid can resume. A page session closes with `INTERRUPTED`.
+
+Views and actions run on the viewer’s entity thread. Never block it. The stage may complete on any thread. An action that throws or completes exceptionally with `Refusal` ends the session and sends its text. Other view or action errors close the dialog, notify the player and log the owner.
+
+Timing starts when the action runs. Pending work shows a waiting screen after about one second. After about ten seconds the dialog closes with a reminder to check later. Closing does not cancel work. Deduplicate charges by business ID across retries and reopened sessions.
+
+Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
+
+## Dialog panels for server owners {#dialog-panel}
+
+For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
+
+As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title. `Choice`, `Confirm` and `Notice` can use [one theme](./layout-custom#window-theme) for the title, plate, buttons and exit button.
+
+When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. With validation rules or a multiline field where `maxLength >= maxLines`, the panel reserves space from the first display regardless of the initial text. It uses 16 pixels or the wrapped status height, whichever is greater. Errors replace the status in place and end with an ellipsis if too long. Fields, Submit and extra buttons stay in place.
+
+The framework switches to the native form before sending it if other text does not fit, cannot be measured, is dynamic or uses strikethrough, underline or italics. The same fallback applies if a theme callback fails. Submission results and Esc behavior stay the same.
+
+On first use of a non-form dialog or component page (including a form page), the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Standalone forms alone never trigger offers. UltiTools does not kick players for declining.
+
+UltiTools uses the defaults on upgrade without adding `dialog-panel` to an existing `plugins/UltiTools/config.yml`. Add this top-level section yourself to disable panels or change the download URL. For a mirror, set `mode` to `auto` and set `url` in the same section to the panel pack URL. Run `/ul reload` after editing the file while the server is running. To disable panels before upgrading, stop the server, add the following settings and then replace the framework JAR.
+
+```yaml
+dialog-panel:
+  mode: "off"
+```
+
+The following values are available for `dialog-panel.mode`.
+
+- `auto` (default) uses the official release of `ultitools-dialog-panel-2.zip` when `url` is empty. Snapshot builds have no default download URL. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [shader pack](./layout-settings#optional-shader-pack) mirror.
+- `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
+- `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [shader pack](./layout-settings).
+
+```yaml
+dialog-panel:
+  mode: "auto"
+  url: "https://example.org/ultitools-dialog-panel-2.zip"
+  colors:
+    panel: "#203040"
+    primary: "#4A86FF"
+```
+
+Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) set the left stripe. Forms also use `primary` for toggles, choices and Submit, and `danger-status` for validation errors. Use `danger-button` and `danger-status` for the destructive button background and confirmation status. On component pages without a theme, these keys also set the [page colors](./layout-settings#colors).
+
+After `/ul reload`, mode and colors apply on the next display. If you switch download sources or change the custom URL, even players who loaded the previous pack see plain dialogs until they reconnect and load the new pack successfully. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
 
 ## How a session ends
 
@@ -264,7 +374,7 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-A dialog cannot be dismissed with Esc. Each dialog has explicit buttons:
+Use the buttons to close a standalone `Notice`, `Confirm`, `Choice` or `Form` without validation rules shown with `ui.show`. These dialogs ignore Escape. As of v7.15.0, standalone forms with validation rules and `UiPage` sessions support Escape. On a component page, Escape closes the session and returns a single close result (`CloseReason.PLAYER`).
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |
@@ -273,7 +383,7 @@ A dialog cannot be dismissed with Esc. Each dialog has explicit buttons:
 | `Form` | Submit and Cancel | `ultitools:ui.submit`, `ultitools:ui.cancel` |
 | `Choice` | One button per option, and Cancel | `ultitools:ui.cancel` |
 
-The framework catalogue renders these keys as OK, Yes, No, Submit and Cancel in English and 确定, 是, 否, 提交, 取消 in Chinese. A module can replace the label per intent with `Notice.Builder.button(Text)`, `Confirm.Builder.yes(Text)` and `no(Text)`, and `Form.Builder.submit(Text)`. The Cancel label has no setter.
+The framework catalogue renders these keys as OK, Yes, No, Submit and Cancel in English and 确定, 是, 否, 提交, 取消 in Chinese. A module can replace the label per intent with `Notice.Builder.button(Text)`, `Confirm.Builder.yes(Text)` and `no(Text)`, and `Form.Builder.submit(Text)`. As of v7.15.0, `Choice.Builder.cancel(Text)` sets the cancel label.
 
 A `Choice` shows each option's tooltip on its button. Inside a form, the options of a `ChoiceInput` are not shown with tooltips, because Paper's option entries have no tooltip field.
 

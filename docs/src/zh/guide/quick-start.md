@@ -4,19 +4,19 @@ footer: false
 
 # 快速开始
 
-本指南以 UltiTools-API 7.14 为目标构建模块，并用 `/hellomodule hello` 验证安装。
+本指南以 UltiTools-API 7.15 为目标构建模块，并用 `/hellomodule hello` 验证安装。
 
 如果你编写的是普通 Paper `JavaPlugin` 而不是模块，请从[外部插件 API](/zh/guide/advanced/external-plugin-api)开始。
 
 ## 前置条件
 
-自 v7.0.0 起，使用 JDK 25 和 Maven 构建模块。在符合[框架目标环境](/zh/guide/introduction#运行环境)的服务器上运行 UltiTools 7.14 来测试模块。将 UltiTools 框架 JAR 放在服务器的 `plugins/` 目录；模块 JAR 的安装目录不同，见下文。[Paper 下载页](https://papermc.io/downloads/paper)提供最新构建；如需复现 Paper 26.3 build 258 环境，请打开[官方构建记录](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258)，按 `downloads.server:default.url` 下载 JAR。启动框架时需要联网解析运行库，除非这些库已缓存。
+自 v7.0.0 起，使用 JDK 25 和 Maven 构建模块。在符合[框架目标环境](/zh/guide/introduction#运行环境)的服务器上运行 UltiTools 7.15 来测试模块。将 UltiTools 框架 JAR 放在服务器的 `plugins/` 目录；模块 JAR 的安装目录不同，见下文。[Paper 下载页](https://papermc.io/downloads/paper)提供最新构建；如需复现 Paper 26.3 build 258 环境，请打开[官方构建记录](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258)，按 `downloads.server:default.url` 下载 JAR。启动框架时需要联网解析运行库，除非这些库已缓存。
 
-从 [GitHub 的 v7.14.1 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.14.1)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.14.1/UltiTools-API-7.14.1.jar)下载框架 JAR。这个 JAR 是 Paper 插件。声明 API 级别 `770` 的模块需要 UltiTools 7.7.0 或更高版本。
+从 [GitHub 的 v7.15.0 发布页](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.15.0)或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.15.0/UltiTools-API-7.15.0.jar)下载框架 JAR。这个 JAR 是 Paper 插件。声明 API 级别 `770` 的模块需要 UltiTools 7.7.0 或更高版本。
 
 ## 项目创建
 
-[UltiKits CLI](./advanced/ultikits-cli) 4.1.0 及以上版本可以用 `ultikits create` 直接生成 7.14 项目。如果要手动编写，请新建 `HelloModule` 目录，并在其中创建下列文件。
+[UltiKits CLI](./advanced/ultikits-cli) 4.1.0 及以上版本可以用 `ultikits create` 直接生成 7.15 项目。如果要手动编写，请新建 `HelloModule` 目录，并在其中创建下列文件。
 
 ### 初始目录结构
 
@@ -34,7 +34,7 @@ src/main/
 
 ### Maven 构建配置
 
-使用下面的 `pom.xml` 对 UltiTools-API 7.14.1 构建模块。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
+使用下面的 `pom.xml` 对 UltiTools-API 7.15.0 构建模块。`provided` 依赖不打入模块 JAR，运行时由 UltiTools 和 Paper 提供各自的 API。
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -45,7 +45,7 @@ src/main/
   <properties>
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.14.1</ultitools.version>
+    <ultitools.version>7.15.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
