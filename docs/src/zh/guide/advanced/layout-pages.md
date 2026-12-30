@@ -25,7 +25,7 @@ public class Counter {
 }
 ~~~
 
-正式版使用默认配置时，服务器首次使用组件页或非表单对话框并写入标记后，控制台会提示一次。之后符合条件的玩家进服时可以选择下载资源包。此时已在线的玩家会先看到原版对话框。请用 Java 版 26.3 重新进服，接受资源包并等它加载完成，再打开页面就能看到上图中的面板。快照版需要服主先配置[面板资源包地址](./ui-service#dialog-panel)。
+正式版使用默认配置时，服务器首次使用非表单对话框或组件页（含表单页）并写入标记后，控制台会提示一次。之后符合条件的玩家进服时可以选择下载资源包。此时已在线的玩家会先看到原版对话框。请用 Java 版 26.3 重新进服，接受资源包并等它加载完成，再打开页面就能看到上图中的面板。快照版需要服主先配置[面板资源包地址](./ui-service#dialog-panel)。
 
 模块作者可以在托管 Bean 中注入 `UiService`。独立 Paper 插件需要声明 `depend: [UltiTools]`，在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，然后通过 `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)` 获取服务。在 `onDisable()` 中断开连接。详见[获取服务](./ui-service#obtaining-the-service)。
 
@@ -103,7 +103,7 @@ var page = Layout.<String>builder(plain("Lines"))
 
 ## 第一版的已知限制 {#framework-limits}
 
-- 深色主题下，按钮的悬停外框偏淡。
+- 深色主题下，表单的开关行和选项行的悬停外框偏淡。
 - 这一版表单不支持自定义 `footer`。说明放进 `header`，额外操作放进 `below`。
 - 框架通过着色器为整页选择最接近的预设颜色，输入字色有 8 种，滑块手柄色有 4 种。加宽滑块的实时数值显示为白字，请配深色轨道。
 - 框架将提交和退出按钮的宽度设为 108 像素。底板可用 `style` 调整，不能用 `render` 整体替换。

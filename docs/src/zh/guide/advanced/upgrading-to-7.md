@@ -663,7 +663,7 @@ SQLite 和 MySQL 现在能读出用 `@SerializedName` 指定了别名的列字�
 
 升级后，玩家进服时可能多看到一次可选的资源包下载询问。如果其他插件不区分资源包 ID，拒绝下载或下载失败就会踢出玩家，请在升级前将[对话框面板](./ui-service#dialog-panel)设为 `"off"`，或将面板资源合入服务器资源包并选择 `merged`。
 
-依赖这些行为的模块至少声明 `api-version: 71500`。外部插件请另行说明所需的 UltiTools 最低版本。 见 [7.15.0 发布说明](../release-notes/7.15.0)。
+依赖这些行为的模块至少声明 `api-version: 71500`。外部插件请另行说明所需的 UltiTools 最低版本。见 [7.15.0 发布说明](../release-notes/7.15.0)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

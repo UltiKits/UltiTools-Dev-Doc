@@ -25,7 +25,7 @@ public class Counter {
 }
 ~~~
 
-On release builds with default settings, the console reports the first recorded use of a component page or non-form dialog. Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
+On release builds with default settings, the console reports the first recorded use of a non-form dialog or component page (including a form page). Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
 
 In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
 
@@ -103,7 +103,7 @@ The following examples use the imports above, plus `com.ultikits.ultitools.text.
 
 ## Known limits in the first release {#framework-limits}
 
-- On dark themes, the outline of a hovered button can be hard to see.
+- On dark themes, the hover outline on toggle and choice rows on forms can be hard to see.
 - This release does not support a custom `footer` on forms. Put instructions in `header` and extra actions in `below`.
 - The framework selects the nearest page-wide shader presets from eight input text colors and four slider thumb colors. Wider sliders show the live value in white, so choose a dark track.
 - The framework sets the width of Submit and Leave to 108 pixels. Use `style` to adjust the plate. You cannot replace it with `render`.
