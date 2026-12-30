@@ -67,9 +67,11 @@ If another plugin replaces the active packs and removes the panel pack, the vani
 
 ## Page size
 
-For ordinary component pages, the server warns once per owner when component JSON exceeds 160 KiB. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. If a component exceeds the available space, the server logs a warning and opens a plain dialog. Reduce the number of components or split the page. [Form pages](./layout-forms) have a separate 512 KiB limit.
+For ordinary component pages, the server warns once per owner when component JSON exceeds 160 KiB. The limit is 256 KiB. With the controls pack loaded, the framework redraws the page with pixel graphics if smooth rendering exceeds the limit. It falls back to text if the redraw still exceeds the limit or if the page exceeds it with only the panel pack loaded. [Form pages](./layout-forms) have a separate 512 KiB limit.
 
-For example, a grid of 32 radio options in four columns can exceed 256 KiB with graphical marks and fall back to text. Split the options across pages to reduce the size.
+For example, a grid of 32 radio options in four columns can exceed 256 KiB and fall back to text when each option has a tooltip and a long label. Split the options across pages to reduce the size.
+
+Pages that cannot be rendered safely also fall back to text. The server logs a warning if a component exceeds the available space.
 
 ## Server colors {#colors}
 

@@ -58,7 +58,7 @@ var colors = Controls.radio(List.of(plain("Oak"), plain("Pine")), 0, i -> i)
 
 On `CheckboxPart.MARK`, `RadioPart.MARK`, `TreeListPart.SELECTION`, `TreeListPart.EXPANDER` and `AccordionPart.MARKER`, `textColor` changes only the check, dot, bar or arrow. Use `border` for the outline and `fill` for the background. Clear `textColor` to restore the state default. A checked box uses the theme’s `surface` color for its check.
 
-Radio, tree and accordion marks inherit a custom text color from their parent part. Otherwise they use the theme’s accent color when enabled and muted color when disabled. The panel pack alone draws marks in pixels.
+Radio, tree and accordion marks inherit custom text colors from `RadioPart.BODY`, `TreeListPart.ROW` and `AccordionPart.HEADER`, respectively. With the default parent text color, marks use the theme’s accent color when enabled and muted color when disabled. Changing the text color of `LABEL` alone leaves the mark unchanged. The panel pack alone draws marks in pixels.
 
 Marks are centered inside the area left by `padding`. Where space permits, set `textAlign` to `START` or `END` to move the symbol horizontally. Use `render` to replace the graphic and `layout` to move the part. Default graphics reject `bold` and `fontSize`. Apply them to the label instead.
 

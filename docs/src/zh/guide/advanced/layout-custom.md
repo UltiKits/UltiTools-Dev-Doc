@@ -58,7 +58,7 @@ var colors = Controls.radio(List.of(plain("Oak"), plain("Pine")), 0, i -> i)
 
 `CheckboxPart.MARK`、`RadioPart.MARK`、`TreeListPart.SELECTION`、`TreeListPart.EXPANDER` 和 `AccordionPart.MARKER` 的 `textColor` 只改变对勾、圆点、竖条或箭头。`border` 设置外框，`fill` 设置底色。清除 `textColor` 可恢复当前状态的默认颜色。选中时，复选框的对勾默认使用主题的 `surface` 色。
 
-单选、树和折叠面板的标记会继承父部件改过的文字颜色。否则，启用时使用主题强调色，禁用时使用弱化色。只加载面板包时，标记按像素绘制。
+单选、树和折叠面板的标记分别继承 `RadioPart.BODY`、`TreeListPart.ROW` 和 `AccordionPart.HEADER` 的自定义文字颜色。父部件使用默认文字颜色时，标记在启用时使用主题强调色，禁用时使用弱化色。只修改 `LABEL` 的文字颜色不会改变标记。只加载面板包时，标记按像素绘制。
 
 标记默认在 `padding` 留出的区域内居中。有多余宽度时，用 `textAlign` 的 `START` 或 `END` 改变水平位置。用 `render` 替换图形，用 `layout` 移动部件。默认图形不接受 `bold` 或 `fontSize`，请在标签上设置这两项。
 
