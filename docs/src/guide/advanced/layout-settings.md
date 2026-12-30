@@ -4,7 +4,7 @@ Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [d
 
 ## First use
 
-The first non-form dialog or component page records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
+The first non-form dialog or component page (including a form page) records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
 
 The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads. On snapshot builds, set the [panel pack URL](./ui-service#dialog-panel) first.
 

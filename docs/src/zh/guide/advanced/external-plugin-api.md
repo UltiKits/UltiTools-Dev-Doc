@@ -1,6 +1,6 @@
 # 外部插件 API
 
-本指南介绍 UltiTools 7.x（示例面向 7.14）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
+本指南介绍 UltiTools 7.x（示例面向 7.15）在 Paper 26.3、Java 25 上使用的 API。已有 6.x 或 7.0 插件可先查阅[UltiTools 6.x 迁移](./upgrading-to-7#external-paper-plugins)或 [6.5.0 归档指南](/zh/v6.5.0/guide/advanced/external-plugin-api.html)。
 
 外部插件仍是普通 `JavaPlugin`，由 Paper 从 `plugins/` 目录加载，不由 UltiTools 作为模块加载。连接后，插件组件可以使用 UltiTools 的依赖注入、命令、数据等功能，无需继承 `UltiToolsPlugin`。
 
@@ -14,7 +14,7 @@
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.14.1</version>
+    <version>7.15.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -301,13 +301,13 @@ UltiTools 不为外部插件复制随包 YAML。文件缺失时，框架按实�
 
 自 v7.1.0 起，实验性测试包支持用 `@UltiToolsTest(externalPlugins = MyPlugin.class)` 在进程内加载普通 `JavaPlugin`。插件在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)` 后，可以向 MockBukkit 分派已注册的注解命令，并检查模拟玩家收到的回复。
 
-以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.14.1 依赖。7.14 测试包不能与 7.13.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
+以 `test` 作用域添加 `com.ultikits:ultitools-testkit`，并使用主、次版本相同的 UltiTools-API，例如上文的 7.15.0 依赖。7.15 测试包不能与 7.14.x 框架依赖一起使用。注解的完整类名是 `com.ultikits.ultitools.testkit.UltiToolsTest`。在 POM 现有的 `<dependencies>` 元素中添加以下测试依赖：
 
 ```xml
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>ultitools-testkit</artifactId>
-    <version>7.14.1</version>
+    <version>7.15.0</version>
     <scope>test</scope>
 </dependency>
 ```
