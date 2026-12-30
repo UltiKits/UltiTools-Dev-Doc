@@ -110,7 +110,7 @@ For the same `Form`, the framework identifies each `below` button by its row and
 
 ### Framework canvas
 
-A form can use up to 540 pixels from the top through the last field. The heading counts toward that total and has its own limit of 162 pixels. Submit and `below` buttons are outside both limits. Ordinary component pages still have 162 pixels for the entire layout. Enlarging the client window does not raise these limits.
+The framework checks three limits independently for both `Form` and `FormPage`. A form can use up to 540 pixels from the top through the last field. The heading counts toward that total and has its own limit of 162 pixels. Submit and `below` buttons are outside both limits. Ordinary component pages still have 162 pixels for the entire layout. Enlarging the client window does not raise these limits.
 
 Estimate the height from the top of the panel to the bottom of the last field.
 
@@ -122,9 +122,24 @@ With a title and validation rules alone, the first field starts at `18 + 9 + 10 
 
 With a title, one status line, one summary line and validation, the heading takes `14 + 8 + 2 + 8 = 32` pixels before rounding and `36 + 9 = 45` after reserving the error line. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
 
-If either limit is exceeded, the original form opens with native controls unless an explicit fallback applies. Check the server log for the owner, required height and limit. A regular `Form` logs at `FINE` and a `FormPage` logs a warning, each once per owner for height overflow.
+### Component JSON size
 
-The framework also limits the amount of data it can send per page. A form with many choices or extra buttons can exceed that limit and fall back even when its height fits. Split the choices across steps or reduce the number of buttons.
+Each form allows up to 512 KiB of component JSON. Submit and `below` buttons do not count toward the height limits, but they count toward this size along with the drawing, tooltips, options and current field values. A form with many options or buttons can exceed the limit even if its height fits. A form that opens successfully can also exceed the limit on redraw after a player enters a long value.
+
+These examples use the default panel and short labels. Custom styles or longer text can change the actual size.
+
+| Form contents | Approximate component JSON size |
+|---|---:|
+| 12 single-line text fields and 4 `below` buttons | 270 KiB |
+| 10 single-choice fields with 10 options each | 347 KiB |
+| 17 single-choice fields with 5 options each | 329 KiB |
+| 17 single-choice fields with 10 options each | 553 KiB |
+
+The last form is only 528 pixels tall but falls back because it exceeds 512 KiB. Split the form into steps or reduce the number of options and buttons per step.
+
+### Fallback and logs
+
+If any limit is exceeded, the original form opens with native controls unless an explicit fallback applies. If both height limits are exceeded, one log entry lists both measured heights and their limits. For a size overflow, the log lists the measured size and limit in bytes. The server logs height and size overflows separately, each once per owner, at `FINE` for a directly displayed `Form` and as a warning for `FormPage`.
 
 ### Client scrolling
 
@@ -159,7 +174,7 @@ For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<
 
 ## Form limits
 
-In a long sequence of sliders, the narrator may read some values twice. The client still sends one number per slider.
+In a long sequence of 110-pixel sliders, some rows use a wider value box (92 pixels instead of 56) to fit long, right-aligned numbers. The labels on these rows stay in place and the narrator may read the value twice. The client still sends one number per slider.
 
 On Java Edition 26.3, each disabled `below` button on a drawn form adds one invisible Tab stop. Press Tab again to move past it. Enter does not trigger its action.
 
