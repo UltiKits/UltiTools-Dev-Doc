@@ -241,7 +241,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve every field and replace the status at the top with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
+A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve every field and replace the status above the summary with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
 
 Keep checks fast and free of side effects. If one throws, the framework notifies the player and logs the owner. A standalone form closes with `UNSUPPORTED` and no close cause. An asking grid can resume. A page session closes with `INTERRUPTED`.
 
@@ -257,7 +257,9 @@ For pack upgrades, animations and optional image downloads, see [component page 
 
 As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title. `Choice`, `Confirm` and `Notice` can use [one theme](./layout-custom#window-theme) for the title, plate, buttons and exit button.
 
-When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. The framework switches to the native form before sending it if text does not fit, cannot be measured, is dynamic or uses strikethrough, underline or italics. The same fallback applies if a theme callback fails. Submission results and Esc behavior stay the same.
+When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. With validation rules or a multiline field where `maxLength >= maxLines`, the panel reserves space from the first display regardless of the initial text. It uses 16 pixels or the wrapped status height, whichever is greater. Errors replace the status in place and end with an ellipsis if too long. Fields, Submit and extra buttons stay in place.
+
+The framework switches to the native form before sending it if other text does not fit, cannot be measured, is dynamic or uses strikethrough, underline or italics. The same fallback applies if a theme callback fails. Submission results and Esc behavior stay the same.
 
 On first use of a non-form dialog or component page (including a form page), the server records use in `dialog-used`. Upgrading can add one optional pack prompt per subsequent eligible connection, sometimes while the world loads. Standalone forms alone never trigger offers. UltiTools does not kick players for declining.
 
