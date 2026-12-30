@@ -65,7 +65,7 @@ Set the line limit with `TextInput.Builder.maxLines`. A limit of 2 or 3 gives a 
 
 Including the caption, these fields take 51 and 69 pixels respectively. Allow 61 and 79 pixels respectively when you include the 10-pixel gap before the next row.
 
-![Three lines of announcement text in one field](./layout/multiline.webp)
+![Three lines of announcement text below the reserved feedback area](./layout/multiline.webp)
 
 Wrapping preserves existing text at any width. When the original plain form opens as a fallback, its multiline fields keep their panel widths. If explicit line breaks exceed the line limit, submitting the form prompts the player to correct the text and preserves the input. See [Long text](./ui-service#long-text).
 
@@ -118,13 +118,15 @@ The framework checks three limits independently for both `Form` and `FormPage`. 
 
 Estimate the height from the top of the panel to the bottom of the last field.
 
-1. Start with 14 for the title (0 if hidden) and add the custom header height. Count `status`, `summary` and each `body` entry separately. Allow 8 per displayed line, including wrapped lines, and 2 between entries. An error replaces the status, so omit `status` in that case. The icon sits beside the text. With an icon, allow at least 8 for this text block even when it is empty.
-2. Round up to a multiple of 9. Add 9 if the form has validation rules or an error. Use at least 18 for this subtotal. Check it against the heading limit, then add 10 before the first field.
+1. Count 14 pixels for the title (0 if hidden) and add the custom header height. Count `status`, `summary` and each `body` entry as separate text entries. Allow 8 pixels per line after wrapping and 2 between entries. An icon sits beside the text and sets a minimum text height of 8 pixels.
+2. If the form has validation rules or a multiline field with `maxLength >= maxLines`, count a feedback area in place of the status from the first display. Even without a status, it counts as one text entry. Use the greater of 16 pixels and the wrapped status height. Otherwise count only the actual status, if any. Round the entire heading up to a multiple of 9, with a minimum of 18. Check the 162-pixel limit, then add 10 before the first field.
 3. Add 20 per toggle, slider or choice. A text field needs 13 for its label plus 20 for one line, 38 for two or three lines, or 56 for four or more, based on `maxLines`. Add 10 between adjacent fields.
 
-With a title and validation rules alone, the first field starts at `18 + 9 + 10 = 37`. A single-line name, toggle, slider and choice fit in `37 + 33 + 3 × 20 + 3 × 10 = 160` units.
+With just a title and validation rules, round `14 + 16 = 30` up to 36. The first field starts at `36 + 10 = 46`. A single-line name, toggle, slider and choice take `46 + 33 + 3 × 20 + 3 × 10 = 169` pixels in total.
 
-With a title, one status line, one summary line and validation, the heading takes `14 + 8 + 2 + 8 = 32` pixels before rounding and `36 + 9 = 45` after reserving the error line. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
+With a title, one status line, one summary line and validation rules, the status uses the 16-pixel feedback area. Round `14 + 16 + 2 + 8 = 40` up to 45 pixels. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
+
+By height alone, a title with no rules or feedback area takes 18 pixels after rounding. The 540-pixel canvas then fits 12 single-line text fields or 17 toggles. With just a title and a 16-pixel feedback area, the heading takes 36 pixels and the canvas fits 11 single-line text fields or 16 toggles.
 
 If you keep all seven fields on one page without specifying a fallback, the player sees the native form.
 
@@ -134,7 +136,7 @@ If you keep all seven fields on one page without specifying a fallback, the play
 
 Each form allows up to 512 KiB of component JSON. Submit and `below` buttons do not count toward the height limits, but they count toward this size along with the drawing, tooltips, options and current field values. A form with many options or buttons can exceed the limit even if its height fits. A form that opens successfully can also exceed the limit on redraw after a player enters a long value.
 
-These examples use only the panel pack, the default plate and short labels. Custom styles or longer text can change the actual size.
+These examples use only the panel pack, the default plate and short labels without validation rules. Custom styles or longer text can change the actual size.
 
 | Form contents | Approximate component JSON size |
 |---|---:|
@@ -153,34 +155,36 @@ If the form exceeds a height limit or the final component JSON exceeds the size 
 
 ### Client scrolling
 
-At the vanilla default window size, the interface is 240 units high. The header and footer take 33 each, leaving 174. This table assumes the default panel and title with no custom header, introductory text, validation rules, errors or extra buttons. The first field is a single-line text input (33 including its label). The others are toggles, sliders or choices (20 each).
+At the default window height of 240, the header and footer take 33 each, leaving 174. The table compares the default panel with a title alone and with a title plus a 16-pixel feedback area. Neither form has extra buttons. The first field is a single-line text input (33 including its label). Each subsequent field is a toggle, slider or choice (20).
 
-| Fields | Height including Submit | Scroll distance to see all of Submit |
-|---:|---:|---:|
-| 1 | 99 | 0 |
-| 2 | 129 | 0 |
-| 3 | 159 | 0 |
-| 4 | 189 | 15 |
+| Fields | Height with Submit, no feedback | Scroll distance | Height with Submit and feedback | Scroll distance |
+|---:|---:|---:|---:|---:|
+| 1 | 99 | 0 | 117 | 0 |
+| 2 | 129 | 0 | 147 | 0 |
+| 3 | 159 | 0 | 177 | 3 |
+| 4 | 189 | 15 | 207 | 33 |
 
-For the default panel, add 38 to the height through the last field for spacing and Submit. Add 22 per `below` button. The client scrolls when the result exceeds the available height. For example, the six-field form above needs `519 + 38 = 557` pixels. In a 174-pixel viewport, scroll 383 pixels to see the whole Submit button.
+The title, spacing and Submit account for 56 pixels without feedback or 74 with a 16-pixel feedback area. For the default panel, add 38 to the height through the last field for spacing and Submit. Add 22 per `below` button. The client scrolls when the result exceeds the available height. For example, the six-field form above needs `519 + 38 = 557` pixels. In a 174-pixel viewport, scroll 383 pixels to see the whole Submit button.
 
 These screenshots show the top and bottom of the same six-field form in a 1280 × 800 window at GUI scale 3.
 
-![Top of the Order form with Ready, Ferry, Field 1 and part of Field 2](./layout/long-top.webp)
+![Ready in the feedback area above the Ferry summary and the first fields](./layout/long-top.webp)
 
 ![Fields 5 and 6 above the fully visible Save button, with Leave below the panel](./layout/long-bottom.webp)
 
 Translate labels on the server. Both appearances preserve color and bold weight. Submit follows the fields. Hover over Leave in the footer to read shortened labels.
 
-![Delivery with Hello, notifications off, quantity 1 and Red selected](./layout/delivery.webp)
+![Delivery with an empty feedback area above Hello, notifications off, quantity 1 and Red selected](./layout/delivery.webp)
 
 ## Submission and retries
 
-The panel shows `status`, `summary` and `body`. A validation error replaces the status. To let header actions discard unsaved edits when navigating, call `allowDiscardOnNavigation()`. If the header contains actions and you omit this call, the framework logs a warning and falls back. In the plain dialog, including when the pack is unavailable, these controls appear as text with each hint on a separate line.
+Both views show `status`, `summary`, the custom header and `body` in that order. On the panel, the first error replaces the status above the summary. Text that exceeds the feedback area ends with an ellipsis. Fields, Submit and extra buttons keep their positions within the form.
+
+To let header actions discard unsaved edits when navigating, call `allowDiscardOnNavigation()`. If the header contains actions and you omit this call, the framework logs a warning and falls back. In the plain dialog, including when the pack is unavailable, these controls appear as text with each hint on a separate line.
 
 In the first example, submitting 6 displays Too many. When the form reopens after a validation error, it keeps all submitted values, scrolls back to the top and clears focus from the text field. Select the field again to edit it. An explicit fallback takes priority if the initial display or a normal redraw cannot be drawn. If the retry cannot be drawn, the original form opens with the error and submitted values.
 
-![Too many above Hello, notifications on, quantity 8 and Blue selected](./layout/error.webp)
+![Too many in the feedback area above Hello, notifications on, quantity 8 and Blue selected](./layout/error.webp)
 
 ## In-process tests
 
@@ -196,6 +200,8 @@ In a long sequence of 110-pixel sliders, some rows use a wider value box (92 pix
 
 On Java Edition 26.3, each disabled `below` button on a drawn form adds one invisible Tab stop. Press Tab again to move past it. Enter does not trigger its action.
 
-On the standard plate, hovering over Submit or focusing it with the keyboard turns its top, left and right edges white. The bottom edge stays black. The four corners of toggle and choice rows keep their color. On a custom plate or a form with extra buttons, neither Submit nor the extra buttons change on hover or keyboard focus. Players who use only the keyboard cannot see which of these buttons is selected. The server draws these elements without access to the client’s hover state. You can still submit the form normally.
+With the panel pack loaded, a form with the default plate, the default Submit button and no `below` buttons shows three white edges when you hover over Submit or focus it with the keyboard. The bottom edge stays black. The four corners of toggle and choice rows keep their color.
+
+If you add buttons with `below`, customize the plate or change the appearance of Submit, you can still click Submit, but it shows no visible change on hover or keyboard focus. The extra buttons also lack these cues. The server draws these buttons without access to the client’s hover state. Keyboard users cannot see which button is selected.
 
 See [vanilla client limits](./layout-pages#vanilla-limits) for input handling, slider precision and overlay order. See [first-release limits](./layout-pages#framework-limits) for footers, control widths and color presets.

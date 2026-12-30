@@ -4,30 +4,37 @@ Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [d
 
 ## First use
 
-The first non-form dialog or component page records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
+The first non-form dialog or component page (including a form page) records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
 
 The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads.
 
 ## Pack sources {#pack-sources}
 
-As of v7.15.1, players download the panel pack and optional controls pack from the game server at the address and port they joined by default. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
+As of v7.15.1, the game server offers the panel and optional controls packs at the host and port reported by the client. Players with Chinese usernames can also download both packs. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
 
 ![Default panel pack on release builds. If the game server download fails, the client tries GitHub, then uses a plain dialog if that fails.](./layout/pack-delivery.svg)
 
 On release builds, if the client reports a failed download or an invalid URL, the framework retries once from GitHub with the same pack ID and digest. Players need only accept once. Declining never triggers a retry. If the panel pack fails to load, players see plain dialogs. If only the controls pack fails, the panel still works. Snapshot builds can serve both packs locally but have no GitHub fallback.
 
-If three distinct players fail at the same join address without an intervening success, the framework skips local delivery for that address until restart. A successful local download resets the count. If a player accepts but the server receives no download request and the client reports no completed download, that also counts as a failure. In this case the framework does not immediately retry on the current connection. Other addresses are unaffected.
+Only requests that never reach the server count against a join address. Cache hits, busy responses and time spent waiting for other packs do not count. After three distinct players encounter this problem at the same address without an intervening success, later connections skip local downloads there. A restart, a late local success or eviction of the old record restores local delivery. Other addresses are unaffected.
+
+If the client keeps waiting for a response, sending another URL cannot interrupt that wait. Other packs may be delayed.
 
 ### Server settings
 
 - To restore 7.15.0 behavior, set `dialog-panel.self-host` to `false` in UltiTools’ `config.yml`. On release builds, packs without a mirror then come directly from GitHub.
 - Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
-- With port forwarding, check that HTTP requests to the public game address and port reach the same server. If a DDoS protection service or tunnel passes only game traffic, disable `self-host`. If players cannot reach GitHub either, set `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source, even on failure.
-- Both packs together use about 2.1 MB of upload per new player. At 10 Mbps of available upload bandwidth, 20 simultaneous first downloads take about 34 seconds. Clients can reuse cached packs.
+- With port forwarding, check that HTTP requests to the public game address and port reach the same server. With SRV records, the client may report the resolved target and port. If a DDoS protection service or tunnel passes only game traffic, disable `self-host`. If players cannot reach GitHub either, set `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source, even on failure.
+
+### Download limits
+
+The server handles up to 32 simultaneous downloads, with four per IPv4 address or IPv6 /64. Players sharing a public address share those four slots. When all slots are in use, requests can queue briefly. If no slot opens, the server returns HTTP 503 (busy). Release builds retry from GitHub when the client reports the failure.
+
+The server caps total upload bandwidth for packs at 10 Mbit/s. Both packs together use about 2.1 MB of upload per new player. At 10 Mbit/s of available upload bandwidth, 20 simultaneous first downloads take about 34 seconds. Clients can reuse cached packs.
 
 ### Transport and verification
 
-The game port serves only two fixed ZIP files. Authors’ image packs use separate sources. The vanilla client already sends the player name and UUID in clear text before login encryption starts. Downloads on the same port use plain HTTP, so observers can read request headers. The client checks the file against its content digest. This check provides no encryption. For encrypted downloads, configure HTTPS mirrors for both packs.
+The game port serves only two fixed ZIP files. Authors’ image packs use separate sources. The vanilla client already sends the player name and UUID in clear text before login encryption starts. Downloads on the same port use plain HTTP, so observers can read the player name and UUID in the request headers. The client checks the file against its content digest. This check provides no encryption. For encrypted downloads, configure HTTPS mirrors for both packs.
 
 ## Performance
 
