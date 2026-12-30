@@ -8,7 +8,7 @@ This page covers `@ultikits/cli` 3.0.0 to 4.1.1. Versions 1.x do not work with U
 `ultikits create` scaffolds a project for any UltiTools-API 7.x version, with Paper 26.3 and JDK 25. Upgrade to CLI 4.1.1 before following these `create` instructions because earlier versions may offer different options or generate different files. Use CLI `2.0.1` if you still need the 6.x template.
 :::
 
-To create a 7.14 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
+To create a 7.15 module by hand, follow Quick Start to write the [`pom.xml`](/guide/quick-start#maven-build) and [module descriptor](/guide/quick-start#module-descriptor), then continue with the module entry point.
 
 The optional argument to `ultikits create [directory]` selects the output directory. `--template <module|external-plugin>` selects the [template](#template-selection) (default `module`). `create` also accepts the project details as [command-line options](#command-line-options).
 

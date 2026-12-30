@@ -103,6 +103,7 @@ The following examples use the imports above, plus `com.ultikits.ultitools.text.
 
 ## Known limits in the first release {#framework-limits}
 
+- On dark themes, the outline of a hovered button can be hard to see.
 - This release does not support a custom `footer` on forms. Put instructions in `header` and extra actions in `below`.
 - The framework selects the nearest page-wide shader presets from eight input text colors and four slider thumb colors. Wider sliders show the live value in white, so choose a dark track.
 - The framework sets the width of Submit and Leave to 108 pixels. Use `style` to adjust the plate. You cannot replace it with `render`.
