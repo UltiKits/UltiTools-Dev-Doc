@@ -31,6 +31,8 @@ In a module, inject `UiService` into a managed bean. In a standalone Paper plugi
 
 You can style, replace and rearrange the parts of each built-in control. You can also implement `UiComponent` from scratch, as in the [star rating and square switch](./layout-custom) examples.
 
+Use `Card`, `Badge` and `Separator` to organize a view, `Alert` and `EmptyState` for feedback, and `Accordion` and `ButtonGroup` for interactive sections. See the [component lookup](./layout-components#lookup) and [examples](./layout-components#content-actions).
+
 ## Direct display
 
 For one answer, pass the layout directly to `show`. The session returns the selected action. Use `UiPage` when that action should redraw the page.
@@ -47,13 +49,22 @@ Here `n` is the page state. The button returns the action `1` to `on`. Return `U
 
 ### Repeated clicks {#page-clicks}
 
-Give each action a unique `key` such as `"count-add"`. Pagers, steppers and quantity bars generate keys by direction or value. Give each instance of the same kind a distinct prefix with `key`. Change the key for a different operation.
+By default, `Controls.button` and the actions in `Alert` and `EmptyState` do not preserve repeated clicks across redraws. To enable them, set a page-wide unique `key` on the built component, as in `.key("count-add")` above. Change the key when the record or operation changes, even if the label stays the same.
+
+Pagers, steppers and quantity bars generate keys by direction or value. Give each instance of the same kind a distinct prefix with `key`. `Accordion` and `ButtonGroup` use each item's ID as its key by default.
 
 Use `key` and `hint` only on components with a click target. Other components reject them. For `tabs` and `radio`, the framework appends the option index to an explicit key. Change the prefix when you reorder the options.
 
-Ordinary component buttons support repeated clicks. If the action completes immediately and the unique `key`, visible hit area and page position stay the same after a redraw, clicks across server ticks each run the current action. The server handles at most one ordinary button click per player per tick. If lag brings several clicks into the same tick, only one counts. Use a text field or slider for an exact quantity.
+If the action completes immediately, a click from the previous page runs the current action when the same unique key, visible hit area and alignment offset remain unchanged after the redraw. The server ignores clicks on a changed target for 300 ms after the redraw.
 
-On a [form page](./layout-forms), `below` buttons can also queue clicks for later frames. Reuse the same `Form` when redrawing the page.
+Count rendered text rows, including any alignment offset. Expanding a section or adding content can change the row count even when the button stays in place.
+
+- Without form inputs, a change in row count preserves repeated clicks only if both versions have at most 13 rows (117 pixels). If either has 14 or more, the whole panel can shift up in the smallest window. The 300 ms guard then applies even to the section heading.
+- If either version has form inputs, layout targets require the same row count before and after the redraw.
+
+On ordinary pages, each click on a preserved target counts across separate server ticks. The server handles at most one click per player per tick. If lag brings several clicks into the same tick, only one counts. Use a text field or slider for an exact quantity.
+
+On a [form page](./layout-forms), `below` buttons can queue up to 64 clicks and process one per tick. Keep the same `Form` instance, button row and key for the same record. Use a new form and key for a different record.
 
 If an action takes time, such as waiting for a purchase result, repeated clicks count only once. The framework drops queued clicks and restores the 300 ms guard on the next page. Deduplicate purchases across sessions by order ID.
 

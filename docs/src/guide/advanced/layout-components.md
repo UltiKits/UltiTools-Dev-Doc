@@ -2,6 +2,135 @@
 
 These experimental components are available since 7.15.0 and may change. Use the [page example and imports](./layout-pages). The screenshots show sample states. The snippets use separate examples to build nodes for a view. Keep the current values in page state and rebuild after an action.
 
+## Component lookup {#lookup}
+
+The table maps common shadcn/ui patterns to component pages. For entries without a direct equivalent, the last column suggests a way to build the interaction.
+
+| shadcn/ui | Component page | Usage |
+|---|---|---|
+| Card / Badge / Separator | `Card` / `Badge` / `Separator` | Group content, mark status or divide sections. |
+| Alert / Empty | `Alert` / `EmptyState` | Explain a change or offer a next step. |
+| Accordion / Collapsible | `Accordion` | Use one section for a single disclosure. |
+| Button Group / Toggle Group | `ButtonGroup` | Choose actions, single or multiple selection. |
+| Button / Tabs / Pagination | `Controls.button` / `tabs` / `pages` | Redraw from page state. |
+| Checkbox / Switch / Radio Group | `Controls.checkbox` / `toggle` / `radio` | Use actions to update values. |
+| Input / Textarea / Slider | `TextInput` / `SliderInput` | Set `maxLines` on a form text field. |
+| Dropdown Menu / Tooltip | `PopupMenu` / `Tooltip` | Open a list or show a text hint. |
+| Table | `Table` | Arrange data in rows and columns. |
+| Chart | `Chart` / `BarChart` | Draw a line, pie, ring or bar chart. |
+| Progress | `ProgressBar` | Show how much of a task is complete. |
+| Skeleton / Spinner | `Skeleton` / `Spinner` | Show a [loading animation](./layout-images). |
+| Calendar / Date Picker | `DatePicker` | Select a date. |
+| Select | `ChoiceInput` / `PopupMenu` | Use a choice field on a form or update the selection from a menu action. |
+| Scroll Area | No direct equivalent | Page through a list. A long form scrolls as a whole. |
+| Combobox | No direct equivalent | Submit a search field, then show filtered options. No filtering while typing. |
+| Input OTP | No direct equivalent | Validate the entire code in one field. |
+| Input Group | No direct equivalent | Put an action below the fields with `FormPage.below`. |
+| Resizable | No direct equivalent | Offer buttons to switch between preset sizes. |
+| Context Menu | No direct equivalent | Use a visible menu button instead of right-click. |
+| Hover Card | No direct equivalent | Show a text hint or expand an accordion for images and text. |
+| Sheet | No direct equivalent | Open a detail page with a Back button. |
+| Sonner / Toast | No direct equivalent | Keep an alert in the view until the next state change. |
+
+## Content and actions {#content-actions}
+
+Use the imports from the first page plus `java.util.List` and `java.util.Set`. See the [part table](#part-reference) for styling hooks.
+
+### Card
+
+Group a title, description and related nodes in a card. Add a button with `footer` if needed. For a selectable card use `SelectCard`.
+
+~~~java
+var trip = Card.<String>builder().title(plain("Ferry"))
+    .description(plain("Pier 2")).content(Node.text(plain("09:00"))).build();
+~~~
+
+![Trip card showing Ferry, Pier 2 and 09:00 on separate lines](./layout/trip-card.webp)
+
+### Badge
+
+Place a short status beside a name. Include the status in the label so it is clear without color.
+
+~~~java
+var ready = Badge.<String>of(plain("Ready"), Tone.SUCCESS);
+~~~
+
+![Green Ready badge next to Ferry on the Status page](./layout/badge.webp)
+
+### Separator
+
+Separate groups of entries. In a row use `Node.fill(today)` to give the rule space. For a vertical line specify its height with `Separator.vertical(40)`. Plain dialogs keep only the label.
+
+~~~java
+var today = Separator.<String>horizontal(plain("Today"));
+~~~
+
+![Today centered between two horizontal lines on the Schedule page](./layout/separator.webp)
+
+### Alert
+
+Keep a warning in the page and offer an optional action to inspect it.
+
+~~~java
+var delay = Alert.<String>builder(plain("Departure delayed"))
+    .tone(Tone.WARNING).action(plain("Details"), "details").build();
+~~~
+
+![Departure delayed in an amber frame with a Details button below the message](./layout/alert.webp)
+
+### EmptyState
+
+When a query returns no rows, show the reason and an action that lets the player continue.
+
+~~~java
+var empty = EmptyState.<String>builder(plain("No bookings"))
+    .action(plain("Book a trip"), "book").build();
+~~~
+
+![No bookings centered above the Book a trip button](./layout/empty-state.webp)
+
+### GroupItem
+
+For both controls below, `GroupItem.of(id, label, action)` uses the ID as the click key. Use unique, nonblank IDs and keep keys unique across the page. Change `key` when the record or operation changes. See [repeated clicks](./layout-pages#page-clicks). A null action disables the item. Both examples send the ID as the action.
+
+### Accordion
+
+Hide details until the player clicks a heading. Store open IDs in the page. On each click, apply the current set before calling `toggle(id)` and return its new set to redraw. Clicking an open section closes it. Only one section can open at a time unless you call `multiple()` before `expanded`.
+
+~~~java
+var pier = GroupItem.of("pier", plain("Pier"), "pier");
+var section = Accordion.Section.of(pier, Node.text(plain("Gate 2")));
+var faq = Accordion.of(List.of(section));
+UiPage.of(Set.<String>of()).<String>view(open ->
+    Layout.<String>builder(plain("Boarding")).root(faq.expanded(open)).build())
+    .on((open, id) -> UiPage.next(faq.expanded(open).toggle(id)))
+    .show(ui, player);
+~~~
+
+In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
+
+![A plus sign marks the collapsed Pier section on the Boarding page](./layout/accordion-closed.webp)
+
+![A minus sign marks the expanded Pier section with Gate 2 below it](./layout/accordion-open.webp)
+
+### ButtonGroup
+
+Group related actions in one row. The default mode only sends actions. For single selection the page stores the clicked ID and passes it to `single` on redraw. Clicking it again keeps it selected. For multiple selection store a set and return `UiPage.next(views.multiple(ids).toggle(clicked))`.
+
+~~~java
+var list = GroupItem.of("list", plain("List"), "list");
+var grid = GroupItem.of("grid", plain("Grid"), "grid");
+var views = ButtonGroup.of(List.of(list, grid));
+UiPage.of("list").<String>view(id ->
+    Layout.<String>builder(plain("View")).root(views.single(id)).build())
+    .on((current, clicked) -> UiPage.next(clicked))
+    .show(ui, player);
+~~~
+
+In a plain dialog, single selection uses `(*)` for selected items and `( )` for unselected items. Multiple selection uses `[x]` and `[ ]` respectively. Action buttons have no selection prefix.
+
+![List is selected on the left and Grid is unselected on the right](./layout/button-group.webp)
+
 ## Buttons and controls
 
 ### Buttons
@@ -365,6 +494,13 @@ Each component below supports `style`, `render` and `layout`. The last column de
 
 | Component | Enum | Parts | `items` |
 |---|---|---|---|
+| `Card` | `CardPart` | BODY, TITLE, DESCRIPTION, CONTENT, FOOTER | Unsupported |
+| `Badge` | `BadgePart` | BODY, LABEL | Unsupported |
+| `Separator` | `SeparatorPart` | LINE, LABEL | Unsupported |
+| `Alert` | `AlertPart` | BODY, ICON, TITLE, DESCRIPTION, ACTION | Unsupported |
+| `EmptyState` | `EmptyStatePart` | BODY, ICON, TITLE, DESCRIPTION, ACTION | Unsupported |
+| `Accordion` | `AccordionPart` | HEADER, MARKER, LABEL, CONTENT | Sections |
+| `ButtonGroup` | `ButtonGroupPart` | BUTTON, LABEL | Buttons |
 | `button` | `ButtonPart` | BODY, LABEL | Unsupported |
 | `tabs` | `TabPart` | BODY, LABEL, EMPTY | Tabs |
 | `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | Unsupported |

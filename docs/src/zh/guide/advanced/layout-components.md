@@ -2,6 +2,135 @@
 
 以下实验性组件自 7.15.0 起提供，后续可能调整。导入方式见[第一个页面](./layout-pages)。每段示例都为视图构建节点。把当前值保存在页面状态中，收到动作后重新构建视图。 截图展示组件的不同状态，代码示例中的数据和选中项可能与截图不同。
 
+## 组件一览 {#lookup}
+
+下表按 shadcn/ui 的组件名列出对应写法。没有直接对应组件时，最后一列给出替代做法。
+
+| shadcn/ui | 整页组件界面 | 用法 |
+|---|---|---|
+| Card / Badge / Separator | `Card` / `Badge` / `Separator` | 组合内容、标记状态或分隔章节。 |
+| Alert / Empty | `Alert` / `EmptyState` | 说明变化或提供下一步操作。 |
+| Accordion / Collapsible | `Accordion` | 只用一节即可单独展开或收起。 |
+| Button Group / Toggle Group | `ButtonGroup` | 可只触发动作，也可单选或多选。 |
+| Button / Tabs / Pagination | `Controls.button` / `tabs` / `pages` | 根据页面状态重绘。 |
+| Checkbox / Switch / Radio Group | `Controls.checkbox` / `toggle` / `radio` | 通过动作更新值。 |
+| Input / Textarea / Slider | `TextInput` / `SliderInput` | 用表单文本框的 `maxLines` 指定行数。 |
+| Dropdown Menu / Tooltip | `PopupMenu` / `Tooltip` | 打开菜单或显示文字提示。 |
+| Table | `Table` | 按行和列排列数据。 |
+| Chart | `Chart` / `BarChart` | 绘制折线图、饼图、环图或条形图。 |
+| Progress | `ProgressBar` | 显示任务的完成进度。 |
+| Skeleton / Spinner | `Skeleton` / `Spinner` | 显示[加载动画](./layout-images)。 |
+| Calendar / Date Picker | `DatePicker` | 选择日期。 |
+| Select | `ChoiceInput` / `PopupMenu` | 在表单中使用选择框，或通过菜单操作更新选中项。 |
+| Scroll Area | 无直接对应 | 列表用分页。长表单可以整体滚动。 |
+| Combobox | 无直接对应 | 无法边输入边筛选。提交搜索词后再显示筛选结果。 |
+| Input OTP | 无直接对应 | 用一个输入框接收完整验证码，提交时校验。 |
+| Input Group | 无直接对应 | 按钮不能紧贴输入框放在同一行，可用 `FormPage.below` 放在字段下方。 |
+| Resizable | 无直接对应 | 用按钮切换预设尺寸，不能拖动调整。 |
+| Context Menu | 无直接对应 | 用可见的菜单按钮代替右键菜单。 |
+| Hover Card | 无直接对应 | 悬停时只显示文字提示，图文详情放入折叠区。 |
+| Sheet | 无直接对应 | 用带返回按钮的详情页代替滑入侧栏。 |
+| Sonner / Toast | 无直接对应 | 用页内提示代替短暂通知，在下次状态变化时移除。 |
+
+## 内容与操作 {#content-actions}
+
+在第一个页面的导入基础上，另导入 `java.util.List` 和 `java.util.Set`。可调整的部件见[部件一览](#部件一览)。
+
+### Card
+
+用卡片组合标题、说明和相关节点。需要操作时用 `footer` 放入按钮。要让玩家选择整张卡片，请用 `SelectCard`。
+
+~~~java
+var trip = Card.<String>builder().title(plain("Ferry"))
+    .description(plain("Pier 2")).content(Node.text(plain("09:00"))).build();
+~~~
+
+![航程卡片分三行显示渡轮、2 号码头和 09:00](./layout/trip-card.webp)
+
+### Badge
+
+在名称旁显示简短状态。用文字写清状态，方便玩家在看不清颜色时辨认。
+
+~~~java
+var ready = Badge.<String>of(plain("Ready"), Tone.SUCCESS);
+~~~
+
+![状态页的渡轮右侧有绿色边框的就绪徽章](./layout/badge.webp)
+
+### Separator
+
+用分隔线区分条目组。横排中用 `Node.fill(today)` 给横线分配宽度。竖线用 `Separator.vertical(40)` 指定高度。普通对话框只保留标签。
+
+~~~java
+var today = Separator.<String>horizontal(plain("Today"));
+~~~
+
+![时刻表中，今天居中显示在两条横线之间](./layout/separator.webp)
+
+### Alert
+
+在页面内保留警告信息，需要时提供查看详情的操作。
+
+~~~java
+var delay = Alert.<String>builder(plain("Departure delayed"))
+    .tone(Tone.WARNING).action(plain("Details"), "details").build();
+~~~
+
+![橙色边框内显示发船延误，提示下方是详情按钮](./layout/alert.webp)
+
+### EmptyState
+
+查询结果为空时，说明当前状态，并提供下一步操作。
+
+~~~java
+var empty = EmptyState.<String>builder(plain("No bookings"))
+    .action(plain("Book a trip"), "book").build();
+~~~
+
+![暂无预订和下方的预订航程按钮居中显示](./layout/empty-state.webp)
+
+### GroupItem
+
+下面两个组件共用 `GroupItem.of(id, label, action)`。请使用唯一的非空白 ID。点击键默认取 ID，须在整页唯一。换记录或换操作时用 `key` 换键。详见[连续点击](./layout-pages#page-clicks)。动作传 `null` 可禁用该项。两例都用 ID 作为动作。
+
+### Accordion
+
+详情默认收起。页面保存展开的 ID 集合。点击标题后，先用当前集合恢复展开状态，再把 `toggle(id)` 返回的新集合交给页面重绘。再次点击会收起该节。默认最多展开一节，要同时展开多节，在 `expanded` 前调用 `multiple()`。
+
+~~~java
+var pier = GroupItem.of("pier", plain("Pier"), "pier");
+var section = Accordion.Section.of(pier, Node.text(plain("Gate 2")));
+var faq = Accordion.of(List.of(section));
+UiPage.of(Set.<String>of()).<String>view(open ->
+    Layout.<String>builder(plain("Boarding")).root(faq.expanded(open)).build())
+    .on((open, id) -> UiPage.next(faq.expanded(open).toggle(id)))
+    .show(ui, player);
+~~~
+
+文字版对话框用 `+` 标记收起的标题，用 `-` 标记展开的标题。展开的内容也计入整页 162 像素的上限。允许同时展开多节时，请检查全部展开后的高度，否则整页可能退回文字版。
+
+![登船页的码头一节已收起，标题前显示加号](./layout/accordion-closed.webp)
+
+![码头一节已展开，标题前显示减号，下方显示 2 号入口](./layout/accordion-open.webp)
+
+### ButtonGroup
+
+将相关操作排列在同一行。默认只发送动作。单选时，页面保存点击的 ID，重绘时传给 `single`，再次点击仍选中。多选时保存 ID 集合，点击后返回 `UiPage.next(views.multiple(ids).toggle(clicked))`。
+
+~~~java
+var list = GroupItem.of("list", plain("List"), "list");
+var grid = GroupItem.of("grid", plain("Grid"), "grid");
+var views = ButtonGroup.of(List.of(list, grid));
+UiPage.of("list").<String>view(id ->
+    Layout.<String>builder(plain("View")).root(views.single(id)).build())
+    .on((current, clicked) -> UiPage.next(clicked))
+    .show(ui, player);
+~~~
+
+文字版对话框中，单选用 `(*)` 和 `( )` 分别标记已选和未选，多选用 `[x]` 和 `[ ]`。普通操作按钮没有选择标记。
+
+![左侧的列表已选中，右侧的网格未选中](./layout/button-group.webp)
+
 ## 按钮与控件
 
 ### 按钮
@@ -365,6 +494,13 @@ Node<String> ring = Chart.ring(data);
 
 | 组件 | 枚举 | 部件 | `items` |
 |---|---|---|---|
+| `Card` | `CardPart` | BODY, TITLE, DESCRIPTION, CONTENT, FOOTER | 不支持 |
+| `Badge` | `BadgePart` | BODY, LABEL | 不支持 |
+| `Separator` | `SeparatorPart` | LINE, LABEL | 不支持 |
+| `Alert` | `AlertPart` | BODY, ICON, TITLE, DESCRIPTION, ACTION | 不支持 |
+| `EmptyState` | `EmptyStatePart` | BODY, ICON, TITLE, DESCRIPTION, ACTION | 不支持 |
+| `Accordion` | `AccordionPart` | HEADER, MARKER, LABEL, CONTENT | 章节 |
+| `ButtonGroup` | `ButtonGroupPart` | BUTTON, LABEL | 按钮 |
 | `button` | `ButtonPart` | BODY, LABEL | 不支持 |
 | `tabs` | `TabPart` | BODY, LABEL, EMPTY | 选项卡 |
 | `pages` | `PagePart` | PREVIOUS, COUNTER, NEXT | 不支持 |

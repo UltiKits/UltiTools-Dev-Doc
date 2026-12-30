@@ -8,7 +8,9 @@ The diagrams use a collection page to show the bounds and spacing of each region
 
 ![Panel, title, card grid, pager and preview](./layout/boxes.webp)
 
-The framework fixes panel width at 308 pixels, including margins. Both `PANEL` and `FULL` provide 288 × 162 pixels for content. The title uses 10 pixels plus a gap of 4, leaving 148 for the body and footer. Allow 4 between them. Use `noTitle()` to recover all 162 pixels while retaining the plain dialog title. For a narrower design, put a fixed-width box inside the page.
+The framework fixes panel width at 308 pixels, including margins. On ordinary pages, both `PANEL` and `FULL` provide 288 × 162 pixels for content. The title uses 10 pixels plus a gap of 4, leaving 148 for the body and footer. Allow 4 between them. Use `noTitle()` to recover all 162 pixels while retaining the plain dialog title. For a narrower design, put a fixed-width box inside the page.
+
+A [form](./layout-forms) can scroll through up to 540 pixels of content, including its heading and fields.
 
 ![Eighteen text lines with a four-line card pitch](./layout/lines.webp)
 

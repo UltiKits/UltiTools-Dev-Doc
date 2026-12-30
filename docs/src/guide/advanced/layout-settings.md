@@ -67,7 +67,7 @@ If another plugin replaces the active packs and removes the panel pack, the vani
 
 ## Page size
 
-Above 160 KiB of component JSON the server warns once per owner. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. Reduce the number of components or split the page. If a component exceeds the space on an ordinary page, the server logs a warning and opens a plain dialog.
+For ordinary component pages, the server warns once per owner when component JSON exceeds 160 KiB. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. If a component exceeds the available space, the server logs a warning and opens a plain dialog. Reduce the number of components or split the page. [Form pages](./layout-forms) have a separate 512 KiB limit.
 
 ## Server colors {#colors}
 

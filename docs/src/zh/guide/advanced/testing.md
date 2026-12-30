@@ -406,7 +406,7 @@ class OrderTest {
 }
 ```
 
-换页或校验失败后重新显示表单时，前 300 毫秒内的回答无效。用 `TestTime.advance` 模拟阅读时间，测试超时时用 `advanceTicks`，模拟死亡时用 `player.setHealth(0)`。检查 `result()` 和 `closeCause()` 确认会话如何结束。
+换页后，除符合[连续点击条件](./layout-pages#page-clicks)的动作外，前 300 毫秒内的回答无效。校验失败后重新显示表单时，前 300 毫秒内的提交无效。用 `TestTime.advance` 模拟阅读时间，测试超时时用 `advanceTicks`，模拟死亡时用 `player.setHealth(0)`。检查 `result()` 和 `closeCause()` 确认会话如何结束。
 
 ## 语言文件核对
 

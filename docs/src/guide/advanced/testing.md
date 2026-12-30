@@ -406,7 +406,7 @@ class OrderTest {
 }
 ```
 
-Answers within 300 ms of a page change or validation retry are ignored. Use `TestTime.advance` to allow reading time, `advanceTicks` for timeouts and `player.setHealth(0)` for death. Inspect `result()` and `closeCause()` to check how the session ended.
+After a page change, the server ignores answers for 300 ms except for [repeated clicks on unchanged targets](./layout-pages#page-clicks). After a validation retry, it ignores submissions for 300 ms. Use `TestTime.advance` to allow reading time, `advanceTicks` for timeouts and `player.setHealth(0)` for death. Inspect `result()` and `closeCause()` to check how the session ended.
 
 ## Message files
 
