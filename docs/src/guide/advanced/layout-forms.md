@@ -110,17 +110,19 @@ For the same `Form`, the framework identifies each `below` button by its row and
 
 ### Framework canvas
 
-The panel has 162 units for content, excluding the outer border and Submit. This limit comes from the framework. A larger client window cannot raise it. If the content exceeds it, a regular `Form` uses native controls and logs the reason at `FINE`. A `FormPage` logs a warning and uses your explicit fallback if available, otherwise the native form.
+A form can use up to 540 pixels from the top through the last field. The heading counts toward that total and has its own limit of 162 pixels. Submit and `below` buttons are outside both limits. Ordinary component pages still have 162 pixels for the entire layout.
 
 Estimate the height from the top of the panel to the bottom of the last field.
 
 1. Start with 14 for the title (0 if hidden) and add the custom header height. Allow 9 for each single line of `status`, `summary` and `body`, with 2 between these lines.
-2. Round up to a multiple of 9. Add 9 if the form has validation rules or an error. Use at least 18 for this subtotal, then add 10 before the first field.
+2. Round up to a multiple of 9. Add 9 if the form has validation rules or an error. Use at least 18 for this subtotal. Check it against the heading limit, then add 10 before the first field.
 3. Add 20 per toggle, slider or choice. A text field needs 13 for its label plus 20 for one line, 38 for two or three lines, or 56 for four or more, based on `maxLines`. Add 10 between adjacent fields.
 
 With a title and validation rules alone, the first field starts at `18 + 9 + 10 = 37`. A single-line name, toggle, slider and choice fit in `37 + 33 + 3 × 20 + 3 × 10 = 160` units.
 
-Add a status and summary of one line each and allow two lines for the name. The introduction takes `14 + 9 + 2 + 9 = 34`, so the first field starts at `36 + 9 + 10 = 55`. The total is `55 + 51 + 3 × 20 + 3 × 10 = 196`, over the limit by 34. Split long forms into steps, or omit the summary and recalculate. Removing the summary alone still leaves 187 in this example.
+With a title, one status line, one summary line and validation, the heading takes `14 + 9 + 2 + 9 = 34` pixels before rounding and `36 + 9 = 45` after reserving the error line. Six text fields with `maxLines` set to 6 need `45 + 6 × (10 + 13 + 56) = 519` pixels in total. A seventh brings the total to 598. Split the form into steps.
+
+If either limit is exceeded, the original form opens with native controls unless an explicit fallback applies. Check the server log for the owner, required height and limit. A regular `Form` logs at `FINE` and a `FormPage` logs a warning, each once per owner for height overflow.
 
 ### Client scrolling
 
@@ -133,7 +135,7 @@ At the vanilla default window size, the interface is 240 units high. The header 
 | 3 | 159 | 0 |
 | 4 | 189 | 15 |
 
-Total height is `18 + 8 + sum of field heights + 10 × (field count + 1) + 20`. Replacing a toggle with another single-line text field adds 13. Each `below` button adds 22. Small windows allow scrolling. If the content exceeds the drawing area, the framework uses the fallback or the native form.
+For the default panel, add 38 to the height through the last field for spacing and Submit. Add 22 per `below` button. The client scrolls when the result exceeds the available height. For example, the six-field form above needs `519 + 38 = 557` pixels. In a 174-pixel viewport, scroll 383 pixels to see the whole Submit button.
 
 Translate labels on the server. Both appearances preserve color and bold weight. Submit follows the fields. Hover over Leave in the footer to read shortened labels.
 
@@ -154,6 +156,10 @@ With the experimental [test kit](./testing), call `dialogs.submit(player, Map.of
 For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<Text, Component>` for translations. Pass the scope and page to `TestLayout.record(page, scope)`. This checks drawing independently of submissions. The preflight uses default navigation labels and reports fields or buttons that do not fit. `Shown.body()` contains only the drawn body. Read all text with `dialogs.layout(player).orElseThrow().lines()`.
 
 ## Form limits
+
+In a long sequence of sliders, the narrator may read some values twice. The client still sends one number per slider.
+
+On Java Edition 26.3, each disabled `below` button on a drawn form adds one invisible Tab stop. Press Tab again to move past it. Enter does not trigger its action.
 
 On the standard plate, hovering over Submit or focusing it with the keyboard turns its top, left and right edges white. The bottom edge stays black. The four corners of toggle and choice rows keep their color. On a custom plate or a form with extra buttons, neither Submit nor the extra buttons change on hover or keyboard focus. Players who use only the keyboard cannot see which of these buttons is selected. The server draws these elements without access to the client’s hover state. You can still submit the form normally.
 

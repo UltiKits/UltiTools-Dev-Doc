@@ -31,6 +31,8 @@ public class Counter {
 
 每个现成控件都可以按部件调整外观、替换内容和重排。你也可以从零实现 `UiComponent`，例如[评分星星和方块开关](./layout-custom)。
 
+用 `Card`、`Badge` 和 `Separator` 组织内容，用 `Alert` 和 `EmptyState` 说明当前状态，用 `Accordion` 和 `ButtonGroup` 提供折叠和成组操作。见[组件一览](./layout-components#lookup)和[用法示例](./layout-components#content-actions)。
+
 ## 直接显示
 
 只需要一次回答时，把组件页直接传给 `show`，从会话结果中取得所选动作。需要根据动作重绘页面时用 `UiPage`。

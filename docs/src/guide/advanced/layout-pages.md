@@ -31,6 +31,8 @@ In a module, inject `UiService` into a managed bean. In a standalone Paper plugi
 
 You can style, replace and rearrange the parts of each built-in control. You can also implement `UiComponent` from scratch, as in the [star rating and square switch](./layout-custom) examples.
 
+Use `Card`, `Badge` and `Separator` to organize a view, `Alert` and `EmptyState` for feedback, and `Accordion` and `ButtonGroup` for interactive sections. See the [component lookup](./layout-components#lookup) and [examples](./layout-components#content-actions).
+
 ## Direct display
 
 For one answer, pass the layout directly to `show`. The session returns the selected action. Use `UiPage` when that action should redraw the page.
