@@ -91,7 +91,7 @@ var empty = EmptyState.<String>builder(plain("No bookings"))
 
 ### GroupItem
 
-下面两个组件共用 `GroupItem.of(id, label, action)`。请使用唯一的非空白 ID。点击键默认取 ID，须在整页唯一。操作含义变化时用 `key` 换键。动作传 `null` 可禁用该项。两例都用 ID 作为动作。
+下面两个组件共用 `GroupItem.of(id, label, action)`。请使用唯一的非空白 ID。点击键默认取 ID，须在整页唯一。换记录或换操作时用 `key` 换键。详见[连续点击](./layout-pages#page-clicks)。动作传 `null` 可禁用该项。两例都用 ID 作为动作。
 
 ### Accordion
 

@@ -104,7 +104,7 @@ Give each button a unique nonblank key and one action. Enter Oak and click the p
 
 Keep the `Form` in page state and reuse that instance on redraw to retain edits. Create a new `Form` for each record, even if you reuse field objects. See [repeated clicks](./layout-pages#page-clicks).
 
-For the same `Form`, the framework identifies each `below` button by its row and key. Disabled rows still count. If you keep both rows in place, enabling or disabling the minus button does not interrupt repeated clicks on the plus button.
+For the same `Form`, the framework identifies each `below` button by its row and key. Disabled rows still count. If the action completes immediately and both rows stay in place, enabling or disabling the minus button does not interrupt repeated clicks on the plus button.
 
 ## Space and labels
 
@@ -158,6 +158,12 @@ At the vanilla default window size, the interface is 240 units high. The header 
 
 For the default panel, add 38 to the height through the last field for spacing and Submit. Add 22 per `below` button. The client scrolls when the result exceeds the available height. For example, the six-field form above needs `519 + 38 = 557` pixels. In a 174-pixel viewport, scroll 383 pixels to see the whole Submit button.
 
+These screenshots show the top and bottom of the same six-field form in a 1280 × 800 window at GUI scale 3.
+
+![Top of the Order form with Ready, Ferry, Field 1 and part of Field 2](./layout/long-top.webp)
+
+![Fields 5 and 6 above the fully visible Save button, with Leave below the panel](./layout/long-bottom.webp)
+
 Translate labels on the server. Both appearances preserve color and bold weight. Submit follows the fields. Hover over Leave in the footer to read shortened labels.
 
 ![Delivery with Hello, notifications off, quantity 1 and Red selected](./layout/delivery.webp)
@@ -177,6 +183,8 @@ With the experimental [test kit](./testing), call `dialogs.submit(player, Map.of
 For geometry, create `TestLayout.scope(page, locale, resolve)` with a `Function<Text, Component>` for translations. Pass the scope and page to `TestLayout.record(page, scope)`. This checks drawing independently of submissions. The preflight uses default navigation labels and reports fields or buttons that do not fit. `Shown.body()` contains only the drawn body. Read all text with `dialogs.layout(player).orElseThrow().lines()`.
 
 ## Form limits
+
+On wider sliders (178 or 266 pixels), the initial value text may overlap the thumb.
 
 In a long sequence of 110-pixel sliders, some rows use a wider value box (92 pixels instead of 56) to fit long, right-aligned numbers. The labels on these rows stay in place and the narrator may read the value twice. The client still sends one number per slider.
 

@@ -91,7 +91,7 @@ var empty = EmptyState.<String>builder(plain("No bookings"))
 
 ### GroupItem
 
-For both controls below, `GroupItem.of(id, label, action)` uses the ID as the click key. Use unique, nonblank IDs and keep keys unique across the page. Override `key` when the action changes meaning. A null action disables the item. Both examples send the ID as the action.
+For both controls below, `GroupItem.of(id, label, action)` uses the ID as the click key. Use unique, nonblank IDs and keep keys unique across the page. Change `key` when the record or operation changes. See [repeated clicks](./layout-pages#page-clicks). A null action disables the item. Both examples send the ID as the action.
 
 ### Accordion
 
