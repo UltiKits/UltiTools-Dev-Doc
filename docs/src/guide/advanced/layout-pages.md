@@ -25,7 +25,7 @@ public class Counter {
 }
 ~~~
 
-On release builds with default settings, the console reports the first recorded use of a component page or non-form dialog. Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. On snapshot builds, the server owner must first set the [panel pack URL](./ui-service#dialog-panel).
+On release builds with default settings, the console reports the first recorded use of a component page or non-form dialog. Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. As of v7.15.1, snapshot builds also support downloads from the game server. See [pack sources](./layout-settings#pack-sources).
 
 In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
 

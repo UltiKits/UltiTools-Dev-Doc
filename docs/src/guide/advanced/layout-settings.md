@@ -6,7 +6,28 @@ Since 7.15.0, [component pages](./layout-pages) use the same optional pack as [d
 
 The first non-form dialog or component page records use in `dialog-used`. The console reports it once, only when the first write succeeds and the server can offer the panel pack. An existing marker after restart, a failed write, `merged` or `"off"` suppresses the message.
 
-The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads. On snapshot builds, set the [panel pack URL](./ui-service#dialog-panel) first.
+The download prompt never interrupts the current page. Eligible players can accept the offer on their next connection. Players already online should rejoin, accept the pack and reopen the page after it loads.
+
+## Pack sources {#pack-sources}
+
+As of v7.15.1, players download the panel pack and optional controls pack from the game server at the address and port they joined by default. An omitted `dialog-panel.self-host` setting defaults to `true`, including in existing configurations. Modules and standalone Paper plugins using `UltiToolsAPI.connect(this)` need no code changes.
+
+![Default panel pack on release builds. If the game server download fails, the client tries GitHub, then uses a plain dialog if that fails.](./layout/pack-delivery.svg)
+
+On release builds, if the client reports a failed download or an invalid URL, the framework retries once from GitHub with the same pack ID and digest. Players need only accept once. Declining never triggers a retry. If the panel pack fails to load, players see plain dialogs. If only the controls pack fails, the panel still works. Snapshot builds can serve both packs locally but have no GitHub fallback.
+
+If three distinct players fail at the same join address without an intervening success, the framework skips local delivery for that address until restart. A successful local download resets the count. If a player accepts but the server receives no download request and the client reports no completed download, that also counts as a failure. In this case the framework does not immediately retry on the current connection. Other addresses are unaffected.
+
+### Server settings
+
+- To restore 7.15.0 behavior, set `dialog-panel.self-host` to `false` in UltiTools’ `config.yml`. On release builds, packs without a mirror then come directly from GitHub.
+- Release builds go straight to GitHub with Velocity or BungeeCord forwarding, the PROXY protocol, an invalid join address or an unavailable game port listener.
+- With port forwarding, check that HTTP requests to the public game address and port reach the same server. If a DDoS protection service or tunnel passes only game traffic, disable `self-host`. If players cannot reach GitHub either, set `url` for the panel pack and `controls-url` for the controls pack. A pack with a custom URL uses only that source, even on failure.
+- Both packs together use about 2.1 MB of upload per new player. At 10 Mbps of available upload bandwidth, 20 simultaneous first downloads take about 34 seconds. Clients can reuse cached packs.
+
+### Transport and verification
+
+The game port serves only two fixed ZIP files. Authors’ image packs use separate sources. The vanilla client already sends the player name and UUID in clear text before login encryption starts. Downloads on the same port use plain HTTP, so observers can read request headers. The client checks the file against its content digest. This check provides no encryption. For encrypted downloads, configure HTTPS mirrors for both packs.
 
 ## Performance
 
@@ -16,7 +37,7 @@ Loading both the panel and shader packs added about 200 MB of used Java heap and
 
 ## Pack upgrades
 
-The `auto` mode with the official URL and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
+The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
 
 ## Optional shader pack
 
@@ -31,14 +52,15 @@ Set `controls` under `dialog-panel`. The default, `auto`, skips the extra pack w
 ~~~yaml
 dialog-panel:
   mode: auto
+  self-host: true
   url: ""
   controls: auto
   controls-url: ""
 ~~~
 
-An empty `controls-url` selects the official download. For a mirror, set it to a public HTTP(S) URL serving an identical `ultitools-dialog-controls-1.zip`. Snapshot builds skip the default release URL. Failed downloads by three distinct players pause offers until a restart or a URL change.
+For a controls mirror, serve the identical `ultitools-dialog-controls-1.zip` at a public HTTP(S) URL. Failed downloads from the final source by three distinct players pause controls offers until a restart or a URL change.
 
-Both `mode` and `controls` default to `auto`. Release builds use the official files when `url` and `controls-url` are empty and mirrors when set. Snapshot builds have no default URLs. Both settings accept `merged` (include the assets yourself, with no separate request) and `"off"` (disable the pack). Only `controls` accepts `"on"`. On each configuration read, the framework warns once per key with an unknown mode and disables that pack.
+Both `mode` and `controls` default to `auto`. Both settings accept `merged` (include the assets yourself, with no separate request) and `"off"` (disable the pack). Only `controls` accepts `"on"`. On each configuration read, the framework warns once per key with an unknown mode and disables that pack.
 
 ## Image downloads
 

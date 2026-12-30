@@ -25,7 +25,7 @@ public class Counter {
 }
 ~~~
 
-正式版使用默认配置时，服务器首次使用组件页或非表单对话框并写入标记后，控制台会提示一次。之后符合条件的玩家进服时可以选择下载资源包。此时已在线的玩家会先看到原版对话框。请用 Java 版 26.3 重新进服，接受资源包并等它加载完成，再打开页面就能看到上图中的面板。快照版需要服主先配置[面板资源包地址](./ui-service#dialog-panel)。
+正式版使用默认配置时，服务器首次使用组件页或非表单对话框并写入标记后，控制台会提示一次。之后符合条件的玩家进服时可以选择下载资源包。此时已在线的玩家会先看到原版对话框。请用 Java 版 26.3 重新进服，接受资源包并等它加载完成，再打开页面就能看到上图中的面板。自 v7.15.1 起，快照版也可以从游戏服务器下载，详见[资源包来源](./layout-settings#pack-sources)。
 
 模块作者可以在托管 Bean 中注入 `UiService`。独立 Paper 插件需要声明 `depend: [UltiTools]`，在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，然后通过 `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)` 获取服务。在 `onDisable()` 中断开连接。详见[获取服务](./ui-service#obtaining-the-service)。
 
