@@ -24,8 +24,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.15.0</ultitools.version>
-    <ultitools.testkit.version>7.15.0</ultitools.testkit.version>
+    <ultitools.version>7.15.1</ultitools.version>
+    <ultitools.testkit.version>7.15.1</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -348,7 +348,7 @@ A test field receives the `Clock` through a listed module. With several modules,
 
 ## Dialog tests
 
-As of v7.15.0, in-process module and external plugin tests can receive `TestDialogs` in an `@UltiToolsTest` test method. This experimental API may change. Use version 7.15.0 of both the framework and test kit. Place this example in the same package as `WelcomeModule`.
+As of v7.15.0, in-process module and external plugin tests can receive `TestDialogs` in an `@UltiToolsTest` test method. This experimental API may change. Use 7.15.0 or later for both the framework and the test kit, with matching major and minor versions. Place this example in the same package as `WelcomeModule`.
 
 `current(player)` exposes server-side content, including the waiting screen. Read `title()`, `body()`, `buttons()`, `labels()` and `values()` for the title, body, buttons, field labels and inputs. Pass a choice value, a confirmation boolean or `Ack.ACK` to `click`. Supply every field by key to `submit`. Use `close` to simulate cancellation. This cannot verify client rendering.
 
