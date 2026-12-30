@@ -69,6 +69,8 @@ If another plugin replaces the active packs and removes the panel pack, the vani
 
 For ordinary component pages, the server warns once per owner when component JSON exceeds 160 KiB. Above 256 KiB or when the page cannot be rendered safely, the session switches to plain dialogs. If a component exceeds the available space, the server logs a warning and opens a plain dialog. Reduce the number of components or split the page. [Form pages](./layout-forms) have a separate 512 KiB limit.
 
+For example, a grid of 32 radio options in four columns can exceed 256 KiB with graphical marks and fall back to text. Split the options across pages to reduce the size.
+
 ## Server colors {#colors}
 
 Set `dialog-panel.colors` in `config.yml` using quoted values such as `"#203040"`. Run `/ul reload` to apply the new colors on the next display. With at least one valid override, component pages without an explicit theme use `Theme.DARK` plus your overrides. Otherwise they use `Theme.LIGHT`. Standalone dialog panels default to dark colors. See [theme priority](./layout-images).

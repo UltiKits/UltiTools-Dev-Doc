@@ -47,6 +47,21 @@ var port = SelectCard.of(plain("Port"), "open")
 
 ![Harbor on a gradient card with a blue outline and shadow](./layout/style.webp)
 
+## Selection marks {#selection-marks}
+
+To make both the dot and ring of a radio button red, set `textColor` and `border` together.
+
+~~~java
+var colors = Controls.radio(List.of(plain("Oak"), plain("Pine")), 0, i -> i)
+    .style(RadioPart.MARK, (s, state) -> s.textColor(0xff0000).border(0xff0000));
+~~~
+
+On `CheckboxPart.MARK`, `RadioPart.MARK`, `TreeListPart.SELECTION`, `TreeListPart.EXPANDER` and `AccordionPart.MARKER`, `textColor` changes only the check, dot, bar or arrow. Use `border` for the outline and `fill` for the background. Clear `textColor` to restore the state default. A checked box uses the theme’s `surface` color for its check.
+
+Radio, tree and accordion marks inherit a custom text color from their parent part. Otherwise they use the theme’s accent color when enabled and muted color when disabled. The panel pack alone draws marks in pixels.
+
+Marks are centered inside the area left by `padding`. Where space permits, set `textAlign` to `START` or `END` to move the symbol horizontally. Use `render` to replace the graphic and `layout` to move the part. Default graphics reject `bold` and `fontSize`. Apply them to the label instead.
+
 ## Dialog themes {#window-theme}
 
 `Choice`, `Confirm` and `Notice` share the same theme parts. This choice dialog sets the title, plate, buttons and exit button separately. The exit button applies the regular button style before `LEAVE`.
@@ -63,6 +78,8 @@ ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
 ~~~
 
 The plate supports only `style`. Fill and border colors cover the entire plate. Corner radii, shadows and custom border widths apply only to the title band. Vanilla handles scrolling, columns and clicks. Without the pack, the framework skips theme callbacks. If replacement content cannot be measured or fitted, or a callback fails, the framework uses a native dialog.
+
+Notice, confirmation and choice dialogs have square title bands by default. With the controls pack, custom rounded title bands have smooth edges at GUI scales 1 through 4.
 
 The same theme applies to `Choice`, `Confirm` and `Notice`, shown in that order.
 

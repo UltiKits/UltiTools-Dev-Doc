@@ -107,11 +107,11 @@ UiPage.of(Set.<String>of()).<String>view(open ->
     .show(ui, player);
 ~~~
 
-In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
+With the panel pack, the arrow points right when closed and down when open. In a plain dialog, `+` marks a closed section and `-` marks an open one. Expanded content counts toward the 162-pixel page limit. If you allow several sections to open at once, check that they fit together or the whole page may fall back to text.
 
-![A plus sign marks the collapsed Pier section on the Boarding page](./layout/accordion-closed.webp)
+![A right-pointing arrow beside the collapsed Pier section](./layout/accordion-closed.webp)
 
-![A minus sign marks the expanded Pier section with Gate 2 below it](./layout/accordion-open.webp)
+![A downward arrow beside Pier with Gate 2 below](./layout/accordion-open.webp)
 
 ### ButtonGroup
 
@@ -200,7 +200,7 @@ Node<String> control = Controls.toggle(plain("Music"), true, v -> "music" + v);
 
 ### Checkbox
 
-![Gift checked](./layout/checkbox.webp)
+![Check inside the rounded Gift box](./layout/checkbox.webp)
 
 ~~~java
 Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
@@ -208,7 +208,9 @@ Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
 
 ### Radio buttons
 
-![Oak selected](./layout/radio.webp)
+![A dot inside the ring marks Oak as selected](./layout/radio.webp)
+
+With the panel pack, a checked box shows a check inside a rounded square. A selected radio button shows a dot inside a ring. Plain dialogs keep localized text for choice states. See [Selection marks](./layout-custom#selection-marks).
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -358,7 +360,9 @@ var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
 
 ### Tree list
 
-![Oak expanded, Pine selected](./layout/tree.webp)
+![A downward arrow marks Oak as expanded and a vertical bar marks Pine as selected](./layout/tree.webp)
+
+A tree arrow points right when collapsed and down when expanded. A vertical bar marks the selected row. Plain dialogs use `+` for collapsed nodes and `-` for expanded ones. Each row reserves 12 pixels before the label, even for leaves. In narrow columns the label may shorten sooner. Hover to see the full name.
 
 ~~~java
 var file = TreeList.Entry.of("n", plain("Notes"), "child", List.of());

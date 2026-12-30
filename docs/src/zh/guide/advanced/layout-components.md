@@ -107,11 +107,11 @@ UiPage.of(Set.<String>of()).<String>view(open ->
     .show(ui, player);
 ~~~
 
-文字版对话框用 `+` 标记收起的标题，用 `-` 标记展开的标题。展开的内容也计入整页 162 像素的上限。允许同时展开多节时，请检查全部展开后的高度，否则整页可能退回文字版。
+加载面板包后，标题前的箭头在收起时向右，展开时向下。文字版对话框用 `+` 标记收起的标题，用 `-` 标记展开的标题。展开的内容也计入整页 162 像素的上限。允许同时展开多节时，请检查全部展开后的高度，否则整页可能退回文字版。
 
-![登船页的码头一节已收起，标题前显示加号](./layout/accordion-closed.webp)
+![码头一节已收起，标题前的箭头向右](./layout/accordion-closed.webp)
 
-![码头一节已展开，标题前显示减号，下方显示 2 号入口](./layout/accordion-open.webp)
+![码头一节已展开，标题前的箭头向下，下方显示 2 号入口](./layout/accordion-open.webp)
 
 ### ButtonGroup
 
@@ -200,7 +200,7 @@ Node<String> control = Controls.toggle(plain("Music"), true, v -> "music" + v);
 
 ### 复选框
 
-![勾选礼物](./layout/checkbox.webp)
+![礼物旁的圆角方框中显示对勾](./layout/checkbox.webp)
 
 ~~~java
 Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
@@ -208,7 +208,9 @@ Node<String> control = Controls.checkbox(plain("Gift"), false, v -> "gift" + v);
 
 ### 单选项
 
-![选中橡木](./layout/radio.webp)
+![橡木旁的圆环内有圆点，表示已选中](./layout/radio.webp)
+
+加载面板包后，复选框用圆角方框和对勾表示选中，单选项用圆环和圆点。文字版保留本地化的选项状态。参见[标记样式](./layout-custom#selection-marks)。
 
 ~~~java
 var names = List.of(plain("Home"), plain("Shop"));
@@ -358,7 +360,9 @@ var art = new PixelArt<String>(cells, 8, plain("White square on the right"));
 
 ### 树形列表
 
-![橡木展开，选中松木](./layout/tree.webp)
+![橡木旁的向下箭头表示已展开，松木旁的竖条表示已选中](./layout/tree.webp)
+
+树节点收起时箭头向右，展开时向下，选中行旁显示竖条。文字版用 `+` 表示收起，用 `-` 表示展开。每行在标签前预留 12 像素，叶节点也一样。窄列中的标签可能更早截短，悬停可查看全名。
 
 ~~~java
 var file = TreeList.Entry.of("n", plain("Notes"), "child", List.of());

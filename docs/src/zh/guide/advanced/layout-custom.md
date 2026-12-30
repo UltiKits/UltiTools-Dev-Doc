@@ -47,6 +47,21 @@ var port = SelectCard.of(plain("Port"), "open")
 
 ![星港卡片带渐变底色、蓝色描边和阴影](./layout/style.webp)
 
+## 标记样式 {#selection-marks}
+
+要把单选标记的圆点和圆环都改成红色，请同时设置 `textColor` 和 `border`。
+
+~~~java
+var colors = Controls.radio(List.of(plain("Oak"), plain("Pine")), 0, i -> i)
+    .style(RadioPart.MARK, (s, state) -> s.textColor(0xff0000).border(0xff0000));
+~~~
+
+`CheckboxPart.MARK`、`RadioPart.MARK`、`TreeListPart.SELECTION`、`TreeListPart.EXPANDER` 和 `AccordionPart.MARKER` 的 `textColor` 只改变对勾、圆点、竖条或箭头。`border` 设置外框，`fill` 设置底色。清除 `textColor` 可恢复当前状态的默认颜色。选中时，复选框的对勾默认使用主题的 `surface` 色。
+
+单选、树和折叠面板的标记会继承父部件改过的文字颜色。否则，启用时使用主题强调色，禁用时使用弱化色。只加载面板包时，标记按像素绘制。
+
+标记默认在 `padding` 留出的区域内居中。有多余宽度时，用 `textAlign` 的 `START` 或 `END` 改变水平位置。用 `render` 替换图形，用 `layout` 移动部件。默认图形不接受 `bold` 或 `fontSize`，请在标签上设置这两项。
+
 ## 对话框主题 {#window-theme}
 
 `Choice`、`Confirm` 和 `Notice` 共用同一套主题部件。下面的选择框分别设置标题、底板、按钮和离开按钮。离开按钮先应用普通按钮样式，再应用 `LEAVE`。
@@ -63,6 +78,8 @@ ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
 ~~~
 
 底板只支持 `style`。填色和边色覆盖整块底板，圆角、投影和自定义边宽只作用于标题栏。原版仍负责滚动、分列和点击。没有资源包时不调用主题函数。替换内容无法测量、放不下或回调出错时，框架改用原版对话框。
+
+通知、确认和选择窗口默认使用直角标题栏。加载控件小包后，自定义圆角标题栏在界面倍率 1 至 4 下边缘平滑。
 
 下面依次是使用同一主题的 `Choice`、`Confirm` 和 `Notice`。
 

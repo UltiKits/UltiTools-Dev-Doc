@@ -57,7 +57,7 @@ The vanilla client draws slider values and typed text. You cannot set their colo
 
 ![Amount slider set to 3](./layout/slider.webp)
 
-![Gift switch enabled above Confirm](./layout/switch.webp)
+![Gift enabled on a rounded switch above Confirm](./layout/switch.webp)
 
 ![Oak selected between left and right arrows](./layout/option.webp)
 
@@ -72,6 +72,10 @@ Wrapping preserves existing text at any width. When the original plain form open
 Use `FormPart.LABEL` to change a caption. Keep meaningful labels on the original form for plain dialogs. `render` on INPUT or TRACK decorates the caption while vanilla handles typing and dragging. Toggle and choice faces occupy 278 × 20, Submit 108 × 15 and Leave 108 × 20. Keep actions out of these faces. Input text and thumb colors require the [shader pack](./layout-settings).
 
 For Leave, Submit, the plate, toggles and choices, `style` starts with the default appearance. Change just the border on `LayoutPart.PLATE` to keep its fill. The plate accepts radii from 0 to 7 pixels. Larger corners would expose the white focus outline of the native button. A `LayoutPart` callback receives `LayoutPart.State` with the original page title in `title()`.
+
+With the controls pack at GUI scales 1 through 4, the default switch, switch and choice row borders, text field corners and panel outline have smooth edges. Only the straight edges of switch and choice rows brighten on hover. The default full-screen background keeps square corners. To cover the native focus outline, plate radii of 5 to 7 pixels keep their vertical radius but extend only 4 pixels horizontally.
+
+With only the panel pack or at GUI scale 5 and above, curves use bitmaps. At these higher scales with the controls pack, individual rows along rounded corners on a custom plate or a form’s button area may shift sideways by one screen pixel. The switch and its hit area stay in place.
 
 ~~~java
 var notify = ToggleInput.of("notify", plain("Notify"), false);
@@ -130,16 +134,16 @@ If you keep all seven fields on one page without specifying a fallback, the play
 
 Each form allows up to 512 KiB of component JSON. Submit and `below` buttons do not count toward the height limits, but they count toward this size along with the drawing, tooltips, options and current field values. A form with many options or buttons can exceed the limit even if its height fits. A form that opens successfully can also exceed the limit on redraw after a player enters a long value.
 
-These examples use the default panel and short labels. Custom styles or longer text can change the actual size.
+These examples use only the panel pack, the default plate and short labels. Custom styles or longer text can change the actual size.
 
 | Form contents | Approximate component JSON size |
 |---|---:|
-| 12 single-line text fields and 4 `below` buttons | 270 KiB |
-| 10 single-choice fields with 10 options each | 347 KiB |
-| 17 single-choice fields with 5 options each | 329 KiB |
-| 17 single-choice fields with 10 options each | 553 KiB |
+| 12 single-line text fields and 4 `below` buttons | 251 KiB |
+| 10 single-choice fields with 10 options each | 288 KiB |
+| 17 single-choice fields with 5 options each | 277 KiB |
+| 17 single-choice fields with 10 options each | 455 KiB |
 
-The last form is only 528 pixels tall but falls back because it exceeds 512 KiB. Split the form into steps or reduce the number of options and buttons per step.
+With 12 short options per field, the last form stays 528 pixels tall but can exceed 512 KiB and fall back. Split the form into steps or reduce the number of options and buttons per step.
 
 ### Fallback and logs
 
