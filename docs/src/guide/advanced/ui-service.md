@@ -83,7 +83,7 @@ ui.show(player, confirm).result().thenAccept(result -> {
 
 With the panel pack, confirmations and notices use the component background, fonts and buttons. Long messages wrap across pages. Turning a page keeps the answer buttons in place. Only parts that cannot be drawn revert to native rendering. Without the pack the dialog uses native controls.
 
-Since 7.16.0, confirmation and notice panels use a left-aligned title by default in a 288 × 10 pixel area. If a custom title does not fit, the framework uses the native title and logs a warning. Choice panels retain a 256 × 20 pixel title area.
+Since 7.16.0, confirmation and notice panels use a left-aligned title by default in a 288 × 10 pixel area. If the title does not fit, the framework uses the native title and logs a warning. Keep the title short and put key information in the body. Choice panels retain a 256 × 20 pixel title area.
 
 In this example, Keep means No and Delete means Yes. Both buttons stay in place on the second page.
 
