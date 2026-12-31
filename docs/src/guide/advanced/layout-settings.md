@@ -60,9 +60,11 @@ Loading both the panel and controls packs added about 200 MB of used Java heap a
 
 ## Pack upgrades
 
-As of 7.16.0, the panel pack is [v3](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.16.0/ultitools-dialog-panel-3.zip). Its ID stays the same but its SHA-1 changes, so players may see one more download prompt. Clear a pinned v2 `dialog-panel.url` or point it to v3. A digest mismatch leaves players with plain dialogs. After merging, update your pack's digest. The optional controls pack stays at v1.
+As of 7.16.0, the panel pack is [v3](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.16.0/ultitools-dialog-panel-3.zip). Its ID stays the same but its SHA-1 changes, so players may see one more download prompt. Clear a pinned v2 `dialog-panel.url` or point it to v3. A digest mismatch leaves players with plain dialogs. The optional controls pack stays at v1.
 
-The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-3.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
+The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-3.zip` for the installed build.
+
+If you use `mode: merged`, upgrading to 7.16.0 requires replacing the entire `assets/ultitools` directory in your pack with the one from the v3 ZIP, including the license notices. Rebuild the ZIP, replace the file at your download URL and update the pack digest. Older packs lack the new fonts, which can make confirmations and notices unreadable. A missing or damaged texture can remove all graphics in every font referencing it.
 
 ## Optional controls pack {#optional-shader-pack}
 

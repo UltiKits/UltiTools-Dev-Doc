@@ -83,8 +83,17 @@ ui.show(player, confirm).result().thenAccept(result -> {
 
 加载面板包后，确认窗和通知窗使用组件页的背景、字体和按钮。长正文自动换行分页，翻页时作答按钮位置不变。无法绘制的部分单独改用原版外观。未加载资源包时使用原版控件。
 
-<!-- ./layout/confirm-716.webp -->
-<!-- ./layout/notice-716.webp -->
+自 7.16.0 起，确认窗和通知窗的面板标题默认靠左，标题区为 288 × 10 像素。自定义标题放不下时，框架改用原版标题并在后台记录警告。选择窗的标题区仍为 256 × 20 像素。
+
+下图中，「保留」对应「否」，「删除」对应「是」。翻到第二页后，两个按钮仍在原位。
+
+![检查草稿第一页显示第 01 至 08 条，保留在删除左侧](./layout/confirm-page1-716.webp)
+
+![检查草稿第二页显示第 09 至 12 条，下方是作答和翻页按钮](./layout/confirm-716.webp)
+
+![鼠标悬停在底部的退出按钮上时，按钮出现白色边框](./layout/confirm-hover-716.webp)
+
+![回执通知窗显示一条草稿记录和「知道了」按钮](./layout/notice-716.webp)
 
 ### 聊天确认 {#chat-confirmation}
 
@@ -224,11 +233,11 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 
 自 7.16.0 起，`Choice.Builder.detailLines()` 将普通对话框中本页选项的明细移到正文下方，按钮只显示标签。面板布局不变。自动退回普通对话框时生成的悬停提示不会转为明细。
 
-![下一页按钮的价格明细显示在按钮上方](./layout/details-716.webp)
+![灯塔航线的票价为 5 枚金币，显示在下一页按钮上方](./layout/details-716.webp)
 
 用 `Choice.<Integer>builder(title).emptyMessage(message).build()` 允许空列表。只有列表为空时，正文末尾才显示这条提示。唯一的按钮优先使用 `cancel(Text)` 指定的文字，未指定时在页面内使用页面的取消文字，单独弹出时默认显示「确定」。点击按钮或按 Esc 返回 `Closed(PLAYER)`，不调用页面动作。列表为空且未设置提示时，调用 `build()` 会抛出 `IllegalArgumentException`。
 
-![空列表提示和自定义的返回按钮](./layout/empty-716.webp)
+![港口商店提示今天没有特价商品，下方是返回按钮](./layout/empty-716.webp)
 
 原构造器、`of` 和访问方法保持二进制兼容。重新编译时，请改用访问方法，或按 `value`、`label`、`tooltip`、`tone`、`icon`、`detail` 的顺序解构全部六个字段。相等比较、哈希值和字符串表示也包含新增字段。
 

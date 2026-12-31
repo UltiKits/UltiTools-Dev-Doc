@@ -83,8 +83,17 @@ ui.show(player, confirm).result().thenAccept(result -> {
 
 With the panel pack, confirmations and notices use the component background, fonts and buttons. Long messages wrap across pages. Turning a page keeps the answer buttons in place. Only parts that cannot be drawn revert to native rendering. Without the pack the dialog uses native controls.
 
-<!-- ./layout/confirm-716.webp -->
-<!-- ./layout/notice-716.webp -->
+Since 7.16.0, confirmation and notice panels use a left-aligned title by default in a 288 × 10 pixel area. If a custom title does not fit, the framework uses the native title and logs a warning. Choice panels retain a 256 × 20 pixel title area.
+
+In this example, Keep means No and Delete means Yes. Both buttons stay in place on the second page.
+
+![Review draft, page one with entries 01 through 08 and Keep to the left of Delete](./layout/confirm-page1-716.webp)
+
+![Review draft, page two with entries 09 through 12 above the answer and navigation buttons](./layout/confirm-716.webp)
+
+![White border around the Leave button at the bottom on hover](./layout/confirm-hover-716.webp)
+
+![Receipt notice with one draft entry and a Done button](./layout/notice-716.webp)
 
 ### Chat confirmation {#chat-confirmation}
 

@@ -60,9 +60,11 @@ UltiTools 只处理路径与这两个 ZIP 文件之一完全匹配的 `GET` 请�
 
 ## 资源包升级
 
-7.16.0 使用[面板包 v3](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.16.0/ultitools-dialog-panel-3.zip)。资源包 ID 不变，SHA-1 已更新，升级后玩家可能多看到一次下载询问。如果 `dialog-panel.url` 指向 v2，请清空或改为 v3 的地址。摘要不匹配时，玩家会看到普通对话框。合并资源包后请更新自己的包摘要。可选控件包仍为 v1。
+7.16.0 使用[面板包 v3](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.16.0/ultitools-dialog-panel-3.zip)。资源包 ID 不变，SHA-1 已更新，升级后玩家可能多看到一次下载询问。如果 `dialog-panel.url` 指向 v2，请清空或改为 v3 的地址。摘要不匹配时，玩家会看到普通对话框。可选控件包仍为 v1。
 
-使用默认来源的 `auto` 模式和 `"off"` 无需修改。自建下载站请提供与当前版本匹配的原始 `ultitools-dialog-panel-3.zip`。合并到自己的资源包时，整棵替换 `assets/ultitools` 目录，保留其中的授权文件。缺失或损坏一张纹理可能导致引用它的字体丢失全部图形。
+使用默认来源的 `auto` 模式和 `"off"` 无需修改。自建下载站请提供与当前版本匹配的原始 `ultitools-dialog-panel-3.zip`。
+
+使用 `mode: merged` 的服务器升级到 7.16.0 时，必须解压 v3 面板包，用其中的整个 `assets/ultitools` 目录替换自己资源包中的同名目录，保留授权文件。重新打包后，更新下载地址所指的文件和资源包摘要。旧包缺少新字体，确认窗和通知窗中的文字可能无法辨认。缺失或损坏一张纹理可能导致引用它的字体丢失全部图形。
 
 ## 可选控件包 {#optional-shader-pack}
 
