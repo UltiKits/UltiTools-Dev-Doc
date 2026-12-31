@@ -111,3 +111,7 @@ Replace placeholders when data arrives. The 8-pixel indicators snap to a text li
 Ordinary pages with a plate can fade in on first display and title changes in both appearances. The default is 300 ms, adjustable from 0 to 400 ms. At 18 rows, request a positive duration explicitly. Same-title updates in the session skip the fade. [Form pages](./layout-forms) require zero.
 
 The first time a player opens a component page after joining, the client needs to load the fonts. The fade may finish before the page becomes visible, making it appear instantly. Reopening the page or changing its title usually shows the fade as expected.
+
+## Server palette {#server-theme}
+
+Since 7.16.0, use the experimental `Theme.serverOr(Theme.DARK)` to follow a valid `dialog-panel.colors` override at the next display. Otherwise the supplied theme applies. Before display, color getters describe the fallback. Equality includes whether the theme follows the server. This API may change. Before the first layout, an unthemed dialog in a page uses the standalone palette (dark by default).

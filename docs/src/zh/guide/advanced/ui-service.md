@@ -59,6 +59,32 @@ ui.show(player, leave).result().thenAcceptAsync(result -> {
 
 除 `Completed(true)` 以外的任何结果都应视为「未确认」。`UiResult.value()` 对 `Closed` 结果会抛出 `IllegalStateException`，所以先检查 `isCompleted()`。
 
+自 7.16.0 起，`yesTone(Tone.DANGER)` 将「否」排在前面，其他操作色默认将「是」排在前面。无论使用哪种颜色，都可以用 `cancelFirst()` 将「否」排在前面，或用 `cancelFirst(false)` 将「是」排在前面。本页新增的接口均为实验性接口，后续可能调整。模块和已连接的外部插件都能使用。
+
+| Paper 确认窗 | 按 Esc | 点击「离开」 |
+| --- | --- | --- |
+| 单独显示，「是」在前 | `Completed(false)`，与点击「否」相同 | 无此按钮 |
+| 单独显示，「否」在前 | `Closed(PLAYER)` | `Closed(PLAYER)` |
+| 在 `UiPage` 中，任意顺序 | `Closed(PLAYER)` | `Closed(PLAYER)` |
+
+在独立的 `@CmdConfirm` 确认窗按 Esc 也会取消操作，并提示命令未执行。自定义绘制按钮时，请根据 `ControlState.tone()` 判断危险操作。索引 0 现在也可能表示「否」。无包时，「否」在前的独立确认窗将两个答案放入滚动区，页脚只保留「离开」。有包且「是」在前时，独立短面板将两个答案都放在页脚，分页后页脚只保留「否」。
+
+~~~java
+ui.show(player, confirm).result().thenAccept(result -> {
+    if (!result.isCompleted()) {
+        if (result instanceof UiResult.Closed<?> closed) handleClose(closed.reason());
+        return;
+    }
+    if (result.value()) performAction();
+    else handleNo();
+});
+~~~
+
+加载面板包后，确认窗和通知窗使用组件页的背景、字体和按钮。长正文自动换行分页，翻页时作答按钮位置不变。无法绘制的部分单独改用原版外观。未加载资源包时使用原版控件。
+
+<!-- ./layout/confirm-716.webp -->
+<!-- ./layout/notice-716.webp -->
+
 ### 聊天确认 {#chat-confirmation}
 
 自 v7.0.0 起，上面的 `Confirm` 是框架提供的唯一确认方式。需要“在聊天里点一下”的模块，用 Adventure 的 `ClickEvent.callback` 自己编写。需要导入 `java.util.UUID`、`org.bukkit.entity.Player`、`net.kyori.adventure.text.Component`、`net.kyori.adventure.text.format.NamedTextColor`，以及 `net.kyori.adventure.text.event.ClickCallback` / `ClickEvent`。给定目标 `Player player` 和 `Runnable onConfirm` / `onCancel`：
@@ -89,7 +115,7 @@ player.sendMessage(Component.text("Delete this home?").appendNewline().append(ye
 
 ### Choice {#choice}
 
-`Choice<T>` 为每个选项显示一个按钮。选项有文字标签和可选的提示（tooltip）。至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
+`Choice<T>` 为每个选项显示一个按钮。选项有文字标签和可选的提示（tooltip）。未设置 `emptyMessage(Text)` 时至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
 
 ```java
 Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
@@ -162,6 +188,8 @@ public final class HomeFormExample {
 
 自 v7.15.2 起，`FormResponse.toString()` 只列出字段名，输入框的 `toString()` 只显示类型和字段名。模块或插件如果将 `response.get(input)` 取得的答复或输入框的 `initial()` 返回的初始值写入日志，仍会泄露其中的敏感信息。
 
+自 7.16.0 起，请用[敏感字段](./layout-forms)在重试和重绘时清空输入。
+
 #### 长文本 {#long-text}
 
 自 v7.10.0 起，`TextInput` 最多可容纳 8192 个字符，足够写一封邮件或一份举报：
@@ -192,6 +220,14 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 各类对话框的构建器都可以用 `icon(UiIcon.item(Material.APPLE))`、`summary(Text)` 和 `status(Text)` 设置图标、摘要和状态。确认删除等操作时，可以用 `yesTone(Tone.DANGER)` 标记确认按钮。`Choice` 可以用 `columns(1)` 到 `columns(3)` 设置列数（默认一列），用 `cancel(Text)` 设置取消按钮的文字。普通对话框按三列排列时，每个按钮宽 100 GUI 像素。启用强制 Unicode 字体且窗口较窄（约 240 GUI 像素）时，两侧按钮可能超出窗口。
 
 用 `ChoiceOption.builder(value, label).tooltip(hint).tone(Tone.PRIMARY).icon(icon).detail(price).build()` 设置选项。普通对话框省略图标和操作色，依次显示状态、摘要和正文，选项的补充文字以两侧带空格的 `·` 分隔并附在标签后。请用文字写明必要信息。
+
+自 7.16.0 起，`Choice.Builder.detailLines()` 将普通对话框中本页选项的明细移到正文下方，按钮只显示标签。面板布局不变。自动退回普通对话框时生成的悬停提示不会转为明细。
+
+![下一页按钮的价格明细显示在按钮上方](./layout/details-716.webp)
+
+用 `Choice.<Integer>builder(title).emptyMessage(message).build()` 允许空列表。只有列表为空时，正文末尾才显示这条提示。唯一的按钮优先使用 `cancel(Text)` 指定的文字，未指定时在页面内使用页面的取消文字，单独弹出时默认显示「确定」。点击按钮或按 Esc 返回 `Closed(PLAYER)`，不调用页面动作。未设置提示时，空列表仍会导致构建失败。
+
+![空列表提示和自定义的返回按钮](./layout/empty-716.webp)
 
 原构造器、`of` 和访问方法保持二进制兼容。重新编译时，请改用访问方法，或按 `value`、`label`、`tooltip`、`tone`、`icon`、`detail` 的顺序解构全部六个字段。相等比较、哈希值和字符串表示也包含新增字段。
 
@@ -243,7 +279,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-单独用 `ui.show` 显示的表单在设置了校验规则，或多行框的 `initial.length() >= maxLines` 时支持重试。没有校验规则的独立表单即使支持重试，也保留原版提交和取消按钮，Esc 不关闭。校验失败时，支持重试的表单和 `UiPage` 中的表单会保留各项输入，第一条错误替换摘要上方的状态。只有通过校验的提交才会传给结果或页面动作。重试会重置空闲超时，前 300 毫秒内的提交无效。
+单独用 `ui.show` 显示的表单在设置了校验规则，或多行框的 `initial.length() >= maxLines` 时支持重试。没有校验规则的独立表单即使支持重试，也保留原版提交和取消按钮，Esc 不关闭。校验失败时，支持重试的表单和 `UiPage` 中的表单会保留非敏感字段的输入，第一条错误替换摘要上方的状态。只有通过校验的提交才会传给结果或页面动作。重试会重置空闲超时，前 300 毫秒内的提交无效。
 
 检查应快速完成且没有副作用。如果检查抛出异常，框架会通知玩家并记录所有者。独立表单以 `UNSUPPORTED` 结束，没有打断原因，发起提问的网格可以恢复。页面会话以 `INTERRUPTED` 结束。
 
@@ -281,14 +317,14 @@ dialog-panel:
 
 以下是 `dialog-panel.mode` 的可选值。
 
-- `auto`（默认）在 `url` 留空时按[资源包来源](./layout-settings#pack-sources)选择下载地址。自 v7.15.1 起，优先由游戏服务器提供 `ultitools-dialog-panel-2.zip`。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[控件包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
+- `auto`（默认）在 `url` 留空时按[资源包来源](./layout-settings#pack-sources)选择下载地址。自 v7.16.0 起，优先由游戏服务器提供 `ultitools-dialog-panel-3.zip`。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[控件包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
 - `merged` 模式无需单独下载面板包即可绘制面板。新对话框仍可能需要[等待控件包询问的答复](#pack-reply)。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
 - `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[控件包](./layout-settings#optional-shader-pack)设为 `controls: "off"`。
 
 ```yaml
 dialog-panel:
   mode: "auto"
-  url: "https://example.org/ultitools-dialog-panel-2.zip"
+  url: "https://example.org/ultitools-dialog-panel-3.zip"
   colors:
     panel: "#203040"
     primary: "#4A86FF"
@@ -395,7 +431,7 @@ session.result().thenAccept(result -> {
 
 ## 对话框按钮 {#dialog-buttons}
 
-单独用 `ui.show` 打开的 `Notice`、`Confirm`、`Choice` 和未设置校验规则的 `Form` 需要用按钮关闭，按 Esc 无效。自 v7.15.0 起，设置了校验规则的独立表单和 `UiPage` 支持按 Esc 退出。在组件页按 Esc 会关闭会话，只返回一次关闭结果（`CloseReason.PLAYER`）。
+单独用 `ui.show` 打开的 `Notice`、非空 `Choice` 和未设置校验规则的 `Form` 需要用按钮关闭，按 Esc 无效。自 v7.15.0 起，设置了校验规则的独立表单和 `UiPage` 支持按 Esc 退出。在组件页按 Esc 会关闭会话，只返回一次关闭结果（`CloseReason.PLAYER`）。
 
 | 意图 | 按钮 | 默认标签键 |
 | --- | --- | --- |
@@ -789,3 +825,11 @@ private void askPrice(GridClick click) {
 - 自 v7.10.0 起，如果存储始终没有完成一次已超时写入的阶段，那个容器的键要到模块卸载或外部插件断开后才能再次打开。请为每次写入设置自己的时限，确保阶段总会完成。
 - 框架拒绝某次点击时，客户端会先画出自己的预测，随后被服务器纠正，画面可能闪一下。这是游戏协议本身的特性。同一个容器的其他观看者比操作的玩家晚一个 tick 看到变化。
 - 在运行中的服务器上实际卸载或重载模块，或断开外部插件时，框架在服务器线程上等待未保存的存储界面，最多约 10 秒。这与 Paper 默认的 `watchdog.early-warning-delay`（10000 毫秒）相同，等满时 Paper 可能打印 `The server has not responded for 10 seconds! Creating thread dump` 和一段线程转储。这条预警并不表示服务器崩溃，请检查没有答复的存储。停服过程中 Paper 不打印这种预警。
+
+## 页面动作与结果 {#page-results}
+
+自 7.16.0 起，`confirm.mapAnswer(yes -> yes ? Action.BUY : Action.BACK)` 让确认窗和选择窗共用同一种动作类型。关闭时仍然没有答案。映射函数应当没有副作用。返回空值或抛出异常时，会话中断，不调用动作。对 `UiIntent<?>` 使用 `switch` 时，请保留 `default` 分支以处理 `Confirm.Mapped` 等新增类型。
+
+使用 `onAsyncWithContext((state, answer, context) -> ...)` 时，任何线程都可以用 `context.isCurrent()` 检查当前动作是否仍然有效。显示等待页时动作仍有效。换页、关闭、断开连接或卸载所有者后动作失效。结果返回得太晚仍可能超时。发放物品或扣款前，请在服务器线程再次检查，并按交易编号去重。直接调用 `page.on(state, answer)` 时没有当前会话。
+
+需要指定结果类型时，请用 `onResult` 或 `onResultAsync`。返回 `UiPage.continueWith(state)` 重绘页面，返回 `UiPage.end(value)` 结束会话。调用 `show` 后，用 `result()` 读取结果，用 `session()` 获取原来的 `UiSession<Ack>`。会话关闭后，即使动作返回了值，仍保留关闭原因。

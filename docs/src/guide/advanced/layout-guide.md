@@ -20,9 +20,11 @@ The client draws 18 lines of 9 pixels. A 32-pixel card and a gap of 4 put the ne
 
 As of v7.15.2, if an item has no matching flat texture, the panel first looks for a texture from its model, such as the first frame of a clock or the front of a furnace. These choices produce no warning. Air stays blank.
 
-If the model has no usable texture, the panel uses a related item (a chest minecart for a chest) or the barrier icon if no substitute is available. The server logs `Using substitute sprite` once per original material per server run. Without a large glyph, the panel centers an 8-pixel icon in the 16-pixel slot. The click area stays the same.
+Since 7.16.0, use `Node.icon16(UiIcon.item(material))` for a full 16-pixel icon or `Node.icon8(UiIcon.item(material))` for an 8-pixel slot. These experimental helpers may change. The integer overload still works. The larger icons use client textures such as a resting crossbow, or artwork for models such as chests, shields, beds and banners. A player head item shows a generic face. Use `UiIcon.head(uuid)` for a player portrait. The server does not fetch skins.
 
-The leather helmet used for a `PLAYER_HEAD` item and the matching wool used for a banner can be hard to recognize on light panels. Player portraits (`UiIcon.Head`) still show the player’s head. Choose a more distinctive icon for these actions.
+![Full-size items on light and dark panels](./layout/items-716.webp)
+
+At 8 pixels a chest can use a chest minecart, a banner uses matching wool and a player head item uses a leather helmet. The last resort is a barrier. The server logs `Using substitute sprite` once per affected material per run. Keep the label meaningful in plain dialogs, which omit icons.
 
 ## Automatic layout
 
