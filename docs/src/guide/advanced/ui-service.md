@@ -160,6 +160,8 @@ public final class HomeFormExample {
 
 Read values with the input handles of the form you showed. `FormResponse.get` matches handles by identity, so an equal handle from another form throws `IllegalArgumentException`.
 
+As of v7.15.2, `FormResponse.toString()` lists only field names. Each input’s `toString()` shows its type and key. Your module or plugin can still expose sensitive data by logging the values returned by `response.get(input)` or the input’s `initial()` method.
+
 #### Long text {#long-text}
 
 As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
@@ -249,13 +251,20 @@ Views and actions run on the viewer’s entity thread. Never block it. The stage
 
 Timing starts when the action runs. Pending work shows a waiting screen after about one second. After about ten seconds the dialog closes with a reminder to check later. Closing does not cancel work. Deduplicate charges by business ID across retries and reopened sessions.
 
-Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
+Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt the session after the first page appears. As of v7.15.2, they also interrupt it while a page [waits for a pack reply](#pack-reply). The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
 
 ## Dialog panels for server owners {#dialog-panel}
 
 For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
 
 As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title. `Choice`, `Confirm` and `Notice` can use [one theme](./layout-custom#window-theme) for the title, plate, buttons and exit button.
+
+As of v7.15.2, panels can measure ⚠, ✔ and ★ in titles, buttons, details and body text. A missing standalone glyph appears as □. Combining marks and scripts that require shaping, such as Arabic, can still cause a fallback to native controls. See [item icons](./layout-guide#item-icons) for missing textures.
+
+For non-form dialogs, `Unsupported panel layout for` identifies the module or plugin and the layout limit. The server logs each combination once, up to 64 per run. The end of the warning describes the result.
+
+- `Showing the original plain dialog.` The entire dialog uses the original appearance.
+- `Using native controls with a decorated title.` Only the title keeps its decoration.
 
 When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. With validation rules or a multiline field where `maxLength >= maxLines`, the panel reserves space from the first display regardless of the initial text. It uses 16 pixels or the wrapped status height, whichever is greater. Errors replace the status in place and end with an ellipsis if too long. Fields, Submit and extra buttons stay in place.
 
@@ -273,7 +282,7 @@ dialog-panel:
 The following values are available for `dialog-panel.mode`.
 
 - `auto` (default) follows the [pack source settings](./layout-settings#pack-sources) when `url` is empty. As of v7.15.1, the game server is the first source for `ultitools-dialog-panel-2.zip`. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [controls pack](./layout-settings#optional-shader-pack) mirror.
-- `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
+- `merged` lets UltiTools draw panels without downloading the panel pack separately. New dialogs may still [wait for a reply to the controls pack offer](#pack-reply). Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
 - `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [controls pack](./layout-settings#optional-shader-pack).
 
 ```yaml
@@ -288,6 +297,18 @@ dialog-panel:
 Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) set the left stripe. Forms also use `primary` for toggles, choices and Submit, and `danger-status` for validation errors. Use `danger-button` and `danger-status` for the destructive button background and confirmation status. On component pages without a theme, these keys also set the [page colors](./layout-settings#colors).
 
 After `/ul reload`, mode and colors apply on the next display. If you switch download sources or change the custom URL, even players who loaded the previous pack see plain dialogs until they reconnect and load the new pack successfully. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
+
+### Resource pack replies {#pack-reply}
+
+As of v7.15.2, a new dialog or page waits for the first reply to the panel pack offer (the controls pack in `merged` mode) or until 200 server ticks after the offer, whichever comes first. Offers from other plugins do not start this wait.
+
+The wait starts only when UltiTools sends the offer. As in v7.15.1, a login form requested earlier opens immediately. Even 20 ticks after joining, the client may still be loading the world. The prompt can then cover the form. Once the player answers, the form reappears with the text they entered.
+
+UltiTools sends the offer when Paper fires [`PlayerClientLoadedWorldEvent`](https://jd.papermc.io/paper/26.3/io/papermc/paper/event/player/PlayerClientLoadedWorldEvent.html) at join, on either client confirmation or timeout. To open a login form after confirmed loading, handle this event at `EventPriority.HIGH` in your module or external plugin, after UltiTools handles it at `NORMAL`. Check that login is still pending and `event.isTimeout()` is `false`. On timeout, provide another way to open the form because a late confirmation does not fire the event again.
+
+The latest request replaces the previous one even while waiting. UltiTools shows the latest dialog as soon as the wait ends, even if the pack is still downloading. The answer timeout starts when the dialog appears.
+
+Changing worlds, dying, respawning, opening a container or reloading panel settings interrupts a waiting dialog. Opening a container also ends the wait for subsequent dialogs. A request while the player is dead is refused immediately (`OPEN_REFUSED`).
 
 ## How a session ends
 
@@ -317,7 +338,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 | --- | --- | --- |
 | `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
-| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
+| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled). This also covers [interruptions while waiting for a pack reply](#pack-reply) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
 | `REPLACED` | The framework showed the player's next screen | The same |
 | `CLOSED_BY_CODE` | Code called `session.close()` | The same |
 | `OWNER_UNLOADED` | The module was unloaded or, as of v7.2.0, the external plugin disconnected | The same |
@@ -347,7 +368,7 @@ As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialo
 | `OTHER_SCREEN` | The game or another plugin opened another inventory |
 | `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
 | `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title or to come back after a [question](#ask-from-grid): the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
-| `OTHER` | Anything else, including causes the server does not name |
+| `OTHER` | A panel settings reload while the dialog waits for a pack reply, or any other cause not listed above |
 
 ```java
 GridSession session = ui.show(player, menu);
@@ -364,7 +385,7 @@ On Paper 26.3 build 258, a chest screen closes after every `PlayerDeathEvent` li
 
 ### Interrupted dialogs {#interrupted-dialogs}
 
-A shown dialog ends with `Closed(INTERRUPTED)` when its player dies, changes worlds, or another inventory opens for the player. A cancelled death event or inventory-open event does not interrupt it. The result is delivered like every other result, in a task of the viewer's entity context.
+A shown dialog ends with `Closed(INTERRUPTED)` when its player dies, changes worlds, or another inventory opens for the player. A cancelled death event or inventory-open event does not interrupt it. As of v7.15.2, an interruption while [waiting for a pack reply](#pack-reply) also ends the dialog with `Closed(INTERRUPTED)`. Reloading panel settings during this wait gives `CloseCause.OTHER`. The result is delivered like every other result, in a task of the viewer's entity context.
 
 Paper sends no signal for other ways a dialog can be displaced, for example another plugin showing its own dialog. The framework cannot tell, so such a session stays open until its timeout. The timeout dismisses whichever dialog is then visible, including the other plugin's dialog. Give a dialog that can sit on screen for a long time a suitable explicit timeout with `ShowOptions` instead of relying on the 10-minute default.
 
