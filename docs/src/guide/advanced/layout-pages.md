@@ -143,7 +143,7 @@ public class Reader {
 - In confirmations and notices, passages the panel font cannot draw, such as italics, use the centered vanilla font. In a component layout, italics, underline or strikethrough in body text switch the entire page to a plain dialog. Use regular text to keep the panel.
 - Native buttons have one line. Long labels scroll horizontally. Shorten the label and put details in the body.
 - Vanilla inputs show typed characters. Avoid entering secrets on a shared screen.
-- Confirmations and notices reserve two lines for a client translation because the server cannot measure it in advance. Component pages may display the literal key instead. Resolve translations on the server before layout or pagination.
+- Confirmations and notices reserve two lines for a client translation because the server cannot measure it in advance. Item names translated by the client appear on separate lines in the body. To keep a sentence on one line, resolve the item name on the server first. Component pages may display the literal key instead. Resolve translations on the server before layout or pagination.
 - Pagination keeps no links, hover events, custom fonts or obfuscation. Put interactive content in separate buttons.
 - A dialog opened from gameplay has no selected button. Tab first focuses the vanilla warning icon beside the title. Enter there opens vanilla help. Continue with Tab or click the intended action.
 - Plain dialogs, buttons, hover text and confirmation bodies can display item names in the player’s language. Component bodies require measurable text. Resolve the name for the player before layout.

@@ -8,7 +8,7 @@
 `ultikits create` 可以为任一 UltiTools-API 7.x 版本生成工程，使用 Paper 26.3 和 JDK 25。本页的 `create` 用法以 CLI 4.1.1 为准，更早版本的可用参数或生成的工程内容可能不同，请先升级。仍需 6.x 模板时，请使用 CLI `2.0.1`。
 :::
 
-如果要手工创建 7.15 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
+如果要手工创建 7.16 模块，请按快速开始编写 [`pom.xml`](/zh/guide/quick-start#maven-构建配置) 和[模块描述文件](/zh/guide/quick-start#模块描述文件)，然后继续编写主类。
 
 `ultikits create [directory]` 的可选参数指定输出目录。`--template <module|external-plugin>` 选择[模板](#模板选择)（默认 `module`）。`create` 还可以用[命令行参数](#命令行参数)接收项目信息。
 
