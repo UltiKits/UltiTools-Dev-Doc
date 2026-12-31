@@ -16,6 +16,14 @@ A [form](./layout-forms) can scroll through up to 540 pixels of content, includi
 
 The client draws 18 lines of 9 pixels. A 32-pixel card and a gap of 4 put the next card exactly four lines lower. For heads and 8-pixel icons, make the distance between row starts a multiple of 9 to keep them aligned. Eligible static item icons at size 16 do not need this adjustment.
 
+### Item icons {#item-icons}
+
+As of v7.15.2, if an item has no matching flat texture, the panel first looks for a texture from its model, such as the first frame of a clock or the front of a furnace. These choices produce no warning. Air stays blank.
+
+If the model has no usable texture, the panel uses a related item (a chest minecart for a chest) or the barrier icon if no substitute is available. The server logs `Using substitute sprite` once per original material per server run. Without a large glyph, the panel centers an 8-pixel icon in the 16-pixel slot. The click area stays the same.
+
+The leather helmet used for a player head and the matching wool used for a banner can be hard to recognize on light panels. Choose a more distinctive icon for these actions.
+
 ## Automatic layout
 
 These examples reproduce the bounds of the collection cards. Use this helper in the same class. The diagram shows custom badges inside the cards. Here a plain label takes their place.

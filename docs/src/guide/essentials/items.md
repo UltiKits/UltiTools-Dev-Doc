@@ -151,6 +151,8 @@ The stage wraps the cause in a `CompletionException`, so check `getCause()`. The
 
 ### Crashes and several servers {#owed-items-crashes}
 
+As of v7.15.2, a normal server stop returns a queued delivery to `WAITING` if it has not started. If the inventory accepted only part of the delivery and the player data was saved, only the remainder waits. If insertion fails midway and the result is unknown (`UNCLEAR`), an administrator must check the delivery before deciding whether to resend it.
+
 A record is marked as being delivered before the first item is handed over. It is marked as delivered after the player's data was saved. If the server crashes in between, nobody can tell whether the player has the items, so the framework never delivers that record again by itself. The server logs a warning when it finds such records, and an administrator decides:
 
 | Command | What it does |

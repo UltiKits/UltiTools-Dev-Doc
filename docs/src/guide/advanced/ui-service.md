@@ -160,6 +160,8 @@ public final class HomeFormExample {
 
 Read values with the input handles of the form you showed. `FormResponse.get` matches handles by identity, so an equal handle from another form throws `IllegalArgumentException`.
 
+As of v7.15.2, `FormResponse.toString()` lists only field names. Each input’s `toString()` shows its type and key. Your module or plugin can still expose sensitive data by logging the values returned by `response.get(input)` or the input’s `initial()` method.
+
 #### Long text {#long-text}
 
 As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
@@ -249,13 +251,20 @@ Views and actions run on the viewer’s entity thread. Never block it. The stage
 
 Timing starts when the action runs. Pending work shows a waiting screen after about one second. After about ten seconds the dialog closes with a reminder to check later. Closing does not cancel work. Deduplicate charges by business ID across retries and reopened sessions.
 
-Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt only after the first page appears. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
+Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens also interrupt a page waiting for a [pack reply](#pack-reply) as of v7.15.2. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
 
 ## Dialog panels for server owners {#dialog-panel}
 
 For pack upgrades, animations and optional image downloads, see [component page settings](./layout-settings).
 
 As of v7.15.0, existing dialogs can show a dark background and borders without code changes. Only recognized Java Edition 26.3 clients qualify. Bedrock, other versions, missing or declined downloads and oversized or unmeasurable titles use plain dialogs. With the pack loaded, dialogs with unmeasurable body or button text can keep native controls under a decorated title. `Choice`, `Confirm` and `Notice` can use [one theme](./layout-custom#window-theme) for the title, plate, buttons and exit button.
+
+As of v7.15.2, panels can measure ⚠, ✔ and ★ in titles, buttons, details and body text. A missing standalone glyph appears as □. Combining marks and scripts that require shaping, such as Arabic, can still cause a fallback to native controls. See [item icons](./layout-guide#item-icons) for missing textures.
+
+For non-form dialogs, `Unsupported panel layout for` identifies the module or plugin and the layout limit. The server logs each combination once, up to 64 per run. The end of the warning describes the result.
+
+- `Showing the original plain dialog.` The entire dialog uses the original appearance.
+- `Using native controls with a decorated title.` Only the title keeps its decoration.
 
 When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. With validation rules or a multiline field where `maxLength >= maxLines`, the panel reserves space from the first display regardless of the initial text. It uses 16 pixels or the wrapped status height, whichever is greater. Errors replace the status in place and end with an ellipsis if too long. Fields, Submit and extra buttons stay in place.
 
@@ -288,6 +297,14 @@ dialog-panel:
 Quote `#RRGGBB` values. Invalid colors log a warning and use their defaults. Set `panel`, `border`, `text`, `secondary`, `status`, `button` and `detail` for the corresponding elements. The six tones (`default`, `primary`, `success`, `warning`, `danger`, `info`) set the left stripe. Forms also use `primary` for toggles, choices and Submit, and `danger-status` for validation errors. Use `danger-button` and `danger-status` for the destructive button background and confirmation status. On component pages without a theme, these keys also set the [page colors](./layout-settings#colors).
 
 After `/ul reload`, mode and colors apply on the next display. If you switch download sources or change the custom URL, even players who loaded the previous pack see plain dialogs until they reconnect and load the new pack successfully. Reloading leaves installed packs in place. Swapping packs mid-dialog can leave gaps until reopening. Three different players’ download failures without a successful load pause offers. Restart or change mode or custom URL to retry failed downloads on reconnect. Three consecutive rendering errors disable panels until restart.
+
+### Resource pack replies {#pack-reply}
+
+As of v7.15.2, a new dialog or page waits for the first reply to the panel pack offer (the controls pack in `merged` mode) or until 200 server ticks after the offer, whichever comes first. Offers from other plugins do not start this wait. An offer leaves an open dialog in place.
+
+The latest request replaces the previous one even while waiting. UltiTools displays it on the viewer’s next turn without waiting for the download. The answer timeout starts when the dialog appears.
+
+Changing worlds, dying, respawning, opening a container or reloading panel settings interrupts a waiting dialog. Opening a container also ends the wait for subsequent dialogs. A request while the player is dead is refused immediately (`OPEN_REFUSED`).
 
 ## How a session ends
 
