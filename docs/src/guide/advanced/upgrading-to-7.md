@@ -677,7 +677,7 @@ The game server serves dialog packs on the game port by default. See the [7.15.1
 
 ### 7.15.2
 
-Login forms requested after a resource pack offer may open later. See the [7.15.2 release notes](../release-notes/7.15.2) for the wait time and logging changes.
+New dialogs and pages requested after a [resource pack offer](./ui-service#pack-reply) may open later. This includes login forms. Modules that rely on these fixes should declare at least `api-version: 71502`. See the [7.15.2 release notes](../release-notes/7.15.2) for the wait time and logging changes.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
