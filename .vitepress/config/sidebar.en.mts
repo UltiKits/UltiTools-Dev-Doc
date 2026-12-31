@@ -331,7 +331,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Release Notes',
         items: [
             {
-                text: '7.16.0 (Draft)',
+                text: '7.16.0',
                 link: 'release-notes/7.16.0'
             },
             {
