@@ -24,12 +24,13 @@ Each loaded module instance has its own service. As of v7.2.0, each external plu
 
 ## Intents
 
-An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits six types:
+An intent is an immutable description of one screen. `UiIntent<R>` is a sealed interface. Its permitted types are listed below.
 
 | Intent | Screen | Result type `R` | Value of `Completed` |
 | --- | --- | --- | --- |
 | `Notice` | Dialog | `Ack` | `Ack.ACK` when the player presses the button |
 | `Confirm` | Dialog | `Boolean` | `true` for yes, `false` for no |
+| `Confirm.Mapped<A>` (7.16.0, experimental) | Dialog | `A` | The result of mapping Yes or No |
 | `Choice<T>` | Dialog | `T` | The value of the option the player picked |
 | `Form` | Dialog | `FormResponse` | The submitted values |
 | [`Layout<A>`](./layout-pages) (7.15.0, experimental) | Dialog | `A` | The selected action |
@@ -225,7 +226,7 @@ Since 7.16.0, `Choice.Builder.detailLines()` moves the current options’ detail
 
 ![Next with its price above the buttons](./layout/details-716.webp)
 
-Use `Choice.<Integer>builder(title).emptyMessage(message).build()` to allow an empty list. Only an empty list shows the message after the body. The single button uses `cancel(Text)` if set, otherwise the page’s Cancel label or standalone OK. Clicking it or pressing Escape returns `Closed(PLAYER)` without calling the page action. Without a message, an empty list still fails to build.
+Use `Choice.<Integer>builder(title).emptyMessage(message).build()` to allow an empty list. Only an empty list shows the message after the body. The single button uses `cancel(Text)` if set, otherwise the page’s Cancel label or standalone OK. Clicking it or pressing Escape returns `Closed(PLAYER)` without calling the page action. For an empty list without a message, `build()` throws `IllegalArgumentException`.
 
 ![Empty list with a custom Back button](./layout/empty-716.webp)
 
@@ -301,6 +302,7 @@ For non-form dialogs, `Unsupported panel layout for` identifies the module or pl
 
 - `Showing the original plain dialog.` The entire dialog uses the original appearance.
 - `Using native controls with a decorated title.` Only the title keeps its decoration.
+- `Using the default for this part. Use plain text within the slot or remove its custom style or renderer.` Only the affected part of the confirmation or notice uses its default appearance.
 
 When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. With validation rules or a multiline field where `maxLength >= maxLines`, the panel reserves space from the first display regardless of the initial text. It uses 16 pixels or the wrapped status height, whichever is greater. Errors replace the status in place and end with an ellipsis if too long. Fields, Submit and extra buttons stay in place.
 
@@ -350,10 +352,12 @@ Changing worlds, dying, respawning, opening a container or reloading panel setti
 
 `UiSession.result()` completes exactly once with a `UiResult<R>`: `UiResult.Completed` with the answer, or `UiResult.Closed` with a `CloseReason`. The outcome is chosen by the first of these events; from then on `isOpen()` returns `false` and later events are ignored.
 
+Since 7.16.0, plain dialogs, panels and redraws share the same text limit. If any single string exceeds 65,535 bytes in modified UTF-8, the framework logs a warning and does not send the dialog. Split long text into separate strings. A standalone dialog closes with `UNSUPPORTED`. A failed `UiPage` redraw closes with `INTERRUPTED`. Shorten labels and initial values as well.
+
 | Result | When |
 | --- | --- |
 | `Completed(value)` | The player answered |
-| `Closed(PLAYER)` | The player closed the screen: the cancel button of a form or choice, or closing a chest inventory. Also a dialog answer the framework rejects as invalid; it logs one WARNING with the owner |
+| `Closed(PLAYER)` | The player cancels a form or choice, closes a chest inventory, or uses Leave or Escape on a No-first standalone confirmation or any page confirmation. An invalid answer also returns this result and logs a warning with the owner. |
 | `Closed(INTERRUPTED)` | The game or another plugin ended the screen rather than the player, or the framework could not open it. See [When each reason appears](#close-reasons) (as of v7.0.0) |
 | `Closed(DISCONNECTED)` | The player left the server, or was already offline when `show` was called |
 | `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session, apart from a grid waiting behind [its own question](#ask-from-grid) |
@@ -372,7 +376,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 | Reason | Dialog | Chest screen |
 | --- | --- | --- |
-| `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
+| `PLAYER` | The player canceled, used Leave or Escape to close without answering, or submitted an invalid answer | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
 | `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled). This also covers [interruptions while waiting for a pack reply](#pack-reply) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
 | `REPLACED` | The framework showed the player's next screen | The same |
@@ -436,9 +440,9 @@ Use the buttons to close a standalone `Notice`, nonempty `Choice` or `Form` with
 | Intent | Buttons | Default label key |
 | --- | --- | --- |
 | `Notice` | One acknowledge button | `ultitools:ui.ok` |
-| `Confirm` | Yes and No | `ultitools:ui.yes`, `ultitools:ui.no` |
+| `Confirm` and `Confirm.Mapped` | Yes and No, plus Leave when No comes first or inside a `UiPage` | `ultitools:ui.yes`, `ultitools:ui.no`, `ultitools:ui.leave` |
 | `Form` | Submit and Cancel | `ultitools:ui.submit`, `ultitools:ui.cancel` |
-| `Choice` | One button per option, and Cancel | `ultitools:ui.cancel` |
+| `Choice` | One button per option and Cancel. An empty standalone choice defaults to OK alone | `ultitools:ui.cancel`, `ultitools:ui.ok` |
 
 The framework catalogue renders these keys as OK, Yes, No, Submit and Cancel in English and 确定, 是, 否, 提交, 取消 in Chinese. A module can replace the label per intent with `Notice.Builder.button(Text)`, `Confirm.Builder.yes(Text)` and `no(Text)`, and `Form.Builder.submit(Text)`. As of v7.15.0, `Choice.Builder.cancel(Text)` sets the cancel label.
 

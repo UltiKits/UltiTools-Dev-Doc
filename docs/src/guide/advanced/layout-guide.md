@@ -20,7 +20,7 @@ The client draws 18 lines of 9 pixels. A 32-pixel card and a gap of 4 put the ne
 
 As of v7.15.2, if an item has no matching flat texture, the panel first looks for a texture from its model, such as the first frame of a clock or the front of a furnace. These choices produce no warning. Air stays blank.
 
-Since 7.16.0, use `Node.icon16(UiIcon.item(material))` for a full 16-pixel icon or `Node.icon8(UiIcon.item(material))` for an 8-pixel slot. These experimental helpers may change. The integer overload still works. The larger icons use client textures such as a resting crossbow, or artwork for models such as chests, shields, beds and banners. A player head item shows a generic face. Use `UiIcon.head(uuid)` for a player portrait. The server does not fetch skins.
+Since 7.16.0, use `Node.icon16(UiIcon.item(material))` for a full 16-pixel icon or `Node.icon8(UiIcon.item(material))` for an 8-pixel slot. These experimental helpers may change. The integer overload still works. The larger icons use client textures such as a resting crossbow, or artwork for models such as chests, shields, beds and banners. A player head item shows a generic face. Use `UiIcon.head(uuid)` for a player portrait. The portrait stays 8 pixels wide and centered even in `Node.icon16`. The server does not fetch skins.
 
 ![Full-size items on light and dark panels](./layout/items-716.webp)
 

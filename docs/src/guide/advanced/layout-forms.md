@@ -98,7 +98,7 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## Drafts and buttons below fields
 
-Since 7.16.0, call `TextInput.Builder.sensitive()` for a field that must start blank. Combining it with `initial(...)` fails at build time. Submission rules and the submitted answer can read it. Draft actions receive an empty string. Retries and redraws clear the field. When page submission fails, framework logs include exception types and stack traces but omit exception messages. Keep it out of your own logs, exceptions and validation messages.
+Since 7.16.0, call `TextInput.Builder.sensitive()` for a field that must start blank. If you also set `initial(...)`, even to an empty string, `build()` throws `IllegalArgumentException`. Submission rules and the submitted answer can read it. Draft actions receive an empty string. Retries and redraws clear the field. When page submission fails, framework logs include exception types and stack traces but omit exception messages. Keep it out of your own logs, exceptions and validation messages.
 
 Vanilla inputs cannot mask characters. Anyone watching the screen can read them, and other clicks may send the text. Use `FormPage.Builder.belowDiscarding(key, node)` for Back to send just the action and discard all edits. Both additions are experimental and may change.
 

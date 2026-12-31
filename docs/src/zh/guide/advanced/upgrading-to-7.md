@@ -684,6 +684,7 @@ dialog-panel:
 
 依赖本版行为的模块请声明 `api-version: 71600` 或更高。已连接的外部插件请单独注明最低需要 UltiTools 7.16.0。Paper 的 `api-version` 无法限制框架版本。
 
+- 单个字符串按修订版 UTF-8（modified UTF-8）编码后超过 65,535 字节时，框架会记录警告，不发送对话框。请将长文本拆成多个字符串。独立对话框以 `UNSUPPORTED` 关闭，`UiPage` 重绘失败时以 `INTERRUPTED` 关闭。标签和初始值过长时也请缩短。
 - 读取其他调用方传入的选项前，先用 `options().isEmpty()` 检查列表是否为空。空列表的退出按钮索引为 `-1`。
 - 读取[确认结果](./ui-service#notice-and-confirm)时先检查 `isCompleted()`，再调用 `value()`。按 Esc 可能直接关闭危险操作确认窗而不作答。要保持「是」在前，请用 `cancelFirst(false)`。设置按钮样式时请检查操作色。
 - 对 `UiIntent<?>` 使用 `switch` 时请补上 `default` 分支。只列出旧类型的代码无法重新编译，旧字节码遇到 `Confirm.Mapped` 时可能抛出 `MatchException`。

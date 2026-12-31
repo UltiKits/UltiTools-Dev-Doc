@@ -683,6 +683,7 @@ New dialogs and pages requested after a [resource pack offer](./ui-service#pack-
 
 Modules relying on this behavior need `api-version: 71600` or higher. For a connected plugin, document UltiTools 7.16.0 as a minimum separately. Paper’s `api-version` cannot enforce it.
 
+- If any single string exceeds 65,535 bytes in modified UTF-8, the framework logs a warning and does not send the dialog. Split long text into separate strings. A standalone dialog closes with `UNSUPPORTED`. A failed `UiPage` redraw closes with `INTERRUPTED`. Shorten labels and initial values as well.
 - Check `options().isEmpty()` before reading the first value of a choice supplied by another caller. Custom renderers receive index `-1` for the empty list’s exit button.
 - Check [confirmation results](./ui-service#notice-and-confirm) with `isCompleted()` before calling `value()`. Escape can close a dangerous confirmation without answering. Use `cancelFirst(false)` to keep Yes first and check the tone when styling buttons.
 - Add a `default` branch to switches over `UiIntent<?>`. A switch listing only the old types fails to recompile. Existing bytecode may throw `MatchException` on `Confirm.Mapped`.

@@ -140,11 +140,11 @@ public class Reader {
 
 ### Display limits {#display-limits}
 
-- Panel fonts cannot draw some styles such as italics. These passages use the centered vanilla font. Use regular text for panel alignment.
+- In confirmations and notices, passages the panel font cannot draw, such as italics, use the centered vanilla font. In a component layout, italics, underline or strikethrough in body text switch the entire page to a plain dialog. Use regular text to keep the panel.
 - Native buttons have one line. Long labels scroll horizontally. Shorten the label and put details in the body.
 - Vanilla inputs show typed characters. Avoid entering secrets on a shared screen.
-- The server cannot measure client translations in advance. Only two lines are reserved for long translations. Resolve long passages on the server.
+- Confirmations and notices reserve two lines for a client translation because the server cannot measure it in advance. Component pages may display the literal key instead. Resolve translations on the server before layout or pagination.
 - Pagination keeps no links, hover events, custom fonts or obfuscation. Put interactive content in separate buttons.
 - A dialog opened from gameplay has no selected button. Tab first focuses the vanilla warning icon beside the title. Enter there opens vanilla help. Continue with Tab or click the intended action.
 - Plain dialogs, buttons, hover text and confirmation bodies can display item names in the player’s language. Component bodies require measurable text. Resolve the name for the player before layout.
-- Stacking standard and compact cards may shift 8-pixel icons by up to 3 pixels because rows use a 9-pixel grid. Follow the console spacing suggestion or use 16-pixel item icons.
+- Stacking standard and compact cards may shift 8-pixel icons by up to 4 pixels because rows use a 9-pixel grid. Follow the console spacing suggestion or use 16-pixel item icons.
