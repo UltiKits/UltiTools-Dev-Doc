@@ -300,7 +300,11 @@ After `/ul reload`, mode and colors apply on the next display. If you switch dow
 
 ### Resource pack replies {#pack-reply}
 
-As of v7.15.2, a new dialog or page waits for the first reply to the panel pack offer (the controls pack in `merged` mode) or until 200 server ticks after the offer, whichever comes first. Offers from other plugins do not start this wait. An offer leaves an open dialog in place.
+As of v7.15.2, a new dialog or page waits for the first reply to the panel pack offer (the controls pack in `merged` mode) or until 200 server ticks after the offer, whichever comes first. Offers from other plugins do not start this wait.
+
+The wait starts only when UltiTools sends the offer. As in v7.15.1, a login form requested earlier opens immediately. Even 20 ticks after joining, the client may still be loading the world. The prompt can then cover the form. Once the player answers, the form reappears with the text they entered.
+
+UltiTools sends the offer when Paper fires [`PlayerClientLoadedWorldEvent`](https://jd.papermc.io/paper/26.3/io/papermc/paper/event/player/PlayerClientLoadedWorldEvent.html) at join, on either client confirmation or timeout. To open a login form after confirmed loading, handle this event at `EventPriority.HIGH` in your module or external plugin, after UltiTools handles it at `NORMAL`. Check that login is still pending and `event.isTimeout()` is `false`. On timeout, provide another way to open the form because a late confirmation does not fire the event again.
 
 The latest request replaces the previous one even while waiting. UltiTools shows the latest dialog as soon as the wait ends, even if the pack is still downloading. The answer timeout starts when the dialog appears.
 
