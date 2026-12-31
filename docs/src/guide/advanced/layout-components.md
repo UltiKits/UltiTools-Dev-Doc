@@ -38,6 +38,10 @@ Use the imports from the first page plus `java.util.List` and `java.util.Set`. S
 
 ### Card
 
+Since 7.16.0, `Card.<String>builder().compact()` reduces panel padding from 6 to 3 pixels and spacing from 4 to 2. Plain text stays unchanged. This experimental option may change.
+
+![Standard and compact cards](./layout/cards-716.webp)
+
 Group a title, description and related nodes in a card. Add a button with `footer` if needed. For a selectable card use `SelectCard`.
 
 ~~~java

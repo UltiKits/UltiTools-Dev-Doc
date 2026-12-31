@@ -24,8 +24,8 @@ Use JDK 25. Pin the framework and kit separately. Kit X.Y.n supports framework v
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.15.2</ultitools.version>
-    <ultitools.testkit.version>7.15.2</ultitools.testkit.version>
+    <ultitools.version>7.16.0</ultitools.version>
+    <ultitools.testkit.version>7.16.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -351,6 +351,12 @@ A test field receives the `Clock` through a listed module. With several modules,
 As of v7.15.0, in-process module and external plugin tests can receive `TestDialogs` in an `@UltiToolsTest` test method. This experimental API may change. Use 7.15.0 or later for both the framework and the test kit, with matching major and minor versions. Place this example in the same package as `WelcomeModule`.
 
 `current(player)` exposes server-side content, including the waiting screen. Read `title()`, `body()`, `buttons()`, `labels()` and `values()` for the title, body, buttons, field labels and inputs. Pass a choice value, a confirmation boolean or `Ack.ACK` to `click`. Supply every field by key to `submit`. Use `close` to simulate cancellation. This cannot verify client rendering.
+
+Since 7.16.0, call `dialogs.panelPack(player, false)` before rendering to test the plain layout. The default is true. `dialogs.panelPack(false)` changes all players and clears overrides. For a standalone Yes-first confirmation simulate Escape with `dialogs.click(player, false)`. Use `dialogs.close(player)` for No-first or page confirmations. For an empty choice use `close` or `clickName`.
+
+For automatic `Controls.pages` keys in `clickKey`, replace `pages.Page.NEXT` or `pages.页.NEXT` with `pages.page.NEXT` and use `pages.page.PREVIOUS` for Back. Explicit keys stay unchanged. Give each pager a unique key. Stepper and quantity keys still use the displayed name.
+
+The experimental `TestLayout.assertTextContrast()` checks the centerline of each drawn text run against fills, gradients and solid circles, using the theme background for uncovered areas. It reports contrast below 3:1. Samples obscured by images or unsupported graphics are skipped. Native controls, borders, rounded corners and client effects are outside the check. Inspect skipped areas on a client.
 
 ```java
 import com.ultikits.ultitools.annotations.Autowired;

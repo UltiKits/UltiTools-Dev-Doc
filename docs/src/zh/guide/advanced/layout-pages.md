@@ -74,15 +74,15 @@ UiSession<String> session = ui.show(player, page);
 
 普通组件页超过可用高度或绘制出错时，框架会记录警告并显示文字版。
 
-例如，下面的页面包含八行文字和一个页脚按钮。在普通对话框中，玩家看完八行文字后，点击下一页就能看到 Save 按钮。下图用「行」和「保存」表示示例中的 Lines 和 Save。
+自 7.16.0 起，自动生成的普通对话框每页最多显示八段正文和八个按钮，导航另算。八行文字和保存按钮能放在同一页。改成九行后，第九行和保存按钮出现在第二页。截图以灯塔建材清单为例，示例代码只显示序号。
 
-![普通对话框第一页显示第 1 至 8 行和下一页按钮](./layout/fallback-1.webp)
+![第一页底部的第八行和下一页按钮](./layout/fallback-1-716.webp)
 
-![第二页显示上一页和保存按钮](./layout/fallback-2.webp)
+![第二页的第九行、上一页和保存按钮](./layout/fallback-2-716.webp)
 
 ~~~java
 var page = Layout.<String>builder(plain("Lines"))
-    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 8)
+    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 9)
         .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
     .footer(Controls.button(plain("Save"), "Save")).build();
 ~~~
@@ -110,3 +110,41 @@ var page = Layout.<String>builder(plain("Lines"))
 - 框架为每种控件预设三档宽度。文本框可选 106、194、282，滑块可选 110、178、266。需要适配其他宽度时，请调整周围留白。
 - 框架只提供预设的动画和悬停提示，不能任意设置悬停效果、动画或透明度。可用提示文字、实色和显式的选中状态表示变化。
 - 框架将面板宽度固定为 308 像素。需要更窄的布局时，在内部放定宽盒子。内容太多时可以分页。
+
+## 正文分页 {#paged-body}
+
+自 7.16.0 起，`PagedBody.of` 按标签的文字尺寸换行。从零开始，每次将 `nextStart()` 返回的 UTF-16 偏移量传回同一份已解析的文字，返回空值时即为末页。要支持上一页，请保存经过的偏移量。宽度要能容纳每个字素，高度至少能放下一行。示例为正文预留 18 像素，在下一页按钮上方留 2 像素，避免遮住字母下沿。用 `Reader.open(ui, player, Text.plain(message))` 显示正文。
+
+![中文正文分行显示，下方是下一页按钮](./layout/body-716.webp)
+
+~~~java
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.*;
+import com.ultikits.ultitools.ui.layout.*;
+import org.bukkit.entity.Player;
+
+public class Reader {
+    public static void open(UiService ui, Player player, Text source) {
+        UiPage.of(0).<Integer>view(start -> {
+            UiComponent<Integer> body = scope -> {
+                PagedBody<Integer> page = PagedBody.of(scope.withSize(scope.width(), 18), source, start);
+                var next = page.nextStart();
+                if (next.isEmpty()) return page;
+                return Node.column(2, page, Controls.button(Text.plain("Next"), next.getAsInt()));
+            };
+            return Layout.<Integer>builder(Text.plain("Reader")).root(body).build();
+        }).on((start, offset) -> UiPage.next(offset)).show(ui, player);
+    }
+}
+~~~
+
+### 显示限制 {#display-limits}
+
+- 确认窗和通知窗中，面板字体无法绘制的斜体等正文用原版字体居中显示。组件页正文含斜体、下划线或删除线时，整页改用普通对话框。要保留面板，请使用常规字体。
+- 原版按钮只能显示一行，过长的标签会缓慢横向滚动。请缩短标签，把明细移到正文。
+- 原版输入框无法遮字。共用屏幕时请避免输入敏感信息。
+- 服务器无法预先测量客户端译文，确认窗和通知窗为每条客户端译文预留两行。正文中由客户端翻译的物品名会单独占行。要让句子保持在同一行，请先在服务器上解析物品名。组件页可能直接显示翻译键名。请在布局或分页前在服务器上解析译文。
+- 正文分页不保留链接、悬停事件、自定义字体和混淆效果。请把交互操作放到单独的按钮上。
+- 从游戏画面打开对话框时没有预选按钮。第一次按 Tab 会选中标题旁的原版警告图标，此时按回车会打开原版说明页。请继续按 Tab 或直接点击目标按钮。
+- 普通对话框、按钮、悬停提示和确认窗正文可以按玩家语言显示物品名。组件页正文需要能测量的文字，请先按玩家语言解析名称。
+- 普通卡片和紧凑卡片叠放时，受 9 像素行距限制，8 像素图标可能偏移最多 4 像素。请按后台提示调整间距，或改用 16 像素物品图标。

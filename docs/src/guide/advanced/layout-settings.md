@@ -40,7 +40,7 @@ UltiTools handles only `GET` requests that match one of the two ZIP paths exactl
 
 If your plugin serves files on the game port, send the `Connection: close` response header and close the connection after sending the file. Otherwise, the client may reuse that connection and ask your plugin for a dialog pack. If the download fails, release builds retry once from GitHub.
 
-To check the 7.15.2 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
+To check the 7.16.0 defaults from a player’s network, open `http://<host>:<port>/b5e680c809b622750a01c8aa710ed96a7cd4919f.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,097,868-byte panel pack confirm that the route can carry the download.
 
 ### Download limits
 
@@ -60,7 +60,13 @@ Loading both the panel and controls packs added about 200 MB of used Java heap a
 
 ## Pack upgrades
 
-The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-2.zip` for the installed build. For a merged pack, replace the complete `assets/ultitools` tree including license notices. A missing or damaged texture can remove all graphics in every font referencing it.
+As of 7.16.0, the panel pack is [v3](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.16.0/ultitools-dialog-panel-3.zip). Its ID stays the same but its SHA-1 changes, so players may see one more download prompt. Clear a pinned v2 `dialog-panel.url` or point it to v3. A digest mismatch leaves players with plain dialogs. The optional controls pack stays at v1.
+
+The `auto` mode with the default source and `"off"` need no changes. For a custom mirror, serve the exact `ultitools-dialog-panel-3.zip` for the installed build.
+
+If you use `mode: merged`, upgrading to 7.16.0 requires replacing the entire `assets/ultitools` directory in your pack with the one from the v3 ZIP, including the license notices. Rebuild the ZIP, replace the file at your download URL and update the pack digest. Older packs lack the new fonts, which can make confirmations and notices unreadable. A missing or damaged texture can remove all graphics in every font referencing it.
+
+With `mode: merged`, UltiTools logs a reminder once at server startup and once per configuration reload. UltiTools cannot inspect your pack, so the reminder still appears after you install v3. You can ignore it once you have updated the pack.
 
 ## Optional controls pack {#optional-shader-pack}
 

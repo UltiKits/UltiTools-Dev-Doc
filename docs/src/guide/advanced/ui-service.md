@@ -24,12 +24,13 @@ Each loaded module instance has its own service. As of v7.2.0, each external plu
 
 ## Intents
 
-An intent is an immutable description of one screen. `UiIntent<R>` is sealed and permits six types:
+An intent is an immutable description of one screen. `UiIntent<R>` is a sealed interface. Its permitted types are listed below.
 
 | Intent | Screen | Result type `R` | Value of `Completed` |
 | --- | --- | --- | --- |
 | `Notice` | Dialog | `Ack` | `Ack.ACK` when the player presses the button |
 | `Confirm` | Dialog | `Boolean` | `true` for yes, `false` for no |
+| `Confirm.Mapped<A>` (7.16.0, experimental) | Dialog | `A` | The result of mapping Yes or No |
 | `Choice<T>` | Dialog | `T` | The value of the option the player picked |
 | `Form` | Dialog | `FormResponse` | The submitted values |
 | [`Layout<A>`](./layout-pages) (7.15.0, experimental) | Dialog | `A` | The selected action |
@@ -58,6 +59,41 @@ ui.show(player, leave).result().thenAcceptAsync(result -> {
 ```
 
 Treat every result other than `Completed(true)` as "not confirmed". `UiResult.value()` throws `IllegalStateException` on a `Closed` result, so check `isCompleted()` first.
+
+Since 7.16.0, `yesTone(Tone.DANGER)` puts No first. Other tones put Yes first. Use `cancelFirst()` for No first or `cancelFirst(false)` for Yes first with any tone. The new APIs here and below are experimental and may change. Both module authors and connected plugins can use them.
+
+| Paper confirmation | Escape | Leave |
+| --- | --- | --- |
+| Standalone, Yes first | `Completed(false)`, like No | Absent |
+| Standalone, No first | `Closed(PLAYER)` | `Closed(PLAYER)` |
+| Inside a `UiPage`, either order | `Closed(PLAYER)` | `Closed(PLAYER)` |
+
+Escape also declines a standalone `@CmdConfirm` prompt and sends the command’s not-run message. For custom rendering, identify dangerous actions by `ControlState.tone()`. Index zero can now mean No. Without the pack, a standalone No-first dialog puts both answers in the scrolling body and Leave in the footer. With the pack and Yes first, short standalone panels put both answers in the footer. Paged panels keep only No there.
+
+~~~java
+ui.show(player, confirm).result().thenAccept(result -> {
+    if (!result.isCompleted()) {
+        if (result instanceof UiResult.Closed<?> closed) handleClose(closed.reason());
+        return;
+    }
+    if (result.value()) performAction();
+    else handleNo();
+});
+~~~
+
+With the panel pack, confirmations and notices use the component background, fonts and buttons. Long messages wrap across pages. Turning a page keeps the answer buttons in place. Only parts that cannot be drawn revert to native rendering. Without the pack the dialog uses native controls.
+
+Since 7.16.0, confirmation and notice panels use a left-aligned title by default in a 288 × 10 pixel area. If the title does not fit, the framework uses the native title and logs a warning. Keep the title short and put key information in the body. Choice panels retain a 256 × 20 pixel title area.
+
+In this example, Keep means No and Delete means Yes. Both buttons stay in place on the second page.
+
+![Review draft, page one with entries 01 through 08 and Keep to the left of Delete](./layout/confirm-page1-716.webp)
+
+![Review draft, page two with entries 09 through 12 above the answer and navigation buttons](./layout/confirm-716.webp)
+
+![White border around the Leave button at the bottom on hover](./layout/confirm-hover-716.webp)
+
+![Receipt notice with one draft entry and a Done button](./layout/notice-716.webp)
 
 ### Chat confirmation {#chat-confirmation}
 
@@ -89,7 +125,7 @@ Properties to plan for:
 
 ### Choice
 
-A `Choice<T>` shows one button per option. Options have text labels and an optional tooltip. At least one option is required, option values must be unique, and they should be immutable.
+A `Choice<T>` shows one button per option. Options have text labels and an optional tooltip. Unless you set `emptyMessage(Text)`, at least one option is required. Values must be unique and should be immutable.
 
 ```java
 Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
@@ -162,6 +198,8 @@ Read values with the input handles of the form you showed. `FormResponse.get` ma
 
 As of v7.15.2, `FormResponse.toString()` lists only field names. Each input’s `toString()` shows its type and key. Your module or plugin can still expose sensitive data by logging the values returned by `response.get(input)` or the input’s `initial()` method.
 
+Since 7.16.0, use [sensitive fields](./layout-forms) to clear input on retries and redraws.
+
 #### Long text {#long-text}
 
 As of v7.10.0, a `TextInput` can hold up to 8192 characters, enough for a mail or a report:
@@ -192,6 +230,14 @@ As of v7.15.0, module authors and connected external plugin developers can use t
 Use `icon(UiIcon.item(Material.APPLE))`, `summary(Text)` and `status(Text)` on any dialog builder. Set `yesTone(Tone.DANGER)` on a confirmation for a destructive action. A choice accepts `columns(1)` through `columns(3)` (one column by default) and `cancel(Text)`. In plain three-column dialogs each button is 100 GUI pixels wide. With Force Unicode Font and a narrow window (about 240 GUI pixels), the outer buttons can extend off screen.
 
 Use `ChoiceOption.builder(value, label).tooltip(hint).tone(Tone.PRIMARY).icon(icon).detail(price).build()` to add details. Plain dialogs omit icons and tone colors, show status, summary and body in order, and append details with a space on each side of `·`. Keep essential information in text.
+
+Since 7.16.0, `Choice.Builder.detailLines()` moves the current options’ details below the body in plain dialogs. Buttons show only labels. Panels keep their layout. Tooltips generated by automatic fallback are separate.
+
+![Next with its price above the buttons](./layout/details-716.webp)
+
+Use `Choice.<Integer>builder(title).emptyMessage(message).build()` to allow an empty list. Only an empty list shows the message after the body. The single button uses `cancel(Text)` if set, otherwise the page’s Cancel label or standalone OK. Clicking it or pressing Escape returns `Closed(PLAYER)` without calling the page action. For an empty list without a message, `build()` throws `IllegalArgumentException`.
+
+![Empty list with a custom Back button](./layout/empty-716.webp)
 
 The original constructor, `of` and accessors remain binary compatible. When recompiling, use accessors or match all six record components in order (`value`, `label`, `tooltip`, `tone`, `icon`, `detail`). Equality, hashing and string representation include the new components.
 
@@ -243,7 +289,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve every field and replace the status above the summary with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
+A standalone form shown with `ui.show` supports retries if it has validation rules or a multiline field with `initial.length() >= maxLines`. Even with retries, a standalone form without rules keeps the native submit and cancel buttons and ignores Escape. On validation failure, forms with retries and forms in a `UiPage` preserve non-sensitive fields and replace the status above the summary with the first error. Only valid submissions reach the result or action. Each retry resets the idle timeout and ignores submissions for 300 ms.
 
 Keep checks fast and free of side effects. If one throws, the framework notifies the player and logs the owner. A standalone form closes with `UNSUPPORTED` and no close cause. An asking grid can resume. A page session closes with `INTERRUPTED`.
 
@@ -265,6 +311,7 @@ For non-form dialogs, `Unsupported panel layout for` identifies the module or pl
 
 - `Showing the original plain dialog.` The entire dialog uses the original appearance.
 - `Using native controls with a decorated title.` Only the title keeps its decoration.
+- `Using the default for this part. Use plain text within the slot or remove its custom style or renderer.` Only the affected part of the confirmation or notice uses its default appearance.
 
 When you show a `Form` directly, forms within the [form page limits](./layout-forms) automatically use the panel. The icon, status, summary and body appear above the fields. With validation rules or a multiline field where `maxLength >= maxLines`, the panel reserves space from the first display regardless of the initial text. It uses 16 pixels or the wrapped status height, whichever is greater. Errors replace the status in place and end with an ellipsis if too long. Fields, Submit and extra buttons stay in place.
 
@@ -281,14 +328,14 @@ dialog-panel:
 
 The following values are available for `dialog-panel.mode`.
 
-- `auto` (default) follows the [pack source settings](./layout-settings#pack-sources) when `url` is empty. As of v7.15.1, the game server is the first source for `ultitools-dialog-panel-2.zip`. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [controls pack](./layout-settings#optional-shader-pack) mirror.
+- `auto` (default) follows the [pack source settings](./layout-settings#pack-sources) when `url` is empty. As of v7.16.0, the game server is the first source for `ultitools-dialog-panel-3.zip`. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [controls pack](./layout-settings#optional-shader-pack) mirror.
 - `merged` lets UltiTools draw panels without downloading the panel pack separately. New dialogs may still [wait for a reply to the controls pack offer](#pack-reply). Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
 - `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [controls pack](./layout-settings#optional-shader-pack).
 
 ```yaml
 dialog-panel:
   mode: "auto"
-  url: "https://example.org/ultitools-dialog-panel-2.zip"
+  url: "https://example.org/ultitools-dialog-panel-3.zip"
   colors:
     panel: "#203040"
     primary: "#4A86FF"
@@ -314,10 +361,12 @@ Changing worlds, dying, respawning, opening a container or reloading panel setti
 
 `UiSession.result()` completes exactly once with a `UiResult<R>`: `UiResult.Completed` with the answer, or `UiResult.Closed` with a `CloseReason`. The outcome is chosen by the first of these events; from then on `isOpen()` returns `false` and later events are ignored.
 
+Since 7.16.0, plain dialogs, panels and redraws share the same text limit. If any single string exceeds 65,535 bytes in modified UTF-8, the framework logs a warning and does not send the dialog. Split long text into separate strings. A standalone dialog closes with `UNSUPPORTED`. A failed `UiPage` redraw closes with `INTERRUPTED`. Shorten labels and initial values as well.
+
 | Result | When |
 | --- | --- |
 | `Completed(value)` | The player answered |
-| `Closed(PLAYER)` | The player closed the screen: the cancel button of a form or choice, or closing a chest inventory. Also a dialog answer the framework rejects as invalid; it logs one WARNING with the owner |
+| `Closed(PLAYER)` | The player cancels a form or choice, closes a chest inventory, or uses Leave or Escape on a No-first standalone confirmation or any page confirmation. An invalid answer also returns this result and logs a warning with the owner. |
 | `Closed(INTERRUPTED)` | The game or another plugin ended the screen rather than the player, or the framework could not open it. See [When each reason appears](#close-reasons) (as of v7.0.0) |
 | `Closed(DISCONNECTED)` | The player left the server, or was already offline when `show` was called |
 | `Closed(REPLACED)` | Another intent was shown to the same player; a player has at most one open session, apart from a grid waiting behind [its own question](#ask-from-grid) |
@@ -336,7 +385,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 
 | Reason | Dialog | Chest screen |
 | --- | --- | --- |
-| `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
+| `PLAYER` | The player canceled, used Leave or Escape to close without answering, or submitted an invalid answer | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
 | `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled). This also covers [interruptions while waiting for a pack reply](#pack-reply) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
 | `REPLACED` | The framework showed the player's next screen | The same |
@@ -395,14 +444,14 @@ For a screen bound to a storage container, the reason only describes how the scr
 
 ## Dialog buttons
 
-Use the buttons to close a standalone `Notice`, `Confirm`, `Choice` or `Form` without validation rules shown with `ui.show`. These dialogs ignore Escape. As of v7.15.0, standalone forms with validation rules and `UiPage` sessions support Escape. On a component page, Escape closes the session and returns a single close result (`CloseReason.PLAYER`).
+Use the buttons to close a standalone `Notice`, nonempty `Choice` or `Form` without validation rules shown with `ui.show`. These dialogs ignore Escape. As of v7.15.0, standalone forms with validation rules and `UiPage` sessions support Escape. On a component page, Escape closes the session and returns a single close result (`CloseReason.PLAYER`).
 
 | Intent | Buttons | Default label key |
 | --- | --- | --- |
 | `Notice` | One acknowledge button | `ultitools:ui.ok` |
-| `Confirm` | Yes and No | `ultitools:ui.yes`, `ultitools:ui.no` |
+| `Confirm` and `Confirm.Mapped` | Yes and No, plus Leave when No comes first or inside a `UiPage` | `ultitools:ui.yes`, `ultitools:ui.no`, `ultitools:ui.leave` |
 | `Form` | Submit and Cancel | `ultitools:ui.submit`, `ultitools:ui.cancel` |
-| `Choice` | One button per option, and Cancel | `ultitools:ui.cancel` |
+| `Choice` | One button per option and Cancel. An empty standalone choice defaults to OK alone | `ultitools:ui.cancel`, `ultitools:ui.ok` |
 
 The framework catalogue renders these keys as OK, Yes, No, Submit and Cancel in English and 确定, 是, 否, 提交, 取消 in Chinese. A module can replace the label per intent with `Notice.Builder.button(Text)`, `Confirm.Builder.yes(Text)` and `no(Text)`, and `Form.Builder.submit(Text)`. As of v7.15.0, `Choice.Builder.cancel(Text)` sets the cancel label.
 
@@ -789,3 +838,11 @@ Keep the connections and thread pools your `ContainerStore` uses open until `onU
 - As of v7.10.0, if a store never completes the stage of a timed-out write, the key of that container cannot be opened again until the module unloads or the external plugin disconnects. Give each write its own time limit so that its stage always completes.
 - When the framework rejects a click, the client first draws its own prediction and the server then corrects it, so the picture can flicker. This is part of the game protocol. Other viewers of the same container see a change one tick later than the player who made it.
 - During an actual module unload or reload, or when an external plugin disconnects on a running server, the framework waits on the server thread for unsaved storage screens for up to about 10 seconds. That equals Paper's default `watchdog.early-warning-delay` (10000 milliseconds), so a full wait can make Paper print `The server has not responded for 10 seconds! Creating thread dump` and a thread dump. This warning does not mean the server crashed; check the store that did not answer. Paper prints no such warning while the server is stopping.
+
+## Page actions and results {#page-results}
+
+Since 7.16.0, `confirm.mapAnswer(yes -> yes ? Action.BUY : Action.BACK)` lets a confirmation and a choice share an action type. Closing still produces no answer. Keep the mapper free of side effects. A null return or exception interrupts the session without calling the action. Include a `default` branch in switches on `UiIntent<?>` to handle new types such as `Confirm.Mapped`.
+
+Use `onAsyncWithContext((state, answer, context) -> ...)` to check `context.isCurrent()` from any thread. A waiting screen keeps the action current. Navigation, closing, disconnecting or unloading the owner invalidates it. A late result can still time out. Check again on the server thread before granting items or charging a player and deduplicate by transaction ID. A direct `page.on(state, answer)` call has no current session.
+
+For a typed result use `onResult` or `onResultAsync`. Return `UiPage.continueWith(state)` to redraw or `UiPage.end(value)` to finish. After `show`, read `result()` for the outcome or `session()` for the underlying `UiSession<Ack>`. Closing preserves the reason even if a value arrives later.

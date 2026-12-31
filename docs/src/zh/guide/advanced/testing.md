@@ -24,8 +24,8 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.15.2</ultitools.version>
-    <ultitools.testkit.version>7.15.2</ultitools.testkit.version>
+    <ultitools.version>7.16.0</ultitools.version>
+    <ultitools.testkit.version>7.16.0</ultitools.testkit.version>
   </properties>
 
   <repositories>
@@ -351,6 +351,12 @@ class SessionExpiryTest {
 自 v7.15.0 起，模块和外部插件的进程内测试都可以在 `@UltiToolsTest` 测试方法中接收实验性的 `TestDialogs`，后续版本可能调整。框架和测试包都请使用 7.15.0 或更高版本，且主版本和次版本一致。以下示例与 `WelcomeModule` 放在同一个包中。
 
 `current(player)` 返回服务器当前显示的内容，包括等待页面。用 `title()`、`body()`、`buttons()`、`labels()` 和 `values()` 读取标题、正文、按钮、字段标签和输入值。`click` 接受选项的值、确认的布尔值或 `Ack.ACK`。`submit` 按字段键提供全部值，`close` 模拟玩家取消。测试包无法验证客户端的实际外观。
+
+自 7.16.0 起，在绘制前调用 `dialogs.panelPack(player, false)` 可测试普通布局，默认值为 true。`dialogs.panelPack(false)` 对所有玩家生效并清除单独设置。在「是」排在前面的独立确认窗中，用 `dialogs.click(player, false)` 模拟 Esc。「否」在前或在页面内时，请用 `dialogs.close(player)`。空列表可用 `close` 或 `clickName`。
+
+用 `clickKey` 操作 `Controls.pages` 时，自动键名 `pages.Page.NEXT` 和 `pages.页.NEXT` 统一改为 `pages.page.NEXT`，上一页用 `pages.page.PREVIOUS`。显式指定的键名不变。同页多个翻页器应分别指定不同的键。步进器和数量条仍使用显示名。
+
+实验性的 `TestLayout.assertTextContrast()` 沿每段绘制文字的中线取样，与底层填充色、渐变或实心圆比较，未覆盖处使用主题背景色，报告低于 3:1 的对比度。被图片或不支持的图形遮挡的采样点会跳过。原版控件、边框、圆角和客户端效果不在检查范围内。请在客户端检查跳过的区域。
 
 ```java
 import com.ultikits.ultitools.annotations.Autowired;
