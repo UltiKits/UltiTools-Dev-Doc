@@ -98,6 +98,10 @@ var page = FormPage.of(form, r -> r.get(color) + ":" + r.get(notify))
 
 ## Drafts and buttons below fields
 
+Since 7.16.0, call `TextInput.Builder.sensitive()` for a field that must start blank. If you also set `initial(...)`, even to an empty string, `build()` throws `IllegalArgumentException`. Submission rules and the submitted answer can read it. Draft actions receive an empty string. Retries and redraws clear the field. When page submission fails, framework logs include exception types and stack traces but omit exception messages. Keep it out of your own logs, exceptions and validation messages.
+
+Vanilla inputs cannot mask characters. Anyone watching the screen can read them, and other clicks may send the text. Use `FormPage.Builder.belowDiscarding(key, node)` for Back to send just the action and discard all edits. Both additions are experimental and may change.
+
 Each `below` button appears after Submit and has a visible area of 278 × 15, the same height as Submit. The native hit area is 278 × 20. A disabled button still takes up a row and cannot be clicked. Without the pack, it appears as a line of text.
 
 ![Parcel with Hello in the note field and Add 1 below Confirm](./layout/add.webp)
@@ -106,7 +110,7 @@ Leave sits outside the panel. Use `radius(0)` there to hide the light corners of
 
 Give each button a unique nonblank key and one action. Enter Oak and click the plus button above to send `"add=Oak"`. Omitting the third argument sends the fixed action `"add"`. If the action depends on what the player just entered, use the three-argument `below`. The third argument maps the field values at click time to an action. Values are never `null`, but text can be empty. Missing fields or a malformed response prevent the mapper from running. Return a non-null action. Only Submit runs validation.
 
-Keep the `Form` in page state and reuse that instance on redraw to retain edits. Create a new `Form` for each record, even if you reuse field objects. See [repeated clicks](./layout-pages#page-clicks).
+Keep the `Form` in page state and reuse that instance on redraw to retain ordinary fields. Create a new `Form` for each record, even if you reuse field objects. See [repeated clicks](./layout-pages#page-clicks).
 
 For the same `Form`, the framework identifies each `below` button by its row and key. Disabled rows still count. If the action completes immediately and both rows stay in place, enabling or disabling the minus button does not interrupt repeated clicks on the plus button.
 
@@ -182,7 +186,7 @@ Both views show `status`, `summary`, the custom header and `body` in that order.
 
 To let header actions discard unsaved edits when navigating, call `allowDiscardOnNavigation()`. If the header contains actions and you omit this call, the framework logs a warning and falls back. In the plain dialog, including when the pack is unavailable, these controls appear as text with each hint on a separate line.
 
-In the first example, submitting 6 displays Too many. When the form reopens after a validation error, it keeps all submitted values, scrolls back to the top and clears focus from the text field. Select the field again to edit it. An explicit fallback takes priority if the initial display or a normal redraw cannot be drawn. If the retry cannot be drawn, the original form opens with the error and submitted values.
+In the first example, submitting 6 displays Too many. When the form reopens after a validation error, it keeps submitted non-sensitive values, scrolls back to the top and clears focus from the text field. Select the field again to edit it. An explicit fallback takes priority if the initial display or a normal redraw cannot be drawn. If the retry cannot be drawn, the original form opens with the error and submitted values.
 
 ![Too many in the feedback area above Hello, notifications on, quantity 8 and Blue selected](./layout/error.webp)
 

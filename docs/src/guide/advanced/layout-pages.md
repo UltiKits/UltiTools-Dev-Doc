@@ -74,15 +74,15 @@ Players without a working panel pack see a plain dialog. Supply a `Choice` with 
 
 If the page exceeds the available height or drawing fails, the framework logs a warning and opens the text version.
 
-This example has eight lines of text and a footer button. In the plain dialog, players read the eight lines and go to the next page to reach Save. The diagrams show how the dialog splits across two pages.
+Since 7.16.0, automatic plain pages allow eight body entries and eight buttons separately, excluding navigation. Eight lines and Save fit together. With nine lines the second page shows line 9 and Save. The screenshots use a different title and a Back label.
 
-![Plain dialog with lines 1 through 8 and a next page button](./layout/fallback-1.webp)
+![Bottom of page one with line 8 and Next page](./layout/fallback-1-716.webp)
 
-![Second page with the previous page and Save buttons](./layout/fallback-2.webp)
+![Line 9, Previous page and Save](./layout/fallback-2-716.webp)
 
 ~~~java
 var page = Layout.<String>builder(plain("Lines"))
-    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 8)
+    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 9)
         .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
     .footer(Controls.button(plain("Save"), "Save")).build();
 ~~~
@@ -110,3 +110,41 @@ The following examples use the imports above, plus `com.ultikits.ultitools.text.
 - The framework offers three preset widths per control. Choose 106, 194 or 282 for text fields and 110, 178 or 266 for sliders. Adjust the surrounding spacing to fit.
 - The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
 - The framework fixes the panel width at 308 pixels. Use a narrower inner box or divide larger content across pages.
+
+## Measured pagination {#paged-body}
+
+Since 7.16.0, `PagedBody.of` wraps text with label metrics. Start at zero. Pass each `nextStart()` back as a UTF-16 offset into the same resolved text until the optional is empty. Save visited offsets for Back. Give each grapheme enough width and allow at least one line. This example reserves 18 pixels for text and leaves 2 pixels above Next so the button does not cover the bottom of a letter. Call `Reader.open(ui, player, Text.plain(message))` with the text to display.
+
+![Long word wrapped above Next](./layout/body-716.webp)
+
+~~~java
+import com.ultikits.ultitools.text.Text;
+import com.ultikits.ultitools.ui.*;
+import com.ultikits.ultitools.ui.layout.*;
+import org.bukkit.entity.Player;
+
+public class Reader {
+    public static void open(UiService ui, Player player, Text source) {
+        UiPage.of(0).<Integer>view(start -> {
+            UiComponent<Integer> body = scope -> {
+                PagedBody<Integer> page = PagedBody.of(scope.withSize(scope.width(), 18), source, start);
+                var next = page.nextStart();
+                if (next.isEmpty()) return page;
+                return Node.column(2, page, Controls.button(Text.plain("Next"), next.getAsInt()));
+            };
+            return Layout.<Integer>builder(Text.plain("Reader")).root(body).build();
+        }).on((start, offset) -> UiPage.next(offset)).show(ui, player);
+    }
+}
+~~~
+
+### Display limits {#display-limits}
+
+- In confirmations and notices, passages the panel font cannot draw, such as italics, use the centered vanilla font. In a component layout, italics, underline or strikethrough in body text switch the entire page to a plain dialog. Use regular text to keep the panel.
+- Native buttons have one line. Long labels scroll horizontally. Shorten the label and put details in the body.
+- Vanilla inputs show typed characters. Avoid entering secrets on a shared screen.
+- Confirmations and notices reserve two lines for a client translation because the server cannot measure it in advance. Component pages may display the literal key instead. Resolve translations on the server before layout or pagination.
+- Pagination keeps no links, hover events, custom fonts or obfuscation. Put interactive content in separate buttons.
+- A dialog opened from gameplay has no selected button. Tab first focuses the vanilla warning icon beside the title. Enter there opens vanilla help. Continue with Tab or click the intended action.
+- Plain dialogs, buttons, hover text and confirmation bodies can display item names in the player’s language. Component bodies require measurable text. Resolve the name for the player before layout.
+- Stacking standard and compact cards may shift 8-pixel icons by up to 4 pixels because rows use a 9-pixel grid. Follow the console spacing suggestion or use 16-pixel item icons.

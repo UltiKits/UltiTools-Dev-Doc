@@ -24,12 +24,13 @@ public class ArenaScreens {
 
 ## 意图 {#intents}
 
-意图是对一个界面的不可变描述。`UiIntent<R>` 是密封接口，允许六种类型：
+意图是对一个界面的不可变描述。`UiIntent<R>` 是密封接口，允许的类型见下表。
 
 | 意图 | 界面 | 结果类型 `R` | `Completed` 的值 |
 | --- | --- | --- | --- |
 | `Notice` | 对话框 | `Ack` | 玩家按下按钮时为 `Ack.ACK` |
 | `Confirm` | 对话框 | `Boolean` | 是为 `true`，否为 `false` |
+| `Confirm.Mapped<A>`（7.16.0，实验） | 对话框 | `A` | 将「是」或「否」映射得到的动作 |
 | `Choice<T>` | 对话框 | `T` | 玩家所选选项的值 |
 | `Form` | 对话框 | `FormResponse` | 提交的各项值 |
 | [`Layout<A>`](./layout-pages)（7.15.0，实验） | 对话框 | `A` | 玩家选中的动作 |
@@ -58,6 +59,41 @@ ui.show(player, leave).result().thenAcceptAsync(result -> {
 ```
 
 除 `Completed(true)` 以外的任何结果都应视为「未确认」。`UiResult.value()` 对 `Closed` 结果会抛出 `IllegalStateException`，所以先检查 `isCompleted()`。
+
+自 7.16.0 起，`yesTone(Tone.DANGER)` 将「否」排在前面，其他操作色默认将「是」排在前面。无论使用哪种颜色，都可以用 `cancelFirst()` 将「否」排在前面，或用 `cancelFirst(false)` 将「是」排在前面。本页新增的接口均为实验性接口，后续可能调整。模块和已连接的外部插件都能使用。
+
+| Paper 确认窗 | 按 Esc | 点击「离开」 |
+| --- | --- | --- |
+| 单独显示，「是」在前 | `Completed(false)`，与点击「否」相同 | 无此按钮 |
+| 单独显示，「否」在前 | `Closed(PLAYER)` | `Closed(PLAYER)` |
+| 在 `UiPage` 中，任意顺序 | `Closed(PLAYER)` | `Closed(PLAYER)` |
+
+在独立的 `@CmdConfirm` 确认窗按 Esc 也会取消操作，并提示命令未执行。自定义绘制按钮时，请根据 `ControlState.tone()` 判断危险操作。索引 0 现在也可能表示「否」。无包时，「否」在前的独立确认窗将两个答案放入滚动区，页脚只保留「离开」。有包且「是」在前时，独立短面板将两个答案都放在页脚，分页后页脚只保留「否」。
+
+~~~java
+ui.show(player, confirm).result().thenAccept(result -> {
+    if (!result.isCompleted()) {
+        if (result instanceof UiResult.Closed<?> closed) handleClose(closed.reason());
+        return;
+    }
+    if (result.value()) performAction();
+    else handleNo();
+});
+~~~
+
+加载面板包后，确认窗和通知窗使用组件页的背景、字体和按钮。长正文自动换行分页，翻页时作答按钮位置不变。无法绘制的部分单独改用原版外观。未加载资源包时使用原版控件。
+
+自 7.16.0 起，确认窗和通知窗的面板标题默认靠左，标题区为 288 × 10 像素。标题放不下时，框架改用原版标题并在后台记录警告。请尽量缩短标题，将关键信息放在正文中。选择窗的标题区仍为 256 × 20 像素。
+
+下图中，「保留」对应「否」，「删除」对应「是」。翻到第二页后，两个按钮仍在原位。
+
+![检查草稿第一页显示第 01 至 08 条，保留在删除左侧](./layout/confirm-page1-716.webp)
+
+![检查草稿第二页显示第 09 至 12 条，下方是作答和翻页按钮](./layout/confirm-716.webp)
+
+![鼠标悬停在底部的退出按钮上时，按钮出现白色边框](./layout/confirm-hover-716.webp)
+
+![回执通知窗显示一条草稿记录和「知道了」按钮](./layout/notice-716.webp)
 
 ### 聊天确认 {#chat-confirmation}
 
@@ -89,7 +125,7 @@ player.sendMessage(Component.text("Delete this home?").appendNewline().append(ye
 
 ### Choice {#choice}
 
-`Choice<T>` 为每个选项显示一个按钮。选项有文字标签和可选的提示（tooltip）。至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
+`Choice<T>` 为每个选项显示一个按钮。选项有文字标签和可选的提示（tooltip）。未设置 `emptyMessage(Text)` 时至少需要一个选项，选项的值不能重复，并且应当是不可变对象。
 
 ```java
 Choice<String> kit = Choice.<String>builder(Text.of(messages.key("kit.title")))
@@ -162,6 +198,8 @@ public final class HomeFormExample {
 
 自 v7.15.2 起，`FormResponse.toString()` 只列出字段名，输入框的 `toString()` 只显示类型和字段名。模块或插件如果将 `response.get(input)` 取得的答复或输入框的 `initial()` 返回的初始值写入日志，仍会泄露其中的敏感信息。
 
+自 7.16.0 起，请用[敏感字段](./layout-forms)在重试和重绘时清空输入。
+
 #### 长文本 {#long-text}
 
 自 v7.10.0 起，`TextInput` 最多可容纳 8192 个字符，足够写一封邮件或一份举报：
@@ -192,6 +230,14 @@ Paper 对话框以 `float` 传递滑块数值。对话框后端只接受每个�
 各类对话框的构建器都可以用 `icon(UiIcon.item(Material.APPLE))`、`summary(Text)` 和 `status(Text)` 设置图标、摘要和状态。确认删除等操作时，可以用 `yesTone(Tone.DANGER)` 标记确认按钮。`Choice` 可以用 `columns(1)` 到 `columns(3)` 设置列数（默认一列），用 `cancel(Text)` 设置取消按钮的文字。普通对话框按三列排列时，每个按钮宽 100 GUI 像素。启用强制 Unicode 字体且窗口较窄（约 240 GUI 像素）时，两侧按钮可能超出窗口。
 
 用 `ChoiceOption.builder(value, label).tooltip(hint).tone(Tone.PRIMARY).icon(icon).detail(price).build()` 设置选项。普通对话框省略图标和操作色，依次显示状态、摘要和正文，选项的补充文字以两侧带空格的 `·` 分隔并附在标签后。请用文字写明必要信息。
+
+自 7.16.0 起，`Choice.Builder.detailLines()` 将普通对话框中本页选项的明细移到正文下方，按钮只显示标签。面板布局不变。自动退回普通对话框时生成的悬停提示不会转为明细。
+
+![灯塔航线的票价为 5 枚金币，显示在下一页按钮上方](./layout/details-716.webp)
+
+用 `Choice.<Integer>builder(title).emptyMessage(message).build()` 允许空列表。只有列表为空时，正文末尾才显示这条提示。唯一的按钮优先使用 `cancel(Text)` 指定的文字，未指定时在页面内使用页面的取消文字，单独弹出时默认显示「确定」。点击按钮或按 Esc 返回 `Closed(PLAYER)`，不调用页面动作。列表为空且未设置提示时，调用 `build()` 会抛出 `IllegalArgumentException`。
+
+![港口商店提示今天没有特价商品，下方是返回按钮](./layout/empty-716.webp)
 
 原构造器、`of` 和访问方法保持二进制兼容。重新编译时，请改用访问方法，或按 `value`、`label`、`tooltip`、`tone`、`icon`、`detail` 的顺序解构全部六个字段。相等比较、哈希值和字符串表示也包含新增字段。
 
@@ -243,7 +289,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
     .show(ui, player);
 ```
 
-单独用 `ui.show` 显示的表单在设置了校验规则，或多行框的 `initial.length() >= maxLines` 时支持重试。没有校验规则的独立表单即使支持重试，也保留原版提交和取消按钮，Esc 不关闭。校验失败时，支持重试的表单和 `UiPage` 中的表单会保留各项输入，第一条错误替换摘要上方的状态。只有通过校验的提交才会传给结果或页面动作。重试会重置空闲超时，前 300 毫秒内的提交无效。
+单独用 `ui.show` 显示的表单在设置了校验规则，或多行框的 `initial.length() >= maxLines` 时支持重试。没有校验规则的独立表单即使支持重试，也保留原版提交和取消按钮，Esc 不关闭。校验失败时，支持重试的表单和 `UiPage` 中的表单会保留非敏感字段的输入，第一条错误替换摘要上方的状态。只有通过校验的提交才会传给结果或页面动作。重试会重置空闲超时，前 300 毫秒内的提交无效。
 
 检查应快速完成且没有副作用。如果检查抛出异常，框架会通知玩家并记录所有者。独立表单以 `UNSUPPORTED` 结束，没有打断原因，发起提问的网格可以恢复。页面会话以 `INTERRUPTED` 结束。
 
@@ -265,6 +311,7 @@ UiPage.of(Order.of("", 1, "Enter your order")).view(Order::form)
 
 - `Showing the original plain dialog.` 整个对话框使用原版外观。
 - `Using native controls with a decorated title.` 只保留标题装饰，使用原版控件。
+- `Using the default for this part. Use plain text within the slot or remove its custom style or renderer.` 确认窗或通知窗中只有受影响的部件改用默认外观。
 
 直接显示 `Form` 时，符合[表单页限制](./layout-forms)的表单自动使用面板外观。图标、状态、摘要和正文显示在字段上方。表单有校验规则或多行框满足 `maxLength >= maxLines` 时，面板从首次显示起就预留提示区，与初始文本无关。提示区高 16 像素，状态折行后更高时按实际高度计算。错误提示原位替换状态，超出的文字以省略号结尾，字段、提交按钮和附加按钮的位置不变。
 
@@ -281,14 +328,14 @@ dialog-panel:
 
 以下是 `dialog-panel.mode` 的可选值。
 
-- `auto`（默认）在 `url` 留空时按[资源包来源](./layout-settings#pack-sources)选择下载地址。自 v7.15.1 起，优先由游戏服务器提供 `ultitools-dialog-panel-2.zip`。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[控件包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
+- `auto`（默认）在 `url` 留空时按[资源包来源](./layout-settings#pack-sources)选择下载地址。自 v7.16.0 起，优先由游戏服务器提供 `ultitools-dialog-panel-3.zip`。使用镜像时，将 `url` 设为同一文件的公开 HTTP(S) 直链。玩家能看到地址，请勿包含凭据。[控件包](./layout-settings#optional-shader-pack)的镜像地址由 `controls-url` 单独指定。
 - `merged` 模式无需单独下载面板包即可绘制面板。新对话框仍可能需要[等待控件包询问的答复](#pack-reply)。请将完整的 `assets/ultitools` 目录复制到自己的资源包中。资源缺失或过旧时可能留下空白。全服强制使用资源包时，框架不追加下载询问，请用此模式。
 - `"off"` 关闭面板。服务器资源包替换了默认字体，或代理将旧客户端协议转换为 777 时，建议关闭。如果其他插件不检查资源包 ID，遇到任何拒绝或下载失败都会踢出玩家，请用 `"off"`，或使用 `merged` 并将[控件包](./layout-settings#optional-shader-pack)设为 `controls: "off"`。
 
 ```yaml
 dialog-panel:
   mode: "auto"
-  url: "https://example.org/ultitools-dialog-panel-2.zip"
+  url: "https://example.org/ultitools-dialog-panel-3.zip"
   colors:
     panel: "#203040"
     primary: "#4A86FF"
@@ -314,10 +361,12 @@ dialog-panel:
 
 `UiSession.result()` 恰好完成一次，值为 `UiResult<R>`：带答案的 `UiResult.Completed`，或带 `CloseReason` 的 `UiResult.Closed`。结果由下列事件中最先发生的一个决定；此后 `isOpen()` 返回 `false`，后来的事件被忽略。
 
+自 7.16.0 起，普通对话框、面板和重绘使用相同的文字上限。单个字符串按修订版 UTF-8（modified UTF-8）编码后超过 65,535 字节时，框架会记录警告，不发送对话框。请将长文本拆成多个字符串。独立对话框以 `UNSUPPORTED` 关闭，`UiPage` 重绘失败时以 `INTERRUPTED` 关闭。标签和初始值过长时也请缩短。
+
 | 结果 | 何时出现 |
 | --- | --- |
 | `Completed(value)` | 玩家作答 |
-| `Closed(PLAYER)` | 玩家关闭了界面：表单或选择的取消按钮，或关闭箱子物品栏。框架判定为无效而拒绝的对话框答案也是这个结果，并记录一条带所有者的 WARNING |
+| `Closed(PLAYER)` | 玩家取消表单或选择、关闭箱子物品栏，或在「否」在前的独立确认窗或页面内的确认窗中点击「离开」或按 Esc。框架拒绝无效答案时也返回此结果，并记录一条带所有者的警告。 |
 | `Closed(INTERRUPTED)` | 结束界面的是游戏或其他插件，而不是玩家，或者框架无法打开它。见[各关闭原因何时出现](#close-reasons)（自 v7.0.0 起） |
 | `Closed(DISCONNECTED)` | 玩家离开服务器，或调用 `show` 时玩家已离线 |
 | `Closed(REPLACED)` | 同一玩家被显示了另一个意图；每个玩家最多有一个打开的会话，正在等待[自己的提问](#ask-from-grid)结束的网格除外 |
@@ -336,7 +385,7 @@ dialog-panel:
 
 | 原因 | 对话框 | 箱子界面 |
 | --- | --- | --- |
-| `PLAYER` | 玩家按了取消，或答案被判定为无效而拒绝 | 玩家关闭了物品栏 |
+| `PLAYER` | 玩家取消操作、点击「离开」或按 Esc 直接关闭而未作答，或提交的答案无效 | 玩家关闭了物品栏 |
 | `DISCONNECTED` | 玩家离开服务器 | 玩家离开服务器。游戏报告「无法使用」且同一 tick 内玩家退出，也算这个原因 |
 | `INTERRUPTED` | 玩家死亡、换世界，或为玩家打开了另一个物品栏（打开事件没有被取消）。[等待资源包答复期间的中断](#pack-reply)也属于此类 | 游戏或其他插件关闭了物品栏：死亡、打开另一个物品栏、插件调用。框架无法打开界面，或在改标题后、[提问](#ask-from-grid)结束后无法重新打开时，以及玩家在提问期间换了世界时，也是这个原因 |
 | `REPLACED` | 框架向玩家显示了下一个界面 | 相同 |
@@ -395,14 +444,14 @@ session.result().thenAccept(result -> {
 
 ## 对话框按钮 {#dialog-buttons}
 
-单独用 `ui.show` 打开的 `Notice`、`Confirm`、`Choice` 和未设置校验规则的 `Form` 需要用按钮关闭，按 Esc 无效。自 v7.15.0 起，设置了校验规则的独立表单和 `UiPage` 支持按 Esc 退出。在组件页按 Esc 会关闭会话，只返回一次关闭结果（`CloseReason.PLAYER`）。
+单独用 `ui.show` 打开的 `Notice`、非空 `Choice` 和未设置校验规则的 `Form` 需要用按钮关闭，按 Esc 无效。自 v7.15.0 起，设置了校验规则的独立表单和 `UiPage` 支持按 Esc 退出。在组件页按 Esc 会关闭会话，只返回一次关闭结果（`CloseReason.PLAYER`）。
 
 | 意图 | 按钮 | 默认标签键 |
 | --- | --- | --- |
 | `Notice` | 一个确认按钮 | `ultitools:ui.ok` |
-| `Confirm` | 是、否 | `ultitools:ui.yes`、`ultitools:ui.no` |
+| `Confirm` 和 `Confirm.Mapped` | 是、否。「否」在前或在 `UiPage` 中时另有「离开」 | `ultitools:ui.yes`、`ultitools:ui.no`、`ultitools:ui.leave` |
 | `Form` | 提交、取消 | `ultitools:ui.submit`、`ultitools:ui.cancel` |
-| `Choice` | 每个选项一个按钮，外加取消 | `ultitools:ui.cancel` |
+| `Choice` | 每个选项一个按钮，外加取消。独立空列表默认只有「确定」 | `ultitools:ui.cancel`、`ultitools:ui.ok` |
 
 框架消息目录把这些键在中文下渲染为 确定、是、否、提交、取消，在英文下渲染为 OK、Yes、No、Submit、Cancel。模块可以按意图替换标签：`Notice.Builder.button(Text)`、`Confirm.Builder.yes(Text)` 与 `no(Text)`、`Form.Builder.submit(Text)`。自 v7.15.0 起，`Choice.Builder.cancel(Text)` 可替换取消按钮的文字。
 
@@ -789,3 +838,11 @@ private void askPrice(GridClick click) {
 - 自 v7.10.0 起，如果存储始终没有完成一次已超时写入的阶段，那个容器的键要到模块卸载或外部插件断开后才能再次打开。请为每次写入设置自己的时限，确保阶段总会完成。
 - 框架拒绝某次点击时，客户端会先画出自己的预测，随后被服务器纠正，画面可能闪一下。这是游戏协议本身的特性。同一个容器的其他观看者比操作的玩家晚一个 tick 看到变化。
 - 在运行中的服务器上实际卸载或重载模块，或断开外部插件时，框架在服务器线程上等待未保存的存储界面，最多约 10 秒。这与 Paper 默认的 `watchdog.early-warning-delay`（10000 毫秒）相同，等满时 Paper 可能打印 `The server has not responded for 10 seconds! Creating thread dump` 和一段线程转储。这条预警并不表示服务器崩溃，请检查没有答复的存储。停服过程中 Paper 不打印这种预警。
+
+## 页面动作与结果 {#page-results}
+
+自 7.16.0 起，`confirm.mapAnswer(yes -> yes ? Action.BUY : Action.BACK)` 让确认窗和选择窗共用同一种动作类型。关闭时仍然没有答案。映射函数应当没有副作用。返回空值或抛出异常时，会话中断，不调用动作。对 `UiIntent<?>` 使用 `switch` 时，请保留 `default` 分支以处理 `Confirm.Mapped` 等新增类型。
+
+使用 `onAsyncWithContext((state, answer, context) -> ...)` 时，任何线程都可以用 `context.isCurrent()` 检查当前动作是否仍然有效。显示等待页时动作仍有效。换页、关闭、断开连接或卸载所有者后动作失效。结果返回得太晚仍可能超时。发放物品或扣款前，请在服务器线程再次检查，并按交易编号去重。直接调用 `page.on(state, answer)` 时没有当前会话。
+
+需要指定结果类型时，请用 `onResult` 或 `onResultAsync`。返回 `UiPage.continueWith(state)` 重绘页面，返回 `UiPage.end(value)` 结束会话。调用 `show` 后，用 `result()` 读取结果，用 `session()` 获取原来的 `UiSession<Ack>`。会话关闭后，即使动作返回了值，仍保留关闭原因。
