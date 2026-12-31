@@ -66,6 +66,8 @@ The `auto` mode with the default source and `"off"` need no changes. For a custo
 
 If you use `mode: merged`, upgrading to 7.16.0 requires replacing the entire `assets/ultitools` directory in your pack with the one from the v3 ZIP, including the license notices. Rebuild the ZIP, replace the file at your download URL and update the pack digest. Older packs lack the new fonts, which can make confirmations and notices unreadable. A missing or damaged texture can remove all graphics in every font referencing it.
 
+With `mode: merged`, UltiTools logs a reminder once at server startup and once per configuration reload. UltiTools cannot inspect your pack, so the reminder still appears after you install v3. You can ignore it once you have updated the pack.
+
 ## Optional controls pack {#optional-shader-pack}
 
 The optional Java 26.3 controls pack smooths edges, scales loading animations and adjusts native input text and slider thumb colors. With the panel pack alone, controls use a dark appearance and graphics and animations still display.
