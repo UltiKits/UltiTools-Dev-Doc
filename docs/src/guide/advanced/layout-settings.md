@@ -40,7 +40,7 @@ UltiTools handles only `GET` requests that match one of the two ZIP paths exactl
 
 If your plugin serves files on the game port, send the `Connection: close` response header and close the connection after sending the file. Otherwise, the client may reuse that connection and ask your plugin for a dialog pack. If the download fails, release builds retry once from GitHub.
 
-To check the 7.15.1 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
+To check the 7.15.2 defaults from a player’s network, open `http://<host>:<port>/bc3b3047b6bd4e665b6e66d605d3b9a1501ffd0a.zip` with the public game host and port. For SRV records, check the resolved target and port. HTTP 200 and a 2,082,235-byte panel pack confirm that the route can carry the download.
 
 ### Download limits
 
