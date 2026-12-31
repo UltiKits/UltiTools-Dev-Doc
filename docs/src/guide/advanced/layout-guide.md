@@ -22,7 +22,7 @@ As of v7.15.2, if an item has no matching flat texture, the panel first looks fo
 
 If the model has no usable texture, the panel uses a related item (a chest minecart for a chest) or the barrier icon if no substitute is available. The server logs `Using substitute sprite` once per original material per server run. Without a large glyph, the panel centers an 8-pixel icon in the 16-pixel slot. The click area stays the same.
 
-The leather helmet used for a player head and the matching wool used for a banner can be hard to recognize on light panels. Choose a more distinctive icon for these actions.
+The leather helmet used for a `PLAYER_HEAD` item and the matching wool used for a banner can be hard to recognize on light panels. Player portraits (`UiIcon.Head`) still show the player’s head. Choose a more distinctive icon for these actions.
 
 ## Automatic layout
 

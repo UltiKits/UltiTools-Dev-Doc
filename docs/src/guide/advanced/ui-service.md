@@ -251,7 +251,7 @@ Views and actions run on the viewer’s entity thread. Never block it. The stage
 
 Timing starts when the action runs. Pending work shows a waiting screen after about one second. After about ten seconds the dialog closes with a reminder to check later. Closing does not cancel work. Deduplicate charges by business ID across retries and reopened sessions.
 
-Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens also interrupt a page waiting for a [pack reply](#pack-reply) as of v7.15.2. The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
+Exit, death, disconnect, replacement by another framework screen, timeout or owner unload discard late results. World changes, respawns and inventory opens interrupt the session after the first page appears. As of v7.15.2, they also interrupt it while a page [waits for a pack reply](#pack-reply). The framework does not detect another plugin calling `Player.showDialog` directly. A late result may cover that dialog or a timeout may dismiss it.
 
 ## Dialog panels for server owners {#dialog-panel}
 
@@ -282,7 +282,7 @@ dialog-panel:
 The following values are available for `dialog-panel.mode`.
 
 - `auto` (default) follows the [pack source settings](./layout-settings#pack-sources) when `url` is empty. As of v7.15.1, the game server is the first source for `ultitools-dialog-panel-2.zip`. For a mirror, set `url` to a public HTTP(S) direct link to the identical file. Players see the URL, so omit credentials. Set `controls-url` separately for a [controls pack](./layout-settings#optional-shader-pack) mirror.
-- `merged` draws immediately without a separate download. Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
+- `merged` lets UltiTools draw panels without downloading the panel pack separately. New dialogs may still [wait for a reply to the controls pack offer](#pack-reply). Copy the entire `assets/ultitools` directory into your pack. Missing or outdated assets can leave gaps. Use this mode for required server packs, which suppress separate offers.
 - `"off"` keeps dialogs plain. Use it for custom default fonts or proxies that report older clients as protocol 777. If a plugin kicks on any pack refusal or failure without checking the pack ID, use `"off"` or combine `merged` with `controls: "off"` for the [controls pack](./layout-settings#optional-shader-pack).
 
 ```yaml
@@ -302,7 +302,7 @@ After `/ul reload`, mode and colors apply on the next display. If you switch dow
 
 As of v7.15.2, a new dialog or page waits for the first reply to the panel pack offer (the controls pack in `merged` mode) or until 200 server ticks after the offer, whichever comes first. Offers from other plugins do not start this wait. An offer leaves an open dialog in place.
 
-The latest request replaces the previous one even while waiting. UltiTools displays it on the viewer’s next turn without waiting for the download. The answer timeout starts when the dialog appears.
+The latest request replaces the previous one even while waiting. UltiTools shows the latest dialog as soon as the wait ends, even if the pack is still downloading. The answer timeout starts when the dialog appears.
 
 Changing worlds, dying, respawning, opening a container or reloading panel settings interrupts a waiting dialog. Opening a container also ends the wait for subsequent dialogs. A request while the player is dead is refused immediately (`OPEN_REFUSED`).
 
@@ -334,7 +334,7 @@ As of v7.0.0, `INTERRUPTED` covers the cases where the screen ended without the 
 | --- | --- | --- |
 | `PLAYER` | The player pressed Cancel, or the answer was rejected as invalid | The player closed the inventory |
 | `DISCONNECTED` | The player left the server | The player left the server. A close the game reports as "cannot use" followed by a quit in the same tick also counts |
-| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
+| `INTERRUPTED` | The player died, changed worlds, or another inventory opened for the player (the open event was not cancelled). This also covers [interruptions while waiting for a pack reply](#pack-reply) | The game or another plugin closed the inventory: death, another inventory opened, a plugin call. Also when the framework could not open the screen, or reopen it after a title change or a [question](#ask-from-grid), and when the player changed worlds during a question |
 | `REPLACED` | The framework showed the player's next screen | The same |
 | `CLOSED_BY_CODE` | Code called `session.close()` | The same |
 | `OWNER_UNLOADED` | The module was unloaded or, as of v7.2.0, the external plugin disconnected | The same |
@@ -364,7 +364,7 @@ As of v7.10.0, the session tells the cases behind `INTERRUPTED` apart, for dialo
 | `OTHER_SCREEN` | The game or another plugin opened another inventory |
 | `PLUGIN` | A plugin called `Player#closeInventory()`, including your own |
 | `OPEN_REFUSED` | The screen was refused, or a chest could not reopen to show a new title or to come back after a [question](#ask-from-grid): the player was dead, another plugin cancelled the chest's open event, or opening the chest inventory threw. Other failures to open end with `UNSUPPORTED` and have no cause |
-| `OTHER` | Anything else, including causes the server does not name |
+| `OTHER` | A panel settings reload while the dialog waits for a pack reply, or any other cause not listed above |
 
 ```java
 GridSession session = ui.show(player, menu);
@@ -381,7 +381,7 @@ On Paper 26.3 build 258, a chest screen closes after every `PlayerDeathEvent` li
 
 ### Interrupted dialogs {#interrupted-dialogs}
 
-A shown dialog ends with `Closed(INTERRUPTED)` when its player dies, changes worlds, or another inventory opens for the player. A cancelled death event or inventory-open event does not interrupt it. The result is delivered like every other result, in a task of the viewer's entity context.
+A shown dialog ends with `Closed(INTERRUPTED)` when its player dies, changes worlds, or another inventory opens for the player. A cancelled death event or inventory-open event does not interrupt it. As of v7.15.2, an interruption while [waiting for a pack reply](#pack-reply) also ends the dialog with `Closed(INTERRUPTED)`. Reloading panel settings during this wait gives `CloseCause.OTHER`. The result is delivered like every other result, in a task of the viewer's entity context.
 
 Paper sends no signal for other ways a dialog can be displaced, for example another plugin showing its own dialog. The framework cannot tell, so such a session stays open until its timeout. The timeout dismisses whichever dialog is then visible, including the other plugin's dialog. Give a dialog that can sit on screen for a long time a suitable explicit timeout with `ShowOptions` instead of relying on the 10-minute default.
 
