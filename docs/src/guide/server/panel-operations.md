@@ -70,7 +70,7 @@ The panel also receives the versions of Java, the operating system and the serve
 `/upm install`, `/upm update` and `/upm uninstall` wait for the next start. The panel can show changes that are still waiting and revoke them. On the server, use `/upm pending` and `/upm revoke <module>`.
 
 - `/ul reload` does not apply waiting changes.
-- A change that failed at the last start cannot be revoked from the panel, see [Applying and Recovering on the Server](../advanced/upgrading-to-7#apply-and-recover).
+- A change that failed at the last start cannot be revoked from the panel, see [What happens at the restart](./modules#restart).
 - If revoking times out, refresh the list before you try again. It may already be revoked.
 
 ## Changing Module Settings {#module-settings}

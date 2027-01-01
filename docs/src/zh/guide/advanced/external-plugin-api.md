@@ -132,7 +132,7 @@ Paper 停用插件时，UltiTools 会先断开，再轮到你的 `onDisable()`�
 | `Plugin`、`JavaPlugin` 或你的主类 | 你自己的插件。在模块里注入 `Plugin`，得到的是 UltiTools |
 | 你自己的服务和配置类 | 那个对象 |
 | `Messages` | [发送消息](../essentials/messages) |
-| `Scheduler` | [安排任务](./scheduled-tasks) |
+| `Scheduler` | [安排任务](./scheduling/scheduler) |
 | `UiService` | [打开界面](./ui-service) |
 | `Cooldowns` <Badge type="info" text="7.10+" /> | [冷却](./cooldowns) |
 | `PlayerDataService` <Badge type="info" text="7.10+" /> | [玩家数据](./player-data) |
@@ -185,7 +185,7 @@ Paper 停用插件时，UltiTools 会先断开，再轮到你的 `onDisable()`�
 
 `/ul reload` 会重读你的配置和消息，但不会重新连接。自己写重载命令时，调用 `UltiToolsAPI.reloadAndReply(this, sender)` <Badge type="info" text="7.10+" />，它会重读并回复结果。更换 JAR 要重启服务器。
 
-`@Scheduled` 的时间和 `@CmdCD` 的冷却也可以从配置里读，见[定时任务](./scheduled-tasks#绑定到配置项的时间)和[命令冷却](../essentials/command/guards#cooldown-from-config)。{#config-bound-timing}
+`@Scheduled` 的时间和 `@CmdCD` 的冷却也可以从配置里读，见[定时任务](./scheduled-tasks#config-bound)和[命令冷却](../essentials/command/guards#cooldown-from-config)。{#config-bound-timing}
 
 ## 消息 {#external-plugin-messages}
 
@@ -211,7 +211,7 @@ if (UltiTools.getPluginVersion() < 71000) { // 7.10.0
 
 ## 面板与 UltiCloud
 
-连接后可以[响应网页面板的请求](./panel-integration#external-plugins)，也可以[创建玩家链接](./panel-integration#external-plugin-player-links)。
+连接后可以[响应网页面板的请求](./panel-integration#external-plugins)，也可以[创建玩家链接](./player-link#external-plugin-player-links)。
 
 ## 测试 {#命令测试}
 

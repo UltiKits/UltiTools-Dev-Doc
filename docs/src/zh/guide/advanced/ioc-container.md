@@ -53,7 +53,7 @@ private PriceFormatter formatter; // 没有时是 null
 | `PlayerDataService` <Badge type="info" text="7.10+" /> | [玩家数据](./player-data) |
 | `Cooldowns` <Badge type="info" text="7.10+" /> | [冷却](./cooldowns) |
 | `CloudPlayerLinks` <Badge type="info" text="7.10+" /> | [玩家链接](./player-link) |
-| `java.time.Clock` <Badge type="info" text="7.10+" /> | 当前时间，测试里可以[让它前进](./testing#clock) |
+| `java.time.Clock` <Badge type="info" text="7.10+" /> | 当前时间，测试里可以[让它前进](./testing-in-process#clock) |
 | `GameMailService` <Badge type="info" text="7.15+" /> | [游戏内邮件](./sharing-services#game-mail) |
 
 注入时写接口，不要写实现类。例如写 `InMemoryNotificationService` 时找不到 Bean。

@@ -122,7 +122,7 @@ mail:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/mail/Mailbox.java#pages
 
-页码从 1 开始，超出范围时用最近的一页。箱子菜单里的列表用 [`PagedGrid`](../advanced/ui-service)。
+页码从 1 开始，超出范围时用最近的一页。箱子菜单里的列表用 [`PagedGrid`](../advanced/ui/chest#paged)。
 
 ::: tip 列表在两条命令之间可能会变
 玩家说「删除第 2 封」时，他指的是刚才看到的列表。把它存进带 [`@PlayerCache`](../advanced/player-cache) 的字段，处理前再检查那一项还在不在。

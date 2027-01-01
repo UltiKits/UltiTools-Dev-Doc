@@ -35,7 +35,7 @@ When Paper disables your plugin, or you call `UltiToolsAPI.disconnect(this)`, Ul
 
 1. Waits for running asynchronous commands, up to a limit.
 2. Gives back the inventories it was holding for players, and closes screens.
-3. Finishes the work already accepted by the [ordered queues](./scheduled-tasks#ordered-background-work).
+3. Finishes the work already accepted by the [ordered queues](./scheduling/scheduler#serial).
 4. Cancels scheduled tasks.
 5. Waits until player data is stored, 10 seconds at most.
 6. Removes recipes, commands and listeners.

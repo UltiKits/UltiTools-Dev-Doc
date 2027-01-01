@@ -4,7 +4,7 @@ For every command of a player, the server writes the whole line to the log, and 
 
 ## Better: Ask in a Form {#form}
 
-Avoid a command if you can. Ask the player in a [form](../ui-service#form) with a `TextInput`. The answer is not a command and does not appear in the command log. While typing, the text is still visible on the screen of the player.
+Avoid a command if you can. Ask the player in a [form](../ui/forms) with a `TextInput`. The answer is not a command and does not appear in the command log. While typing, the text is still visible on the screen of the player.
 
 ## Registering a Command {#register}
 

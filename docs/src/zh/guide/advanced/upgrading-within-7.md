@@ -33,9 +33,9 @@
 | 7.8.0 | 用数字查 `String` 列，命中的行可能和以前不同 | 删除或修改之前，先用 `getAll` 看一眼命中哪些行 |
 | 7.8.0 | MySQL 30 秒没有答复就报错，但写入可能已经成功 | 先核实，再重试 |
 | 7.8.0 | SQLite 断电时可能丢掉最后几次写入 | 不能接受就把 `sqlite.synchronous` 改成 `FULL` |
-| 7.9.0 | 两个 `@Bean` 方法的主名称相同时，模块不启动，外部插件连接失败，报 `ULTI-2004` | 改名或删掉一个，见[工厂方法](./ioc-container#工厂方法-bean) |
+| 7.9.0 | 两个 `@Bean` 方法的主名称相同时，模块不启动，外部插件连接失败，报 `ULTI-2004` | 改名或删掉一个，见[工厂方法](./ioc-container#factories) |
 | 7.9.0 | 以前写进 MySQL `latin1` 表的字符可能已经损坏 | 备份后[手动修正](../release-notes/7.9.0#mysql-上-latin1-表中的字符) |
-| 7.9.0 | 敏感命令注册得太晚，参数会写进磁盘上的日志 | 在启动时注册[敏感命令](./panel-integration#敏感命令) |
+| 7.9.0 | 敏感命令注册得太晚，参数会写进磁盘上的日志 | 在启动时注册[敏感命令](./panel/sensitive-commands) |
 | 7.10.0 | API 级别的算法变了。`getPluginVersion() >= 800` 在 7.10.0 上也成立 | 和 8.0.0 比较时写 `80000` |
 | 7.10.0 | 模块 `plugin.yml` 里的 `permissions:` 开始生效。`default: true` 会把权限给所有玩家 | 逐条检查 |
 | 7.10.0 | 大小写写错的枚举值，例如 `both`，现在会生效 | 升级前在日志里找枚举值的警告 |
@@ -50,7 +50,7 @@
 
 | 版本 | 检查什么 | 怎么做 |
 |---|---|---|
-| 7.11.0、7.12.0 | 已绑定 UltiCloud 的服务器，`file-read`、`file-write`、`commands` 和 `monitoring` 开关包含了更多操作，例如下载和上传文件 | 服主检查 `ultipanel.capabilities`，见[面板集成](./panel-integration#capabilities-7-11) |
+| 7.11.0、7.12.0 | 已绑定 UltiCloud 的服务器，`file-read`、`file-write`、`commands` 和 `monitoring` 开关包含了更多操作，例如下载和上传文件 | 服主检查 `ultipanel.capabilities`，见[面板的权限与日志](../server/panel-access#switches) |
 | 7.11.0 | 卸载时用 `DataOperator#modify` 退还东西，可能盖掉玩家刚刚的修改 | 改用 [`PlayerData#change`](./player-data#player-data-unload) |
 | 7.11.0、7.12.0 | 框架占用了一批新的面板消息名称。用这些名称注册响应器会失败，报 `ULTI-7003` | 对照 [7.11.0](../release-notes/7.11.0#保留的面板消息名称) 和 [7.12.0](../release-notes/7.12.0#保留的面板消息名称) 的清单，换掉重名的 |
 | 7.12.0 | 模块的 `plugin.yml` 里反复引用很大的 YAML 锚点，展开后超过 100,000 个值，模块不加载 | 这些值只写一次 |

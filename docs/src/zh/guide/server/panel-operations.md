@@ -70,7 +70,7 @@
 `/upm install`、`/upm update` 和 `/upm uninstall` 排队到下次启动才执行。面板可以查看并撤销还没有执行的项目，也可以在服务器上用 `/upm pending` 和 `/upm revoke <模块名>`。
 
 - `/ul reload` 不会执行排队的项目。
-- 上次启动时失败的项目不能从面板撤销，见[在服务器上应用与恢复](../advanced/upgrading-to-7#apply-and-recover)。
+- 上次启动时失败的项目不能从面板撤销，见[重启时发生了什么](./modules#restart)。
 - 撤销时显示超时，先刷新列表再试，它可能已经撤销了。
 
 ## 修改模块的设置 {#module-settings}

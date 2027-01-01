@@ -200,7 +200,7 @@ player.sendMessage(Component.text("Delete this home? ").append(yes));
 - If you add a "Cancel" button, the two buttons do not know about each other. A player can click both, and both actions run unless you prevent it.
 - After the module is unloaded or the plugin is disconnected, old buttons still work until Paper lets them expire, by default after about 12 hours.
 
-To confirm a command, [`@CmdConfirm`](../essentials/cmd-executor) is simpler.
+To confirm a command, [`@CmdConfirm`](../essentials/command/guards#confirmation) is simpler.
 
 ## Troubleshooting {#troubleshooting}
 

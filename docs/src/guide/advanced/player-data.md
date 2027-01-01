@@ -73,7 +73,7 @@ When a player buys something for points, they may have left by the time the poin
 - Do not wait for the refund, for example with `join()`. It can run on the thread of the change before it. Then it waits until the unload runs out of time, and the refund is lost.
 - Do not use methods with `Async` in their name, such as `thenRunAsync`, for the steps after the payment. When the module unloads, they may not run, and nothing tells you.
 - The refund can also fail or not be stored, so the example logs the player and the points there too.
-- To hand out the item on the next join instead of refunding it, use [owed items](../essentials/items#owed-items).
+- To hand out the item on the next join instead of refunding it, use [owed items](../essentials/item/owed-items).
 
 If the server crashes after the payment and before the hand-out, neither function runs.
 

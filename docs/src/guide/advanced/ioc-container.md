@@ -53,7 +53,7 @@ private PriceFormatter formatter; // null if there is none
 | `PlayerDataService` <Badge type="info" text="7.10+" /> | [Player data](./player-data) |
 | `Cooldowns` <Badge type="info" text="7.10+" /> | [Cooldowns](./cooldowns) |
 | `CloudPlayerLinks` <Badge type="info" text="7.10+" /> | [Player links](./player-link) |
-| `java.time.Clock` <Badge type="info" text="7.10+" /> | The current time, which tests can [move forward](./testing#clock) |
+| `java.time.Clock` <Badge type="info" text="7.10+" /> | The current time, which tests can [move forward](./testing-in-process#clock) |
 | `GameMailService` <Badge type="info" text="7.15+" /> | [In-game mail](./sharing-services#game-mail) |
 
 Inject the interface and not the implementation. For example, `InMemoryNotificationService` finds no bean.

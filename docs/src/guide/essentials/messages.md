@@ -122,7 +122,7 @@ mail:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/mail/Mailbox.java#pages
 
-Pages count from 1, and a number outside the range gives the nearest page. For lists in a chest menu, use [`PagedGrid`](../advanced/ui-service).
+Pages count from 1, and a number outside the range gives the nearest page. For lists in a chest menu, use [`PagedGrid`](../advanced/ui/chest#paged).
 
 ::: tip The list can change between two commands
 A player who types "delete letter 2" means the list they just saw. Keep it in a field with [`@PlayerCache`](../advanced/player-cache), and check that the entry still exists.
