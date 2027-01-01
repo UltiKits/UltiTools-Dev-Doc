@@ -7,9 +7,10 @@ import com.ultikits.ultitools.annotations.command.CmdMapping;
 import com.ultikits.ultitools.annotations.command.CmdParam;
 import com.ultikits.ultitools.annotations.command.CmdSender;
 import com.ultikits.ultitools.annotations.command.CmdTarget;
-import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
+import com.ultikits.ultitools.selection.Players;
 import org.bukkit.entity.Player;
+
+import java.util.List;
 
 @CmdTarget(CmdTarget.CmdTargetType.PLAYER)
 @CmdExecutor(alias = {"callstaff"}, description = "Sends a message to the staff")
@@ -19,9 +20,12 @@ public class CallStaffCommand extends BaseCommandExecutor {
     @CmdMapping(format = "<message...>")
     public void call(@CmdSender Player player,
                      @CmdParam("message") String message) {
-        Bukkit.broadcast(Component.text(player.getName() + ": " + message),
-                "town.staff");
-        player.sendMessage("Your message was sent.");
+        List<Player> staff = Players.withPermission("town.staff").toList();
+        for (Player member : staff) {
+            member.sendMessage(player.getName() + ": " + message);
+        }
+        player.sendMessage(staff.isEmpty() ? "No staff member is online."
+                : "Your message was sent.");
     }
     // #endregion cooldown
 }

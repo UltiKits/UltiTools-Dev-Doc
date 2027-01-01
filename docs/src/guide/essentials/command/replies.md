@@ -9,7 +9,8 @@ When a command does not run, UltiTools replies to the sender by itself. This pag
 | The first word matches nothing | "Unknown command", followed by the [help](../cmd-executor#generated-help) of the command |
 | The beginning matches, but a later argument is wrong or missing | "Correct Usage" with the available formats |
 | A parser refused the value | The reason given by the parser; see [custom types](./arguments#custom-type-parsers) |
-| The permission on the class is missing, or the sender type is wrong | The server's own "unknown command" |
+| The permission on the class is missing, or the sender does not match its `@CmdTarget` | The server's own "unknown command" |
+| The sender does not match the `@CmdTarget` of the method | "Unknown command" or "Correct Usage", as if the subcommand did not exist |
 | The permission on the method is missing | The name of that permission |
 | On cooldown, or the lock is taken | The remaining time, or a request to wait |
 | The method threw a [`Refusal`](./guards#refusals) | The sentence you wrote |

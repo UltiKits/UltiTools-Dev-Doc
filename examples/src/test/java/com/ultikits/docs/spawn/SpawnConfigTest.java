@@ -81,6 +81,17 @@ class SpawnConfigTest {
     }
 
     @Test
+    void removingAnUnknownEntryDoesNotReportSuccess(ServerMock server) throws IOException {
+        PlayerMock admin = server.addPlayer();
+        admin.setOp(true);
+        while (admin.nextMessage() != null) { } // The join messages
+        String before = Files.readString(replyFile);
+        admin.performCommand("autoreply remove typo");
+        assertEquals("There is no reply named typo", admin.nextMessage());
+        assertEquals(before, Files.readString(replyFile));
+    }
+
+    @Test
     void saveKeepsAnOperatorsEditAndWarnsOnly() throws IOException {
         Files.writeString(replyFile, original.replace("max-per-minute: 3", "max-per-minute: 7"));
         replies.setMaxPerMinute(5);

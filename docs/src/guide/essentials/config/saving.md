@@ -32,7 +32,7 @@ When a setting is a `Map`, write one entry at a time. Other entries that the ser
 
 <<< @/../examples/src/main/java/com/ultikits/docs/spawn/AutoReplyCommand.java#add
 
-Use `removeOperatorEntry` to remove an entry:
+Use `removeOperatorEntry` to remove an entry. If there is no such entry, it does nothing and throws nothing, so check first:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/spawn/AutoReplyCommand.java#remove
 
@@ -67,7 +67,7 @@ An entry whose value is `null` (`name: ~`) also exists. This exception does not 
 Common reasons for a refusal:
 
 - The file could not be read the last time, or could not be written at startup. Correct the file or its write permission, then reload.
-- The value of this setting in the file is wrong, so the default is in use. Writing would lose what the server owner wrote. Correct the file first.
+- The value of this setting in the file is wrong, so the default is in use, and the setting has [`USE_DEFAULT`](../../advanced/config-validation#use-default) or contains a [record](./records). Correct the file first. For other settings, the new value replaces the wrong one.
 - The configuration class overrides [`check`](../../advanced/config-validation#check), and the file changed after it was read. Reload, then try again.
 - The setting is written in a form that cannot be changed alone, for example with a YAML anchor, or on one line with another key. The server owner has to write one key per line.
 - The setting contains [an entry that could not be read](#unread-entries).

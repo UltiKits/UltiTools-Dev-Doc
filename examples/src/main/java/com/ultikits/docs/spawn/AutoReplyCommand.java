@@ -43,6 +43,10 @@ public class AutoReplyCommand extends BaseCommandExecutor {
     @CmdMapping(format = "remove <name>")
     public void remove(@CmdSender CommandSender sender,
                        @CmdParam("name") String name) throws IOException {
+        if (!config.getReplies().containsKey(name)) {
+            sender.sendMessage("There is no reply named " + name);
+            return;
+        }
         try {
             config.removeOperatorEntry("replies", name);
             sender.sendMessage("Removed " + name);

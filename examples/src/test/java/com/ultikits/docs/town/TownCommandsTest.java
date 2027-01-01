@@ -11,8 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +51,7 @@ class TownCommandsTest {
 
     @Test
     void aCooldownEndsWhenThePlayerLeaves(ServerMock server) {
+        server.addPlayer().setOp(true);
         PlayerMock player = server.addPlayer();
         assertEquals(List.of("Your message was sent."), replies(player, "callstaff griefing at spawn"));
         assertTrue(replies(player, "callstaff griefing at spawn").getFirst().startsWith("Frequent operations"));
@@ -55,6 +59,38 @@ class TownCommandsTest {
         player.disconnect();
         player.reconnect();
         assertEquals(List.of("Your message was sent."), replies(player, "callstaff griefing at spawn"));
+    }
+
+    @Test
+    void aMessageNobodyReceivesIsNotReportedAsSent(ServerMock server) {
+        PlayerMock player = server.addPlayer();
+        assertEquals(List.of("No staff member is online."), replies(player, "callstaff hello"));
+    }
+
+    @Test
+    void aStoppedTeleportIsReported(ServerMock server) {
+        List<Object> told = new ArrayList<>();
+        // MockBukkit has no teleportAsync, so this player answers as after a cancelled teleport.
+        Player stopped = (Player) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Player.class},
+                (self, method, arguments) -> switch (method.getName()) {
+                    case "teleportAsync" -> CompletableFuture.completedFuture(false);
+                    case "sendMessage" -> told.add(arguments[0]) ? null : null;
+                    case "getUniqueId" -> UUID.fromString("00000000-0000-0000-0000-000000000001");
+                    case "getLocation" -> server.addSimpleWorld("stopped").getSpawnLocation();
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        new WarpCommand(warps).go(stopped, new Warp("spawn", stopped.getLocation()));
+        homes.save(stopped, "base");
+        new HomeCommand(homes).go(stopped, "base");
+        assertEquals(List.of("You could not be teleported.", "You could not be teleported."), told);
+    }
+
+    @Test
+    void aWarpDeletedDuringTheQuestionIsReported(ServerMock server) {
+        PlayerMock admin = server.addPlayer();
+        Warp warp = new Warp("gone", admin.getLocation());
+        new WarpCommand(warps).delete(admin, warp);
+        assertEquals(List.of("gone has changed or is gone."), drain(admin));
     }
 
     @Test
@@ -89,7 +125,7 @@ class TownCommandsTest {
         PlayerMock staff = server.addPlayer();
         staff.setOp(true);
         staff.setHealth(5);
-        replies(staff, "staff heal");
+        assertEquals(List.of("Healed " + staff.getName()), replies(staff, "staff heal"));
         assertEquals(20, staff.getHealth());
 
         replies(staff, "staff difficulty HARD");
@@ -98,7 +134,8 @@ class TownCommandsTest {
         assertTrue(replies(staff, "staff tempban " + staff.getName() + " 30 spam").getFirst().contains("30"));
 
         staff.getWorld().setStorm(true);
-        replies(staff, "staff stoprain " + staff.getWorld().getName().toUpperCase());
+        assertEquals(List.of("The rain has stopped."),
+                replies(staff, "staff stoprain " + staff.getWorld().getName().toUpperCase()));
         assertFalse(staff.getWorld().hasStorm());
         assertEquals(List.of("hello there all"), replies(staff, "staff announce hello there all"));
     }
