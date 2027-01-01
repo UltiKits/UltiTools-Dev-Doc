@@ -40,6 +40,7 @@ The first argument of `style` and `render` is a name from this table. The `items
 
 - Every `state` has `selected()`, `enabled()`, `clickable()` and `index()`. `index()` starts at 0 and is -1 outside a list.
 - A switch has `state.on()`, a table has `state.column()`, and `LayoutPart.State` has the page title in `title()`.
+- A button has its purpose in `state.tone()`. Use it to style dangerous buttons, not `index()`, because Yes and No can change places.
 - A single `SelectCard` without a detail text has no `DETAIL` part, and setting it is an error. When you set it on a list, cards without the part are skipped.
 - `THUMB` of a form and `PLATE` support only `style`.
 - Arrange the cells with `table.items(TablePart.CELL, ...)` and the weekdays with `picker.items(DatePickerPart.WEEKDAY, ...)`.

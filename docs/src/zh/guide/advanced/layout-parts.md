@@ -40,6 +40,7 @@
 
 - `state` 都有 `selected()`、`enabled()`、`clickable()` 和 `index()`。`index()` 从 0 开始，不在列表里时是 -1。
 - 开关用 `state.on()`。表格另有 `state.column()`，页面标题用 `LayoutPart.State` 的 `title()`。
+- 按钮的 `state.tone()` 是它的用途。给危险按钮单独设置样式时用它判断，不要用 `index()`，因为「是」和「否」的先后会变。
 - 单张 `SelectCard` 没有写详情时，也没有 `DETAIL` 这个部分，设置它会报错。在列表上设置时，没有这个部分的卡片会跳过。
 - `THUMB`（表单）和 `PLATE` 只能用 `style`。
 - 单元格用 `table.items(TablePart.CELL, ...)` 排列，星期用 `picker.items(DatePickerPart.WEEKDAY, ...)`。

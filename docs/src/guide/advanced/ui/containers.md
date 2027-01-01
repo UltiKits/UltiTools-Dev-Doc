@@ -192,4 +192,5 @@ Keep the connections and thread pools of the store open until then. A module may
 | Items are duplicated | Another plugin re-allowed a cancelled click and moved the display copy in the screen. That plugin should skip screens for which [`ui.owns(...)`](./chest#own-screens) is true |
 | Nothing was returned after a failed save | The store answered `unknown`, or the list in `refused` has the wrong length |
 | `IllegalStateException` | The container was used off the server thread, or it has already ended |
+| Nothing can be put into or taken out of any container | A server fork returns a new object from every `getOpenInventory()` call, so the framework sees a different screen. Use Paper |
 | Similar items arrive in several stacks | The handler receives stacks within the item's stack limit. Add them up if you need a total. The amounts in `changes()` are not split |

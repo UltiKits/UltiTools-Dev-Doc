@@ -100,7 +100,7 @@ To measure the time between two clicks yourself, use `click.arrivedAtNanos()` <B
 
 In any chest screen, players can pick up items from their own inventory. When the screen closes, the item on the cursor returns to the inventory, and what does not fit drops at their feet.
 
-Before a screen opens, items on the cursor and in the 2×2 crafting grid are handled the same way. While a screen has a storage container bound, players cannot drop items outside the window.
+Before a screen opens, items on the cursor and in the 2×2 crafting grid are handled the same way. While a screen has a storage container bound, players cannot drop items outside the window, and the drop key does not work on the container's slots.
 
 ## Recognising your own screens {#own-screens}
 

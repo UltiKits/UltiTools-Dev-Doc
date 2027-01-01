@@ -192,4 +192,5 @@ ContainerSpec.storage(27).policy(request -> switch (request.kind()) {
 | 物品被复制 | 别的插件把已取消的点击改回允许，移动了界面里的展示副本。让那个插件跳过 [`ui.owns(...)`](./chest#own-screens) 为真的界面 |
 | 保存失败后物品没有退还 | 存储回答了 `unknown`，或 `refused` 的列表长度不对 |
 | `IllegalStateException` | 不在服务器线程上使用容器，或容器已经结束 |
+| 所有容器都放不进也拿不出 | 服务端分支每次调用 `getOpenInventory()` 都返回新的对象，框架认为界面已经换了。请换成 Paper |
 | 同类物品分成了几堆 | 交给处理器的物品按堆叠上限拆开。要总数时请自己相加。`changes()` 里的数量没有拆开 |

@@ -159,6 +159,7 @@ If a player is offline or has no room, a plugin can store items and hand them ov
 The commands require an operator. The last two first show the record and a command with a confirmation code. Before you confirm, check whether the player already has the items and whether the listed server is still delivering them. If you run a command from the panel or RCON, its output appears in the server console.
 
 - The records are in UltiTools' own table `ultitools_owed_items`. Finished records are deleted at the first server start after 30 days.
+- After a downgrade to 7.9.0 or earlier, undelivered items stay in this table and are not lost. They are delivered once 7.10.0 or later runs again.
 - If servers share a database, whichever server the player joins hands over the items. Do not share the database between servers with separate inventories.
 - A plugin that synchronizes inventories between servers, or hides them until login, may replace the inventory after a delivery. Those items are lost.
 
