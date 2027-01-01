@@ -159,8 +159,9 @@ const updateActiveOutline = () => {
             }
             foundActive = true
             // keep the URL hash in step without scrolling; history.state is kept
-            // because VitePress ignores popstate events whose state is null
-            if (!sameHash(window.location.hash, active)) {
+            // because VitePress ignores popstate events whose state is null.
+            // While the next page loads, the URL is already its URL: leave it alone.
+            if (window.location.pathname === route.path && !sameHash(window.location.hash, active)) {
                 history.replaceState(history.state, '', active)
             }
         } else {
