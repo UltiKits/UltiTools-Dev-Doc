@@ -23,7 +23,8 @@
 ```java
 @CmdMapping(format = "go <name>")
 public void go(@CmdSender Player player,
-               @CmdParam(value = "name", suggest = "names") String name) { /* … */ }
+               @CmdParam(value = "name", suggest = "names")
+               String name) { /* … */ }
 
 public List<String> names(Player player) {
     return homes.names(player);
@@ -77,7 +78,8 @@ public class WarpAdminCommand extends BaseCommandExecutor { /* … */ }
 
 ```java
 @Override
-protected List<String> suggest(CommandSender sender, String label, String[] args) {
+protected List<String> suggest(
+        CommandSender sender, String label, String[] args) {
     return args.length == 2 ? warps.names() : null;
 }
 ```

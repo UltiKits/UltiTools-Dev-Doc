@@ -74,7 +74,8 @@ Change and reload a configuration only on the server thread.
 The text in `comment` is written to the file as it is. To follow the language of the server, write a key of the [language files](./messages#module-annotation-text) instead:
 
 ```java
-@ConfigEntry(path = "teleport.on-join", comment = "{config.teleport.on_join}",
+@ConfigEntry(path = "teleport.on-join",
+        comment = "{config.teleport.on_join}",
         previousComments = {"Send players to spawn when they join"})
 private boolean teleportOnJoin = true;
 ```
@@ -97,7 +98,8 @@ config:
 Since v7.17.0, list the old name in `previousPaths`, and the value that the server owner has set is not lost:
 
 ```java
-@ConfigEntry(path = "teleport.on-join", previousPaths = {"join-teleport", "tp-on-join"})
+@ConfigEntry(path = "teleport.on-join",
+        previousPaths = {"join-teleport", "tp-on-join"})
 private boolean teleportOnJoin = true;
 ```
 
@@ -146,7 +148,8 @@ public class WarpConfig extends AbstractConfigEntity {
 
 ```java
 List<WarpConfig> warps = module.getConfigs(WarpConfig.class);
-WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
+WarpConfig spawn =
+        module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 ```
 
 - Only `.yml` files directly in this directory are read, not those in subdirectories. If the directory does not exist, the list is empty.

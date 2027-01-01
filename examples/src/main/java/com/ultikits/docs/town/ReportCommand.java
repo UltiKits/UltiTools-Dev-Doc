@@ -27,7 +27,8 @@ public class ReportCommand extends BaseCommandExecutor {
     @CmdMapping(format = "")
     public void report(@CmdSender Player player) {
         int level = player.getLevel();
-        String report = reports.build(level); // Slow, and touches no world or entity.
+        // Slow, and touches no world or entity.
+        String report = reports.build(level);
         scheduler.entity(player).run(() -> {
             player.sendMessage(report);
             player.giveExp(1);

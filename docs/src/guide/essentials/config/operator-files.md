@@ -35,7 +35,8 @@ Update your data in memory only after one of the first two results. This class n
 When an editor menu saves many times, use `writeAndReport`. It returns the snapshot for the next write, so you do not have to read the file again:
 
 ```java
-OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, changes);
+OperatorFiles.WriteReport report =
+        OperatorFiles.writeAndReport(snapshot, changes);
 snapshot = report.getSnapshot().orElse(snapshot);
 ```
 

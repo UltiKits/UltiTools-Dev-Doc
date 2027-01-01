@@ -122,10 +122,12 @@ A `Refusal` thrown in a `CompletableFuture` callback reaches the sender only if 
 ```java
 @RunAsync
 @CmdMapping(format = "visit <name>")
-public void visit(@CmdSender Player player, @CmdParam("name") String name) {
+public void visit(@CmdSender Player player,
+                  @CmdParam("name") String name) {
     Location home = homes.load(player.getUniqueId(), name)
             .thenApply(found -> found.orElseThrow(() -> Refusal.of(
-                    messages.text("home.not_found", Arg.string("home", name)))))
+                    messages.text("home.not_found",
+                            Arg.string("home", name)))))
             .join();
     scheduler.entity(player).run(() -> player.teleportAsync(home));
 }

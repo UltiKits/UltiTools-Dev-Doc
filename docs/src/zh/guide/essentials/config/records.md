@@ -57,7 +57,7 @@ replies:
 public record Reward(String name, int amount) {
     public Reward {
         if (amount <= 0) {
-            throw new IllegalArgumentException("amount must be more than 0");
+            throw new IllegalArgumentException("amount must be positive");
         }
     }
 }
@@ -71,8 +71,10 @@ record 不能修改，要新建一个再写入：
 
 ```java
 AutoReply old = config.getReplies().get(name);
-AutoReply changed = new AutoReply(old.keywords(), newAnswer, old.chance(), old.permission());
-config.putOperatorEntry("replies", name, changed, EntryPresence.MUST_BE_PRESENT);
+AutoReply changed = new AutoReply(
+        old.keywords(), newAnswer, old.chance(), old.permission());
+config.putOperatorEntry("replies", name, changed,
+        EntryPresence.MUST_BE_PRESENT);
 ```
 
 ## 何时不用 record {#when-not}

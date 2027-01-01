@@ -11,7 +11,8 @@ import org.bukkit.entity.Player;
 import java.util.List;
 
 @CmdTarget(CmdTarget.CmdTargetType.PLAYER)
-@CmdExecutor(alias = {"home", "h"}, description = "Saves places to return to")
+@CmdExecutor(alias = {"home", "h"},
+        description = "Saves places to return to")
 public class HomeCommand extends BaseCommandExecutor {
     private final HomeService homes;
 
@@ -20,14 +21,16 @@ public class HomeCommand extends BaseCommandExecutor {
     }
 
     @CmdMapping(format = "set <name>")
-    public void set(@CmdSender Player player, @CmdParam("name") String name) {
+    public void set(@CmdSender Player player,
+                    @CmdParam("name") String name) {
         homes.save(player, name);
         player.sendMessage("Saved home " + name);
     }
 
     @CmdMapping(format = "go <name>")
     public void go(@CmdSender Player player,
-                   @CmdParam(value = "name", suggest = "names") String name) {
+                   @CmdParam(value = "name", suggest = "names")
+                   String name) {
         player.teleportAsync(homes.find(player, name));
     }
 

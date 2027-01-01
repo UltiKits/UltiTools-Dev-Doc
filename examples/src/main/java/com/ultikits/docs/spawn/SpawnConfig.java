@@ -7,10 +7,12 @@ import org.bukkit.Location;
 
 @ConfigEntity("config/spawn.yml")
 public class SpawnConfig extends AbstractConfigEntity {
-    @ConfigEntry(path = "teleport.on-join", comment = "Send players to spawn when they join")
+    @ConfigEntry(path = "teleport.on-join",
+            comment = "Send players to spawn when they join")
     private boolean teleportOnJoin = true;
 
-    @ConfigEntry(path = "teleport.sound-volume", comment = "From 0 (silent) to 1")
+    @ConfigEntry(path = "teleport.sound-volume",
+            comment = "From 0 (silent) to 1")
     private double soundVolume = 0.5;
 
     @ConfigEntry(path = "location", comment = "Set with /setspawn")

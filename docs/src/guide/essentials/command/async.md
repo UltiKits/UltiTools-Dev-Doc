@@ -43,7 +43,8 @@ The method is not cancelled. It goes on running and keeps its `@UsageLimit` lock
 When a module is unloaded or the server stops, new asynchronous commands are refused. For commands that are already running, the framework waits about 10 seconds in total. After that it goes on unloading, and the console shows:
 
 ```text
-Async command unload wait expired for <class>: <n> invocation(s); work continues in the background
+Async command unload wait expired for <class>: <n> invocation(s);
+work continues in the background
 ```
 
 - When the server stops, the commands of all modules and their [ordered background tasks](../../advanced/scheduled-tasks#ordered-background-work) share these 10 seconds.

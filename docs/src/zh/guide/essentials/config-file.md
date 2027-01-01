@@ -74,7 +74,8 @@ location: null
 `comment` 写什么，文件里就是什么。要跟着服务器的语言变化，写一个[语言文件](./messages#module-annotation-text)里的键：
 
 ```java
-@ConfigEntry(path = "teleport.on-join", comment = "{config.teleport.on_join}",
+@ConfigEntry(path = "teleport.on-join",
+        comment = "{config.teleport.on_join}",
         previousComments = {"Send players to spawn when they join"})
 private boolean teleportOnJoin = true;
 ```
@@ -97,7 +98,8 @@ config:
 自 v7.17.0 起，把旧名字写进 `previousPaths`，服主已经填好的值就不会丢：
 
 ```java
-@ConfigEntry(path = "teleport.on-join", previousPaths = {"join-teleport", "tp-on-join"})
+@ConfigEntry(path = "teleport.on-join",
+        previousPaths = {"join-teleport", "tp-on-join"})
 private boolean teleportOnJoin = true;
 ```
 
@@ -146,7 +148,8 @@ public class WarpConfig extends AbstractConfigEntity {
 
 ```java
 List<WarpConfig> warps = module.getConfigs(WarpConfig.class);
-WarpConfig spawn = module.getConfig("config/warps/spawn.yml", WarpConfig.class);
+WarpConfig spawn =
+        module.getConfig("config/warps/spawn.yml", WarpConfig.class);
 ```
 
 - 只读这个目录里的 `.yml` 文件，不读子目录。目录不存在时，列表是空的。

@@ -7,9 +7,10 @@ Command classes are normally registered for you. This page explains what to chec
 When registration fails, the console shows three lines: what happened, how to fix it, and where to read more.
 
 ```text
-[ULTI-4013] What happened: Cannot register command for <module>; every command of <module> was unregistered: <class>#<method> [<format>]: greedy parameter must be last: <x...>
+[ULTI-4013] What happened: Cannot register command for <module>; …
+  <class>#<method> [<format>]: greedy parameter must be last: <x...>
 How to fix: …
-Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md in the UltiTools-API JAR
+Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md …
 ```
 
 | Code | Meaning | Result |

@@ -6,10 +6,13 @@ Annotate the field of a setting to limit what the server owner can enter. When a
 
 <<< @/../examples/src/main/java/com/ultikits/docs/spawn/AutoReplyConfig.java#constraints
 
-When `max-per-minute` is 99, the module does not load, and the log says:
+When `max-per-minute` is 99, the module does not load, and the log says, on one line:
 
 ```text
-Module 'MyModule' refused to load: configuration file 'config/auto-reply.yml' violates its validation constraints (1): field 'maxPerMinute' (key 'max-per-minute') value 99 is out of range [1.0, 10.0]. The file was not modified - fix the value(s) and restart.
+Module 'MyModule' refused to load: configuration file
+'config/auto-reply.yml' violates its validation constraints (1):
+field 'maxPerMinute' (key 'max-per-minute') value 99 is out of range
+[1.0, 10.0]. The file was not modified - fix the value(s) and restart.
 ```
 
 When `prefix` is too long, its default is used with a warning, and the module loads as usual. That is because it is declared with [`USE_DEFAULT`](#use-default).

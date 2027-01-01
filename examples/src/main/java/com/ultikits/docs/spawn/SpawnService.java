@@ -13,7 +13,8 @@ public class SpawnService {
     }
 
     public void welcome(Player player) {
-        Location spawn = config.getLocation(); // Read it every time, so a reload applies.
+        // Read it every time, so a reload applies.
+        Location spawn = config.getLocation();
         if (config.isTeleportOnJoin() && spawn != null) {
             player.teleportAsync(spawn);
         }

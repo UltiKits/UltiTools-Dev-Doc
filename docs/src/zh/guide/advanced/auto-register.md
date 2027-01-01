@@ -32,7 +32,8 @@ Bean 里的 [`@Scheduled`](./scheduled-tasks) 方法也会自动开始运行。
 默认扫描主类所在的包和它的子包，只看模块自己的 JAR。类放在别的包里时，写出来：
 
 ```java
-@UltiToolsModule(scanBasePackages = {"com.example.shop", "com.example.common"})
+@UltiToolsModule(
+        scanBasePackages = {"com.example.shop", "com.example.common"})
 public class ShopModule extends UltiToolsPlugin {
 ```
 

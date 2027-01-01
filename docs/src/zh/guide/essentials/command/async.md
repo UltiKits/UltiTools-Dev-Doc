@@ -43,7 +43,8 @@ public void backup(@CmdSender CommandSender sender) { /* … */ }
 模块卸载或停服时，新的异步命令会被拒绝。已经在运行的命令，框架总共等约 10 秒。到时间还没做完，就继续卸载，控制台记录：
 
 ```text
-Async command unload wait expired for <类名>: <n> invocation(s); work continues in the background
+Async command unload wait expired for <类名>: <n> invocation(s);
+work continues in the background
 ```
 
 - 停服时，所有模块的命令和[有序后台任务](../../advanced/scheduled-tasks#有序后台任务)共用这 10 秒。

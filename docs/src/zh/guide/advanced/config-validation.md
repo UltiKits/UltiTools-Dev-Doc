@@ -6,10 +6,13 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/spawn/AutoReplyConfig.java#constraints
 
-`max-per-minute` 填 99 时，模块不加载，日志里写着：
+`max-per-minute` 填 99 时，模块不加载，日志里写着（实际是一行）：
 
 ```text
-Module 'MyModule' refused to load: configuration file 'config/auto-reply.yml' violates its validation constraints (1): field 'maxPerMinute' (key 'max-per-minute') value 99 is out of range [1.0, 10.0]. The file was not modified - fix the value(s) and restart.
+Module 'MyModule' refused to load: configuration file
+'config/auto-reply.yml' violates its validation constraints (1):
+field 'maxPerMinute' (key 'max-per-minute') value 99 is out of range
+[1.0, 10.0]. The file was not modified - fix the value(s) and restart.
 ```
 
 `prefix` 太长时，改用默认值并警告，模块照常加载。这是因为它写了 [`USE_DEFAULT`](#use-default)。

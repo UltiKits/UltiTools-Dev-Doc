@@ -35,7 +35,8 @@
 编辑界面要保存很多次时，用 `writeAndReport`。它返回下一次要用的快照，不用重新读取：
 
 ```java
-OperatorFiles.WriteReport report = OperatorFiles.writeAndReport(snapshot, changes);
+OperatorFiles.WriteReport report =
+        OperatorFiles.writeAndReport(snapshot, changes);
 snapshot = report.getSnapshot().orElse(snapshot);
 ```
 

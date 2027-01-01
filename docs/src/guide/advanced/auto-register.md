@@ -32,7 +32,8 @@ When a command does not appear, check whether the main class has `@UltiToolsModu
 By default, the framework scans the package of the main class and the packages below it, in the module's own JAR only. When classes are in other packages, list them:
 
 ```java
-@UltiToolsModule(scanBasePackages = {"com.example.shop", "com.example.common"})
+@UltiToolsModule(
+        scanBasePackages = {"com.example.shop", "com.example.common"})
 public class ShopModule extends UltiToolsPlugin {
 ```
 

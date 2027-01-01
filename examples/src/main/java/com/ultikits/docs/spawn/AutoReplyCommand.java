@@ -23,11 +23,13 @@ public class AutoReplyCommand extends BaseCommandExecutor {
 
     // #region add
     @CmdMapping(format = "add <name> <answer...>")
-    public void add(@CmdSender CommandSender sender, @CmdParam("name") String name,
+    public void add(@CmdSender CommandSender sender,
+                    @CmdParam("name") String name,
                     @CmdParam("answer") String answer) throws IOException {
         AutoReply reply = new AutoReply(List.of(name), answer, 100, null);
         try {
-            config.putOperatorEntry("replies", name, reply, EntryPresence.MUST_BE_ABSENT);
+            config.putOperatorEntry("replies", name, reply,
+                    EntryPresence.MUST_BE_ABSENT);
             sender.sendMessage("Added " + name);
         } catch (ConfigEntryPresenceException exists) {
             sender.sendMessage("The file already has " + name);

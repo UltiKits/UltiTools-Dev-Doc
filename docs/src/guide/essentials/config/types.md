@@ -144,7 +144,8 @@ Declare the field as a `String` and store the text that `ItemStackUtils` creates
 
 ```java
 config.changeAndSave("reward", ItemStackUtils.serializeItemOrThrow(item));
-ItemStack reward = ItemStackUtils.deserializeItemOrThrow(config.getReward());
+ItemStack reward =
+        ItemStackUtils.deserializeItemOrThrow(config.getReward());
 ```
 
 Names, lore, and custom data are kept. When the conversion fails, these two methods <Badge type="info" text="7.10+" /> throw an `ItemSerializationException`. For files that the server owner creates, such as kits, see [Files Managed for the Server Owner](./operator-files#items).

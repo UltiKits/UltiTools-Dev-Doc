@@ -7,9 +7,10 @@
 注册出错时，控制台写三行：发生了什么、怎么改、在哪里看详细说明。
 
 ```text
-[ULTI-4013] What happened: Cannot register command for <模块>; every command of <模块> was unregistered: <类>#<方法> [<格式>]: greedy parameter must be last: <x...>
+[ULTI-4013] What happened: Cannot register command for <模块>; …
+  <类>#<方法> [<格式>]: greedy parameter must be last: <x...>
 How to fix: …
-Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md in the UltiTools-API JAR
+Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md …
 ```
 
 | 错误码 | 含义 | 结果 |

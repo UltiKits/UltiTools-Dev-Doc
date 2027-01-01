@@ -17,6 +17,7 @@ public class AutoReplyListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        event.getPlayer().sendMessage(config.getPrefix() + " Ask me about " + config.getReplies().keySet());
+        event.getPlayer().sendMessage(config.getPrefix()
+                + " Ask me about " + config.getReplies().keySet());
     }
 }

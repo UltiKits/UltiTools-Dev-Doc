@@ -21,8 +21,10 @@ import java.util.Date;
 public class StaffCommand extends BaseCommandExecutor {
     // #region optional
     @CmdMapping(format = "heal [player]")
-    public void heal(@CmdSender CommandSender sender, @CmdParam("player") Player target) {
-        Player healed = target != null ? target : sender instanceof Player self ? self : null;
+    public void heal(@CmdSender CommandSender sender,
+                     @CmdParam("player") Player target) {
+        Player healed = target != null ? target
+                : sender instanceof Player self ? self : null;
         if (healed == null) {
             sender.sendMessage("Name a player.");
             return;
@@ -33,7 +35,8 @@ public class StaffCommand extends BaseCommandExecutor {
 
     // #region rest
     @CmdMapping(format = "announce <text...>")
-    public void announce(@CmdSender CommandSender sender, @CmdParam("text") String text) {
+    public void announce(@CmdSender CommandSender sender,
+                         @CmdParam("text") String text) {
         Bukkit.broadcast(Component.text(text));
     }
     // #endregion rest
@@ -41,14 +44,16 @@ public class StaffCommand extends BaseCommandExecutor {
     // #region world
     @CmdMapping(format = "stoprain <world>")
     public void stopRain(@CmdSender CommandSender sender,
-                         @CmdParam(value = "world", byName = true) World world) {
+                         @CmdParam(value = "world", byName = true)
+                         World world) {
         world.setStorm(false);
     }
     // #endregion world
 
     // #region enum
     @CmdMapping(format = "difficulty <level>")
-    public void difficulty(@CmdSender Player player, @CmdParam("level") Difficulty level) {
+    public void difficulty(@CmdSender Player player,
+                           @CmdParam("level") Difficulty level) {
         player.getWorld().setDifficulty(level);
     }
     // #endregion enum

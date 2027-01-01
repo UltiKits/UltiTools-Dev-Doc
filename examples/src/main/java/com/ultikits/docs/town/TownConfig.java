@@ -10,7 +10,8 @@ import java.util.List;
 @ConfigEntity("config/town.yml")
 public class TownConfig extends AbstractConfigEntity {
     // #region cooldown
-    @ConfigEntry(path = "call-staff.cooldown", comment = "Wait between two messages to the staff")
+    @ConfigEntry(path = "call-staff.cooldown",
+            comment = "Wait between two messages to the staff")
     private Duration callStaffCooldown = Duration.ofSeconds(30);
     // #endregion cooldown
 

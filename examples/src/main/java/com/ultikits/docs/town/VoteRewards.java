@@ -27,11 +27,12 @@ public class VoteRewards {
                 .runAsConsole(scheduler)
                 .whenComplete((report, failure) -> {
                     if (failure != null) {
-                        LOGGER.warning("Vote rewards did not run: " + failure);
+                        LOGGER.warning("Rewards did not run: " + failure);
                         return;
                     }
                     for (ConfiguredCommands.NotRun line : report.notRun()) {
-                        LOGGER.warning(line.command() + " did not run: " + line.message());
+                        LOGGER.warning(line.command()
+                                + " did not run: " + line.message());
                     }
                 });
     }

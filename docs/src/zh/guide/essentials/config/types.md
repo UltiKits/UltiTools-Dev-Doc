@@ -144,7 +144,8 @@ rules:
 
 ```java
 config.changeAndSave("reward", ItemStackUtils.serializeItemOrThrow(item));
-ItemStack reward = ItemStackUtils.deserializeItemOrThrow(config.getReward());
+ItemStack reward =
+        ItemStackUtils.deserializeItemOrThrow(config.getReward());
 ```
 
 名称、说明行和自定义数据都会保留。转换失败时，这两个方法 <Badge type="info" text="7.10+" /> 抛出 `ItemSerializationException`。礼包这类由服主创建的文件，见[代管服主的文件](./operator-files#items)。

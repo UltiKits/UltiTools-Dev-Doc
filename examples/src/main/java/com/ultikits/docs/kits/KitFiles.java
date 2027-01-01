@@ -21,12 +21,13 @@ public class KitFiles {
             throws IOException, ItemSerializationException {
         OperatorFiles.Snapshot snapshot = OperatorFiles.read(file);
         Map<List<String>, Object> changes =
-                Map.of(List.of(kit, "items"), ItemStackUtils.serializeItemsOrThrow(items));
+                Map.of(List.of(kit, "items"),
+                        ItemStackUtils.serializeItemsOrThrow(items));
 
         return switch (OperatorFiles.write(snapshot, changes)) {
             case WRITTEN, UNCHANGED -> "Saved.";
-            case FILE_CHANGED -> "Not saved: the file was edited at the same time. Try again.";
-            case REFUSED -> "Not saved: the file cannot be edited, see the console.";
+            case FILE_CHANGED -> "Not saved, the file has changed. Try again.";
+            case REFUSED -> "Not saved, see the console.";
         };
     }
     // #endregion edit
@@ -35,7 +36,8 @@ public class KitFiles {
     /** Creates the file of a new kit. The folder must exist. */
     public boolean create(File file, String title) throws IOException {
         Map<String, Object> content = Map.of("title", title, "enabled", true);
-        return CrashSafeYamlFiles.create(file, content) == OperatorFiles.WriteResult.WRITTEN;
+        return CrashSafeYamlFiles.create(file, content)
+                == OperatorFiles.WriteResult.WRITTEN;
     }
     // #endregion create
 }

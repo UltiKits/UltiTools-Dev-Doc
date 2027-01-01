@@ -32,8 +32,9 @@ public class WarpParser implements TypeParser<Warp> {
 
     @Override
     public Warp parse(String value) throws TypeParseException {
-        return warps.find(value).orElseThrow(() -> TypeParseException.localized(
-                messages.text("warp.not_found", Arg.string("warp", value))));
+        return warps.find(value).orElseThrow(
+                () -> TypeParseException.localized(messages.text(
+                        "warp.not_found", Arg.string("warp", value))));
     }
 
     @Override

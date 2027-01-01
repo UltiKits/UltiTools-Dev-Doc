@@ -18,7 +18,8 @@ public class AutoReplyConfig extends AbstractConfigEntity {
 
     // #region constraints
     @Range(min = 1, max = 10)
-    @ConfigEntry(path = "max-per-minute", comment = "Replies per player and minute, 1 to 10")
+    @ConfigEntry(path = "max-per-minute",
+            comment = "Replies per player and minute, 1 to 10")
     private int maxPerMinute = 3;
 
     @Size(max = 16, onViolation = OnViolation.USE_DEFAULT)
@@ -29,7 +30,8 @@ public class AutoReplyConfig extends AbstractConfigEntity {
     // #region replies
     @ConfigEntry(path = "replies")
     private Map<String, AutoReply> replies = Map.of(
-            "ip", new AutoReply(List.of("ip", "address"), "play.example.com", 100, null));
+            "ip", new AutoReply(
+                    List.of("ip", "address"), "play.example.com", 100, null));
     // #endregion replies
 
     @ConfigEntry(path = "default-reply", comment = "A name from the list above, or empty")
@@ -45,12 +47,14 @@ public class AutoReplyConfig extends AbstractConfigEntity {
         if (getReplies().isEmpty()) {
             problems.warn("replies is empty, so nobody gets an answer");
         }
-        if (defaultReply != null && !defaultReply.isEmpty() && !getReplies().containsKey(defaultReply)) {
-            problems.refuse("default-reply '" + defaultReply + "' is not in replies");
+        if (defaultReply != null && !defaultReply.isEmpty()
+                && !getReplies().containsKey(defaultReply)) {
+            problems.refuse("default-reply '" + defaultReply
+                    + "' is not in replies");
         }
     }
 
-    /** The field is null when the file has "replies:" with nothing below it. */
+    /** The field is null when nothing follows "replies:" in the file. */
     public Map<String, AutoReply> getReplies() {
         return replies == null ? Map.of() : replies;
     }

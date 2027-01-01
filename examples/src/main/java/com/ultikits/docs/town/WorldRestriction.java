@@ -18,16 +18,19 @@ public final class WorldRestriction implements CommandValidator {
     @Override
     public ValidationResult validate(CommandContext context) {
         if (context.isPlayer()
-                && blocked.contains(context.getPlayer().getWorld().getName())) {
+                && blocked.contains(
+                        context.getPlayer().getWorld().getName())) {
             return ValidationResult.failure(
-                    Text.plain("You cannot do this in this world."), "town.blocked_world");
+                    Text.plain("You cannot do this in this world."),
+                    "town.blocked_world");
         }
         return ValidationResult.success();
     }
 
     @Override
     public int getOrder() {
-        return 210; // After the permission check (200), before the lock (250).
+        // After the permission check (200), before the lock (250).
+        return 210;
     }
 
     @Override

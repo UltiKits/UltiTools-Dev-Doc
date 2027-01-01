@@ -57,7 +57,7 @@ Write your own rules in the constructor of the record:
 public record Reward(String name, int amount) {
     public Reward {
         if (amount <= 0) {
-            throw new IllegalArgumentException("amount must be more than 0");
+            throw new IllegalArgumentException("amount must be positive");
         }
     }
 }
@@ -71,8 +71,10 @@ A record cannot be modified. Create a new one and write it:
 
 ```java
 AutoReply old = config.getReplies().get(name);
-AutoReply changed = new AutoReply(old.keywords(), newAnswer, old.chance(), old.permission());
-config.putOperatorEntry("replies", name, changed, EntryPresence.MUST_BE_PRESENT);
+AutoReply changed = new AutoReply(
+        old.keywords(), newAnswer, old.chance(), old.permission());
+config.putOperatorEntry("replies", name, changed,
+        EntryPresence.MUST_BE_PRESENT);
 ```
 
 ## When Not to Use a Record {#when-not}

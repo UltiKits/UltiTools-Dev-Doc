@@ -30,8 +30,9 @@ public class WarpCommand extends BaseCommandExecutor {
     // #region confirm
     @CmdConfirm(message = "town:warp.delete.confirm")
     @CmdMapping(format = "delete <warp>", permission = "town.warp.delete")
-    public void delete(@CmdSender CommandSender sender, @CmdParam("warp") Warp warp) {
-        // Check again: someone may have changed the warp while the question was open.
+    public void delete(@CmdSender CommandSender sender,
+                       @CmdParam("warp") Warp warp) {
+        // Check again: the warp may have changed in the meantime.
         if (warps.delete(warp)) {
             sender.sendMessage("Deleted " + warp.name());
         }

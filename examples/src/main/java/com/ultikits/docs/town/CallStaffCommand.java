@@ -17,8 +17,10 @@ public class CallStaffCommand extends BaseCommandExecutor {
     // #region cooldown
     @CmdCD(config = TownConfig.class, key = "call-staff.cooldown")
     @CmdMapping(format = "<message...>")
-    public void call(@CmdSender Player player, @CmdParam("message") String message) {
-        Bukkit.broadcast(Component.text(player.getName() + ": " + message), "town.staff");
+    public void call(@CmdSender Player player,
+                     @CmdParam("message") String message) {
+        Bukkit.broadcast(Component.text(player.getName() + ": " + message),
+                "town.staff");
         player.sendMessage("Your message was sent.");
     }
     // #endregion cooldown
