@@ -172,11 +172,16 @@ To keep a copy for good, rename its directory. If you do not want snapshots, set
 
 ### Copies Before a Conversion {#step-backups}
 
-As of v7.17.0, when an update converts old data, UltiTools first saves a copy of the SQLite or JSON data in `plugins/UltiTools/step-backups/`. If the module or plugin then loads normally, the conversion succeeded.
+As of v7.17.0, when an update converts old data, UltiTools first saves a copy of the SQLite or JSON data in `plugins/UltiTools/step-backups/`. If the new version then loads normally, the conversion succeeded.
 
 The log names the directory of the copy in the line with `Saved data step backup`. If a line with `Final data step backup` follows, the directory was renamed, so use the one in that line. It appears after a successful conversion when you replaced the JAR yourself or updated an external plugin. After `/upm` updates a module, there is no such line, even if everything went well.
 
-The free disk space must be at least twice the size of the data. Otherwise nothing is converted, and the new version does not load. Free some space and restart. After an update with `/upm`, the old version is put back, so run the update again before you restart. The 1 GB limit of data snapshots does not apply to this copy, and it is saved even with `snapshots.enabled: false`.
+The free disk space must be at least twice the size of the data. Otherwise nothing is converted, and the new version does not load. What to do next depends on how you updated:
+
+- You replaced the JAR yourself, or updated an external plugin: free some space and restart.
+- You updated with `/upm`: the old version is put back. Free some space and restart so that it loads. Then run the update again and restart once more.
+
+The 1 GB limit of data snapshots does not apply to this copy, and it is saved even with `snapshots.enabled: false`.
 
 There is no `RESTORE.txt` here. To go back, stop the server, install the old version, and replace the data as in [Restore](#restore). Use `data.db` for SQLite, or the contents of `data.zip` for JSON. `source` in `manifest.json` is the original place of the data.
 

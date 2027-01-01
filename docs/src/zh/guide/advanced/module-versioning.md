@@ -83,7 +83,7 @@ if (UltiTools.getPluginVersion() < 71000) {
 
 - 在 `plugin.yml` 里写一个独有的 `identify-string`。没有它，同名的模块可能被认错。
 - 云端登记的版本要和 JAR 里的 `version` 一样，否则下载会被拒绝。
-- 服主用 `/upm` 更新后，新版本如果没能启动，UltiTools 会自动换回旧的 JAR。已经[转换过数据](../essentials/data/upgrades#upgrade-steps)时，服主[要多做一步](../server/modules#restart)。
+- 服主用 `/upm` 更新后，新版本如果没能启动，UltiTools 会自动换回旧的 JAR。已经开始[转换数据](../essentials/data/upgrades#upgrade-steps)时，服主[要多做一步](../server/modules#restart)。
 
 ## 框架的版本号 {#与框架版本号的区别}
 
