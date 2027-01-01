@@ -88,10 +88,6 @@ const sidebarGuideZH: SidebarItemExt[] = [
                         link: 'essentials/config/reloading'
                     },
                     {
-                        text: '代管服主的文件',
-                        link: 'essentials/config/operator-files'
-                    },
-                    {
                         text: '配置校验',
                         link: 'advanced/config-validation'
                     },
@@ -102,6 +98,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                     {
                         text: '功能开关与可选依赖',
                         link: 'advanced/conditional-registration'
+                    },
+                    {
+                        text: '代管服主的文件',
+                        link: 'essentials/config/operator-files'
                     }
                 ]
             },

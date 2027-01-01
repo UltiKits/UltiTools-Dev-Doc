@@ -91,10 +91,6 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'essentials/config/reloading'
                     },
                     {
-                        text: 'Files Managed for the Server Owner',
-                        link: 'essentials/config/operator-files'
-                    },
-                    {
                         text: 'Validation',
                         link: 'advanced/config-validation'
                     },
@@ -105,6 +101,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Feature Switches and Optional Dependencies',
                         link: 'advanced/conditional-registration'
+                    },
+                    {
+                        text: 'Files Managed for the Server Owner',
+                        link: 'essentials/config/operator-files'
                     }
                 ]
             },
@@ -185,7 +185,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/ulti-tools-plugin'
             },
             {
-                text: 'Auto Register',
+                text: 'Auto Registration',
                 link: 'advanced/auto-register'
             },
             {
