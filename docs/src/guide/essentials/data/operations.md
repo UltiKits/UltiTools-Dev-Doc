@@ -113,6 +113,7 @@ See [Unreadable Rows](./backends#unreadable-rows).
 - Rows inserted or deleted after the start may or may not be included. Every other row is handled exactly once.
 - If the server stops halfway, the earlier rows are changed and the later ones are not. For work such as interest, record how far you got, or store in each row when it last got interest, so that a second run does not add too much.
 - Call it in an async task, and do not put it in a transaction. That transaction would stay open until the whole table is done.
+- If it throws "has a row without an id", the table has [old rows without an ID](./upgrades#rows-without-id).
 
 ## Update {#update}
 
