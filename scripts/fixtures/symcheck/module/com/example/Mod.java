@@ -1,6 +1,8 @@
 package com.example;
 
 import com.ultikits.ultitools.abstracts.Base;
+import com.ultikits.ultitools.entities.Mode;
+import com.ultikits.ultitools.entities.ModeException;
 import com.ultikits.ultitools.interfaces.Operator;
 import com.ultikits.ultitools.interfaces.SubOperator;
 
@@ -22,5 +24,21 @@ public class Mod extends Base implements Cloneable {
         hashCode();
         getClass();
         super.clone();
+    }
+
+    // Methods that framework types inherit from other JDK classes.
+    public int inherited(Mode mode, ModeException failure) {
+        mode.name();
+        mode.ordinal();
+        mode.compareTo(Mode.ON);
+        mode.label();
+        failure.getMessage();
+        new ModeException("text");
+        switch (mode) {
+            case ON:
+                return 1;
+            default:
+                return 0;
+        }
     }
 }

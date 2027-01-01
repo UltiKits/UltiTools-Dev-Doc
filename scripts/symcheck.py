@@ -42,6 +42,7 @@ So references are resolved the way the JVM does: walk the owner's supertypes
 (module classes first, then framework classes) and accept the first declaration
 that matches name+descriptor.
 """
+import functools
 import pathlib
 import re
 import shutil
@@ -232,7 +233,27 @@ def parse_decl(line):
 
 def index(root, names):
     """{fqcn: (supertypes, {(member_name, descriptor)}, is_interface)} for every class in the JAR."""
-    text = run_javap(["-p", "-s"], root, names)
+    return parse_members(run_javap(["-p", "-s"], root, names))
+
+
+@functools.lru_cache(maxsize=None)
+def jdk_entry(fqcn):
+    """The index entry of a class that the JDK on PATH ships, or None if it has no such class.
+
+    A framework enum inherits `name()` and `ordinal()` from java.lang.Enum, and a
+    framework exception inherits `getMessage()` from java.lang.Throwable. Neither JAR
+    holds those classes, so the JDK itself has to say what they declare. Only what a
+    subclass can use counts, hence `-protected`.
+
+    框架枚举的 `name()`、`ordinal()` 来自 java.lang.Enum，框架异常的 `getMessage()` 来自
+    java.lang.Throwable。两个 JAR 里都没有这些类，所以要问 JDK 它们声明了什么。
+    """
+    r = subprocess.run(["javap", "-protected", "-s", fqcn], capture_output=True, text=True)
+    return parse_members(r.stdout).get(fqcn) if r.returncode == 0 else None
+
+
+def parse_members(text):
+    """Turn `javap -s` output into the table that `index` describes."""
     table, current, pending = {}, None, None
     for raw in text.splitlines():
         line = raw.strip()
@@ -286,7 +307,7 @@ def resolve(merged, fw_index, owner, member):
     Returns one of:
       ("module", cls)  the module declares it — not a framework question
       ("framework", cls)
-      ("java", "java.lang.Object")  inherited from Object, which is always present
+      ("java", cls)          inherited from a JDK class, which is always present
       ("missing", None)      the walk stayed inside known classes and found nothing
       ("unknown", cls)       the walk left both JARs, so the answer is not knowable
                              from these two inputs alone
@@ -310,16 +331,24 @@ def resolve(merged, fw_index, owner, member):
             continue
         seen.add(cls)
         entry = merged.get(cls)
+        from_jdk = entry is None and cls.startswith(("java.", "javax."))
+        if from_jdk:
+            entry = jdk_entry(cls)
         if entry is None:
-            # A type from neither JAR: java.*, org.bukkit.*, a shaded library.
-            # java.* is always present at runtime and never the question here.
-            if not cls.startswith(("java.", "javax.")):
-                hit_unknown = hit_unknown or cls
+            # A type from neither JAR nor this JDK: org.bukkit.*, a shaded library,
+            # a javax.* package that the JDK does not ship.
+            hit_unknown = hit_unknown or cls
             continue
         supers, members = entry[0], entry[1]
         if member in members:
+            if from_jdk:
+                return "java", cls
             return ("framework" if cls in fw_index else "module"), cls
-        stack.extend(supers)
+        # Constructors are not inherited. A superclass often has one with the same
+        # descriptor, which would hide that the owner lost its own.
+        # 构造器不会继承。父类常有同样描述符的构造器，往上找会掩盖真正的缺失。
+        if member[0] != "<init>":
+            stack.extend(supers)
     # Every walk ends at java.lang.Object, which the index never contains.
     # 每条上溯最终都到 java.lang.Object，而索引里没有它。
     owner_entry = merged.get(owner)

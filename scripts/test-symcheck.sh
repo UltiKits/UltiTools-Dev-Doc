@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Regression test for symcheck.py. Compiles the fixture under
 # scripts/fixtures/symcheck/ into a framework JAR, a "trimmed" framework JAR
-# (one interface method removed) and a module JAR, then runs the real
-# symcheck.py against both framework JARs. Needs a JDK (javac, jar, javap).
+# (an interface method, an enum method and a constructor removed) and a module
+# JAR, then runs the real symcheck.py against both framework JARs. Needs a JDK
+# (javac, jar, javap).
 #
 #   full    : exit 0, nothing missing. The module calls java.lang.Object
 #             methods through framework interfaces and classes; symcheck.py
-#             once reported those (e.g. Operator.getClass) as missing.
-#   trimmed : exit 1, exactly one missing member, Operator.removable. This is
-#             the control that the Object fallback does not hide a real miss.
+#             once reported those (e.g. Operator.getClass) as missing. It also
+#             calls methods that a framework enum and a framework exception
+#             inherit from JDK classes, e.g. Mode.name (issue #839).
+#   trimmed : exit 1, exactly three missing members: Operator.removable,
+#             Mode.label and the ModeException(String) constructor. This is the
+#             control that looking into the JDK does not hide a real miss.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,8 +25,10 @@ cp -R "$FIX/fw/." "$WORK/fw-src/"
 javac --release 8 -nowarn -d "$WORK/fw" $(find "$WORK/fw-src" -name '*.java')
 jar cf "$WORK/fw.jar" -C "$WORK/fw" .
 
-grep -v 'REMOVABLE' "$FIX/fw/com/ultikits/ultitools/interfaces/Operator.java" \
-  > "$WORK/fw-src/com/ultikits/ultitools/interfaces/Operator.java"
+for source in interfaces/Operator.java entities/Mode.java entities/ModeException.java; do
+  grep -v 'REMOVABLE$' "$FIX/fw/com/ultikits/ultitools/$source" \
+    > "$WORK/fw-src/com/ultikits/ultitools/$source"
+done
 javac --release 8 -nowarn -d "$WORK/fw-trim" $(find "$WORK/fw-src" -name '*.java')
 jar cf "$WORK/fw-trim.jar" -C "$WORK/fw-trim" .
 
@@ -39,7 +45,7 @@ trim_exit=$?
 set -e
 
 if [ "$full_exit" = "0" ]; then
-  echo "PASS full: exit 0, no Object method reported missing"
+  echo "PASS full: exit 0, no inherited JDK method reported missing"
 else
   echo "FAIL full: exit $full_exit, expected 0"
   printf '%s\n' "$full_out"
@@ -47,11 +53,13 @@ else
 fi
 
 missing=$(printf '%s\n' "$trim_out" | grep -c 'missing member' || true)
-if [ "$trim_exit" = "1" ] && [ "$missing" = "1" ] \
-   && printf '%s\n' "$trim_out" | grep -q 'Operator.removable:()V'; then
-  echo "PASS trimmed: exit 1, exactly Operator.removable reported"
+if [ "$trim_exit" = "1" ] && [ "$missing" = "3" ] \
+   && printf '%s\n' "$trim_out" | grep -q 'Operator.removable:()V' \
+   && printf '%s\n' "$trim_out" | grep -q 'Mode.label:()V' \
+   && printf '%s\n' "$trim_out" | grep -q 'ModeException.<init>:(Ljava/lang/String;)V'; then
+  echo "PASS trimmed: exit 1, exactly the three removed members reported"
 else
-  echo "FAIL trimmed: exit $trim_exit with $missing missing members, expected exit 1 with only Operator.removable"
+  echo "FAIL trimmed: exit $trim_exit with $missing missing members, expected exit 1 with only the three removed members"
   printf '%s\n' "$trim_out"
   status=1
 fi
