@@ -229,4 +229,6 @@ private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler
 
 ## 旧链接去哪了 {#moved}
 
-MOVED
+| 现在的页面 | 原来的标题 |
+|---|---|
+| 本页 | [申请链接](#create){#申请链接 .moved-anchor}、[链接有效期与过期](#expired){#链接有效期与过期 .moved-anchor}、[处理已完成的链接](#completed){#处理已完成的链接 .moved-anchor}、[处理器约定](#handler-rules){#处理器约定 .moved-anchor}、[跨重启的结果](#restart){#跨重启的结果 .moved-anchor}、[已知限制](#handler-rules){#已知限制 .moved-anchor}、[参见](#overview){#参见 .moved-anchor} |

@@ -1,6 +1,6 @@
 # Player Links
 
-With a player link, a player opens the UltiCloud website from the game and proves that the person on the website is this player. It is typically used for a `/panel` command: you request a link and send it to the player, the player confirms on the website, and your code receives the result and creates a game account if one is needed.
+With a player link, a player opens the UltiCloud website from the game and proves that the person on the website is this player. You request a link and send it to the player. After the player confirms on the website, your code receives the result and creates a game account if one is needed.
 
 The server has to be [linked to UltiCloud](./cloud-login) first. Modules and external plugins can both use this.
 
@@ -8,7 +8,7 @@ The server has to be [linked to UltiCloud](./cloud-login) first. Modules and ext
 
 ![Steps of a player link: the player runs a command. Your code calls create, receives a URL and sends it to the player. After the player confirms on the web page, the framework calls your onCompleted. You create the account, save the completionId together with the result, and answer. If the framework does not receive the answer, the same completion arrives again. You then find the saved result by its completionId and answer with it, without creating a second account.](./player-link-flow.svg)
 
-Your code can run twice for the same confirmation. That is why you have to recognise repeats by `completionId` when you [handle the result](#completed).
+Your code can run twice for the same confirmation, so recognise repeats by `completionId` when you [handle the result](#completed).
 
 ## Getting the API {#get}
 
@@ -74,7 +74,7 @@ Problems with the connection or with permissions do not throw. Check `failure()`
 | `INTERNAL_ERROR` | Any other error |
 
 ::: warning Wrong arguments throw directly
-With an empty name, or without one to three proofs, `create` throws an `IllegalArgumentException`. If another argument is `null`, it throws a `NullPointerException`. These exceptions are not in the future, so `handle` and `exceptionally` do not see them.
+With an empty name, or without one to three proofs, `create` throws an `IllegalArgumentException`. If another argument is `null`, it throws a `NullPointerException`. `handle` and `exceptionally` do not see these exceptions.
 :::
 
 ### Sending the Link to the Player {#send}
@@ -92,7 +92,7 @@ A link is valid for 10 minutes and works once. A new link for the same player ca
 
 ## Handling the Result {#completed}
 
-Register a `LinkEventHandler`. A module registers it in `registerSelf()`, an external plugin in `onEnable()` right after connecting. If you register only after the server has started, you miss links that were completed while the server was down, without any notice.
+Register a `LinkEventHandler`. A module registers it in `registerSelf()`, an external plugin in `onEnable()` right after connecting. If you register later, you miss links that were completed while the server was down, without any notice.
 
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
@@ -229,4 +229,6 @@ Call `UltiToolsAPI.connect(this)` before you register the handler.
 
 ## Where Old Links Went {#moved}
 
-MOVED
+| Page | Former heading |
+|---|---|
+| This page | [Requesting a link](#create){#requesting-a-link .moved-anchor}, [Link lifetime and expiry](#expired){#link-lifetime-and-expiry .moved-anchor}, [Handling completed links](#completed){#handling-completed-links .moved-anchor}, [Handler contract](#handler-rules){#handler-contract .moved-anchor}, [Results across restarts](#restart){#results-across-restarts .moved-anchor}, [Known limitations](#handler-rules){#known-limitations .moved-anchor}, [See also](#overview){#see-also .moved-anchor} |

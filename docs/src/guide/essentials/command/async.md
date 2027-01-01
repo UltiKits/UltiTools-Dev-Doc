@@ -55,4 +55,4 @@ work continues in the background
 
 - A method without these annotations runs on the main thread at once. A command sent from another thread returns to the main thread first.
 - If a click in a screen runs a command that opens or closes a screen, run the command one tick later.
-- When a command comes from the [panel](../../advanced/panel-integration#remote-command-results), only replies sent before the method returns are shown as its result. Replies of an asynchronous method appear in the console log.
+- When a command comes from the [panel](../../advanced/panel/reference#command-output), only replies sent before the method returns are shown as its result. Replies of an asynchronous method appear in the console log.

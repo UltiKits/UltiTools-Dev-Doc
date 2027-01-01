@@ -271,22 +271,23 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/sharing-services'
             },
             {
-                text: '面板集成',
+                text: '响应面板请求',
                 link: 'advanced/panel-integration',
                 collapsed: true,
-                items: []
-            },
-            {
-                text: '服务器定时任务',
-                link: 'advanced/server-schedule'
+                items: [
+                    {
+                        text: '敏感命令',
+                        link: 'advanced/panel/sensitive-commands'
+                    },
+                    {
+                        text: '面板参考',
+                        link: 'advanced/panel/reference'
+                    }
+                ]
             },
             {
                 text: '经济系统',
                 link: 'advanced/economy'
-            },
-            {
-                text: '云端登录',
-                link: 'advanced/cloud-login'
             },
             {
                 text: '玩家链接',
@@ -404,6 +405,22 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '整页组件界面的服主设置',
                 link: 'advanced/layout-settings'
+            },
+            {
+                text: '云端登录',
+                link: 'advanced/cloud-login'
+            },
+            {
+                text: '面板的权限与日志',
+                link: 'server/panel-access'
+            },
+            {
+                text: '用面板管理服务器',
+                link: 'server/panel-operations'
+            },
+            {
+                text: '服务器定时任务',
+                link: 'advanced/server-schedule'
             }
         ]
     },

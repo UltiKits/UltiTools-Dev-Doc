@@ -81,7 +81,7 @@ For how to pass `{player}` and send the text, and which colors and tags the serv
 
 - Tell server owners to put every text in single quotes. A single quote inside the text is written twice: `'It''s {player}'`.
 - A key without a value (`join-message:`) is an empty text, not `null`.
-- For text with several lines, use `List<ConfigText>` with one item per line. The [panel](../../advanced/panel-integration#module-configuration) does not show text that contains line breaks.
+- For text with several lines, use `List<ConfigText>` with one item per line. The [panel](../../server/panel-operations#module-settings) does not show text that contains line breaks.
 - A single `ConfigText` cannot have `@Size`, `@Pattern`, or `@NotEmpty`.
 - A module has to declare `api-version: 71300`.
 

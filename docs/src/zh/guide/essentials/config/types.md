@@ -81,7 +81,7 @@ rules:
 
 - 提醒服主每段文字都用单引号括起来。文字里的单引号要写两个：`'It''s {player}'`。
 - 没有值的键（`join-message:`）是空文字，不是 `null`。
-- 多行文字用 `List<ConfigText>`，一项一行。[面板](../../advanced/panel-integration#module-configuration)不显示含换行的文字。
+- 多行文字用 `List<ConfigText>`，一项一行。[面板](../../server/panel-operations#module-settings)不显示含换行的文字。
 - 单个 `ConfigText` 不能加 `@Size`、`@Pattern`、`@NotEmpty`。
 - 模块要声明 `api-version: 71300`。
 

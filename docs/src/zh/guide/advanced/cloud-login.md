@@ -59,3 +59,11 @@
 ## 给开发者 {#developers}
 
 要确认玩家在网页上的身份，用[玩家链接](./player-link)，不要调用 `CloudAuthManager`，它是内部类。
+
+## 旧链接去哪了 {#moved}
+
+打开旧链接时，可以在这里找到原来的内容。
+
+| 现在的页面 | 原来的标题 |
+|---|---|
+| 本页 | [服主命令](#commands){#服主命令 .moved-anchor}、[服务器绑定](#link){#服务器绑定 .moved-anchor}、[解除服务器绑定](#unlink){#解除服务器绑定 .moved-anchor}、[连接状态与重试](#status){#连接状态与重试 .moved-anchor}、[服务器运行期间凭据发生变化](#credentials){#服务器运行期间凭据发生变化 .moved-anchor}、[面板能力与模块 API](#developers){#面板能力与模块-api .moved-anchor} |

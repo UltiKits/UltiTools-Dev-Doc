@@ -42,7 +42,7 @@ The method can have only the parameters below. `String` is the part being typed,
 | `(CommandSender, String)` | `(Player, Command, String[])` |
 | `(CommandSender, Command, String[])` | |
 
-Return a `List<String>`. With other parameters, the module does not load. The [panel](../../advanced/panel-integration#command-completion) also asks for suggestions <Badge type="info" text="7.11+" />; the sender is not a `Player` then.
+Return a `List<String>`. With other parameters, the module does not load. The [panel](../../advanced/panel/reference#command-output) also asks for suggestions <Badge type="info" text="7.11+" />; the sender is not a `Player` then.
 
 ## Built-in Suggestions {#built-in}
 

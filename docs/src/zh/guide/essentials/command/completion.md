@@ -42,7 +42,7 @@ public List<String> names(Player player) {
 | `(CommandSender, String)` | `(Player, Command, String[])` |
 | `(CommandSender, Command, String[])` | |
 
-返回 `List<String>`。写成别的参数时，模块不会加载。[面板](../../advanced/panel-integration#command-completion)也会请求补全 <Badge type="info" text="7.11+" />，那时的发送者不是 `Player`。
+返回 `List<String>`。写成别的参数时，模块不会加载。[面板](../../advanced/panel/reference#command-output)也会请求补全 <Badge type="info" text="7.11+" />，那时的发送者不是 `Player`。
 
 ## 内置的候选值 {#built-in}
 

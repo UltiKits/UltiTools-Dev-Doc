@@ -274,22 +274,23 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/sharing-services'
             },
             {
-                text: 'Panel Integration',
+                text: 'Answering Panel Requests',
                 link: 'advanced/panel-integration',
                 collapsed: true,
-                items: []
-            },
-            {
-                text: 'Server Scheduled Tasks',
-                link: 'advanced/server-schedule'
+                items: [
+                    {
+                        text: 'Sensitive Commands',
+                        link: 'advanced/panel/sensitive-commands'
+                    },
+                    {
+                        text: 'Panel Reference',
+                        link: 'advanced/panel/reference'
+                    }
+                ]
             },
             {
                 text: 'Economy',
                 link: 'advanced/economy'
-            },
-            {
-                text: 'Cloud Login',
-                link: 'advanced/cloud-login'
             },
             {
                 text: 'Player Link',
@@ -407,6 +408,22 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Component Page Settings',
                 link: 'advanced/layout-settings'
+            },
+            {
+                text: 'Cloud Login',
+                link: 'advanced/cloud-login'
+            },
+            {
+                text: 'Panel Permissions and Logs',
+                link: 'server/panel-access'
+            },
+            {
+                text: 'Managing the Server From the Panel',
+                link: 'server/panel-operations'
+            },
+            {
+                text: 'Server Scheduled Tasks',
+                link: 'advanced/server-schedule'
             }
         ]
     },

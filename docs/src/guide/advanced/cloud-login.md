@@ -59,3 +59,11 @@ If a message asks for a restart to load the saved credential, `/ulticloud logout
 ## For Developers {#developers}
 
 To find out who a person on the website is in the game, use [player links](./player-link). Do not call `CloudAuthManager`, which is an internal class.
+
+## Where Old Links Went {#moved}
+
+If you followed an old link, find the former heading here.
+
+| Page | Former heading |
+|---|---|
+| This page | [Operator commands](#commands){#operator-commands .moved-anchor}, [Linking a server](#link){#linking-a-server .moved-anchor}, [Unlinking a server](#unlink){#unlinking-a-server .moved-anchor}, [Connection status and retries](#status){#connection-status-and-retries .moved-anchor}, [Credentials changed while the server is running](#credentials){#credentials-changed-while-the-server-is-running .moved-anchor}, [Panel capabilities and module APIs](#developers){#panel-capabilities-and-module-apis .moved-anchor} |
