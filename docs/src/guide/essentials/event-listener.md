@@ -1,74 +1,68 @@
-# Event Listener
+# Event Listeners
 
-This guide describes behaviour as of v7.0.0. For 6.x, see the [archived v6.5.0 guide](/v6.5.0/guide/essentials/event-listener.html).
+This page explains how to listen to Bukkit events, such as a player joining or breaking a block. Modules notify each other with the [module event bus](../advanced/module-eventbus).
 
-UltiTools modules can listen to Paper/Bukkit events with `@EventListener`, or subscribe to UltiTools module events with `@ModuleEventHandler`. These are separate registration and dispatch paths.
+## Creating a Listener {#basic-usage}
 
-## Create a Listener
+<<< @/../examples/src/main/java/com/ultikits/docs/market/JoinListener.java
 
-Direct Bukkit registration is separate. Calling `registerEvents` and letting the scanner register the same object runs handlers twice without a warning, even if you pass UltiTools as the plugin.
+The framework creates and registers it at startup and removes it on unload. The same happens for an external plugin after it [connects](../advanced/external-plugin-api). A listener is a [bean](../advanced/ioc-container). Put other services it needs in the constructor.
 
-Implement `org.bukkit.event.Listener`. Mark the class with `com.ultikits.ultitools.annotations.EventListener` and mark its handler methods with Bukkit's `@EventHandler`. See [Paper's event listener guide](https://docs.papermc.io/paper/dev/event-listeners) for handler signatures and priorities.
+Events and methods are written as in Paper. See the [Paper documentation](https://docs.papermc.io/paper/dev/event-listeners).
+
+::: danger Do not call registerEvents of Bukkit as well
+The framework has already registered it. If you register it again, the method runs twice, for example giving a reward twice, without any warning.
+:::
+
+If the class does not implement `Listener`, it receives no events, and the log has a warning.
+
+To let the server owner turn a listener on and off, use [`@EnabledBy`](../advanced/conditional-registration#enabled-by).
+
+## Threads {#threads}
+
+Most events are on the server thread. Those whose name starts with `Async`, such as `AsyncChatEvent`, can be on another thread. You must not change players or worlds there. Pass that work to the [`Scheduler`](../advanced/scheduling/scheduler):
 
 ```java
-@EventListener
-public class JoinListener implements Listener {
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        event.getPlayer().sendMessage(Component.text("Welcome!"));
-    }
+@EventHandler
+public void onChat(AsyncChatEvent event) {
+    Player player = event.getPlayer();
+    scheduler.entity(player).run(() -> player.giveExp(1));
 }
 ```
 
-Bukkit calls the handler on the thread that dispatches the event. UltiTools does not switch threads: a join event runs on Paper's main thread, but an asynchronously dispatched event does not. If work from an async handler needs to access player, world or server state, submit it to the appropriate [scheduler context](../advanced/scheduled-tasks#scheduler-api). A deferred task cannot change the outcome of an event whose dispatch has already completed.
+To cancel or change an event, do it before the method returns. Code passed to the `Scheduler` runs too late for that.
 
-## Register Event Listener
+## Deciding When to Register {#manual-registration}
 
-As of v7.14.1, a scanned `@EventListener` class with Bukkit handlers triggers a warning if it lacks `Listener`. A class using `@EventListener` only as a component marker does not. The framework skips repeat registrations of the same active listener and warns once per object. Remove the extra call in `registerSelf()` or use `manualRegister = true` and register once. Before registering the listener again, call `getListenerManager().unregister(listener)` to release the instance for all hosts. If you halved a reward to compensate for duplicate calls, restore the original amount.
-
-Put the listener in a scanned package. With listener auto-registration enabled (see [Auto Registration](../advanced/auto-register)), UltiTools looks up annotated `Listener` beans in the module's container and registers them with Bukkit after `registerSelf()` succeeds. `manualRegister` defaults to `false`. Set `@EventListener(manualRegister = true)` to keep a listener bean out of automatic registration, then call `getListenerManager().register(this, JoinListener.class)` from the module's `registerSelf()`. The class must still be a bean: `register` resolves it from the module's container.
-
-Use the class-taking overload; the old overloads that accept a listener object or a package name are not available in 7.0. On unload, UltiTools unregisters the Bukkit listeners it tracked for that module. If you register a listener directly through Bukkit, arrange its cleanup yourself.
-
-As of v7.7.4, if `registerSelf()` returns `false` or throws, UltiTools also removes listeners registered for that module instance through `getListenerManager().register(this, JoinListener.class)`. If you started a temporary listener directly, call its `unregister()` on that failure path. The module's `onUnregister()` hook runs only after successful activation.
-
-For a standalone Paper plugin, use [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) to register discovered listener beans. The following example shows manual registration in a connector that already extends `UltiToolsPlugin`; the connector constructor takes seven arguments, including `resourceFolderPath`.
-
-Before compiling the `UltiToolsConnector` example, [configure Lombok](../quick-start#lombok).
-
-<<< @/../examples/src/main/java/com/ultikits/docs/listener/UltiToolsConnector.java
-
-## Temporary Listener
-
-`com.ultikits.ultitools.interfaces.TempListener` registers directly with Bukkit. Its filter and handler run on the event's dispatch thread. Returning `true` from the handler unregisters the listener; returning `false` leaves it active. The return value does not cancel the event.
-
-As of v7.7.4, a temporary listener checks the event type before running your filter or handler. For example, a `BlockBreakEvent` listener ignores a plain `BlockExpEvent` even though both use the same Bukkit `HandlerList`. Calling `unregister()` or returning `true` removes the listener only from the list it registered on. This applies to modules and standalone plugins alike.
-
-### Temporary Listener Builder
-
-Use `TempListener.common(EventClass.class)` to create a builder. `priority(...)` defaults to `NORMAL`; `filter(...)` runs before the handler, and only `true` passes. Use `eventHandler(...).build()` and call `register()` to keep a handle you can unregister explicitly:
+With `@EventListener(manualRegister = true)`, the framework does not register the listener by itself. The module registers it when needed:
 
 ```java
-TempListener listener = TempListener.common(PlayerInteractEvent.class)
-    .filter(event -> event.getPlayer().equals(targetPlayer) && event.getClickedBlock() != null)
-    .eventHandler(event -> {
-        event.getPlayer().sendMessage(Component.text("Block selected."));
-        return true;
-    })
-    .build();
-listener.register();
+getListenerManager().register(this, JoinListener.class);
 ```
 
-Keep the handle and call `unregister()` when the operation ends or in `onUnregister()` if it is still active: temporary listeners created by this builder are not tracked by the module's `ListenerManager`. `listen(handler)` builds and registers in one call but returns no handle.
+A listener registered this way is also removed on unload. Registering the same one twice counts once, and the log has a warning. Do not use `registerEvents` of Bukkit, because then you have to remove it yourself.
 
-### Legacy Temporary Listener (SimpleTempListener)
+## Temporary Listener {#temporary-listener}
 
-Use the builder or `new SimpleTempListener<>(eventClass, priority, handler, filter)`. The no-argument, two- and three-argument constructors were removed in v6.4.0. Use a player filter instead of the removed `PlayerTempListener` or `TempListener.player(...)`.
+To wait for something like a player clicking a block, use a `TempListener`:
 
-## Module Event Bus {#module-event-bus}
+<<< @/../examples/src/main/java/com/ultikits/docs/market/StallPicker.java#pick
 
-Connected plugins also register `@ModuleEventHandler` methods during `UltiToolsAPI.connect(this)` and can publish through `UltiToolsAPI.getEventBus()`. The lifecycle below applies to modules. Use `@ModuleEventHandler` on a managed bean to handle a `ModuleEvent`. UltiTools registers those methods on the shared `EventBus` after `registerSelf()` succeeds. On unload it removes subscriptions owned by that module instance, including programmatic subscriptions made on the loading thread within container refresh or `registerSelf()`. For subscriptions created later without an owner, retain the returned `Subscription` and call `unsubscribe()` yourself. See [Module EventBus](../advanced/module-eventbus).
+- The handler returns `true` to stop listening and `false` to go on. This does not cancel the event. To cancel it, call `event.setCancelled(true)`.
+- Only events for which `filter` returns `true` reach the handler. Both run on the thread of the event.
+- The default priority is `NORMAL`. Change it with `priority(...)`.
 
-`EventBus.publish(event)` invokes handlers synchronously on the publisher's thread, which can be any thread. As of v7.8.0, `publishAsync(event)` uses up to four workers. With 256 events waiting, the server thread keeps queueing while other publishers run handlers inline. `publishAsync` still rejects `Cancellable` events with `IllegalArgumentException`.
+::: warning The framework does not remove a temporary listener for you
+The player may never click. Keep the listener as shown above, and call `unregister()` when the player leaves and in `@PreDestroy`. If the module fails to start, `@PreDestroy` runs too.
+:::
 
-The panel bridge publishes `PanelMessageEvent` for module requests that reach a registered responder. Its handlers run on Paper's main thread; the responder itself runs on a worker. This is a property of that publisher, not of the event bus in general. As of v7.12.1, the event is also delivered [while an empty server is paused](../advanced/panel-integration#paused-server). Work that a handler gives to `scheduler.global()` then waits until the server runs again. See [Framework-scheduled work](../advanced/scheduled-tasks#framework-scheduled-work).
+`listen(handler)` creates and registers in one step but returns nothing, so you cannot remove the listener later. Use it only if the handler is sure to return `true`.
+
+## Where Old Links Went {#moved}
+
+If you followed an old link, find the former heading here.
+
+| Page | Former heading |
+|---|---|
+| This page | [Create a Listener](#basic-usage){#create-a-listener .moved-anchor}, [Register Event Listener](#manual-registration){#register-event-listener .moved-anchor}, [Temporary Listener Builder](#temporary-listener){#temporary-listener-builder .moved-anchor}, [Legacy Temporary Listener (SimpleTempListener)](#temporary-listener){#legacy-temporary-listener-simpletemplistener .moved-anchor} |
+| Module Event Bus | [Module Event Bus](../advanced/module-eventbus){#module-event-bus .moved-anchor} |

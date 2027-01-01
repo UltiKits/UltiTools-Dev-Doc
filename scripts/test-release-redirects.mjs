@@ -355,6 +355,7 @@ test('only the 404 HTML gets the same-origin version fallback, preserving query 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(dist, 'guide/404.html'), 'utf8'), html);
   const rendered = readFileSync(join(dist, '404.html'), 'utf8');
+  assert.match(rendered, /<noscript[^>]*>.*href="\/".*href="\/zh\/".*<\/noscript>/);
   assert.equal(run(root, 'generate-version-404').status, 0);
   assert.equal(readFileSync(join(dist, '404.html'), 'utf8'), rendered);
   const script = rendered.match(/<script[^>]*>([\s\S]+?)<\/script>/)[1];

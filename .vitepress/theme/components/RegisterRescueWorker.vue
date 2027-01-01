@@ -15,5 +15,6 @@ onBeforeMount(async () => {
 </script>
 
 <template>
-  <!-- 只有注册逻辑，没有 UI -->
+  <!-- A comment-only template leaves the SSR slot empty during hydration. -->
+  <span hidden></span>
 </template>

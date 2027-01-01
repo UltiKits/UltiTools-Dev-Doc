@@ -1,9 +1,63 @@
 """Run with Python Playwright and Chromium against npm run preview."""
+import os
 import runpy
 import shutil
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+port = os.getenv("DOCS_PREVIEW_PORT", "4173")
+
+
+def check_home_examples(browser):
+    page = browser.new_page(java_script_enabled=False)
+    for locale in ("", "zh/"):
+        page.goto(f"http://localhost:{port}/{locale}")
+        shots = page.locator(".home .panels a")
+        assert shots.count() == 3
+        assert "3,420" in shots.first.locator("img").get_attribute("alt")
+        for link in shots.all():
+            assert link.evaluate("a => a.href === a.querySelector('img').src && a.innerText.trim()")
+        images = page.locator(".home img")
+        assert images.count() == 6
+        for image in images.all():
+            image.evaluate("img => img.decode()")
+            assert image.is_visible() and image.get_attribute("alt")
+        snippets = page.locator(".home pre code")
+        assert snippets.count() == 6
+        for snippet, token in zip(snippets.all(), (
+            "PlayerShop", "Node.target", "writeTransaction", "toggles.define",
+            "@Placeholder", "assertEquals",
+        )):
+            assert snippet.is_visible() and token in snippet.text_content(), token
+        video = page.locator(".home video")
+        assert video.count() == int(locale == "zh/")
+        if locale:
+            assert video.evaluate("""v => v.controls && v.defaultMuted && !v.autoplay &&
+                v.paused && v.preload === 'none' && v.poster && v.getAttribute('aria-label')""")
+            response = page.request.get(video.evaluate("v => v.src"))
+            assert response.ok and response.body()[4:8] == b"ftyp"
+    page.close()
+
+
+def check_table_scroll(browser):
+    page = browser.new_page(viewport={"width": 320, "height": 844})
+    page.route("https://**", lambda route: route.abort())
+    page.goto(f"http://localhost:{port}/guide/essentials/data-storage.html")
+    page.evaluate("document.fonts.ready")
+    tables = page.locator("main .vp-doc .table-scroll")
+    wide = tables.evaluate_all("els => els.findIndex(el => el.scrollWidth > el.clientWidth)")
+    assert wide >= 0, "Expected a wide table at 320px"
+    table = tables.nth(wide)
+    page.wait_for_function("el => el.tabIndex === 0", arg=table.element_handle())
+    table.focus()
+    page.keyboard.press("ArrowRight")
+    # Setting scrollLeft in a script also works with overflow:hidden.
+    page.wait_for_function("el => el.scrollLeft > 0", arg=table.element_handle(), timeout=3000)
+    print("Wide table after ArrowRight:", table.evaluate("el => el.scrollLeft"))
+    assert table.get_attribute("role") and table.get_attribute("aria-label")
+    assert tables.evaluate_all("els => els.every(el => el.scrollWidth > el.clientWidth || el.tabIndex < 0)")
+    page.close()
 
 
 def check_code_width(browser):
@@ -12,7 +66,7 @@ def check_code_width(browser):
     for locale in ("", "zh/"):
         for version in ("", "v6.5.0/"):
             path = f"/{locale}{version}guide/quick-start.html"
-            page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+            page.goto(f"http://localhost:{port}{path}", wait_until="domcontentloaded")
             blocks = page.locator(".vp-doc div[class*='language-'] pre")
             block = blocks.first
             block.locator("code").evaluate("code => code.textContent = 'x'.repeat(200)")
@@ -40,7 +94,7 @@ def check_title_width(browser):
         for locale in ("", "zh/"):
             for version in ("", "v6.5.0/"):
                 path = f"/{locale}{version}guide/advanced/ioc-container.html"
-                page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+                page.goto(f"http://localhost:{port}{path}", wait_until="domcontentloaded")
                 bars = page.locator(".vp-code-block-title-bar")
                 bars.first.wait_for()
                 page.evaluate("document.fonts.ready")
@@ -82,25 +136,25 @@ def check_outline_tap(browser):
     for locale in ("", "zh/"):
         for version in ("", "v6.5.0/"):
             path = f"/{locale}{version}guide/quick-start.html"
-            page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
-            dropdown = page.locator(".VPLocalNavOutlineDropdown")
-            button = dropdown.locator("button[aria-expanded]")
+            page.goto(f"http://localhost:{port}{path}", wait_until="domcontentloaded")
+            dropdown = page.locator(".local-outline")
+            button = dropdown.locator("summary")
             button.tap()
-            dropdown.locator(".items:not(.flyout-enter-active)").wait_for()
+            dropdown.locator(".items").wait_for()
             link = dropdown.locator(".outline-link").nth(3)
             expected = link.evaluate("link => link.href")
             box = link.locator("bdi").bounding_box()
             page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             page.wait_for_url(expected)
-            if button.get_attribute("aria-expanded") != "false":
+            if dropdown.evaluate("el => el.open"):
                 yield f"{path}: reached {expected} but outline stayed open"
     page.close()
 
 
 def check_heading(browser, locale, heading, width):
     page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=True)
-    page.goto(f"http://localhost:4173/{locale}v6.5.0/", wait_until="domcontentloaded")
-    page.wait_for_function("document.documentElement.style.getPropertyValue('--vp-layout-top-height')")
+    page.goto(f"http://localhost:{port}/{locale}v6.5.0/", wait_until="domcontentloaded")
+    page.wait_for_selector(".VersionNoticeBar")
     page.locator(".VPNavBarSearchButton").tap()
     page.locator(".search-input").fill(heading)
     page.locator(".result").filter(has_text=heading).first.tap()
@@ -111,7 +165,7 @@ def check_heading(browser, locale, heading, width):
     page.wait_for_function("window.scrollY > 0")
     page.wait_for_timeout(500)
     top = target.bounding_box()["y"]
-    bottom = page.locator(".VersionNoticeBar, .VPLocalNav").evaluate_all(
+    bottom = page.locator(".VersionNoticeBar, .site-header").evaluate_all(
         "els => Math.max(...els.map(el => el.getBoundingClientRect().bottom))"
     )
     assert bottom <= top < 844, f"{heading} at {width}px: heading top {top}, header bottom {bottom}"
@@ -141,10 +195,10 @@ def check_outline(browser, locale):
             path = f"/{locale}{version}guide/{guide}.html"
             for width in (360, 390, 430):
                 page.set_viewport_size({"width": width, "height": 844})
-                page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
-                dropdown = page.locator(".VPLocalNavOutlineDropdown")
-                dropdown.locator("button[aria-expanded]").tap()
-                items = dropdown.locator(".items:not(.flyout-enter-active)")
+                page.goto(f"http://localhost:{port}{path}", wait_until="domcontentloaded")
+                dropdown = page.locator(".local-outline")
+                dropdown.locator("summary").tap()
+                items = dropdown.locator(".items")
                 items.wait_for()
                 if blocked := blocked_entries(items):
                     yield f"{path} at {width}px: blocked {blocked}"
@@ -162,7 +216,7 @@ def check_page_width(browser, locale, scheme):
     page.route("https://**", lambda route: route.abort())
     for version in ("", "v6.5.0/"):
         path = f"/{locale}{version}guide/introduction.html"
-        page.goto(f"http://localhost:4173{path}", wait_until="domcontentloaded")
+        page.goto(f"http://localhost:{port}{path}", wait_until="domcontentloaded")
         page.locator(".VPTeamMembersItem").first.wait_for()
         page.evaluate("document.fonts.ready")
         for width, font in ((320, 16), (390, 16), (768, 16), (320, 24)):
@@ -192,7 +246,7 @@ def check_release_discussions(browser):
     page.route("https://**", lambda route: route.abort())
     for path in ("guide/release-notes/7.12.0", "guide/release-notes/7.12.1",
                  "zh/guide/release-notes/7.12.1", "guide/quick-start"):
-        page.goto(f"http://localhost:4173/{path}", wait_until="domcontentloaded")
+        page.goto(f"http://localhost:{port}/{path}", wait_until="domcontentloaded")
         widget = page.locator("#comment")
         if "release-notes" in path:
             assert widget.evaluate("el => [el.mapping, el.term, el.strict]") == ["specific", path, "1"]
@@ -203,6 +257,8 @@ def check_release_discussions(browser):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    check_home_examples(browser)
+    check_table_scroll(browser)
     check_release_discussions(browser)
     failures = list(check_outline_tap(browser))
     for locale in ("", "zh/"):
@@ -218,7 +274,5 @@ with sync_playwright() as playwright:
     assert not code_failures, "\n" + "\n".join(code_failures)
     browser.close()
 
-# PR #475 may land after this change. Reuse the running preview when it does.
-navbar = Path(__file__).with_name("test-navbar.py")
-if navbar.is_file():
-    runpy.run_path(str(navbar), run_name="__main__")
+for script in ("test-navbar.py", "test-shell.py"):
+    runpy.run_path(str(Path(__file__).with_name(script)), run_name="__main__")

@@ -1,147 +1,130 @@
 # Placeholders
 
-As of v7.14.0, `@Placeholder` turns a method into a PlaceholderAPI placeholder. Server owners can then show your values in a scoreboard, chat format or hologram, for example `%mymine_coins%`. You need no `PlaceholderExpansion` class, no registration call and no dependency on PlaceholderAPI.
+Server owners write placeholders such as `%mymine_coins%` in scoreboards, chat formats and holograms, and [PlaceholderAPI](https://wiki.placeholderapi.com/) replaces them with values. This page shows how to provide your own placeholders and how to [read those of others](#reading). You do not need a dependency on PlaceholderAPI, and everything else works on servers without it.
 
-To read placeholders of other plugins in your own texts, use [`PlaceholderApiText`](../essentials/messages#placeholderapi-text) instead.
+## Providing Placeholders <Badge type="info" text="7.14+" /> {#basic-usage}
 
-## Basic Usage
+Put `@Placeholder` on methods of a class with `@Service` or a similar annotation:
 
-Annotate a method of a [singleton bean](./ioc-container), such as a `@Service` class:
+<<< @/../examples/src/main/java/com/ultikits/docs/mine/CoinPlaceholders.java#example
 
-```java
-package com.example.mine;
+`CoinBoard` is a component of your own that keeps this data in memory. In a module named `MyMine`, this gives three placeholders:
 
-import com.ultikits.ultitools.annotations.Placeholder;
-import com.ultikits.ultitools.annotations.Service;
-import org.bukkit.OfflinePlayer;
+| Placeholder | What it shows |
+|---|---|
+| `%mymine_coins%` | The coins of the player |
+| `%mymine_top_3%` | The name in third place |
+| `%mymine_title%` | The title of the player |
 
-@Service
-public class CoinPlaceholders {
-    private final CoinStore coins;
+A module declares `api-version: 71400` or higher in `plugin.yml`. With a lower number, an older framework ignores the annotation, and the placeholders are missing without any notice.
 
-    public CoinPlaceholders(CoinStore coins) {
-        this.coins = coins;
-    }
+An external plugin does the same. Its class belongs in the package of the plugin main class or below and is found when the plugin connects. The prefix comes from the plugin name.
 
-    @Placeholder("coins")
-    long coins(OfflinePlayer player) {
-        return coins.balance(player.getUniqueId());
-    }
+## Where the Value Comes From {#threads}
 
-    @Placeholder("top_{rank}")
-    String top(int rank) {
-        return coins.nameAtRank(rank);
-    }
+::: warning Do not read a database or the network in the method
+A scoreboard can ask many times a second. Keep the value in memory first, and only return it in the method.
+:::
 
-    @Placeholder(value = "title", anyThread = true)
-    String title(OfflinePlayer player) {
-        return coins.title(player.getUniqueId());
-    }
-}
-```
+By default the method runs on the server thread and can use the Bukkit API. Many chat, tab list and scoreboard plugins ask on other threads. They get the text computed the time before:
 
-`CoinStore` stands for a component of your own that keeps these values in memory. In a module named `MyMine`, the class offers three placeholders:
+- The first request for a placeholder and a player gives an empty text. It is computed at the next tick.
+- Each later request returns the previous text and starts the next computation. A scoreboard that updates every second is one second behind. A chat prefix shows the value from the last time the player spoke.
+- For each module or plugin, at most 10,000 such texts are kept. The ones not used for the longest time are dropped first.
 
-| Placeholder | Result |
-| --- | --- |
-| `%mymine_coins%` | The player's coins |
-| `%mymine_top_3%` | The name at rank 3 |
-| `%mymine_title%` | The player's title, also computed on other threads |
+With `anyThread = true`, the method runs directly on the thread that asks, and the value is always current. Use it for chat prefixes and titles. The method must then not call the Bukkit API and may read only thread-safe data, such as a `ConcurrentHashMap`. It may still run while the module unloads.
 
-### Modules
-
-Declare `api-version: 71400` in the module's `plugin.yml`. An older framework ignores the annotation, so the placeholders would be missing without an error. See [Version selection by API level](./module-versioning#version-selection-by-api-level).
-
-### External Plugins
-
-The same class works in a plugin that extends `JavaPlugin`, declares `depend: [UltiTools]` and connects to the framework. Put the class in the package of the plugin's main class or below it:
-
-```java
-package com.example.myplugin;
-
-import com.ultikits.ultitools.api.UltiToolsAPI;
-import org.bukkit.plugin.java.JavaPlugin;
-
-public final class PlaceholderPlugin extends JavaPlugin {
-    @Override
-    public void onEnable() {
-        // Finds the @Service classes in this package and below, and registers their placeholders.
-        UltiToolsAPI.connect(this);
-    }
-
-    @Override
-    public void onDisable() {
-        UltiToolsAPI.disconnect(this);
-    }
-}
-```
-
-The prefix then comes from the plugin's name. State in your documentation that the plugin needs UltiTools 7.14.0 or later.
-
-## Threads {#threads}
-
-By default your method runs only on the server thread, so it may use the Bukkit API. Many chat, tab list and scoreboard plugins ask for placeholders on other threads. They get the text that was computed at the last request, not a new one:
-
-- The first request for a placeholder and player on another thread returns empty text. The value is then computed in the next tick.
-- Each later request returns the previous text and starts the next computation. A text that is shown every second is therefore one second behind. A chat prefix is behind by the time since the player's previous message.
-- A request on the server thread computes the value at once and also updates the stored text.
-- The framework keeps up to 10,000 of these texts for each module or plugin, and drops the least recently used first.
-
-Set `anyThread = true` for a method that only reads memory in a thread-safe way, such as a `ConcurrentHashMap`. It is then computed directly on the thread that asks, and is always current. Use it for titles and chat prefixes. Do not call the Bukkit API in such a method. It can still be running while your module or plugin is unloaded.
-
-::: warning No storage or network access
-A scoreboard can ask for a placeholder many times a second. Do not read the database or the network in the method, with or without `anyThread`. Return a value that your code keeps in memory.
+::: danger Do not provide private data
+Any plugin and any text on the server can read every placeholder of every player.
 :::
 
 ## Prefix {#prefix}
 
-The part before the first `_` is the prefix. The framework derives it from the name of the module or plugin: lower case, and only the characters `a-z` and `0-9` are kept. `MyMine` becomes `mymine`, and `My_Shop` becomes `myshop`.
+The part before the first `_` is the prefix. The framework takes the module or plugin name in lower case and keeps only letters and digits: `My_Shop` becomes `myshop`.
 
-Set another prefix with `@Placeholder(value = "coins", prefix = "mine")`. It can contain ASCII letters, digits, `-` and `.`, but no `_`, and its case is ignored. A name without any usable character, such as a Chinese one, needs `prefix`.
+To use another one, write `@Placeholder(value = "coins", prefix = "mine")`. It may contain letters, digits, `-` and `.`. If the name has no such characters, for example a Chinese name, `prefix` is required.
 
-These prefixes belong to common expansions and to the framework, and are refused: `player`, `server`, `math`, `vault`, `localtime`, `rel` and `ultitools`.
+- `player`, `server`, `math`, `vault`, `localtime`, `rel` and `ultitools` are not allowed.
+- If another expansion already uses the prefix, your placeholders are not registered. A warning in the log says who uses it.
 
-If another expansion already uses the prefix, that expansion keeps working and yours is not registered. A warning in the log names the prefix and the other expansion.
+## Parameters in the Name {#parameters}
 
-## Names and Parameters {#parameters}
+The `{rank}` in `top_{rank}` is passed to the method as a `String`, `int` or `long`.
 
-A name can contain letters, digits, `_`, `-`, `.`, `:` and parameters in braces. Two parameters need fixed text between them.
+- The first parameter of the method can be the player. With `OfflinePlayer`, players who are offline have a value too. With `Player`, they get an empty text.
+- The parameters come in the same order as in the name. There has to be fixed text between two of them, as in `{name}_{page}`.
+- A request that does not fit is shown as it is, for example `%mymine_top_x%`.
+- Earlier parameters take as little text as possible. For `between_{a}:{b}`, `between_x:y:z` gives `x` and `y:z`. For `{name}_{page}` with an `int` page, `a_b_3` gives `a_b` and `3`.
+- If several names fit, one without parameters comes first, then the one with more fixed text. If two names have the same structure, the module does not load.
+- The fixed text ignores upper and lower case, and values keep theirs. Do not use `??` in values, which is reserved.
 
-- The method takes one `String`, `int` or `long` for each `{parameter}`, in the same order.
-- It can take the player as its first parameter. With `OfflinePlayer`, it also answers for players who are not online. With `Player`, the result is empty text for them.
-- A request that does not fit is not answered, and the placeholder stays as written. This includes `%mymine_top_x%` for an `int`, and a number that is out of range.
-- Case is ignored in the fixed part of a name. Parameter values keep their case. Do not give `??` in a value a meaning, because it is reserved.
-- An earlier parameter takes as little text as possible. `between_{a}:{b}` reads `between_x:y:z` as `x` and `y:z`. For `{name}_{page}` with an `int` page, `a_b_3` is read as `a_b` and `3`.
-- If several names match, one without parameters comes first, then the one with more fixed text. Two names of the same shape in one module or plugin are refused.
+## Return Values {#results}
 
-## Results {#results}
+| Returned | Shown |
+|---|---|
+| `String` | As it is |
+| `int`, `long` | The number without separators |
+| `double` | At most two decimals. Return a `String` for another format |
+| `boolean` | The words set in PlaceholderAPI, by default `yes` and `no` |
+| `null`, `NaN`, infinity | An empty text |
+| An exception | An empty text. The log has a warning, at most one per method and minute |
 
-The method returns `String`, `int`, `long`, `double`, `boolean` or one of their wrapper types.
+## A Placeholder Does Not Appear {#registration}
 
-| Result | Text |
-| --- | --- |
-| `int`, `long` | The digits, without grouping |
-| `double` | At most two decimals, rounded half up, without grouping or trailing zeros. Return a `String` for another format |
-| `boolean` | The words set in PlaceholderAPI's `config.yml`, `yes` and `no` by default |
-| `null`, `NaN`, an infinite number | Empty text |
-| An exception | Empty text, and a warning with the stack trace at most once a minute for each method |
+Run `/papi info mymine` to list the registered names. If yours is missing, check:
 
-Any plugin and any text on the server can read every placeholder for every player. Do not offer private data as a placeholder. A text that players choose themselves, such as a title, is untrusted wherever it is shown.
+- The method is in a singleton [bean](./ioc-container) created at startup. In other classes, prototype beans or beans created later, it has no effect, and nothing tells you so. The method cannot be `static`.
+- The server owner installed, replaced or enabled PlaceholderAPI again while the server was running. This needs a restart.
 
-## Registration {#registration}
+With a wrong declaration, or one in the module or plugin main class, the module does not load or the external plugin cannot connect. The reason names the method. This is so without PlaceholderAPI too.
 
-Placeholders are registered at the end of loading or connecting, after commands and listeners. They stay registered after `/papi reload` and are removed when the module is unloaded or the plugin disconnects.
+Registration comes last during loading. The placeholders stay after `/papi reload` and are removed on unload.
 
-- The annotation is read only from singleton beans that are created at startup and from their superclasses. It has no effect in another class or on a prototype or lazily created bean. No message appears in that case. The method can have any visibility, but cannot be static.
-- A mistake in a declaration stops the module from loading, or makes `connect` throw. The message names the method. This also applies on a server without PlaceholderAPI.
-- The main class of a module or plugin cannot declare placeholders. Move the method to a component.
-- Without PlaceholderAPI nothing is registered, and everything else works as usual.
-- If a server owner installs, replaces or enables PlaceholderAPI again while the server runs, the placeholders return after a restart.
+## Reading Placeholders of Other Plugins <Badge type="info" text="7.10+" /> {#reading}
 
-`/papi info mymine` lists the names, with the module or plugin as the author.
+<<< @/../examples/src/main/java/com/ultikits/docs/mine/RankLine.java#read
 
-## Existing Expansions {#existing-expansions}
+Then send the result as an argument: `messages.sendPath(player, "rank", Arg.string("rank", rank(player)))`. A module declares `api-version: 71000`. An external plugin does not have to connect first.
 
-A `PlaceholderExpansion` class that you wrote and register yourself keeps working, and there is no need to replace it. It still has to override `persist()` to return `true`, or an operator's `/papi reload` removes it.
+::: danger The result can contain text typed by players
+Players choose values such as nicknames and titles themselves. Pass the result with `Arg.string`, and do not parse it as MiniMessage or build it into a message. Do not give text typed by players to `resolve` either, or they can read any placeholder.
+:::
 
-If you replace one, remove the old registration in the same release and keep the prefix with `prefix` if it differs from the default. If the old expansion was a JAR in PlaceholderAPI's `expansions` folder, tell server owners to delete that file, because only one expansion can use a prefix.
+- Call it only on the server thread. Otherwise it throws an `IllegalStateException`, also without PlaceholderAPI.
+- Without PlaceholderAPI, or if no expansion knows the placeholder, the text comes back as it is. This also happens when an expansion throws, with at most one warning per minute in the log.
+- The player can be offline or `null`. Many expansions then return an empty text. Do not conclude from an unchanged text that there is no value.
+- While plugins start, many expansions are not loaded yet. Read a value when you show it.
+
+To keep `&` colour codes in a value, convert it first:
+
+```java
+Component rank = LegacyComponentSerializer.legacyAmpersand()
+        .deserialize(rank(player));
+messages.sendPath(player, "rank", Arg.component("rank", rank));
+```
+
+If the expansion returns `§`, use `legacySection()`.
+
+### Letting the Server Owner Choose {#owner-choice}
+
+A `%…%` that the server owner writes in a [`ConfigText`](../essentials/message/config-text) is not replaced. Most of the time it is enough to offer a `{rank}` of your own and pass the value you read.
+
+To allow any placeholder, parse the text yourself and let them write `<papi:vault_rank>`:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/mine/RankLine.java#tag
+
+## Your Own Expansion Class {#existing-expansions}
+
+A `PlaceholderExpansion` class that you wrote still works. It has to override `persist()` and return `true`, or it is gone after the server owner runs `/papi reload`.
+
+When you replace it with the annotation, remove the old registration in the same version, and keep the old prefix with `prefix`. If the old expansion is a JAR in the `expansions` directory, ask server owners to delete it, because a prefix can have only one expansion.
+
+To wait until an expansion is loaded, listen to the `ExpansionRegisterEvent` of PlaceholderAPI. Expansions that UltiTools downloads for the server owner do not fire `ExpansionsLoadedEvent`.
+
+## Where Old Links Went {#moved}
+
+If you followed an old link, find the former heading here.
+
+| Page | Former heading |
+|---|---|
+| This page | [Modules](#basic-usage){#modules .moved-anchor}, [External Plugins](#basic-usage){#external-plugins .moved-anchor} |

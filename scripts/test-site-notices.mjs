@@ -30,3 +30,40 @@ test('sitemap entries and alternates omit redirected i18n stubs', () => {
     assert.ok(!xml.includes(`${base}essentials/i18n`));
   }
 });
+
+for (const [locale, file, intro] of [['', 'index', 'A Java framework'], ['zh/', 'zh', '用于开发 Paper']]) {
+  test(`home Markdown and full bundle include guides without Vue slots (${file})`, () => {
+    for (const path of [`${file}.md`, `${locale}v${CURRENT_VERSION}/llms-full.txt`]) {
+      const md = readFileSync(`.vitepress/dist/${path}`, 'utf8');
+      assert.ok(md.includes(intro), path);
+      assert.ok(md.includes('guide/essentials/cmd-executor'), path);
+      assert.ok(!md.includes('<template #'), path);
+      for (const text of ['/expedition', 'Node.target', locale ? '海拔 3,420 米' : '3,420 m',
+        '1,000', '%mymine_coins%', '/settings',
+        'Tests run: 1, Failures: 0', 'greetsThePlayer']) {
+        assert.ok(md.includes(text), path + ' missing ' + text);
+      }
+    }
+  });
+
+  test(`home release link follows the site version (${file})`, () => {
+    const html = readFileSync(`.vitepress/dist/${locale}index.html`, 'utf8');
+    assert.ok(html.includes(`href="./guide/release-notes/${CURRENT_VERSION}.html"`));
+  });
+
+  for (const [page, version] of [
+    ['index.html', CURRENT_VERSION], ['guide/quick-start.html', CURRENT_VERSION],
+    ['v6.5.0/index.html', '6.5.0'], ['v6.5.0/guide/quick-start.html', '6.5.0'],
+  ]) {
+    test(`footer links to the matching release notes (${locale}${page})`, () => {
+      const html = readFileSync(`.vitepress/dist/${locale}${page}`, 'utf8');
+      const footer = html.match(/<footer class="site-footer"[^>]*>([\s\S]*?)<\/footer>/)?.[1];
+      assert.ok(footer);
+      const links = [...footer.matchAll(/href="([^"]*guide\/release-notes\/[^"]*)"/g)];
+      const base = new URL(locale + page, 'https://dev.ultikits.com/');
+      const prefix = page.startsWith('v6.5.0/') ? 'v6.5.0/' : '';
+      assert.deepEqual(links.map(([, href]) => new URL(href, base).href),
+        [`${base.origin}/${locale}${prefix}guide/release-notes/${version}.html`]);
+    });
+  }
+}

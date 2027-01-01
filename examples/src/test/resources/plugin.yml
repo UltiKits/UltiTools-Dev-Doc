@@ -1,0 +1,5 @@
+# Describes the modules that the tests load from this directory. GuideModule needs only the name.
+name: WelcomeModule
+version: 1.0.0
+main: com.example.welcome.WelcomeModule
+api-version: 71700

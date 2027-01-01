@@ -1,150 +1,110 @@
-# Component pages
+# Component Pages
 
-Since 7.15.0, a `UiPage` can display a `Layout` with text, buttons and images in one dialog. The layout API is experimental and may change.
+<Badge type="info" text="7.15+" /> With a `Layout`, you arrange the whole dialog yourself and put text, buttons and images together. It works the same way in modules and in [external plugins](./external-plugin-api).
 
-## First page
+To ask one question, offer a choice or collect a few values, use [dialogs and menus](./ui-service). That needs less code, and players with the resource pack see a panel in the same style.
 
-Call `Counter.open(ui, player)` from a player command. The title starts at Count 0. Each accepted click on Add increases it by one. Leave or Escape closes the page.
+The classes on this page and the pages below are still experimental, and later 7.x versions may change them.
 
-![Count 0 above the Add button](./layout/count.webp)
+## A first page {#first-page}
 
-~~~java
-import com.ultikits.ultitools.ui.*;
-import com.ultikits.ultitools.ui.layout.*;
-import static com.ultikits.ultitools.text.Text.plain;
-import org.bukkit.entity.Player;
+Each click on the button adds 1 to the number in the title:
 
-public class Counter {
-    public static void open(UiService ui, Player player) {
-        UiPage.of(0).<Integer>view(n ->
-            Layout.<Integer>builder(plain("Count " + n))
-                .root(Controls.button(plain("Add"), 1, Tone.PRIMARY).key("count-add")).build())
-            .on((n, step) -> UiPage.next(n + step))
-            .show(ui, player);
-    }
-}
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Counter.java#counter
 
-On release builds with default settings, the console reports the first recorded use of a non-form dialog or component page (including a form page). Eligible players then receive an optional pack offer on joining. Players already online see a plain dialog. Rejoin with Java Edition 26.3, accept the pack and wait for it to load. Open the page again to see the panel above. As of v7.15.1, snapshot builds also support downloads from the game server. See [pack sources](./layout-settings#pack-sources).
+![A count of 0 above an Add button](./layout/count.webp)
 
-In a module, inject `UiService` into a managed bean. In a standalone Paper plugin, declare `depend: [UltiTools]`, call `UltiToolsAPI.connect(this)` in `onEnable()`, then obtain `UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class)`. Disconnect in `onDisable()`. See [UI service](./ui-service#obtaining-the-service).
+A page does not change by itself. After a click, `on` returns a new state, and the framework calls `view` again with it:
 
-You can style, replace and rearrange the parts of each built-in control. You can also implement `UiComponent` from scratch, as in the [star rating and square switch](./layout-custom) examples.
+![State 0 goes to view, which builds the page. The player sees Count 0 and clicks Add, which gives 1. on returns the new state 1, which goes to view again.](./layout/page-loop.svg)
 
-Use `Card`, `Badge` and `Separator` to organize a view, `Alert` and `EmptyState` for feedback, and `Accordion` and `ButtonGroup` for interactive sections. See the [component lookup](./layout-components#lookup) and [examples](./layout-components#content-actions).
+- The second argument of the button is the value that `on` receives after a click.
+- `UiPage.next(state)` shows a new page, and `UiPage.end()` closes it.
+- Waiting for a database, timeouts and errors work as in [a series of pages](./ui/pages).
 
-## Direct display
+See [obtaining the service](./ui-service#obtaining-the-service) for `UiService`. In the examples, `plain` is `Text.plain`, and `text`, `row` and `column` are static methods of `Node`. They are static imports.
 
-For one answer, pass the layout directly to `show`. The session returns the selected action. Use `UiPage` when that action should redraw the page.
+## Players without the resource pack {#plain-dialogs}
 
-~~~java
-var page = Layout.<String>builder(plain("Order"))
-    .root(Controls.button(plain("Save"), "save", Tone.SUCCESS)).build();
+Only players on Java Edition 26.3 who have loaded the UltiTools resource pack see the page as in the picture. Other players see a plain dialog with the same text and buttons, but without colours, icons and arrangement.
+
+- Each plain page has at most 8 texts and 8 buttons. More content is split into pages.
+- To decide yourself what the plain dialog contains, pass a `Choice` with the same action values to `fallback(...)`.
+- The plain dialog is also shown when a page is too large, does not fit or fails to draw. The log then has a warning. See [page size](./layout-parts#page-size) for the limits.
+
+To test it yourself, join again, accept the resource pack, and then open the page.
+
+## Showing a page directly {#direct-display}
+
+When the player only has to click once, you do not need a `UiPage`:
+
+```java
+Layout<String> page = Layout.<String>builder(plain("Order"))
+        .root(Controls.button(plain("Save"), "save", Tone.SUCCESS))
+        .build();
 UiSession<String> session = ui.show(player, page);
-~~~
+```
 
-## State and actions
+`session.result()` gives you `"save"`. See [how a session ends](./ui-service#how-a-session-ends).
 
-Here `n` is the page state. The button returns the action `1` to `on`. Return `UiPage.next(newState)` to rebuild the view or `UiPage.end()` to finish.
+## Rapid clicks {#page-clicks}
 
-### Repeated clicks {#page-clicks}
+Clicks in the first 0.3 seconds of a new page are ignored, so that players do not hit a button of the new page by mistake. Give a key to buttons that need rapid clicks, such as "Add":
 
-By default, `Controls.button` and the actions in `Alert` and `EmptyState` do not preserve repeated clicks across redraws. To enable them, set a page-wide unique `key` on the built component, as in `.key("count-add")` above. Change the key when the record or operation changes, even if the label stays the same.
+```java
+Controls.button(plain("Add"), 1).key("add")
+```
 
-Pagers, steppers and quantity bars generate keys by direction or value. Give each instance of the same kind a distinct prefix with `key`. `Accordion` and `ButtonGroup` use each item's ID as its key by default.
+- A key must be unique on its page. When the meaning of the button changes, for example to another product, change the key.
+- Rapid clicks work only while the key and the position stay the same. A change such as a title with two lines also moves the button. See [conditions for rapid clicks](./layout-parts#clicks).
+- Pagination, steppers and quantity bars create their own keys. When a page has two controls of the same kind, give them different keys.
+- When an action has to wait, rapid clicks run it only once.
+- Only one click is handled per tick, so some are lost when the server lags. For an exact amount, use an input in a [form](./layout-forms).
 
-Use `key` and `hint` only on components with a click target. Other components reject them. For `tabs` and `radio`, the framework appends the option index to an explicit key. Change the prefix when you reorder the options.
+For actions such as a purchase, you still need an order number to charge only once.
 
-If the action completes immediately, a click from the previous page runs the current action when the same unique key, visible hit area and alignment offset remain unchanged after the redraw. The server ignores clicks on a changed target for 300 ms after the redraw.
+## Showing long text {#paged-body}
 
-Count rendered text rows, including any alignment offset. Expanding a section or adding content can change the row count even when the button stays in place.
+<Badge type="info" text="7.16+" /> `PagedBody` wraps a long text at the real width of the page and splits it into pages:
 
-- Without form inputs, a change in row count preserves repeated clicks only if both versions have at most 13 rows (117 pixels). If either has 14 or more, the whole panel can shift up in the smallest window. The 300 ms guard then applies even to the section heading.
-- If either version has form inputs, layout targets require the same row count before and after the redraw.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Reader.java#reader
 
-On ordinary pages, each click on a preserved target counts across separate server ticks. The server handles at most one click per player per tick. If lag brings several clicks into the same tick, only one counts. Use a text field or slider for an exact quantity.
+- The state is the character at which this page starts. Use only 0 and the values of `nextStart()`. Other numbers can throw an `IllegalArgumentException`.
+- To go back, keep the earlier starts in the state as well.
+- The example leaves 100 pixels for the text and puts the "Next" button below it.
+- Links and hover texts inside the text are lost. Add a separate button for them.
 
-On a [form page](./layout-forms), `below` buttons can queue up to 64 clicks and process one per tick. Keep the same `Form` instance, button row and key for the same record. Use a new form and key for a different record.
+## Limits of the client {#vanilla-limits}
 
-If an action takes time, such as waiting for a purchase result, repeated clicks count only once. The framework drops queued clicks and restores the 300 ms guard on the next page. Deduplicate purchases across sessions by order ID.
+- After a page opens, pressing Tab twice and then Enter clicks the first clickable control on the page. Do not put a delete or payment button first.
+- An input cannot hide a password, and it cannot check or filter while the player types.
+- The server gets no value while a slider is being dragged, so nothing else can follow it. For that, use `Controls.quantityBar`.
+- When a slider has a wide range and a small step, players may not be able to reach some values. At a width of 110 pixels and a range of 0 to 100, a step of 1 works. For finer values, use an input.
+- Italic, underlined and struck-through text cannot be drawn. The whole page then becomes a plain dialog.
+- Text that the client translates itself, such as the translation key of an item, can appear as the raw key. Translate it on the server in the player's language first. As of v7.17.0, [`ItemNames`](../essentials/items#item-names) does this for item names.
+- Keep button texts short. A button of a plain dialog has only one line, and a long text scrolls.
+- When a page with a form is drawn again, the last characters that the player is typing can be lost.
 
-## Plain dialogs
+## What each page covers {#pages}
 
-Players without a working panel pack see a plain dialog. Supply a `Choice` with matching action values to `Layout.Builder.fallback` for a custom alternative. Otherwise the framework converts the components to text and actions. Include a `default` branch when switching over `UiIntent`, `Node` or layout enums.
+| Page | Question it answers |
+|---|---|
+| [Page layout](./layout-guide) | How to put things where you want them |
+| [Components](./layout-components) | Which buttons, lists and charts exist and how to write them |
+| [Form layouts](./layout-forms) | How to give a form a header, more buttons and your own style |
+| [Custom components](./layout-custom) | How to change colours and themes, and how to write a component |
+| [Publishing a component library](./layout-library) | How to let others use your components |
+| [Images and animation](./layout-images) | How to put your own images on a page |
+| [Parts and limits](./layout-parts) | Names of the parts, and limits of size and number |
 
-If the page exceeds the available height or drawing fails, the framework logs a warning and opens the text version.
+Server owners can turn the panel on and off. See [UI and items for server owners](../server/ui-and-items).
 
-Since 7.16.0, automatic plain pages allow eight body entries and eight buttons separately, excluding navigation. Eight lines and Save fit together. With nine lines the second page shows line 9 and Save. The screenshots use a different title and a Back label.
+## Where old links lead {#moved}
 
-![Bottom of page one with line 8 and Next page](./layout/fallback-1-716.webp)
+When you follow an old link, the page moves you to the new place by itself. If it does not, use this table:
 
-![Line 9, Previous page and Save](./layout/fallback-2-716.webp)
-
-~~~java
-var page = Layout.<String>builder(plain("Lines"))
-    .root(Node.column(1, java.util.stream.IntStream.rangeClosed(1, 9)
-        .mapToObj(i -> Node.<String>text(plain(Integer.toString(i)))).toList()))
-    .footer(Controls.button(plain("Save"), "Save")).build();
-~~~
-
-The following examples use the imports above, plus `com.ultikits.ultitools.text.Text`, `java.util.*`, `java.time.*` and `static com.ultikits.ultitools.ui.layout.Node.*`. Pass a node to `root` and return the built layout from `view`.
-
-[Custom components](./layout-custom) · [Layout](./layout-guide) · [Components](./layout-components) · [Forms](./layout-forms) · [Images and animation](./layout-images) · [Server settings](./layout-settings)
-
-## Vanilla client limits {#vanilla-limits}
-
-- Java Edition 26.3 treats the component page as a single block of text with one keyboard focus. After the page opens, press Tab twice and then Enter to activate the first click target in the body. The arrow keys cannot move focus between buttons in the body. Never put a delete or payment action first. Ask for separate confirmation for these actions.
-- The vanilla text field fixes the font, size and cursor shape. It sends no per-keystroke updates and has no password mask. Use label hints and validation on submit in place of live checks, or a choice field for predefined suggestions. Avoid collecting passwords.
-- The native slider sends no updates to the server while the player drags it. To update other components on each click, use `Controls.quantityBar`.
-- A vanilla slider has about `(width − 8) × GUI scale + 1` positions. With more values, both the mouse and arrow keys can skip a value. Choose a step that divides the range evenly and is at least `range ÷ (width − 8)`. At width 110 over 0 to 100, 100 ÷ 102 is about 0.98, so use 1. For more precise values, validate a number entered in a text field on submit.
-- Each click on a composed control goes to the server. On slow connections, use a native slider for continuous changes. To preserve edits on a form, place `below` buttons after the fields. Vanilla sends the values at click time. Redrawing restores that text and slider position but loses anything typed after the click. Wait for the update, then click the field or press Tab to resume. Long text scrolls to the end. Each time the server resends a [form](./layout-forms), the vanilla client scrolls to the top and clears input focus.
-- Vanilla dialogs have no file upload control. Offer a choice of server resources instead.
-- Vanilla draws fields after the dialog body, covering overlays and fade effects in the body. On forms, omit `fadeIn` or use `Duration.ZERO`. For a transition, fade in an ordinary page before opening the form.
-
-## Known limits in the first release {#framework-limits}
-
-- On dark themes, the hover outline on toggle and choice rows on forms can be hard to see.
-- This release does not support a custom `footer` on forms. Put instructions in `header` and extra actions in `below`.
-- The framework selects the nearest page-wide shader presets from eight input text colors and four slider thumb colors. Wider sliders show the live value in white, so choose a dark track.
-- The framework sets the width of Submit and Leave to 108 pixels. Use `style` to adjust the plate. You cannot replace it with `render`.
-- The framework offers three preset widths per control. Choose 106, 194 or 282 for text fields and 110, 178 or 266 for sliders. Adjust the surrounding spacing to fit.
-- The framework provides preset animations and hover hints. For effects beyond those presets or arbitrary opacity, use hints, solid colors and an explicit selected state.
-- The framework fixes the panel width at 308 pixels. Use a narrower inner box or divide larger content across pages.
-
-## Measured pagination {#paged-body}
-
-Since 7.16.0, `PagedBody.of` wraps text with label metrics. Start at zero. Pass each `nextStart()` back as a UTF-16 offset into the same resolved text until the optional is empty. Save visited offsets for Back. Give each grapheme enough width and allow at least one line. This example reserves 18 pixels for text and leaves 2 pixels above Next so the button does not cover the bottom of a letter. Call `Reader.open(ui, player, Text.plain(message))` with the text to display.
-
-![Long word wrapped above Next](./layout/body-716.webp)
-
-~~~java
-import com.ultikits.ultitools.text.Text;
-import com.ultikits.ultitools.ui.*;
-import com.ultikits.ultitools.ui.layout.*;
-import org.bukkit.entity.Player;
-
-public class Reader {
-    public static void open(UiService ui, Player player, Text source) {
-        UiPage.of(0).<Integer>view(start -> {
-            UiComponent<Integer> body = scope -> {
-                PagedBody<Integer> page = PagedBody.of(scope.withSize(scope.width(), 18), source, start);
-                var next = page.nextStart();
-                if (next.isEmpty()) return page;
-                return Node.column(2, page, Controls.button(Text.plain("Next"), next.getAsInt()));
-            };
-            return Layout.<Integer>builder(Text.plain("Reader")).root(body).build();
-        }).on((start, offset) -> UiPage.next(offset)).show(ui, player);
-    }
-}
-~~~
-
-### Display limits {#display-limits}
-
-- In confirmations and notices, passages the panel font cannot draw, such as italics, use the centered vanilla font. In a component layout, italics, underline or strikethrough in body text switch the entire page to a plain dialog. Use regular text to keep the panel.
-- Native buttons have one line. Long labels scroll horizontally. Shorten the label and put details in the body.
-- Vanilla inputs show typed characters. Avoid entering secrets on a shared screen.
-- Confirmations and notices reserve two lines for a client translation because the server cannot measure it in advance. Item names translated by the client appear on separate lines in the body. To keep a sentence on one line, resolve the item name on the server first. Component pages may display the literal key instead. Resolve translations on the server before layout or pagination.
-- Pagination keeps no links, hover events, custom fonts or obfuscation. Put interactive content in separate buttons.
-- A dialog opened from gameplay has no selected button. Tab first focuses the vanilla warning icon beside the title. Enter there opens vanilla help. Continue with Tab or click the intended action.
-- Plain dialogs, buttons, hover text and confirmation bodies can display item names in the player’s language. Component bodies require measurable text. Resolve the name for the player before layout.
-- Stacking standard and compact cards may shift 8-pixel icons by up to 4 pixels because rows use a 9-pixel grid. Follow the console spacing suggestion or use 16-pixel item icons.
+| Old section | Where it is now |
+|---|---|
+| State and actions | [A first page](#first-page){#state-and-actions .moved-anchor} |
+| Known limits of the first version | [Form sizes](./layout-parts#forms){#framework-limits .moved-anchor} |
+| Display limits | [Limits of the client](#vanilla-limits){#display-limits .moved-anchor} |

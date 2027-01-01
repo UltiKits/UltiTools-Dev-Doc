@@ -1,108 +1,94 @@
 # Economy
 
-::: info As of v7.0.0
-This page describes the economy API in UltiTools-API 7.x (examples target 7.16). For 6.x, see the [archived v6.5.0 economy guide](/v6.5.0/guide/advanced/economy.html).
-:::
+This page explains how to take and give money, and how to refund it when the goods were not delivered. The framework uses the economy plugin that the server owner installed, through Vault. You only call static methods of `com.ultikits.ultitools.utils.EconomyUtils`. Modules and external plugins use it the same way.
 
-Use the static methods on `com.ultikits.ultitools.utils.EconomyUtils`. Vault is an optional server dependency in `paper-plugin.yml` (`required: false`), so UltiTools can start without it. Economy operations still need Vault and a registered economy provider.
+Without Vault or an economy plugin, the framework starts as usual, and `EconomyUtils.isAvailable()` returns `false`.
 
-## Economy states
+## Purchases <Badge type="info" text="7.10+" /> {#purchase}
 
-UltiTools schedules one INFO message at startup. Its text is English regardless of the configured language:
+To sell something, use `purchase`, which refunds the money if nothing was delivered:
 
-| State | Message |
-|---|---|
-| Vault not installed | `[UltiTools-API] Vault not installed - economy service unavailable.` |
-| Vault present, no provider of either kind | `[UltiTools-API] Vault detected, but no economy provider is registered - economy service unavailable.` |
-| Only VaultUnlocked registered (as of v7.14.1) | `[UltiTools-API] <plugin> registered only a VaultUnlocked economy. Enable legacy Vault support in that plugin to make economy features available.` |
-| Available | `[UltiTools-API] Hooked into Vault, economy provider: <provider name>.` |
+<<< @/../examples/src/main/java/com/ultikits/docs/market/KitShop.java#buy
 
-The façade looks up the current Vault `Economy` registration through Bukkit's `ServicesManager`; the startup result is not cached. If several providers are registered, UltiTools uses the one Bukkit selects by service priority. It does not combine balances, select a provider per module or currency, or try another provider if an operation fails. The framework's `EconomyProvider` interface is internal, not a public registration or multi-currency API.
+It takes the money at once, runs the delivery code in the last argument at the next tick of the player, and then tells you the result. `scheduler` is the [injected](./ioc-container#provided) `Scheduler`.
 
-## Calling the façade
+A module declares `api-version: 71000`. An external plugin states that it needs UltiTools 7.10.0.
 
-The player operations accept `OfflinePlayer` or `UUID` (`transfer` takes two players of the same type). The UUID overloads resolve players through Bukkit.
+- Call it only on the server thread. Otherwise it takes nothing and throws an `IllegalStateException`. In an asynchronous command, pass it to `scheduler.global()`.
+- The price must be above 0. Give free things directly.
+- The goods count as delivered when the delivery code returns. If a background task it started fails later, there is no refund.
 
-| Method | Result |
-|---|---|
-| `isAvailable()`, `setup()` | `true` if a provider is currently available; `false` otherwise. Neither registers a provider. |
-| `getBalance(player)` | Provider balance, or `0` when unavailable. A zero alone does not prove that the account is empty. |
-| `has(player, amount)` | Provider's answer, or `false` when unavailable. |
-| `deposit(player, amount)`, `withdraw(player, amount)` | `false` when unavailable, when the amount is not a finite number greater than zero, or when the provider reports failure. As of v7.10.1, this includes `NaN` and positive infinity, which are no longer passed to the provider. Withdrawal also returns `false` if the provider's `has` check fails. |
-| `transfer(from, to, amount)` | Returns `false` for an amount that is not a finite number greater than zero (as of v7.10.1, including `NaN` and positive infinity), a failed funds check, or a failed withdrawal. Otherwise withdraws first, then deposits. If the recipient deposit returns `false`, it attempts to refund the sender and returns `false` without checking the refund result. This is not an atomic transaction. |
-| `format(amount)` | Provider formatting, or `String.format("%.2f", amount)` when unavailable. As of v7.10.0, the same fallback applies when the provider's formatting returns `null` or throws, and one WARNING per provider and server session names it. |
-| `getCurrencyName()`, `getCurrencyNamePlural()` | Singular and plural names. Both default to `coins` when unavailable and, as of v7.14.1, on `null`. Empty names stay empty. Prefer `EconomyUtils.format` for amounts. |
-| `getEconomy()` | Raw Vault `Economy`, or `null` when unavailable. Its signature uses a Vault type; prefer the other methods if your code must not depend on Vault classes. |
-
-Except for `format` as of v7.10.0, the unavailable-service defaults do not handle exceptions thrown by Bukkit or the provider. Those exceptions can propagate; in particular, an exception from the recipient deposit does not trigger the transfer refund. As of v7.10.0, [`purchase`](#purchases-with-refund) reports an exception from the provider as a result instead. Check the operation's result even if an earlier availability check succeeded:
-
-```java
-import com.ultikits.ultitools.utils.EconomyUtils;
-
-// Inside a method with an OfflinePlayer named player:
-if (EconomyUtils.withdraw(player, 10.0)) {
-    // Grant the purchase only after a successful withdrawal.
-}
-```
-
-## Purchases with refund
-
-As of v7.10.0, `EconomyUtils.purchase` charges an online player at once, runs the delivery on the player's next tick, and refunds a delivery that never started. Pass the `Scheduler` injected into your module or into your connected external plugin. Modules need `api-version: 71000`. External plugins should document UltiTools 7.10.0 as their minimum.
-
-```java
-import com.ultikits.ultitools.utils.EconomyUtils;
-import com.ultikits.ultitools.utils.FailedDelivery;
-
-EconomyUtils.purchase(scheduler, player, 100, FailedDelivery.REFUND, () -> giveKit(player))
-        .thenAccept(result -> {
-            switch (result) {
-                case DELIVERED -> player.sendMessage("Enjoy your kit.");
-                case DECLINED -> player.sendMessage("You cannot afford this kit.");
-                case REFUNDED -> player.sendMessage("The kit was not delivered. You got your money back.");
-                default -> player.sendMessage("Something went wrong. Please contact an administrator.");
-            }
-        });
-```
-
-Call it on the server thread. Elsewhere it throws `IllegalStateException` before taking anything, because Vault does not promise that an economy plugin can be called from other threads. In an asynchronous command, submit the call to `scheduler.global()`. The price must be finite and greater than zero, so deliver free items without this method.
-
-### Purchase results
+### Results {#purchase-results}
 
 | Result | Money | Delivery |
 |---|---|---|
-| `DECLINED` | Not taken. The player cannot pay, the economy refused or could not check the balance, or no economy is available. | Not started |
-| `CHARGE_UNKNOWN` | Unknown. The economy plugin threw while it was charged. | Not started |
-| `DELIVERED` | Taken | Returned normally |
-| `REFUNDED` | Returned | Not started, or threw with `FailedDelivery.REFUND` |
-| `DELIVERY_FAILED` | Kept | Threw with `FailedDelivery.KEEP_CHARGE` |
-| `REFUND_UNCONFIRMED` | A refund was due, but the economy did not confirm it. | Not started, or threw with `FailedDelivery.REFUND` |
+| `DECLINED` | Not taken. Not enough money, the economy plugin refused, or there is none | Did not start |
+| `DELIVERED` | Taken | Done |
+| `REFUNDED` | Given back | Did not start, or failed with `REFUND` |
+| `DELIVERY_FAILED` | Taken, not given back | Failed with `KEEP_CHARGE` |
+| `CHARGE_UNKNOWN` | Unknown. The economy plugin failed while taking it | Did not start |
+| `REFUND_UNCONFIRMED` | Should be given back, but the economy plugin did not confirm it | Did not start, or failed with `REFUND` |
 
-Do not treat `CHARGE_UNKNOWN` as a refusal, because the money may be gone. `CHARGE_UNKNOWN` and `REFUND_UNCONFIRMED` each log one WARNING with the player, the amount and the reason, so that an administrator can correct the balance. A refund is tried once, and only in the economy that took the money. Later versions may add results, so give a `switch` a default branch.
+::: danger The last two results need a person
+The money may have been taken. Do not tell the player that nothing was taken, and do not refund it again yourself. The log has a warning with the player, the amount and the reason.
+:::
 
-### Interrupted and failed deliveries
+New results may be added later, so `switch` needs a `default`.
 
-A delivery does not start if the player leaves or is on the death screen, if the module is unloaded or the plugin disconnects, or if the server stops first. The player is then refunded, whatever the `FailedDelivery` argument says.
+### Refunding a Failed Delivery {#delivery-failures}
 
-A delivery that starts and throws may already have handed something over. The framework cannot tell, so the argument is required. Choose `REFUND` if a failure means that the player got nothing, for example because the delivery is a single step. Choose `KEEP_CHARGE` if the player could keep items and get the money back. A delivery counts as done when it returns, so asynchronous work that it starts is not covered. Do not refund in your own code as well.
+If the delivery does not start, the money is given back whichever argument you choose. This is tried once. Examples are a player who has left or is on the death screen, and a module that was unloaded.
 
-### Server stop and crash
+If the delivery fails halfway, you decide:
 
-At a normal stop, waiting purchases are refunded while the module or plugin is unloaded. If the economy plugin was disabled earlier, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`, because the server disables dependents first. A module cannot control this order. As of v7.11.0, code that depends on the result can still write stored rows with [`PlayerData#change`](./player-cache#player-data-unload) during an unload. Earlier versions refuse it. There, use `DataOperator#modify` on an operator you got before the unload.
+| Argument | When to use it |
+|---|---|
+| `FailedDelivery.REFUND` | A failure means that the player got nothing, for example with a single item |
+| `FailedDelivery.KEEP_CHARGE` | Part of it may have been given, and a refund would make it free |
 
-A crash is not covered. If the server process dies between the charge and the end of the delivery, nothing is refunded or recorded. Keep your own record of valuable purchases if you need to resolve that case.
+### Stopping and Crashing {#shutdown-and-crashes}
 
-## External JavaPlugin consumers
+When the server stops normally, purchases not delivered yet are refunded. Code that handles the result can still store data with [`PlayerData#change`](./player-data#player-data-unload) then <Badge type="info" text="7.11+" />. If the economy plugin was disabled before, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`. A module cannot control it.
 
-Declare the UltiTools dependency and call `UltiToolsAPI.connect(this)` from `onEnable()`. Use the same static `EconomyUtils` methods; there is no economy accessor on `UltiToolsAPI`. If you disconnect explicitly in `onDisable()`, call `UltiToolsAPI.disconnect(this)`. See [External Plugin API](./external-plugin-api.md) for setup.
+::: danger If the server crashes after taking the money, there is no refund
+There is no record either. If you sell valuable things, store the purchases yourself.
+:::
 
-## Unavailable-service warnings
+## Taking and Giving Money Separately {#methods}
 
-The first unavailable request per attributed module or external plugin name in a server session produces a WARNING. The closest matching call-stack frame is used. Within that frame, the most specific package wins: loaded modules contribute their scan packages and the main class's package, a module being registered contributes those roots on its registering thread, and an external plugin contributes its scan package while connected. If the best package has conflicting owners or no frame matches, the caller is unknown. Unknown callers are deduplicated by caller package when it can be determined. Keep your main class in a package dedicated to your module: a broad package root also matches its subpackages and may attribute unrelated calls to your module.
-
-As of v7.14.1, with only VaultUnlocked registered the warning starts with `[UltiTools-API] Module '<name>' requested the unavailable economy service.` followed by the plugin name and advice from the startup table. Economy remains unavailable until a legacy provider registers. A request before registration uses the ordinary template below and counts as the caller’s one warning.
-
-The warning is also fixed English. In the template below, `<name>` is used in both positions and is literally `an unknown caller` when attribution fails. `<cause>` is either `Vault is not installed on this server` or `Vault is installed, but no economy provider is registered with it`.
-
-```text
-[UltiTools-API] Module '<name>' requested the economy service, but <cause>. This is the server's environment, not a defect in UltiTools or in '<name>'. Install Vault and an economy plugin (e.g. EssentialsX) that registers a Vault economy provider to enable economy features.
+```java
+if (EconomyUtils.withdraw(player, 10)) {
+    // The money is taken. If something fails later, refund it yourself.
+}
 ```
+
+The player can be an `OfflinePlayer` or a `UUID`. Call these methods on the server thread, because Vault does not promise that economy plugins work on others.
+
+| Method | Returns |
+|---|---|
+| `isAvailable()` | Whether there is an economy now. It checks again every time |
+| `getBalance(player)` | The balance. Also 0 if there is no economy |
+| `has(player, amount)` | Whether the player has enough. `false` if there is no economy |
+| `withdraw(player, amount)` | Whether the money was taken |
+| `deposit(player, amount)` | Whether the money was given |
+| `transfer(from, to, amount)` | Whether the transfer worked |
+| `format(amount)` | The amount as text, in the format of the economy plugin. With two decimals if there is none |
+
+If the amount is not an ordinary number above 0, `withdraw`, `deposit` and `transfer` return `false`.
+
+Exceptions of the economy plugin reach you unchanged. An exception while taking money does not mean that nothing was taken.
+
+::: danger After a failed transfer, the payer may have lost money
+`transfer` takes the money first and then gives it. If giving fails, it refunds once, but it also returns `false` if that refund fails. If an exception is thrown in between, there is no refund.
+:::
+
+If your module needs an economy and there is none, the log has a warning with the module name. What the server owner can do is in [common problems](../server/common-problems#economy).
+
+## Where Old Links Went {#moved}
+
+If you followed an old link, find the former heading here.
+
+| Page | Former heading |
+|---|---|
+| Common Problems | [Economy states](../server/common-problems#economy){#economy-states .moved-anchor}, [Unavailable-service warnings](../server/common-problems#economy){#unavailable-service-warnings .moved-anchor} |
+| This page | [Calling the façade](#methods){#calling-the-facade .moved-anchor}, [Purchases with refund](#purchase){#purchases-with-refund .moved-anchor}, [Interrupted and failed deliveries](#delivery-failures){#interrupted-and-failed-deliveries .moved-anchor}, [Server stop and crash](#shutdown-and-crashes){#server-stop-and-crash .moved-anchor}, [External JavaPlugin consumers](#methods){#external-javaplugin-consumers .moved-anchor} |

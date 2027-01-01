@@ -9,7 +9,8 @@ public class DuplicateServerCheck {
     private final String serverId;
     private final String boot = UUID.randomUUID().toString();
 
-    public DuplicateServerCheck(DataOperator<ServerMark> marks, String serverId) {
+    public DuplicateServerCheck(DataOperator<ServerMark> marks,
+                                String serverId) {
         this.marks = marks;
         this.serverId = serverId;
     }
@@ -24,7 +25,7 @@ public class DuplicateServerCheck {
         }
     }
 
-    /** Call every few minutes. True means a server with the same ID started after this one. */
+    /** Call every few minutes. True: a server with the same ID started later. */
     public boolean replaced() {
         ServerMark mark = marks.getById(serverId);
         return mark != null && !boot.equals(mark.getBoot());

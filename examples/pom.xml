@@ -20,7 +20,9 @@
     <properties>
         <!-- Must equal versionsConfig.current in .vitepress/config.mts
              and the latest <release> on Maven Central. Verified by CI. -->
-        <ultitools.version>7.16.0</ultitools.version>
+        <ultitools.version>7.17.0</ultitools.version>
+        <!-- The newest test kit of the same X.Y line. Not every framework patch release has one. -->
+        <ultitools.testkit.version>7.17.0</ultitools.testkit.version>
         <maven.compiler.release>25</maven.compiler.release>
         <lombok.version>1.18.48</lombok.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -30,6 +32,10 @@
         <repository>
             <id>papermc</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+        <repository>
+            <id>jitpack</id>
+            <url>https://jitpack.io</url>
         </repository>
     </repositories>
 
@@ -61,6 +67,38 @@
             <version>${lombok.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- TestEconomy implements Vault's API. -->
+        <dependency>
+            <groupId>com.github.MilkBowl</groupId>
+            <artifactId>VaultAPI</artifactId>
+            <version>1.7.1</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.bukkit</groupId>
+                    <artifactId>bukkit</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- Tests run the storage examples on a real SQLite file, without a server. -->
+        <dependency>
+            <groupId>com.ultikits</groupId>
+            <artifactId>ultitools-testkit</artifactId>
+            <version>${ultitools.testkit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>6.1.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <version>6.1.3</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -78,6 +116,14 @@
                             <version>${lombok.version}</version>
                         </path>
                     </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.6.1</version>
+                <configuration>
+                    <failIfNoTests>true</failIfNoTests>
                 </configuration>
             </plugin>
         </plugins>

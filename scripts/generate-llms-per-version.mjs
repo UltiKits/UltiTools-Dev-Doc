@@ -1,3 +1,4 @@
+import yaml from 'js-yaml';
 import { copyFileSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,6 +46,42 @@ export function renderBundle(heading, locale, entries) {
   };
 }
 
+// The Markdown plugin expands Java includes but drops the home frontmatter
+// and leaves named Vue slots behind. Restore the same copy for both outputs.
+function renderHome(body, version, current, locale) {
+  const source = version === current ? 'docs/src' : join('docs/archive', version);
+  const md = readFileSync(join(source, locale, 'index.md'), 'utf8');
+  const { home } = yaml.safeLoad(md.split(/^---\r?$/m)[1]);
+  const base = locale + (version === current ? '' : '/' + version);
+  const link = (title, href) => `[${title}](${href.replace(/^\.\//, base + '/')})`;
+  const guides = home.entries.map(({ title, href, summary, experimental }) =>
+    `- ${link(title, href)}${experimental ? ' (' + home.experimental + ')' : ''} — ${summary}`);
+  const sections = {
+    default: ['# UltiTools', home.intro, ...home.actions.map(([label, href]) => link(label, href)),
+      '## /shop · ' + home.shop.title, home.shop.overview, link(home.shop.source, home.shop.href)],
+    module: ['## ' + home.guides, guides.join('\n'), '## ' + home.setup, home.dependencies, '### ' + home.ways[0]],
+    plugin: ['### ' + home.ways[1]],
+  };
+  const details = home.shop.details.map(([title, text, href]) => link(title, href) + ' — ' + text);
+  const ui = link(home.ui.title, home.ui.href) + ' (' + home.experimental + ')';
+  const trip = home.expedition;
+  if (trip) {
+    sections.camps = [...details, '## /expedition · ' + trip.title, trip.summary,
+      ...trip.panels.map(([name, alt]) => '- ' + name + ' — ' + alt),
+      trip.code, home.ui.summary, ui, link(...home.more), link(trip.source, trip.href)];
+    for (const item of home.cases) {
+      const label = link(item.title, item.href) + (item.experimental ? ' (' + home.experimental + ')' : '');
+      sections[item.id] = ['### ' + label, item.summary, item.result,
+        ...(item.balances ?? []).map(([name, value]) => '- ' + name + ' ' + value)];
+    }
+    sections[home.cases[0].id].unshift('## ' + home.examples);
+  } else {
+    // A snapshot can still contain the previous homepage.
+    sections.form = [...details, ui, home.ui.summary];
+  }
+  return body.replace(/^\\?<template #(\w+)>$/gm, (_, name) => sections[name].join('\n\n'));
+}
+
 export function generate(dist, current, archived, versionPages) {
   const archiveKeys = new Map(archived.filter((version) => !version.endsWith('-SNAPSHOT'))
     .map((version) => [version, pageKeys(versionPages[version])]));
@@ -57,7 +94,12 @@ export function generate(dist, current, archived, versionPages) {
     if (route !== `/${file}`) continue;
     const { version, locale } = classifyPage(route, current, archived);
     const key = `${locale}/${version}`;
-    const body = markdown.slice(metadata[0].length);
+    let body = markdown.slice(metadata[0].length);
+    const homeRoute = version === current ? (locale || '/index') : locale + '/' + version;
+    if (route === homeRoute + '.md' && body.includes('<template #default>')) {
+      body = renderHome(body, version, current, locale);
+      writeFileSync(join(dist, file), metadata[0] + body);
+    }
     const title = body.match(/^#[ \t]+(.+)$/m)?.[1].trim()
       || (body.trim() ? route.split('/').at(-1).slice(0, -3) : LOCALES.find(({ prefix }) => prefix === locale).home);
     if (!groups.has(key)) groups.set(key, []);

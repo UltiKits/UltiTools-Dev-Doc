@@ -1,13 +1,16 @@
 # GUI 界面系统
 
-UltiTools-API 7.x 的界面 API 建立在 Paper 对话框和箱子物品栏之上。[界面：意图与会话](/zh/guide/advanced/ui-service)负责显示、点击分派和会话结果；[声明式 GUI](/zh/guide/advanced/declarative-gui)用不可变组件树描述箱子界面。模块如果仍在使用 6.x 的箱子页面，请从[UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7#chest-and-confirmation)开始。
+界面的内容已经分到下面几页：
+
+| 想做什么 | 看哪一页 |
+|---|---|
+| 弹出确认框、选择框或提示 | [对话框与菜单](./ui-service) |
+| 做图标菜单和分页列表 | [箱子界面](./ui/chest) |
+| 让玩家放入和取出物品 | [存放真实物品](./ui/containers) |
+| 用可以复用的组件拼出箱子界面 | [声明式界面](./declarative-gui) |
+| 自己排版整个页面 | [整页组件界面](./layout-pages) |
+| 把 6.x 的界面改成 7.x | [从 UltiTools 6.x 迁移](./upgrading-to-7#chest-and-confirmation) |
 
 ## 颜色
 
-`com.ultikits.ultitools.entities.Colors` 枚举仍可用于选择按钮或装饰的玻璃板颜色。框架内置 GUI 的玻璃颜色和按钮材质保持不变。
-
-```java
-ItemStack glass = new ItemStack(Colors.CYAN.getGlassPaneMaterial());
-```
-
-用 `Colors#getGlassPaneMaterial()` 取得 Bukkit `Material`，或直接使用 `Material.CYAN_STAINED_GLASS_PANE` 这类具体常量。
+`Colors` 枚举（`com.ultikits.ultitools.entities.Colors`）有 16 种颜色。`Colors.CYAN.getGlassPaneMaterial()` 返回对应的玻璃板材质，也就是 `Material.CYAN_STAINED_GLASS_PANE`。颜色的名称见[组件](./declarative-gui#widgets)。

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="742" viewBox="0 0 560 742" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="740" rx="14"/>
+  <rect class="box" x="12" y="16" width="136" height="44" rx="9"/>
+  <text font-weight="600" x="80" y="45">Player</text>
+  <path class="line" d="M80 60V724" stroke-dasharray="3 7" opacity=".45"/>
+  <rect class="blue" x="212" y="16" width="136" height="44" rx="9"/>
+  <text font-weight="600" x="280" y="45">Your code</text>
+  <path class="line" d="M280 60V724" stroke-dasharray="3 7" opacity=".45"/>
+  <rect class="box" x="412" y="16" width="136" height="44" rx="9"/>
+  <text font-weight="600" x="480" y="45">UltiCloud</text>
+  <path class="line" d="M480 60V724" stroke-dasharray="3 7" opacity=".45"/>
+  <text font-size="17" x="180" y="97">runs /panel</text>
+  <path class="line" marker-end="url(#a)" d="M86 106H270"/>
+  <text font-size="17" x="380" y="151">create</text>
+  <path class="line" marker-end="url(#a)" d="M286 160H470"/>
+  <text font-size="17" x="380" y="205">URL</text>
+  <path class="line" marker-end="url(#a)" d="M474 214H290"/>
+  <text font-size="17" x="180" y="259">sends the URL</text>
+  <path class="line" marker-end="url(#a)" d="M274 268H90"/>
+  <text font-size="17" x="280" y="313">confirms on the web page</text>
+  <path class="line" marker-end="url(#a)" d="M86 322H470"/>
+  <text font-size="17" x="380" y="367">onCompleted</text>
+  <path class="line" marker-end="url(#a)" d="M474 376H290"/>
+  <rect class="good" x="100" y="396" width="360" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="280" y="427">Create account, save the ID</text>
+  <text font-size="17" x="380" y="478">the answer is lost</text>
+  <path class="line" d="M286 494H410.0" stroke-dasharray="7 6"/>
+  <path class="line" d="M415.0 485l18 18m0 -18l-18 18" style="stroke:#dc2626;stroke-width:3.5"/>
+  <text font-size="17" x="380" y="553">onCompleted again</text>
+  <path class="line" marker-end="url(#a)" d="M474 562H290"/>
+  <text font-size="17" x="380" y="621">the saved result</text>
+  <path class="line" marker-end="url(#a)" d="M286 630H470"/>
+  <rect class="good" x="100" y="654" width="360" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="280" y="685">No second account</text>
+</svg>

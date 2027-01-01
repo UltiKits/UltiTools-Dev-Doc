@@ -24,7 +24,8 @@ public class MenuModule extends UltiToolsPlugin {
         List<String> added = addLabels();
         getCommandManager().registerAll(this);
         if (!added.isEmpty()) {
-            report.partial("new commands " + added + " (run /minecraft:reload or restart the server)");
+            report.partial("new commands " + added
+                    + " (run /minecraft:reload or restart the server)");
         }
     }
 
@@ -36,7 +37,8 @@ public class MenuModule extends UltiToolsPlugin {
                 continue; // Taken by MenuCommand. Players still use /menu open menu.
             }
             if (labels.add(label)) {
-                getBeanRegistry().registerSingleton("menu-label-" + label, new MenuLabel(label, menus));
+                getBeanRegistry().registerSingleton(
+                        "menu-label-" + label, new MenuLabel(label, menus));
                 added.add(label);
             }
         }

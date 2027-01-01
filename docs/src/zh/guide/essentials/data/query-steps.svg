@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="608" viewBox="0 0 560 608" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="606" rx="14"/>
+  <text class="soft" x="280" y="36" font-weight="600">数据库里</text>
+  <rect class="box" x="110" y="50" width="340" height="48" rx="9"/>
+  <text x="280" y="81" font-weight="600">整张表：50,000 行</text>
+  <path class="line" marker-end="url(#a)" d="M280 98v28"/>
+  <rect class="blue" x="110" y="132" width="340" height="74" rx="9"/>
+  <text x="280" y="162.5" font-weight="600">只用 eq 条件筛选</text>
+  <text x="280" y="189.5">剩下 300 行</text>
+  <path class="line" marker-end="url(#a)" d="M280 206v106"/>
+  <text class="soft" x="300" y="240" text-anchor="start">300 行全部读进内存</text>
+  <path class="line" d="M20 258h520" stroke-dasharray="5 6"/>
+  <text class="soft" x="40" y="292" text-anchor="start" font-weight="600">你的服务器的内存里</text>
+  <rect class="box" x="110" y="318" width="340" height="48" rx="9"/>
+  <text x="280" y="349" font-weight="600">gt、like、in 等其他条件</text>
+  <path class="line" marker-end="url(#a)" d="M280 366v20"/>
+  <rect class="box" x="110" y="392" width="340" height="48" rx="9"/>
+  <text x="280" y="423" font-weight="600">排序</text>
+  <path class="line" marker-end="url(#a)" d="M280 440v20"/>
+  <rect class="box" x="110" y="466" width="340" height="48" rx="9"/>
+  <text x="280" y="497" font-weight="600">offset 和 limit</text>
+  <path class="line" marker-end="url(#a)" d="M280 514v20"/>
+  <rect class="good" x="110" y="540" width="340" height="48" rx="9"/>
+  <text x="280" y="571" font-weight="600">得到 10 行</text>
+</svg>

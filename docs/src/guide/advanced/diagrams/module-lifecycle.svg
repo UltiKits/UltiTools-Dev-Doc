@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="539" viewBox="0 0 620 539" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="618" height="537" rx="14"/>
+  <rect class="box" x="20" y="24" width="330" height="44" rx="9"/>
+  <text x="185" y="52.9" font-weight="600">Scan and inject beans</text>
+  <path class="line" marker-end="url(#a)" d="M185 68v20"/>
+  <rect class="blue" x="20" y="94" width="330" height="44" rx="9"/>
+  <text x="185" y="122.9" font-weight="600">registerSelf()</text>
+  <path class="line" marker-end="url(#a)" d="M185 138v20"/>
+  <rect class="box" x="20" y="164" width="330" height="44" rx="9"/>
+  <text x="185" y="192.9" font-weight="600">Register commands</text>
+  <path class="line" marker-end="url(#a)" d="M185 208v20"/>
+  <rect class="good" x="20" y="234" width="330" height="71" rx="9"/>
+  <text x="185" y="262.9" font-weight="600">Running</text>
+  <text x="185" y="289.9">/ul reload calls onReload()</text>
+  <path class="line" marker-end="url(#a)" d="M185 305v20"/>
+  <rect class="box" x="20" y="331" width="330" height="44" rx="9"/>
+  <text x="185" y="359.9" font-weight="600">Stop commands and tasks</text>
+  <path class="line" marker-end="url(#a)" d="M185 375v20"/>
+  <rect class="blue" x="20" y="401" width="330" height="44" rx="9"/>
+  <text x="185" y="429.9" font-weight="600">onUnregister()</text>
+  <path class="line" marker-end="url(#a)" d="M185 445v20"/>
+  <rect class="box" x="20" y="471" width="330" height="44" rx="9"/>
+  <text x="185" y="499.9" font-weight="600">Close the container</text>
+  <path class="line" marker-end="url(#a)" d="M350 116h34"/>
+  <rect class="bad" x="390" y="80" width="210" height="71" rx="9"/>
+  <text x="495" y="108.9" font-weight="600">Returns false</text>
+  <text x="495" y="135.9" font-weight="600">or throws</text>
+  <path class="line" marker-end="url(#a)" d="M495 151v20"/>
+  <rect class="bad" x="390" y="177" width="210" height="98" rx="9"/>
+  <text x="495" y="205.9">Undoes the</text>
+  <text x="495" y="232.9">registrations, no</text>
+  <text x="495" y="259.9">onUnregister()</text>
+  <path class="line" marker-end="url(#a)" d="M495 275V493H356"/>
+</svg>

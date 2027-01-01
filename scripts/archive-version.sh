@@ -26,7 +26,7 @@
 #
 # What it does:
 #   1. git-archives docs/src and examples/src at ARCHIVE_REF into a temporary directory
-#   2. copies {guide,zh,api,index.md} from there to docs/archive/<version>/ (whichever exist)
+#   2. copies the entire docs/src tree, including page-relative assets, to docs/archive/<version>/
 #   3. copies every example those pages include from there to examples-archive/<version>/<path>
 #   4. rewrites `<<< @/../examples/` to `<<< @/../examples-archive/<version>/` in the copied pages
 #   5. runs scripts/check-archive-examples.sh
@@ -93,11 +93,8 @@ git archive "$ref" docs/src examples/src | tar -x -C "$src"
 node scripts/import-framework-bundle.mjs "$want" "$src/docs/src" --freeze
 cut_started=1
 mkdir -p "$dest"
-for part in guide zh api index.md; do
-  if [ -e "$src/docs/src/$part" ]; then
-    cp -r "$src/docs/src/$part" "$dest/$part"
-  fi
-done
+cp -R "$src/docs/src/." "$dest/"
+diff -qr "$src/docs/src" "$dest"
 
 # Unique example paths included by the copied pages ("\r" stripped: some pages are CRLF).
 refs=$(find "$dest" -name '*.md' -type f -print0 \

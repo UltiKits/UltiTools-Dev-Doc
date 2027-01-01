@@ -1,130 +1,75 @@
 # 自动注册
 
-这篇文章将会教你如何使用注解让UltiTools帮你完成一系列的、繁琐的注册任务。
+在模块主类上写 `@UltiToolsModule`，框架就会找到并注册模块里的命令、监听器、配置和服务。你只要在那些类上写好注解。外部插件不写这个注解，调用 [`UltiToolsAPI.connect(this)`](./external-plugin-api) 时会自动注册。
 
-## @UltiToolsModule 注解
+## @UltiToolsModule {#ultitoolsmodule}
 
-在继承了 `UltiToolsPlugin` 的类的上方添加这一注解。
+<<< @/../examples/src/main/java/com/ultikits/docs/spawn/SpawnModule.java
 
-此注解仅可用于UltiTools模块主类，用于简化注解配置。
-
-此注解包含了自动扫描并注册此类包名下的命令，监听器和配置文件。
-
-::: tip @UltiToolsModule 上的 eventListener、cmdExecutor 与 config 现在会生效（v6.3.0 起）
-UltiTools 遵循 `@UltiToolsModule` 中的 `@AliasFor` 设置。将 `eventListener`、`cmdExecutor` 或 `config` 设为 `false`，即可关闭对应的自动注册。
+::: warning 忘了写这个注解，命令和监听器都不会出现
+配置类也不会注册，但模块照样加载。日志里有一条代码为 `ULTI-6000` 的警告。
 :::
 
-```java
-import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
-import com.ultikits.ultitools.annotations.UltiToolsModule;
-import lombok.Getter;
-import com.ultikits.ultitools.annotations.Autowired;
+`registerSelf()` 运行时，服务和配置已经可以用，命令和监听器还没有注册。返回 `false` 表示不启动这个模块。需要告诉服主原因时，抛出异常，文字会显示在 `/ul list` 里。
 
+## 注册的内容 {#what-is-registered}
+
+| 类上的注解 | 注册成什么 |
+|---|---|
+| `@CmdExecutor` | [命令](../essentials/cmd-executor) |
+| `@EventListener` | [监听器](../essentials/event-listener) |
+| `@ConfigEntity` | [配置](../essentials/config-file) |
+| `@ConfigConverterFor` | [配置转换器](./config-converters) |
+| `@Service` 等组件注解 | [Bean](./ioc-container) |
+| `@Table` | [数据实体](../essentials/data-storage) |
+
+Bean 里的 [`@Scheduled`](./scheduled-tasks) 方法也会自动开始运行。
+
+命令没有出现时，先检查：主类有没有 `@UltiToolsModule`，类在不在扫描的包里，启动日志里有没有这个类的错误。
+
+## 扫描的包 {#packages}
+
+默认扫描主类所在的包和它的子包，只看模块自己的 JAR。类放在别的包里时，写出来：
+
+```java
 @UltiToolsModule(
-        // 是否扫描并注册监听器
-        eventListener = true,
-        // 是否扫描并注册命令
-        cmdExecutor = true,
-        // 是否扫描并注册配置文件
-        config = true,
-        // 扫描包名
-        scanBasePackages = {"com.test.plugin"}
-)
-public class PluginMain extends UltiToolsPlugin {
-    
-    @Getter
-    private static PluginMain pluginMain;
-
-    public PluginMain() {
-        super();
-        pluginMain = this;
-    }
-
-    @Override
-    public boolean registerSelf() {
-        return true;
-    }
-    
-    ...
-}
+        scanBasePackages = {"com.example.shop", "com.example.common"})
+public class ShopModule extends UltiToolsPlugin {
 ```
 
-## @EnableAutoRegister 注解
+写了以后，主类所在的包不再自动包含，要一起列出。
 
-::: info 自 v6.3.0 起的连接器构造器
-六参数构造器已移除。下面两个连接器示例使用七参数构造器，由调用方传入 `resourceFolderPath`。
-新的独立 Bukkit 插件优先在自己的 `JavaPlugin` 中调用 `UltiToolsAPI.connect(this)`，见[外部插件 API](/zh/guide/advanced/external-plugin-api)。
-:::
+| 参数 | 默认值 | 作用 |
+|---|---|---|
+| `scanBasePackages` | 主类所在的包 | 扫描这些包和它们的子包 |
+| `scanBasePackageClasses` | 无 | 扫描这些类所在的包。改包名时编译器会提醒你 |
+| `additionalEntities` | 无 | 不在模块自己 JAR 里的 `@Table` 实体类，例如公共库里的 |
+| `cmdExecutor` | `true` | 是否自动注册命令 |
+| `eventListener` | `true` | 是否自动注册监听器 |
+| `config` | `true` | 是否自动注册配置 |
 
-`@UltiToolsModule` 包含 `@EnableAutoRegister`。如果不使用 `@UltiToolsModule`，可以直接在 `UltiToolsPlugin` 的子类上添加 `@EnableAutoRegister`。它不控制[通过 `connect` 连接的 `JavaPlugin` 的自动注册](./external-plugin-api#组件扫描)。
+`additionalEntities` 不能写别的模块的实体，否则模块不加载。要用别的模块的数据，见[共享服务](./sharing-services)。
 
-自 v7.7.1 起，如果模块主类及其父类都没有直接或通过组合注解声明这两个注解中的任意一个，UltiTools 会在模块加载时记录一条 `ULTI-6000` 警告。模块仍然加载并扫描 Bean，但不会自动注册命令、监听器或标有 `@ConfigEntity` 的类。
+## 手动注册 {#manual}
 
-要启用自动注册，在主类上添加 `@UltiToolsModule` 或 `@EnableAutoRegister`。如果模块有意手动注册，则添加 `@EnableAutoRegister(cmdExecutor = false, eventListener = false, config = false)`，保持自动注册关闭且不再出现该警告。修改后重新构建模块 JAR 并重启服务器。
-
-组件扫描使用 `@ComponentScan`，默认扫描主类所在包。配置实体和转换器的扫描范围合并显式指定的组件包与 `scanPackage`，仅在两者都未指定包时才回退到主类所在包。因此只设置 `scanPackage` 时，配置实体和转换器仅在指定包内查找，组件扫描范围保持不变。
-
-自 v7.8.0 起，`@EnableAutoRegister.scanPackage` 已弃用，已有模块的扫描范围保持不变。如果组件、配置实体和转换器都要扫描同一组包，请使用 `@UltiToolsModule(scanBasePackages = {"com.example.main", "com.example.extra"})`。如果仍需扫描主类所在包，请显式列出它。如果只有配置实体和转换器需要扫描额外的包，请保留原声明。
-
-在继承了 `UltiToolsPlugin` 的类的上方添加这一注解，UltiTools 在加载你的模块时会根据你的配置进行自动注册：
+把对应的开关设成 `false`，再自己注册。三个都关掉时，也不会出现忘写注解的警告：
 
 ```java
-@EnableAutoRegister(
-    eventListener = true, //是否注册监器
-    cmdExecutor = true,   //是否注册执行器
-    config = true        //是否注册配置文件类
-)
-public class UltiToolsConnector extends UltiToolsPlugin {
-
-    // 如果需要连接到UltiTools-API，则需要重写这个有参数的构造函数，另一个无参数的是给模块开发使用的。
-    // 在这里请不要主动使用无参数的构造函数
-    public UltiToolsConnector(String pluginName, String version, List<String> authors, List<String> loadAfter, int minUltiToolsVersion, String mainClass, String resourceFolderPath) {
-        super(pluginName, version, authors, loadAfter, minUltiToolsVersion, mainClass, resourceFolderPath);
-    }
-
-    @Override
-    public boolean registerSelf() throws IOException {
-        return true;
-    }
-
-    ...
-}
+@UltiToolsModule(cmdExecutor = false, eventListener = false, config = false)
 ```
 
-## @ContextEntry 注解
+手动注册命令的方法，见[命令注册](../essentials/command/registration)。配置要写进 [`getAllConfigs()`](../essentials/config-file#registration)。
 
-本示例中的连接器构造器与 `@EnableAutoRegister` 一节所述是同一个七参数重载。
+## 旧的写法 {#legacy}
 
-在继承了 `UltiToolsPlugin` 的类的上方添加这一注解。注解指定的类会用无参构造器创建，以类的简单名注册为单例，随后主类会再执行一次自动装配。自 v6.3.0 起，UltiTools 以标准 JAR 方式加载模块时与上方所述的 `register(UltiToolsPlugin)` 连接器路径下都会这样处理；到 v6.2.5 为止只有连接器路径读取它。标准模块仍建议使用 `@Service` 或 `@Bean` 注册 Bean。
+- `@EnableAutoRegister` 是 `@UltiToolsModule` 的一部分，单独使用时只管命令、监听器和配置。它的 `scanPackage` 已经弃用，改用 `scanBasePackages`。
+- [`@ContextEntry`](./ioc-container) 改用 `@Service` 或 `@Bean`。两种一起写会得到两个对象。
+- 让一个类继承 `UltiToolsPlugin`，再用七个参数的构造函数把自己的 `JavaPlugin` 接到框架上，这是外部插件的旧写法。它还能用，新代码请用 [`UltiToolsAPI.connect(this)`](./external-plugin-api)。
 
-请将 `MyBean` 排除在[组件扫描](./ioc-container)之外。如果还在扫描包内给它加上 `@Service`，容器中会出现两个独立实例。
+## 旧链接去哪了 {#moved}
 
-```java
-@ContextEntry(MyBean.class)
-public class UltiToolsConnector extends UltiToolsPlugin {
+本页的标题改过。打开旧链接会自动转到新位置；没有转过去时，在这里查找。
 
-    // 如果需要连接到UltiTools-API，则需要重写这个有参数的构造函数，另一个无参数的是给模块开发使用的。
-    // 在这里请不要主动使用无参数的构造函数
-    public UltiToolsConnector(String pluginName, String version, List<String> authors, List<String> loadAfter, int minUltiToolsVersion, String mainClass, String resourceFolderPath) {
-        super(pluginName, version, authors, loadAfter, minUltiToolsVersion, mainClass, resourceFolderPath);
-    }
-
-    @Override
-    public boolean registerSelf() throws IOException {
-        return true;
-    }
-    
-    ...
-}
-```
-
-## @CmdExecutor 注解
-带有此注解的命令执行器类，在启用自动扫描注册命令时会被注册
-
-详情参见 [命令执行器](/zh/guide/essentials/cmd-executor)
-
-## @EventListener 注解
-
-带有此注解的实现 `Listener` 的类在自动扫描注册监听器启用的情况下被自动注册
-
-详情参见 [事件监听器](/zh/guide/essentials/event-listener)
+| 现在的页面 | 原来的标题 |
+|---|---|
+| 本页 | [@UltiToolsModule 注解](#ultitoolsmodule){#ultitoolsmodule-注解 .moved-anchor}、[@EnableAutoRegister 注解](#legacy){#enableautoregister-注解 .moved-anchor}、[@ContextEntry 注解](#legacy){#contextentry-注解 .moved-anchor}、[@CmdExecutor 注解](#what-is-registered){#cmdexecutor-注解 .moved-anchor}、[@EventListener 注解](#what-is-registered){#eventlistener-注解 .moved-anchor} |

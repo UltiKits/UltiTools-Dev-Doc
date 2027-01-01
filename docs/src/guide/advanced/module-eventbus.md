@@ -1,213 +1,108 @@
-# Module EventBus
+# Module Event Bus
 
-::: info Since v6.2.2
-The Module EventBus is available starting from UltiTools-API v6.2.2.
+The module event bus tells other modules that something happened. The publisher does not need to know who is listening and gets no return value. If you need one, use [shared services](./sharing-services).
+
+Modules and connected external plugins share one bus.
+
+## Publishing and Receiving {#basic-usage}
+
+First define an event that extends `ModuleEvent`:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/TradeEvent.java
+
+Publish it:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/Trades.java#publish
+
+The receiver writes a method in any [bean](./ioc-container):
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/TradeAudit.java
+
+- The method must be `public` and have exactly one parameter, of the type of your event. Otherwise it receives nothing, and the log has a warning.
+- `publish` runs all handler methods one after another on the current thread and returns when they are done. They run on whatever thread you publish from.
+- If one method fails, the log has a warning and the others still run. The publisher is not told.
+
+Both sides must use the same class. Which JAR it belongs in is the same as for [the interface of a shared service](./sharing-services#service-interface).
+
+In tests, do not put assertions in a handler method, because a failed one is just logged like any other error. Store the result first, and check it after publishing.
+
+## Order {#attributes}
+
+```java
+@ModuleEventHandler(priority = EventPriority.HIGH,
+        ignoreCancelled = true)
+```
+
+| Attribute | Default | Purpose |
+|---|---|---|
+| `priority` | `NORMAL` | The order is `LOWEST`, `LOW`, `NORMAL`, `HIGH`, `HIGHEST`, `MONITOR`. Use `MONITOR` only for recording, and do not change the event there |
+| `ignoreCancelled` | `false` | `true` means that the method no longer runs once the event is cancelled |
+
+A method whose parameter is a parent class also receives events of the subclasses. With `ModuleEvent` it receives all events.
+
+## Letting Others Say No {#cancellable}
+
+To ask before doing something, use an event that can be cancelled:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/TradeRequestEvent.java
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/Trades.java#ask
+
+Another module cancels it like this:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/TradeRules.java#rule
+
+::: warning Use the Cancellable of the framework
+Implement `com.ultikits.ultitools.events.Cancellable`. With the Bukkit interface of the same name, `ignoreCancelled` has no effect, and there is only a warning.
 :::
 
-Modules and connected external plugins share one event bus. Both can publish through `UltiToolsAPI.getEventBus()` and subscribe with `@ModuleEventHandler` on a managed bean. Both sides need the same event class.
+## Handling in the Background {#async}
 
-## Defining Events
+`publishAsync(event)` does not wait for the handler methods.
 
-Create a custom event by extending `ModuleEvent`:
+- Most of the time they run on a background thread. They cannot call most of the Bukkit API there and have to switch back with the [`Scheduler`](./scheduling/scheduler).
+- If too many events are waiting, an event published from a background thread is handled by the publisher itself. From the server thread it still joins the queue, so do not publish large numbers every tick.
+- An event that can be cancelled throws an `IllegalArgumentException`.
+- When the server stops, it waits at most 5 seconds, and events not handled by then are dropped. Use `publish` if an event has to arrive.
 
-Before compiling the `BalanceChangeEvent` example, [configure Lombok](../quick-start#lombok).
+## Subscribing in Code {#subscribe}
 
-<<< @/../examples/src/main/java/com/ultikits/docs/eventbus/BalanceChangeEvent.java
-
-Every `ModuleEvent` automatically carries:
-- `sourceModule` — the name of the module that published the event (set via `setSourceModule()`)
-- `timestamp` — the time the event was created (`System.currentTimeMillis()`)
-
-## Annotation-Based Handlers
-
-As of v7.14.1, registration warns about non-public handlers and ineffective `ignoreCancelled`. Make `@ModuleEventHandler` methods public and use `com.ultikits.ultitools.events.Cancellable` for cancellation.
-
-Mark a method with `@ModuleEventHandler` in any managed bean. The framework discovers and registers it automatically:
-
-<<< @/../examples/src/main/java/com/ultikits/docs/eventbus/AuditService.java
-
-The method must be public, and must have **exactly one parameter** that extends `ModuleEvent`.
-
-### Annotation Attributes
-
-| Attribute | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `priority` | `EventPriority` | `NORMAL` | Execution order — `LOWEST` runs first, `MONITOR` runs last |
-| `ignoreCancelled` | `boolean` | `false` | If `true`, skip this handler when the event has been cancelled |
+To listen only for a while, use `subscribe`:
 
 ```java
-@ModuleEventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-public void onHighPriority(BalanceChangeEvent event) {
-    // Runs after NORMAL handlers, skips if event was cancelled
-}
+EventBus events = UltiToolsAPI.getEventBus();
+Subscription trades = events.subscribe(TradeEvent.class,
+        event -> player.sendMessage("Sold: " + event.getItem()));
+
+// When it is no longer needed
+trades.unsubscribe();
 ```
 
-## Priority Order
+`@ModuleEventHandler` methods are removed automatically on unload or disconnect. For `subscribe`, it depends on when you call it:
 
-Handlers execute in priority order from lowest to highest:
+| When you subscribe | On unload or disconnect |
+|---|---|
+| While the module loads, such as in `registerSelf()` or `@PostConstruct` | Removed automatically |
+| In a bean of an external plugin while it connects, such as in `@PostConstruct` | Removed automatically |
+| Later, including code after `connect` in `onEnable()` of an external plugin | Not removed. Call `unsubscribe()` yourself |
 
-`LOWEST` → `LOW` → `NORMAL` → `HIGH` → `HIGHEST` → `MONITOR`
-
-::: tip MONITOR Priority
-Use `MONITOR` for read-only observation (logging, analytics). Avoid modifying event state at this priority.
+::: danger If you forget to unsubscribe, events still arrive after unloading
+When you subscribe later, keep the returned `Subscription` and cancel it in [`@PreDestroy`](./ioc-container#lifecycle) or `onDisable()`.
 :::
 
-## Programmatic Subscriptions
-
-For dynamic subscriptions (e.g., temporary listeners), use the EventBus API directly:
+You can also give your own name when you subscribe, and then it is removed automatically. A module gives the module name, an external plugin the plugin name:
 
 ```java
-EventBus eventBus = UltiToolsAPI.getEventBus();
-
-// Simple subscription
-Subscription sub = eventBus.subscribe(BalanceChangeEvent.class, event -> {
-    player.sendMessage("Balance changed by " + BigDecimal.valueOf(event.getAmountCents(), 2));
-});
-
-// Later, unsubscribe when no longer needed
-sub.unsubscribe();
+events.subscribe(TradeEvent.class, EventPriority.NORMAL, false,
+        "MyPlugin", event -> { /* … */ });
 ```
 
-Full options are also available:
+`@ModuleEventHandler` methods are not found in objects registered with [`registerType`](./ioc-container#manual).
 
-```java
-Subscription sub = eventBus.subscribe(
-    BalanceChangeEvent.class,
-    EventPriority.HIGH,
-    true,       // ignoreCancelled
-    "MyModule", // owner module name
-    event -> { /* handler */ }
-);
-```
+## Where Old Links Went {#moved}
 
-The returned `Subscription` provides:
-- `unsubscribe()` — stop receiving events (safe to call multiple times)
-- `isActive()` — check if the subscription is still active
+If you followed an old link, find the former heading here.
 
-## Publishing Events
-
-### Synchronous
-
-Handlers run on the calling thread in priority order:
-
-```java
-EventBus eventBus = UltiToolsAPI.getEventBus();
-
-BalanceChangeEvent event = new BalanceChangeEvent(player.getUniqueId(), 10_000); // 100.00
-event.setSourceModule("ExampleBank");
-eventBus.publish(event);
-```
-
-### Asynchronous
-
-As of v7.8.0, modules and external plugins share up to four workers. `publishAsync` returns immediately if no handler matches. With 256 events already waiting, the server thread keeps queueing events. Other publishers run the handlers on their own thread.
-
-When the server thread queues more events under load, a WARNING reports the queue depth at most once every 30 seconds. Sustained overload increases memory use. Reduce the publishing rate or shorten the handlers. If the queue reaches its physical limit of `Integer.MAX_VALUE` entries, publishing on the server thread throws `RejectedExecutionException`. Memory may run out much earlier.
-
-Queued events reach only handlers registered at publication and still registered at dispatch. Unloading a module or disconnecting an external plugin removes its handlers from future deliveries. At shutdown the bus stops accepting asynchronous events and allows up to five seconds for running and queued deliveries to finish. It then discards the remaining queue and interrupts workers. A running handler may still finish.
-
-As of v7.14.1, rejected or discarded asynchronous deliveries at shutdown produce one warning per event class name. Use `publish` for cleanup while subscribers are still registered.
-
-```java
-eventBus.publishAsync(event);
-```
-
-::: warning Async Restrictions
-- Cancellable events **cannot** be published asynchronously — the framework throws `IllegalArgumentException`
-- Async handlers must not call most Bukkit API methods (as of v7.0.0, hand that work to the module's injected [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api): `scheduler.entity(player).run(...)` for a player, `scheduler.global().run(...)` for server state)
-:::
-
-## Cancellable Events
-
-Implement `Cancellable` to allow handlers to prevent further processing:
-
-<<< @/../examples/src/main/java/com/ultikits/docs/eventbus/PlayerTradeEvent.java
-
-A handler can cancel the event:
-
-```java
-@ModuleEventHandler(priority = EventPriority.LOW)
-public void onTrade(PlayerTradeEvent event) {
-    if (isBanned(event.getTrader())) {
-        event.setCancelled(true); // Stops subsequent handlers with ignoreCancelled=true
-    }
-}
-```
-
-Handlers with `ignoreCancelled = true` will be skipped once the event is cancelled.
-
-## Superclass Matching
-
-Handlers registered for a parent event type also receive child events:
-
-```java
-// Catches ALL ModuleEvents
-@ModuleEventHandler
-public void onAnyEvent(ModuleEvent event) {
-    Bukkit.getLogger().info("Event from " + event.getSourceModule());
-}
-```
-
-A handler for `BalanceChangeEvent` will **not** receive other `ModuleEvent` subtypes.
-
-## Error Isolation
-
-As of v7.14.1, `EventBus.subscribe` also isolates `Error`, including `AssertionError`. The bus logs the failure and continues with later handlers. In tests, record the result in the handler and assert it after delivery.
-
-## Automatic Lifecycle
-
-For external plugins, connection registers annotated handlers and disconnection removes handlers owned by that connection. The `registerSelf()` and module replacement rules below apply only to modules.
-
-- **Registration**: `@ModuleEventHandler` methods are registered on every singleton in the module's container once `registerSelf()` returns `true`. An object added with `registerType(...)` is not scanned: register a manually created handler object with `registerSingleton(...)`, or subscribe it with `EventBus#subscribe(...)`
-- **Cleanup**: All handlers owned by a module are automatically unregistered when the module is unloaded
-
-Since v6.3.0 the framework tracks which module instance owns a handler when it can identify the owner. `@ModuleEventHandler` methods and programmatic subscriptions made while the framework loads your module (its container refresh, where `@PostConstruct` runs, and `registerSelf()`) belong to that instance. As documented for v6.3.2, the registration scope opens before component scanning and main-class singleton registration, covering `@PostConstruct` on the main class and its injected beans. A programmatic subscription made later with the `ownerModule` overload belongs to the instance the framework lists as loaded under that name, and to the older one while a newer instance is replacing it. A subscription made by name in your module's constructor belongs to the instance listed under that name at that moment: none at the first load, and the older instance while a newer one is being loaded. Subscribe in `registerSelf()`, or, if you hold your module instance, use `subscribe(eventType, priority, ignoreCancelled, ownerModule, ownerInstance, consumer)`, which records it directly. A subscription made after load without an owner name belongs to no module and is never released automatically; unsubscribe it yourself.
-
-When code registers a higher version of a running module, the framework releases the handlers recorded against the old instance before the new instance's container refresh. The released handlers receive no events during the handover.
-
-As of v7.7.3, the documentation clarifies when those handlers can be restored. If loading fails before the new instance's `registerSelf()` returns `true`, the framework removes the handlers recorded against the new instance and restores the released handlers. Once the hook returns `true`, the framework unloads the old instance. An exception during subsequent resource, command or listener registration can leave both instances unloaded, removing the handlers recorded against either instance. A subscription made by name in the first instance's constructor can still receive events because it was recorded against neither instance.
-
-You do not need to manage handler lifecycle manually for annotation-based handlers.
-
-## Complete Example
-
-**Economy module** publishes an event when balance changes:
-
-```java
-// In ExampleBank module
-public class BalanceChangeEvent extends ModuleEvent {
-    @Getter private final UUID player;
-    @Getter private final long oldBalanceCents;
-    @Getter private final long newBalanceCents;
-
-    public BalanceChangeEvent(UUID player, long oldBalanceCents, long newBalanceCents) {
-        this.player = player;
-        this.oldBalanceCents = oldBalanceCents;
-        this.newBalanceCents = newBalanceCents;
-    }
-}
-
-@Service
-public class EconomyService {
-    @Autowired
-    private UltiToolsPlugin plugin;
-
-    public void setBalanceCents(UUID player, long newBalanceCents) {
-        long oldBalanceCents = getBalanceCents(player);
-        // ... update database ...
-
-        BalanceChangeEvent event = new BalanceChangeEvent(player, oldBalanceCents, newBalanceCents);
-        event.setSourceModule(plugin.getPluginName());
-        UltiToolsAPI.getEventBus().publish(event);
-    }
-}
-```
-
-**Separate audit module** receives it without calling the economy module; it only needs the event class:
-
-<<< @/../examples/src/main/java/com/ultikits/docs/eventbus/complete/AuditLogService.java
-
-::: tip Cross-Module Communication
-The EventBus is ideal for scenarios where modules need to react to each other's actions without tight coupling.
-Typical examples include economy changes triggering audit logs, player teleport events triggering region checks, and custom game events coordinating multiple modules.
-:::
+| Page | Former heading |
+|---|---|
+| This page | [Defining Events](#basic-usage){#defining-events .moved-anchor}, [Annotation-Based Handlers](#basic-usage){#annotation-based-handlers .moved-anchor}, [Annotation Attributes](#attributes){#annotation-attributes .moved-anchor}, [Priority Order](#attributes){#priority-order .moved-anchor}, [Programmatic Subscriptions](#subscribe){#programmatic-subscriptions .moved-anchor}, [Publishing Events](#basic-usage){#publishing-events .moved-anchor}, [Synchronous](#basic-usage){#synchronous .moved-anchor}, [Asynchronous](#async){#asynchronous .moved-anchor}, [Cancellable Events](#cancellable){#cancellable-events .moved-anchor}, [Superclass Matching](#attributes){#superclass-matching .moved-anchor}, [Error Isolation](#basic-usage){#error-isolation .moved-anchor}, [Automatic Lifecycle](#subscribe){#automatic-lifecycle .moved-anchor}, [Complete Example](#basic-usage){#complete-example .moved-anchor} |
