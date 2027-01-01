@@ -44,7 +44,7 @@ home:
     - - - Javadoc
         - /api/
       - - Release notes
-        - ./guide/release-notes/7.16.0
+        - ./guide/release-notes/
       - - Error codes
         - ./guide/reference/errors
       - - Upgrade from 6.x
@@ -75,23 +75,24 @@ home:
     alt: Shop with a balance of 120 coins and a diamond priced at 40 coins
     summary: Players open the shop with /shop. Buying one diamond for 40 coins leaves 80 of the 120 coins shown here.
     source: Full shop source
+    overview: Players choose an item and see the result and updated balance in the same view. The shop queues a separate receipt for each successful purchase.
     details:
     - - Command
-      - Only players can run the command.
+      - UltiTools registers /shop from annotations. It rejects console calls with a message that only players can use this command.
       - ./guide/essentials/cmd-executor
     - - Interface
-      - Players who load the optional resource pack see the shop panel. Others see a vanilla dialog. This API is experimental.
+      - The experimental UI API shows the shop panel to players who load the optional resource pack and a vanilla dialog to everyone else.
       - ./guide/advanced/layout-pages
     - - Payment and refund
-      - The shop charges the player before delivery. If the inventory is full, it requests a refund.
+      - EconomyUtils.purchase charges the player before calling the delivery method. If the inventory is full, it requests a refund as configured by the shop.
       - ./guide/advanced/economy#purchase
     - - Purchase record
-      - After delivery, a background task saves the player ID, item and price.
+      - After delivery, the scheduler queues background writes of the player ID, item and price in order.
       - ./guide/essentials/data-storage
     - - Localization
-      - The shop displays item names and purchase results in the player’s language.
+      - The message service displays item names and purchase results in the player’s client language.
       - ./guide/essentials/messages
-    href: https://github.com/UltiKits/UltiTools-Dev-Doc/blob/f9033032426c234495a0759cc62cf79c178962ac/examples/src/main/java/com/ultikits/docs/shop/PlayerShop.java
+    href: https://github.com/UltiKits/UltiTools-Dev-Doc/blob/33f1fef97ff5edc568406e06fbad83964f0cfea6/examples/src/main/java/com/ultikits/docs/shop/PlayerShop.java
 ---
 
 <script setup>

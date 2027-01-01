@@ -1,9 +1,4 @@
-// Replacement for VitePress's default-theme useLangs() (theme-default/
-// composables/langs.js). config.mts aliases that module to this file, so every
-// default-theme component that imports it uses this version: the language group
-// of the "..." menu (VPNavBarExtra), the nav-bar and mobile-menu language lists
-// (VPNavBarTranslations, VPNavScreenTranslations), the site title link
-// (VPNavBarTitle) and the 404 page. SidebarTranslations.vue uses it directly.
+// Shared by the header, locale links and 404 page, and aliased for the default theme.
 //
 // Why VitePress's own version does not work on this site: @viteplus/versions
 // adds one locale per archived version (`v6.2.4`, `zh/v6.2.4`, ...). VitePress

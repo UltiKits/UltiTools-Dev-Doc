@@ -398,17 +398,17 @@ fi
 
 echo "3b. 归档提示条的一键到最新版链接（VER-05）"
 
-archived_pages="$({ grep -rl "$STATE_MARKER=\"archived\"" "$DIST" --include='*.html' || true; } | wc -l)"
+notice_pages="$({ grep -rl "$STATE_MARKER=" "$DIST" --include='*.html' || true; } | wc -l)"
 notice_total="$({ grep -rhoE "$NOTICE_ATTR=\"[^\"]*\"" "$DIST" --include='*.html' || true; } | wc -l)"
 notice_empty="$({ grep -rhoF "$NOTICE_ATTR=\"\"" "$DIST" --include='*.html' || true; } | wc -l)"
 notice_relative="$({ grep -rhoE "$NOTICE_ATTR=\"[^/\"][^\"]*\"" "$DIST" --include='*.html' || true; } | wc -l)"
 
-echo "      archived_pages=$archived_pages ${NOTICE_ATTR}_total=$notice_total 空值=$notice_empty 非绝对路径=$notice_relative"
+echo "      notice_pages=$notice_pages ${NOTICE_ATTR}_total=$notice_total 空值=$notice_empty 非绝对路径=$notice_relative"
 
-if [ "$archived_pages" -gt 0 ] && [ "$notice_total" -eq "$archived_pages" ]; then
-  pass "  $NOTICE_ATTR observed=$notice_total expected=$archived_pages（每个归档页恰好一条）"
+if [ "$notice_pages" -gt 0 ] && [ "$notice_total" -eq "$notice_pages" ]; then
+  pass "  $NOTICE_ATTR observed=$notice_total expected=$notice_pages（每个归档或预发布页恰好一条）"
 else
-  fail "  $NOTICE_ATTR observed=$notice_total expected=$archived_pages（每个归档页恰好一条）—— 归档页数为零也算不成立，那说明这条断言已经没有检查对象了"
+  fail "  $NOTICE_ATTR observed=$notice_total expected=$notice_pages（每个归档或预发布页恰好一条）—— 归档或预发布页数为零也算不成立，那说明这条断言已经没有检查对象了"
 fi
 
 if [ "$notice_empty" -eq 0 ]; then
@@ -735,10 +735,8 @@ if os.path.isdir(functions_root):
         if os.path.isdir(os.path.join(functions_root, name)):
             route_prefixes.append('/' + name + '/')
 
-# 侧边栏条目的 <a>：VPSidebarItem 传入的 link 与 VPLink 自身的 link 叠加成
-# class="VPLink link link"。抽样 40 页实测该式命中数与 VPSidebarItem…is-link
-# 的块数逐页相等，所以它抽的正好是侧边栏条目，不多不少。
-ANCHOR = re.compile(r'<a class="VPLink link link" href="([^"]+)"')
+# Match only links rendered by GuideTree, including collapsed subgroups.
+ANCHOR = re.compile(r'<a class="VPLink link guide-link" href="([^"]+)"')
 
 def resolves(href):
     path = href.split('#')[0].split('?')[0]
@@ -843,25 +841,20 @@ check_social_links() {
     return
   fi
 
-  container=$(grep -c 'VPNavBarSocialLinks' "$page" || true)
-  if [ "$container" -ge 1 ]; then
-    pass "  $label 导航栏社交链接容器 observed=$container expected>=1"
+  # Check exact configured destinations inside the community menu, excluding
+  # duplicate links in the site footer, team cards and article.
+  if python3 - "$page" "$links" <<'PYTHON'
+from pathlib import Path
+import re, sys
+menus = re.findall(r'<div class="community-links"[^>]*>(.*?)</div>', Path(sys.argv[1]).read_text(), re.S)
+assert len(menus) == 1
+links = re.findall(r'<a href="([^"]+)"', menus[0])
+assert sorted(links) == sorted(sys.argv[2].splitlines()), links
+PYTHON
+  then
+    pass "  $label 社区菜单链接与配置一致 ($count)"
   else
-    fail "  $label 导航栏社交链接容器 observed=$container expected>=1 —— VitePress 没读到 themeConfig.socialLinks（检查 locale 里是不是写成了展开）"
-  fi
-
-  # 在容器之后的一段有界窗口里数锚点，而不是全页数：页面正文里的团队成员卡片
-  # 同样渲染 VPSocialLink，全页计数会把它们一起算进来（第一版就是这么错的，
-  # 数出 14）。也不能只断言「配置里的 URL 出现在页面某处」——那些 URL 在
-  # git-changelog 的 repoURL 与正文里也出现，那样的断言在缺陷在场时照样通过，
-  # 是一条不可能失败的断言。
-  local window rendered
-  window=$(tr -d '\n' < "$page" | sed -n 's/.*VPNavBarSocialLinks//p' | cut -c1-1200)
-  rendered=$(printf '%s' "$window" | grep -o 'class="VPSocialLink' | wc -l | tr -d ' ')
-  if [ "$rendered" = "$count" ]; then
-    pass "  $label 容器内渲染出的社交链接数 observed=$rendered expected=$count"
-  else
-    fail "  $label 容器内渲染出的社交链接数 observed=$rendered expected=$count（期望值从 $(basename "$src") 的 link: 取值数出）"
+    fail "  $label 社区菜单链接与配置不符"
   fi
 }
 

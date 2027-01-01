@@ -28,6 +28,7 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.RejectedExecutionException;
 
 import static com.ultikits.ultitools.ui.layout.Node.*;
 import static com.ultikits.ultitools.utils.PurchaseResult.DELIVERED;
@@ -69,16 +70,25 @@ public class PlayerShop extends BaseCommandExecutor {
     private void saveReceipt(Player player, Product item) {
         var receipt = new Receipt(player.getUniqueId(), item);
         var recipient = scheduler.entity(player);
-        scheduler.serial("shop-receipts").run(() -> {
-            try {
-                module.getDataOperator(Receipt.class).insert(receipt);
-            } catch (RuntimeException failure) {
-                // Delivery is final. Never refund an item the player already has.
-                module.getLogger().error(failure, "Missing receipt " + receipt.getId()
-                        + " for " + receipt.getPlayerId() + ": " + item + " at " + item.price);
-                recipient.run(() -> messages.sendPath(player, "shop.missing_receipt"));
-            }
-        });
+        try {
+            scheduler.serial("shop-receipts").run(() -> {
+                try {
+                    module.getDataOperator(Receipt.class).insert(receipt);
+                } catch (RuntimeException failure) {
+                    missingReceipt(receipt, item, failure);
+                    recipient.run(() -> messages.sendPath(player, "shop.missing_receipt"));
+                }
+            });
+        } catch (RejectedExecutionException unloading) {
+            // The owner's entity scheduler also refuses work during unload.
+            missingReceipt(receipt, item, unloading);
+        }
+    }
+
+    private void missingReceipt(Receipt receipt, Product item, RuntimeException failure) {
+        // Delivery is final. Never refund an item the player already has.
+        module.getLogger().error(failure, "Missing receipt " + receipt.getId()
+                + " for " + receipt.getPlayerId() + ": " + item + " at " + item.price);
     }
 
     private Text feedback(PurchaseResult result) {

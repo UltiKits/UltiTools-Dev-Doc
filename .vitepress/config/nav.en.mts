@@ -1,6 +1,6 @@
 const navEN = [
     {
-        text: 'Documents',
+        text: 'Guide',
         activeMatch: `/guide/(?!release-notes/)`,
         link: '/guide/introduction',
     },
@@ -20,29 +20,23 @@ const navEN = [
     // branch, so appearance and click behavior stay exactly as they are
     // today, minus the interception.
     {
-        text: 'API Reference',
+        text: 'API',
         activeMatch: `/api/`,
         link: '/api/',
         skipVersioning: true,
         target: '_self'
     },
     {
-        text: 'User Doc',
+        text: 'User docs',
         link: 'https://doc.ultikits.com',
         skipVersioning: true
     },
     {
-        text: 'Release Notes',
+        text: 'Releases',
         activeMatch: `/guide/release-notes/`,
         link: '/guide/release-notes/7.16.0',
         skipVersioning: true
     }
-    // The version switcher is not a nav item. Layout.vue renders it directly:
-    // in the top nav bar to the right of the title on desktop, at the bottom
-    // of the screen menu on mobile, with its version data taken from the
-    // build-time manifest version-pages.generated.mjs. Kept here it would be
-    // rendered twice (SecondNavBar and VPNavScreenMenu) and could only sit in
-    // the tab row or the menu list.
 ]
 
 export { navEN }
