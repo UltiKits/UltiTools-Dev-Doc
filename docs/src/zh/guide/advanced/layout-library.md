@@ -60,7 +60,9 @@
 
 ## 打进使用者的 JAR {#shade}
 
-库就是一个普通的 JAR，没有主类，也没有 `plugin.yml`。使用者在自己的 `pom.xml` 里这样写，并把 `shop` 换成自己的名字：
+库就是一个普通的 JAR，没有主类，也没有 `plugin.yml`。先用 `mvn install` 把它装到本机，或者发布到使用者能访问的 Maven 仓库，否则使用者构建时找不到它。
+
+使用者在自己的 `pom.xml` 里这样写，并把 `shop` 换成自己的名字：
 
 ```xml
 <dependencies>
@@ -108,6 +110,8 @@
 不改包名，另一个模块会用到版本不对的库：界面可能变成别的样子，也可能在打开页面时报 `NoSuchMethodError`。改名后，每个模块用自己的那一份。
 
 新的包名要放在主类所在的包之外。例如主类在 `com.example.shop`，库放在 `com.example.libs.shop`，这样框架不会把库当成你的代码来扫描。
+
+你的库还依赖别的库时，使用者要把它们也写进 `<includes>`，并同样加一条 `<relocation>`。漏写时构建不会报错，运行时才报 `NoClassDefFoundError`。
 
 外部插件先用自己 JAR 里的类，不改包名也不会冲突。改了也可以正常使用。
 

@@ -60,7 +60,9 @@ Choose the first way for a small library. The other two fit a library that must 
 
 ## Inside the user's JAR {#shade}
 
-The library is an ordinary JAR, without a main class and without a `plugin.yml`. Users write this in their own `pom.xml`, with their own name in place of `shop`:
+The library is an ordinary JAR, without a main class and without a `plugin.yml`. First install it on your computer with `mvn install`, or publish it to a Maven repository that the users can reach. Otherwise their build cannot find it.
+
+Users write this in their own `pom.xml`, with their own name in place of `shop`:
 
 ```xml
 <dependencies>
@@ -108,6 +110,8 @@ All modules share one class loader. If two modules contain a class with the same
 Without the new name, the other module gets the wrong version of the library. Its page can look different, or fail with `NoSuchMethodError` when it opens. With the new name, each module uses its own copy.
 
 Put the new package outside the package of your main class. For example, if the main class is in `com.example.shop`, put the library in `com.example.libs.shop`. The framework then does not scan the library as if it were your code.
+
+If your library depends on other libraries, users must add those to `<includes>` as well, each with its own `<relocation>`. If one is left out of the JAR, the build still succeeds, and the code fails with `NoClassDefFoundError` when it runs.
 
 External plugins look in their own JAR first, so they have no conflict even without a new name. A new name works for them too.
 
