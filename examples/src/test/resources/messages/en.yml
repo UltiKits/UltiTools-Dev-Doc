@@ -1,0 +1,8 @@
+welcome:
+  greeting: "<green>Welcome, <player>!"
+  weather: "<aqua>Today: <weather>"
+kit:
+  unknown: "There is no kit named <kit>."
+home:
+  bought: "<green>Home <name> is yours."
+  refused: "<red>The payment was refused."

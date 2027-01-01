@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 250" width="560" height="250" role="img" aria-label="页面怎样更新" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+<style>
+.bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:1.5}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5}.good{fill:#dcfce7;stroke:#15803d;stroke-width:1.5}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.5}
+text{fill:#1e293b}.soft{fill:#475569}.line{stroke:#64748b;stroke-width:2;fill:none}.head{fill:#64748b}
+@media (prefers-color-scheme:dark){.bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}.good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}text{fill:#eef2f8}.soft{fill:#b8c4d6}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="bg" x="1" y="1" width="558" height="248" rx="14"/>
+<rect class="blue" x="18" y="24" width="150" height="60" rx="8"/>
+<text x="93" y="49">状态</text>
+<text x="93" y="73">0</text>
+<path class="line" d="M170 54H202" marker-end="url(#a)"/>
+<rect class="box" x="206" y="24" width="150" height="60" rx="8"/>
+<text x="281" y="49">view</text>
+<text x="281" y="73">生成页面</text>
+<path class="line" d="M358 54H390" marker-end="url(#a)"/>
+<rect class="box" x="394" y="24" width="148" height="60" rx="8"/>
+<text x="468" y="49">玩家看到</text>
+<text x="468" y="73">Count 0</text>
+<path class="line" d="M468 86V150" marker-end="url(#a)"/>
+<rect class="box" x="394" y="154" width="148" height="60" rx="8"/>
+<text x="468" y="179">玩家点击</text>
+<text x="468" y="203">Add → 1</text>
+<path class="line" d="M392 184H172" marker-end="url(#a)"/>
+<text x="282" y="172" font-size="17">on：next(0 + 1)</text>
+<rect class="blue" x="18" y="154" width="150" height="60" rx="8"/>
+<text x="93" y="179">新状态</text>
+<text x="93" y="203">1</text>
+<path class="line" d="M93 152V88" marker-end="url(#a)"/>
+</svg>

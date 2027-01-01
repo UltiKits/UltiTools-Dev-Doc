@@ -1,143 +1,113 @@
 # 页面排版
 
-[整页组件界面](./layout-pages)自 7.15.0 起提供，仍处于实验阶段，后续可能调整。下图的尺寸以界面像素为单位。调整界面缩放比例后，每个单位对应的屏幕像素数会变化。
+本页说明怎样把内容摆到想要的位置。下面的尺寸以界面像素为单位，不随玩家的界面缩放变化。第一次写整页界面时，先看[第一个页面](./layout-pages)。
 
 ## 面板尺寸
 
-以下尺寸图以收藏页为例，标出各区域的边界和间距。
-
 ![面板、标题带、卡片网格、翻页栏和预览卡的尺寸](./layout/boxes.webp)
 
-框架将面板宽度定为 308 像素（含边距），这是框架的选择。普通页面的 `PANEL` 和 `FULL` 内容区都是 288 × 162。标题高 10，下方留空 4，正文和页脚共用余下的 148，两者之间另留 4。调用 `noTitle()` 可用满 162 像素，文字版仍有标题。需要较窄的布局时，在页内放一个定宽盒子。
-
-[表单页](./layout-forms)可以滚动显示最多 540 像素的内容，包括页头和字段。
+- 内容区宽 288、高 162。标题占去 14，剩下 148。用 `noTitle()` 可以用满 162。
+- 面板的宽度不能改。想要更窄，在里面放一个固定宽度的盒子。
+- [表单页](./layout-forms)可以滚动，最高 540。
 
 ![18 行文字，相邻两排卡片的起点相隔 4 行](./layout/lines.webp)
 
-客户端按 18 行绘制，每行高 9。卡片高 32，加上间距 4，下一排正好下移 4 行。使用玩家头像和 8 像素图标时，让相邻两排起点之间的距离为 9 的倍数，图标的位置就能对齐。支持 16 像素规格的静态物品图标无需这样调整。
+客户端按行绘制，每行高 9。上下两排的起点相差 9 的倍数时，玩家头像和 8 像素图标才能对齐。图中卡片高 32，间距 4，加起来正好是 4 行。
 
 ### 物品图标 {#item-icons}
 
-自 v7.15.2 起，如果物品没有同名的平面贴图，面板会先查找模型使用的贴图，例如时钟的第一帧或熔炉的正面。使用这些贴图时不会发出警告。空气仍留空。
-
-自 7.16.0 起，`Node.icon16(UiIcon.item(material))` 显示完整的 16 像素图标，`Node.icon8(UiIcon.item(material))` 使用 8 像素槽位。这两个方法仍处于实验阶段，后续可能调整。原有的整数重载仍可用。大图标使用客户端贴图（如未上弦的弩），箱子、盾牌、床和旗帜等模型使用单独绘制的图标。玩家头颅物品显示通用头像。要显示玩家头像，请用 `UiIcon.head(uuid)`，服务器不会查询皮肤。即使用 `Node.icon16`，玩家头像仍以 8 像素居中显示。
+<Badge type="info" text="7.16+" /> `Node.icon16(UiIcon.item(material))` 显示 16 像素的物品图标，`Node.icon8(...)` 显示 8 像素的。玩家头像用 `UiIcon.head(uuid)`，总是 8 像素。
 
 ![浅色和深色面板上的 16 像素物品图标](./layout/items-716.webp)
 
-在 8 像素槽位中，箱子可用运输矿车代替，旗帜用同色羊毛代替，玩家头颅物品用皮革帽子代替。找不到替代图时使用屏障。服务器每次启动后对每种需要替代图的物品只记录一次 `Using substitute sprite` 警告。普通对话框不显示图标，请用文字说明操作。
+有些物品没有合适的小图标，会换成别的图，日志里有 `Using substitute sprite`。这时改用 `icon16`。普通对话框不显示图标，请用文字说清楚。
 
 ## 自动排版
 
-下面的示例按图中的尺寸排列收藏卡片。把这个辅助方法放在同一个类里。图中卡片内有自定义徽章，示例用文字代替徽章。
+下面的示例都用这个小方法生成卡片：
 
-~~~java
-static Node<String> card(String name) {
-    return box(Style.builder().width(82).height(32)
-        .fill(0xffffff).border(0xbdd3ea).build(), text(plain(name)));
-}
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#card
 
-### 横排
+### 横排和竖排 {#横排}
 
-未指定宽度的组件在横排中按内容宽度排列，在竖排中撑满可用宽度。要让两项等宽，可以用两列网格。
+第一个参数是间距：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#row
 
 ![航程面板中返回按钮较窄，预订下一班渡轮按钮较宽](./layout/row-natural.webp)
 
-![两张卡片左右相隔 4 像素](./layout/row.webp)
-
-~~~java
-Node<String> pair = row(4, card("A"), card("B"));
-~~~
-
-### 竖排
-
-![竖排两张卡片共高 68 像素](./layout/column.webp)
-
-~~~java
-Node<String> pair = column(4, card("A"), card("C"));
-~~~
+没有指定宽度时，横排里的内容按自己的大小排列，竖排里的内容占满宽度。要让两个按钮一样宽，用两列的网格。
 
 ### 网格
 
 ![宽 168 的网格分成等宽两列](./layout/grid.webp)
 
-把网格宽度设为 168。网格扣除间距后将剩余宽度平均分给各列。
+参数依次是列数、间距和内容。每一列一样宽：
 
-~~~java
-Node<String> cards = box(Style.builder().width(168).build(),
-    grid(2, 4, card("A"), card("B"), card("C"), card("D")));
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#grid
 
 ### 剩余空间
 
+`Node.fill` 占满剩下的宽度，在竖排里占满剩下的高度：
+
 ![右栏宽度固定，左栏占满剩余的 168 像素](./layout/fill.webp)
 
-在横排中，`fill` 分配剩余宽度，在竖排中则分配剩余高度。这里预览卡占 114，栏间距占 6。
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#fill
 
-~~~java
-Node<String> body = row(6,
-    Node.fill(grid(2, 4, card("A"), card("B"), card("C"),
-        card("D"), card("E"), card("F"))),
-    Node.space(114, 130));
-~~~
+`Node.flexible` 也会分到剩余空间，但是只占内容的大小：
+
+![fill 预留 86 像素，flexible 仅占 24 像素](./layout/flex.webp)
+
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#flexible
 
 ### 等高与逐行对齐
 
-`STRETCH` 在尺寸上限内将自动高度的盒子拉伸到行高，固定高度不变。两个盒子按 2 比 1 分配剩余宽度。`textAlign` 让每行文字分别居中，`maxLines` 限制最多显示两行。
+`crossAxis(Alignment.STRETCH)` 让同一排的盒子一样高，已经写了高度的不变。`weight(2)` 让左边占两份。`textAlign` 让每一行文字居中，`maxLines` 限制行数：
 
-~~~java
-var style = Style.builder().padding(4).fill(0xeef4ff).textColor(0x132238)
-    .textAlign(Alignment.CENTER).maxLines(2).build();
-var left = Node.box(style, Node.<String>text(plain("North station and harbor")));
-var right = Node.box(style, Node.<String>text(plain("East")));
-var cards = Node.row(4, Node.fill(left).weight(2), Node.fill(right))
-    .crossAxis(Alignment.STRETCH);
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#stretch
 
 ### 居中对齐
 
-![宽 16 的星形图标左右各留 49 像素](./layout/center.webp)
+两个参数分别是水平和垂直方向：
 
-~~~java
-Node<String> preview = Canvas.<String>builder(114, 130)
-    .at(0, 23, box(Style.builder().width(114).height(16).build(),
-        Node.align(Alignment.CENTER, Alignment.CENTER,
-            Node.icon(UiIcon.item(org.bukkit.Material.NETHER_STAR), 16))))
-    .build();
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#center
 
 ## 画布坐标
 
+需要自己指定位置时，用 `Canvas`。左上角是原点，x 向右，y 向下：
+
 ![正文左上角为原点，x 向右，y 向下](./layout/canvas-coordinates.webp)
 
-图中辅助线相隔 18 个单位。`at` 指定子节点左上角的位置。子节点放不下时，布局错误会指出节点路径、所需空间和可用空间。
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#canvas
 
-~~~java
-Node<String> body = Canvas.<String>builder(288, 148)
-    .at(0, 18, card("A")).at(86, 18, card("B"))
-    .at(174, 18, Node.space(114, 130)).build();
-~~~
+放不下时会报错，错误里写明是哪个内容、需要多大、还剩多少。
 
-![橡木与蓝色圆形](./layout/canvas.webp)
-
-图形重叠时，最后添加前景，让它从背景所在的文字行或更低的行开始。客户端先画上面的行。高图形如果从更高的行开始，重叠部分可能被背景遮住。
+图形重叠时，把前面的图形放在最后添加，并且它的起点不能比后面的图形高。否则重叠的部分会被盖住，也不报错。
 
 ## 点击区与弹层
 
+`Node.target` 让整块区域都可以点击，文字旁边的空白也算：
+
 ![绿点在卡片内，红点在间距内](./layout/target.webp)
 
-用点击区包住整张卡片，文字旁边的空白处也能点中。图中左上角和右下角的两个点都在卡片内，右侧间距里的点不会触发动作。
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#target
 
-~~~java
-Node<String> pick = Node.target(plain("A"), "select", card("A")).key("a");
-~~~
+`Node.overlay` 在一个内容旁边展开弹层：
 
 ![弹层示意，选项遮住下方卡片，外侧是关闭区域](./layout/overlay.webp)
 
-只有锚点参与排版。弹层优先在锚点下方展开，放不下时改在上方。点击选项时由弹层响应。点击外部会关闭弹层，不会选中下层卡片。页面高 154 至 162 像素时，如果弹层上方只剩 1 至 7 像素，这条窄带不响应点击，其余露出的区域仍可关闭弹层。每页只能打开一个弹层，不能同时放原生输入控件。
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#overlay
 
-~~~java
-Node<String> popup = Node.overlay(card("A"),
-    Node.target(plain("Option"), "pick", card("Option")).key("pick"),
-    plain("Close"), "close");
-~~~
+- 优先向下展开，放不下时向上。
+- 点击弹层外面，得到最后一个参数，示例里是 `"close"`，不会点中下面的内容。
+- 一页只能有一个弹层，表单页里不能用。
+
+做下拉菜单有现成的[组件](./layout-components#下拉菜单)。
+
+## 旧链接去哪了 {#moved}
+
+从旧链接点进来，页面会自动跳到新的位置。没有自动跳转时，从这里点过去：
+
+| 原来的小节 | 现在的位置 |
+|---|---|
+| 竖排 | [横排和竖排](#横排){#竖排 .moved-anchor} |

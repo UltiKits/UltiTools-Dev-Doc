@@ -1,143 +1,113 @@
-# Page layout
+# Page Layout
 
-[Component pages](./layout-pages) are experimental since 7.15.0 and may change. The measurements below use interface pixels. Changing the GUI scale changes the number of screen pixels per unit.
+This page explains how to put things where you want them. All sizes are in interface pixels and do not change with the player's GUI scale. If this is your first component page, start with [a first page](./layout-pages).
 
-## Panel dimensions
+## Panel dimensions {#panel-dimensions}
 
-The diagrams use a collection page to show the bounds and spacing of each region.
+![Sizes of the panel, title band, card grid, page controls and preview card](./layout/boxes.webp)
 
-![Panel, title, card grid, pager and preview](./layout/boxes.webp)
+- The content area is 288 wide and 162 high. The title takes 14, which leaves 148. With `noTitle()` you can use all 162.
+- The width of the panel cannot change. For a narrower page, put a box with a fixed width inside.
+- A [form page](./layout-forms) can scroll and may be up to 540 high.
 
-The framework fixes panel width at 308 pixels, including margins. On ordinary pages, both `PANEL` and `FULL` provide 288 × 162 pixels for content. The title uses 10 pixels plus a gap of 4, leaving 148 for the body and footer. Allow 4 between them. Use `noTitle()` to recover all 162 pixels while retaining the plain dialog title. For a narrower design, put a fixed-width box inside the page.
+![18 text lines. Two neighbouring card rows start 4 lines apart](./layout/lines.webp)
 
-A [form](./layout-forms) can scroll through up to 540 pixels of content, including its heading and fields.
-
-![Eighteen text lines with a four-line card pitch](./layout/lines.webp)
-
-The client draws 18 lines of 9 pixels. A 32-pixel card and a gap of 4 put the next card exactly four lines lower. For heads and 8-pixel icons, make the distance between row starts a multiple of 9 to keep them aligned. Eligible static item icons at size 16 do not need this adjustment.
+The client draws in lines that are 9 high. Player heads and 8-pixel icons line up only when two rows start a multiple of 9 apart. In the picture, a card of 32 plus a gap of 4 is exactly 4 lines.
 
 ### Item icons {#item-icons}
 
-As of v7.15.2, if an item has no matching flat texture, the panel first looks for a texture from its model, such as the first frame of a clock or the front of a furnace. These choices produce no warning. Air stays blank.
+<Badge type="info" text="7.16+" /> `Node.icon16(UiIcon.item(material))` shows an item icon of 16 pixels, and `Node.icon8(...)` one of 8 pixels. For a player's head, use `UiIcon.head(uuid)`, which is always 8 pixels.
 
-Since 7.16.0, use `Node.icon16(UiIcon.item(material))` for a full 16-pixel icon or `Node.icon8(UiIcon.item(material))` for an 8-pixel slot. These experimental helpers may change. The integer overload still works. The larger icons use client textures such as a resting crossbow, or artwork for models such as chests, shields, beds and banners. A player head item shows a generic face. Use `UiIcon.head(uuid)` for a player portrait. The portrait stays 8 pixels wide and centered even in `Node.icon16`. The server does not fetch skins.
+![16-pixel item icons on a light and a dark panel](./layout/items-716.webp)
 
-![Full-size items on light and dark panels](./layout/items-716.webp)
+Some items have no small icon and get another picture instead. The log then shows `Using substitute sprite`. Use `icon16` for them. Plain dialogs show no icons, so say what matters in words.
 
-At 8 pixels a chest can use a chest minecart, a banner uses matching wool and a player head item uses a leather helmet. The last resort is a barrier. The server logs `Using substitute sprite` once per affected material per run. Keep the label meaningful in plain dialogs, which omit icons.
+## Automatic layout {#automatic-layout}
 
-## Automatic layout
+The examples below use this small method to make a card:
 
-These examples reproduce the bounds of the collection cards. Use this helper in the same class. The diagram shows custom badges inside the cards. Here a plain label takes their place.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#card
 
-~~~java
-static Node<String> card(String name) {
-    return box(Style.builder().width(82).height(32)
-        .fill(0xffffff).border(0xbdd3ea).build(), text(plain(name)));
-}
-~~~
+### Rows and columns {#row}
 
-### Row
+The first argument is the gap:
 
-Without an explicit width, components in a row fit their content. In a column they stretch to the available width. Use a two-column grid for equal widths.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#row
 
-![Voyage panel with a narrow Back button and a wider Book the next ferry button](./layout/row-natural.webp)
+![A voyage panel with a narrow Back button and a wider button to book the next ferry](./layout/row-natural.webp)
 
-![Two cards separated by 4 pixels](./layout/row.webp)
+Without a width, content in a row is as wide as it needs to be, and content in a column takes the full width. For two buttons of the same width, use a grid with two columns.
 
-~~~java
-Node<String> pair = row(4, card("A"), card("B"));
-~~~
+### Grid {#grid}
 
-### Column
+![A grid of width 168 split into two equal columns](./layout/grid.webp)
 
-![A column 68 pixels high](./layout/column.webp)
+The arguments are the number of columns, the gap and the content. All columns are equally wide:
 
-~~~java
-Node<String> pair = column(4, card("A"), card("C"));
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#grid
 
-### Grid
+### Remaining space {#remaining-space}
 
-![Two equal columns in 168 pixels](./layout/grid.webp)
+`Node.fill` takes the remaining width, or the remaining height in a column:
 
-Constrain the width to 168. The grid divides the space left after gaps equally between columns.
+![The right column has a fixed width and the left one takes the remaining 168 pixels](./layout/fill.webp)
 
-~~~java
-Node<String> cards = box(Style.builder().width(168).build(),
-    grid(2, 4, card("A"), card("B"), card("C"), card("D")));
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#fill
 
-### Remaining space
+`Node.flexible` also gets a share of the remaining space, but it is only as large as its content:
 
-![Left column fills 168 pixels beside a fixed preview](./layout/fill.webp)
+![fill takes up 86 pixels, flexible only 24](./layout/flex.webp)
 
-In a row, `fill` shares the remaining width. In a column it shares the remaining height. The preview reserves 114 pixels and the gap takes 6.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#flexible
 
-~~~java
-Node<String> body = row(6,
-    Node.fill(grid(2, 4, card("A"), card("B"), card("C"),
-        card("D"), card("E"), card("F"))),
-    Node.space(114, 130));
-~~~
+### Equal heights and line alignment {#equal-heights-and-line-alignment}
 
-### Equal heights and line alignment
+`crossAxis(Alignment.STRETCH)` makes the boxes of a row equally high, except those with a fixed height. `weight(2)` gives the left box two shares. `textAlign` centres each line of text, and `maxLines` limits the number of lines:
 
-`STRETCH` stretches automatically sized boxes to the row height within their limits. Fixed sizes stay fixed. The two boxes share the remaining width in a 2 to 1 ratio. `textAlign` centers each line independently and `maxLines` limits the text to two lines.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#stretch
 
-~~~java
-var style = Style.builder().padding(4).fill(0xeef4ff).textColor(0x132238)
-    .textAlign(Alignment.CENTER).maxLines(2).build();
-var left = Node.box(style, Node.<String>text(plain("North station and harbor")));
-var right = Node.box(style, Node.<String>text(plain("East")));
-var cards = Node.row(4, Node.fill(left).weight(2), Node.fill(right))
-    .crossAxis(Alignment.STRETCH);
-~~~
+### Centring {#alignment}
 
-### Alignment
+The two arguments are the horizontal and the vertical direction:
 
-![A 16-pixel star with 49 pixels on each side](./layout/center.webp)
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#center
 
-~~~java
-Node<String> preview = Canvas.<String>builder(114, 130)
-    .at(0, 23, box(Style.builder().width(114).height(16).build(),
-        Node.align(Alignment.CENTER, Alignment.CENTER,
-            Node.icon(UiIcon.item(org.bukkit.Material.NETHER_STAR), 16))))
-    .build();
-~~~
+## Canvas coordinates {#canvas-coordinates}
 
-## Canvas coordinates
+To set positions yourself, use a `Canvas`. The top left corner is the origin, x goes right and y goes down:
 
-![Origin at the top left of the body, x to the right and y down](./layout/canvas-coordinates.webp)
+![The origin is the top left corner of the body, x goes right and y goes down](./layout/canvas-coordinates.webp)
 
-The grid lines are 18 units apart. Each `at` places the top left of a child. An oversized child causes a layout error with its path and required and available space.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#canvas
 
-~~~java
-Node<String> body = Canvas.<String>builder(288, 148)
-    .at(0, 18, card("A")).at(86, 18, card("B"))
-    .at(174, 18, Node.space(114, 130)).build();
-~~~
+When something does not fit, you get an error that names the content, the space it needs and the space that is left.
 
-![Oak label and blue circle](./layout/canvas.webp)
+When shapes overlap, add the front shape last and do not let it start higher than the one behind it. Otherwise the overlapping part is covered, without an error.
 
-For overlapping graphics, add the foreground last and start it on the same text line as the background or lower. The client draws higher lines first, so a tall foreground starting higher can end up behind the background.
+## Click areas and overlays {#click-areas-and-overlays}
 
-## Click areas and overlays
+`Node.target` makes a whole area clickable, including the empty space next to the text:
 
-![Green points hit the card, the red point falls in the gap](./layout/target.webp)
+![The green dots are inside the card, the red dot is in the gap](./layout/target.webp)
 
-Wrap the entire card in a target so the blank area beside the label also responds. The points near the top left and bottom right are inside the card. The point in the gap to the right does not trigger the action.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#target
 
-~~~java
-Node<String> pick = Node.target(plain("A"), "select", card("A")).key("a");
-~~~
+`Node.overlay` opens a layer next to some content:
 
-![Overlay diagram with an option over a card and a dismissal area outside](./layout/overlay.webp)
+![An overlay whose option covers the card below, with a closing area around it](./layout/overlay.webp)
 
-Only the anchor takes up space. The popup opens below it if possible, otherwise above. Its options receive clicks first. An outside click dismisses it without selecting the underlying card. On pages 154–162 pixels high, a strip of 1–7 pixels left above the popup ignores clicks. Other exposed areas still dismiss it. Use only one overlay per page and omit native inputs.
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Arrange.java#overlay
 
-~~~java
-Node<String> popup = Node.overlay(card("A"),
-    Node.target(plain("Option"), "pick", card("Option")).key("pick"),
-    plain("Close"), "close");
-~~~
+- It opens downwards if there is room, and upwards otherwise.
+- A click outside the overlay gives the last argument, here `"close"`, and does not hit the content below.
+- A page can have only one overlay, and a form page can have none.
+
+For a dropdown menu, there is a ready-made [component](./layout-components#dropdown-menu).
+
+## Where old links lead {#moved}
+
+When you follow an old link, the page moves you to the new place by itself. If it does not, use this table:
+
+| Old section | Where it is now |
+|---|---|
+| Column | [Rows and columns](#row){#column .moved-anchor} |

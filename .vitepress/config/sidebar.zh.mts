@@ -178,7 +178,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '物品',
                 link: 'essentials/items',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '补发物品',
+                        link: 'essentials/item/owed-items'
+                    },
+                    {
+                        text: '存储物品',
+                        link: 'essentials/item/storage'
+                    },
+                    {
+                        text: '注册配方',
+                        link: 'essentials/item/recipes'
+                    }
+                ]
             },
             {
                 text: '异常与拒绝',
@@ -218,14 +231,19 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: '支持 1.21 以下的服务器',
+                text: '旧版服务器',
                 link: 'advanced/older-servers'
             },
             {
                 text: '外部插件',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '外部插件参考',
+                        link: 'advanced/external-plugin-reference'
+                    }
+                ]
             }
         ]
     },
@@ -327,10 +345,27 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '界面系统',
         items: [
             {
-                text: '界面',
+                text: '对话框与菜单',
                 link: 'advanced/ui-service',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '表单',
+                        link: 'advanced/ui/forms'
+                    },
+                    {
+                        text: '连续页面',
+                        link: 'advanced/ui/pages'
+                    },
+                    {
+                        text: '箱子界面',
+                        link: 'advanced/ui/chest'
+                    },
+                    {
+                        text: '存放真实物品',
+                        link: 'advanced/ui/containers'
+                    }
+                ]
             },
             {
                 text: '整页组件',
@@ -342,30 +377,30 @@ const sidebarGuideZH: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: '组件参考',
+                        text: '组件',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: '表单页',
+                        text: '表单排版',
                         link: 'advanced/layout-forms'
                     },
                     {
-                        text: '组件自定义',
+                        text: '自定义组件',
                         link: 'advanced/layout-custom'
                     },
                     {
                         text: '图片与动画',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: '部件与限制',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
             {
-                text: '声明式 GUI',
+                text: '声明式界面',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI 界面',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -377,13 +412,24 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '测试',
                 link: 'advanced/testing',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '进程内测试',
+                        link: 'advanced/testing-in-process'
+                    },
+                    {
+                        text: '真服务器测试',
+                        link: 'advanced/testing-real-server'
+                    },
+                    {
+                        text: '单元测试',
+                        link: 'advanced/testing-units'
+                    }
+                ]
             },
             {
                 text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli',
-                collapsed: true,
-                items: []
+                link: 'advanced/ultikits-cli'
             },
             {
                 text: 'UltiTools Maven 插件',
@@ -400,16 +446,34 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '发布',
         items: [
             {
+                text: '发布模块',
+                link: 'advanced/publishing'
+            },
+            {
                 text: '模块版本规范',
                 link: 'advanced/module-versioning',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '二进制兼容',
+                        link: 'advanced/binary-compatibility'
+                    }
+                ]
             },
             {
                 text: 'UltiTools 6.x 迁移',
                 link: 'advanced/upgrading-to-7',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '旧新 API 对照',
+                        link: 'advanced/upgrading-to-7-api'
+                    },
+                    {
+                        text: '7.x 内升级',
+                        link: 'advanced/upgrading-within-7'
+                    }
+                ]
             }
         ]
     },
@@ -434,8 +498,12 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'server/player-features'
             },
             {
-                text: '整页组件界面的服主设置',
-                link: 'advanced/layout-settings'
+                text: '界面与物品运维',
+                link: 'server/ui-and-items'
+            },
+            {
+                text: '安装、更新和排查模块',
+                link: 'server/modules'
             },
             {
                 text: '云端登录',

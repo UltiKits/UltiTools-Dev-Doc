@@ -181,7 +181,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Items',
                 link: 'essentials/items',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Owed Items',
+                        link: 'essentials/item/owed-items'
+                    },
+                    {
+                        text: 'Storing Items',
+                        link: 'essentials/item/storage'
+                    },
+                    {
+                        text: 'Registering Recipes',
+                        link: 'essentials/item/recipes'
+                    }
+                ]
             },
             {
                 text: 'Exceptions and Refusals',
@@ -221,14 +234,19 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: 'Supporting Servers Below 1.21',
+                text: 'Older Servers',
                 link: 'advanced/older-servers'
             },
             {
                 text: 'External Plugins',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'External Plugin Reference',
+                        link: 'advanced/external-plugin-reference'
+                    }
+                ]
             }
         ]
     },
@@ -333,7 +351,24 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Dialogs and Menus',
                 link: 'advanced/ui-service',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Forms',
+                        link: 'advanced/ui/forms'
+                    },
+                    {
+                        text: 'A Series of Pages',
+                        link: 'advanced/ui/pages'
+                    },
+                    {
+                        text: 'Chest Screens',
+                        link: 'advanced/ui/chest'
+                    },
+                    {
+                        text: 'Storing Real Items',
+                        link: 'advanced/ui/containers'
+                    }
+                ]
             },
             {
                 text: 'Component Pages',
@@ -345,11 +380,11 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: 'Component Reference',
+                        text: 'Components',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: 'Form Pages',
+                        text: 'Form Layouts',
                         link: 'advanced/layout-forms'
                     },
                     {
@@ -359,16 +394,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Images and Animation',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: 'Parts and Limits',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
             {
                 text: 'Declarative GUI',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI Interface',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -380,13 +415,24 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Testing',
                 link: 'advanced/testing',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'In-Process Tests',
+                        link: 'advanced/testing-in-process'
+                    },
+                    {
+                        text: 'Real-Server Tests',
+                        link: 'advanced/testing-real-server'
+                    },
+                    {
+                        text: 'Unit Tests',
+                        link: 'advanced/testing-units'
+                    }
+                ]
             },
             {
                 text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli',
-                collapsed: true,
-                items: []
+                link: 'advanced/ultikits-cli'
             },
             {
                 text: 'UltiTools Maven Plugin',
@@ -403,16 +449,34 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Releasing',
         items: [
             {
+                text: 'Publishing a Module',
+                link: 'advanced/publishing'
+            },
+            {
                 text: 'Module Versioning',
                 link: 'advanced/module-versioning',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Binary Compatibility',
+                        link: 'advanced/binary-compatibility'
+                    }
+                ]
             },
             {
                 text: 'Migrating from UltiTools 6.x',
                 link: 'advanced/upgrading-to-7',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Old and New APIs',
+                        link: 'advanced/upgrading-to-7-api'
+                    },
+                    {
+                        text: 'Upgrading Within 7.x',
+                        link: 'advanced/upgrading-within-7'
+                    }
+                ]
             }
         ]
     },
@@ -437,8 +501,12 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/player-features'
             },
             {
-                text: 'Component Page Settings',
-                link: 'advanced/layout-settings'
+                text: 'UI and Items',
+                link: 'server/ui-and-items'
+            },
+            {
+                text: 'Install, Update and Troubleshoot Modules',
+                link: 'server/modules'
             },
             {
                 text: 'Cloud Login',

@@ -1,0 +1,11 @@
+# Describes the external plugin of the testing guide.
+name: MyExternalPlugin
+version: 1.0.0
+main: com.example.greet.MyExternalPlugin
+api-version: '26.3'
+dependencies:
+  server:
+    UltiTools:
+      load: BEFORE
+      required: true
+      join-classpath: true

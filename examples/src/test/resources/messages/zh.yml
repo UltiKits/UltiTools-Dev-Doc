@@ -1,0 +1,8 @@
+welcome:
+  greeting: "<green>欢迎，<player>！"
+  weather: "<aqua>今天：<weather>"
+kit:
+  unknown: "没有名为 <kit> 的礼包。"
+home:
+  bought: "<green>家 <name> 归你了。"
+  refused: "<red>付款被拒绝。"

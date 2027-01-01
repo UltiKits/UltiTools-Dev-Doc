@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="448" viewBox="0 0 620 448" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="618" height="446" rx="14"/>
+  <text x="160" y="38" font-weight="600">引导期</text>
+  <text x="460" y="38" font-weight="600">启用期</text>
+  <rect class="box" x="20" y="54" width="280" height="71" rx="9"/>
+  <text x="160" y="82.9">应用 /upm 的改动</text>
+  <text x="160" y="109.9">检查模块 JAR</text>
+  <path class="line" marker-end="url(#a)" d="M160 125v20"/>
+  <rect class="blue" x="20" y="151" width="280" height="44" rx="9"/>
+  <text x="160" y="179.9" font-weight="600">你的早期钩子</text>
+  <rect class="box" x="320" y="54" width="280" height="44" rx="9"/>
+  <text x="460" y="82.9">构造模块，注入 Bean</text>
+  <path class="line" marker-end="url(#a)" d="M460 98v20"/>
+  <rect class="blue" x="320" y="124" width="280" height="44" rx="9"/>
+  <text x="460" y="152.9" font-weight="600">registerSelf()</text>
+  <path class="line" marker-end="url(#a)" d="M460 168v20"/>
+  <rect class="box" x="320" y="194" width="280" height="44" rx="9"/>
+  <text x="460" y="222.9">注册命令和监听器</text>
+  <path class="line" d="M310 24V408" stroke-dasharray="5 6"/>
+  <text class="tg" x="160" y="274" font-weight="600">能用</text>
+  <text class="tg" x="460" y="274" font-weight="600">能用</text>
+  <text x="160" y="304">自己的类、服务端 API</text>
+  <text x="160" y="332">context 里的方法</text>
+  <text x="460" y="304">注入、Bukkit、世界</text>
+  <text x="460" y="332">声明过的其他插件</text>
+  <text class="tb" x="160" y="368" font-size="19">没有世界，没有其他插件</text>
+  <rect class="box" x="200" y="388" width="220" height="40" rx="9"/>
+  <text x="310" y="414.9" font-weight="600">世界在这中间加载</text>
+</svg>

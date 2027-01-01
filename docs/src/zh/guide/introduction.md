@@ -4,27 +4,43 @@ footer: false
 
 # 简介
 
-本指南介绍 UltiTools-API 7.x（示例面向 7.16），版本变更见[7.0.0 发布说明](/zh/guide/release-notes/7.0.0)。快速开始中的模块声明了 `api-version: 770`，因此 7.0 至 7.6 的服务器会拒绝加载它。
+UltiTools 是一个 Paper 插件。它替你处理命令、配置、数据、消息和界面，你只写自己的功能。本指南适用于 UltiTools-API 7.16。
 
 ## 什么是 UltiTools？
 
-UltiTools 是一个 Paper 插件，负责加载模块，并提供模块使用的 API。UltiTools 模块有自己的 JAR 和生命周期，由 UltiTools 加载，而不是由 Paper 作为独立插件加载。本指南面向模块开发；如果你已有一个独立的 Paper 插件，请参阅[外部插件 API](/zh/guide/advanced/external-plugin-api)。
+使用 UltiTools 有两种方式：
+
+![Paper 加载 UltiTools 和外部插件。UltiTools 加载模块。外部插件连接到 UltiTools。](./advanced/diagrams/modules-and-external-plugins.svg)
+
+| | 模块 | 外部插件 |
+|---|---|---|
+| 它是什么 | 由 UltiTools 加载的 JAR | 你自己的 Paper 插件，继承 `JavaPlugin` |
+| 适合 | 新写的功能 | 已经有插件，想用上 UltiTools |
+| 从哪里开始 | [快速开始](/zh/guide/quick-start) | [外部插件 API](/zh/guide/advanced/external-plugin-api) |
+
+多数页面对两种方式都适用，只适用一种时会在开头写明。
 
 ## 运行环境
 
-自 v7.0.0 起，框架的目标环境为 Paper 26.3（build 258）和 Java 25。不支持更早的 Paper 版本或普通 Spigot。构建 7.16 模块需要 JDK 25 和 Maven，模块模板使用 `--release 25` 编译。
-
-每个模块 JAR 根目录的 `plugin.yml` 都必须声明整数 `api-version`，取值范围为 `700` 至运行中的框架 API 级别，含两端。
+- 服务器：Paper 26.3（build 258）和 Java 25。更早的 Paper 和 Spigot 都不支持。
+- 开发：JDK 25，以及 Maven 或 Gradle。
 
 ## 模块 API
 
-UltiTools 提供[依赖注入](/zh/guide/advanced/ioc-container)、[配置](/zh/guide/essentials/config-file)和[数据存储](/zh/guide/essentials/data-storage)。自 v7.0.0 起，注解式[命令](/zh/guide/essentials/cmd-executor)通过 Paper 注册为 Brigadier 命令树，模块通过 [`Messages`](/zh/guide/essentials/messages) 使用 `messages/<语言>.yml` 消息目录发送译文。
-
-参阅[快速开始](/zh/guide/quick-start)，构建一个模块，将它安装到服务器并运行它的第一个命令。
+| 想做什么 | 看哪一页 |
+|---|---|
+| 添加命令 | [命令](/zh/guide/essentials/cmd-executor) |
+| 让服主修改设置 | [配置文件](/zh/guide/essentials/config-file) |
+| 保存数据 | [数据存储](/zh/guide/essentials/data-storage) |
+| 给玩家发送不同语言的文字 | [消息与语言](/zh/guide/essentials/messages) |
+| 打开界面 | [界面](/zh/guide/advanced/ui-service) |
+| 定时执行 | [定时任务](/zh/guide/advanced/scheduled-tasks) |
+| 让各个类互相使用 | [依赖注入](/zh/guide/advanced/ioc-container) |
+| 测试写好的代码 | [测试](/zh/guide/advanced/testing) |
 
 ## 6.x 文档
 
-如果你仍在使用 6.x，请参阅[归档的 v6.5.0 简介](/zh/v6.5.0/guide/introduction.html)和[旧服务器归档说明](/zh/guide/advanced/older-servers)。这些兼容说明不适用于 7.0。模块迁移步骤见[UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。
+服务器低于 Paper 26.3 时，请留在 UltiTools 6.x，看[归档的 6.5.0 指南](/zh/v6.5.0/guide/introduction.html)。要把 6.x 的模块升上来，看 [UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。
 
 ## 鸣谢列表
 
@@ -61,7 +77,7 @@ const members = [
     name: 'Shpries',
     title: 'Developer',
     links: [
-      { icon: 'github', link: 'https://github.com/Shpries.png' }
+      { icon: 'github', link: 'https://github.com/Shpries' }
     ]
   },
 ]
