@@ -46,7 +46,7 @@ SQLite、MySQL 和 JSON 都支持事务，模块和外部插件的用法相同�
 
 ## 批量写入 {#批量操作}
 
-一次插入很多行，用 `insertAll`。它自己就是一个事务，任何一行失败，整批都不保存：
+一次插入很多行，用 `insertAll`。它自己就是一个事务，任何一行失败，整批都不保存。提交时出错则[不一定](#commit-outcome-unknown)：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/FriendList.java#import
 
@@ -58,7 +58,7 @@ SQLite、MySQL 和 JSON 都支持事务，模块和外部插件的用法相同�
 
 ## 提交失败时 <Badge type="info" text="7.10+" /> {#commit-outcome-unknown}
 
-提交时 MySQL 的连接可能断开，这时谁也不知道数据库有没有保存。框架抛出 `CommitOutcomeUnknownException`，意思是「不知道结果」，不是「没有保存」。这时直接重做，可能发两次钱；直接退款，也可能多退。
+提交时 MySQL 的连接可能断开，这时谁也不知道数据库有没有保存。框架抛出 `CommitOutcomeUnknownException`，意思是「不知道结果」，不是「没有保存」。SQLite 提交出错时也会抛出它。这时直接重做，可能发两次钱；直接退款，也可能多退。
 
 让操作可以安全地重做：开始之前先定一个 ID，在同一个事务里写一行用这个 ID 的记录。重做时发现记录已经在，就什么也不做。
 

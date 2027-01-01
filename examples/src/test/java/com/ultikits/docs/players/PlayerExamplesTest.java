@@ -13,21 +13,28 @@ import com.ultikits.docs.requests.TeleportRequests;
 import com.ultikits.ultitools.annotations.Autowired;
 import com.ultikits.ultitools.interfaces.DataOperator;
 import com.ultikits.ultitools.testkit.time.TestTime;
+import com.ultikits.ultitools.playerdata.PlayerData;
 import com.ultikits.ultitools.playerdata.PlayerDataService;
 import com.ultikits.ultitools.testkit.UltiToolsTest;
 import io.papermc.paper.entity.PlayerGiveResult;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Proxy;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -144,6 +151,49 @@ class PlayerExamplesTest {
         player.disconnect();
         tickUntil(server, () -> points(id) == 10);
         assertFalse(player.getInventory().contains(Material.DIAMOND));
+    }
+
+    /** Player data whose connection breaks, as with MySQL: every change may have been stored or not. */
+    @SuppressWarnings("unchecked")
+    private static PlayerDataService brokenConnection(AtomicInteger changes) {
+        PlayerData<PlayerProfile> broken = (PlayerData<PlayerProfile>) Proxy.newProxyInstance(
+                PlayerData.class.getClassLoader(), new Class<?>[] {PlayerData.class}, (proxy, method, args) -> {
+                    assertEquals("change", method.getName());
+                    changes.incrementAndGet();
+                    return CompletableFuture.failedFuture(new IllegalStateException("connection lost"));
+                });
+        return (PlayerDataService) Proxy.newProxyInstance(PlayerDataService.class.getClassLoader(),
+                new Class<?>[] {PlayerDataService.class}, (proxy, method, args) -> broken);
+    }
+
+    @Test
+    void anUnknownPaymentIsLoggedWithTheAmountAndNotRefunded(ServerMock server) {
+        PlayerMock player = server.addPlayer();
+        var changes = new AtomicInteger();
+        var logged = new ArrayList<String>();
+        var handler = new Handler() {
+            @Override
+            public void publish(LogRecord line) {
+                logged.add(line.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Bukkit.getLogger().addHandler(handler);
+        try {
+            new PointShop(brokenConnection(changes), null).buy(player, new ItemStack(Material.DIAMOND), 7);
+        } finally {
+            Bukkit.getLogger().removeHandler(handler);
+        }
+        assertEquals(1, changes.get());
+        assertTrue(logged.stream().anyMatch(line -> line.contains(player.getUniqueId().toString())
+                && line.contains("7")), logged.toString());
     }
 
     @Test

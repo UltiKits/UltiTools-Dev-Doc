@@ -20,7 +20,7 @@ public class HideBoard {
                 .whenComplete((done, failure) -> {
                     boolean ok = failure == null;
                     messages.sendPath(player,
-                            ok ? "board.hidden" : "board.not-changed");
+                            ok ? "board.hidden" : "board.failed");
                 });
     }
     // #endregion choose

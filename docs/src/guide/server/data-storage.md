@@ -170,6 +170,12 @@ To restore one, follow the steps in its `RESTORE.txt`. To restore several module
 
 To keep a copy for good, rename its directory. If you do not want snapshots, set `snapshots.enabled: false` and run `/ul reload`. Existing copies stay.
 
+### Copies Before a Conversion {#step-backups}
+
+As of v7.17.0, when an update converts old data, UltiTools first saves a copy of the SQLite or JSON data in `plugins/UltiTools/step-backups/`. The line with `Saved data step backup` in the log names the directory.
+
+There is no `RESTORE.txt` here. To go back, stop the server, install the old version, and replace the data as in [Restore](#restore). Use `data.db` for SQLite, or the contents of `data.zip` for JSON. `source` in `manifest.json` is the original place of the data.
+
 ### Limits of Snapshots {#snapshot-limits}
 
 - They are on the same disk as the data and do not replace your own backups.

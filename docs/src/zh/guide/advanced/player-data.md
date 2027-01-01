@@ -53,7 +53,9 @@
 - 函数里只读写这一行。它不在服务器线程上运行，还可能运行好几次。发消息、给物品，等结果是 `WRITTEN` 以后再做。
 - 同一名玩家的修改按调用的顺序执行。在函数里等待同一名玩家的另一次修改，会一直卡住。
 - 不要在服务器线程上等待结果。SQLite 文件被别的程序占用时，可能要等约 30 秒。
-- 修改失败，或者结果是 `CONTENDED`（一直有人同时在改），都没有保存。UltiTools 会记一条警告，不会自动重试。
+- 结果是 `CONTENDED` 时，一直有人同时在改，没有保存。
+- 修改失败时，可能已经保存了。不要自动退款，见[结果不明](#player-data-unload-timeout)。
+- 这两种情况，UltiTools 都会记一条警告，不会自动重试。
 - 它不会加入你已经打开的[事务](./transactions)，那个事务撤销时，它不会一起撤销。
 
 ::: warning JSON 的修改不会马上写进文件
@@ -66,10 +68,11 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/playerdata/PointShop.java#buy
 
-![流程图：先扣点数。没有扣成就告诉玩家。扣成后用 runOrElse 给物品，玩家还在就给物品，玩家已退出或模块已卸载就用 change 退还。结果是 TimeoutException 时不知道扣没扣，只记录，不退还。](./player-purchase.svg)
+![流程图：先扣点数。没有扣成就告诉玩家。扣成后用 runOrElse 给物品，玩家还在就给物品，玩家已退出或模块已卸载就用 change 退还。修改失败时不知道扣没扣，只记录，不退还。](./player-purchase.svg)
 
 - 退还时不要等待 `change` 的结果，例如调用 `join()`。它可能就在上一次修改的线程上，会一直等到卸载超时，退款也跟着丢掉。
 - 扣除之后的步骤不要用 `thenRunAsync` 这类带 `Async` 的方法。模块卸载时它可能不运行，也没有任何提示。
+- 退还也可能失败或没有保存，所以例子里同样记下玩家和点数。
 - 不想退款，而是等玩家下次进服再给，用[欠玩家的物品](../essentials/items#owed-items)。
 
 服务器在扣除之后、给物品之前崩溃，两个函数都不会运行。
@@ -84,13 +87,14 @@
 
 ### 结果不明 {#player-data-unload-timeout}
 
-10 秒到了，有一次修改正在保存，它的结果可能是 `TimeoutException`。这时不知道到底保存了没有。
+有两种失败，不知道到底保存了没有：
 
-::: danger 收到 TimeoutException 时不要自动退款
+- 保存途中数据库断开连接，得到 `DataAccessException`。
+- 卸载或停服时 10 秒到了，修改还在保存，得到 `TimeoutException`。处理它的代码可能在 `@PreDestroy` 之后才运行。
+
+::: danger 修改失败时不要自动退款
 扣除可能根本没有保存，退款就等于白送。记下玩家和金额，让管理员检查那一行。
 :::
-
-数据库在保存途中断开连接时也一样。这种失败以后的代码，可能在 `@PreDestroy` 之后才运行。
 
 ## 多台服务器 {#player-data-servers}
 
