@@ -83,7 +83,26 @@ const scrollToHash = (hash: string, behavior: ScrollBehavior = 'smooth') => {
     })
 }
 
-const handleHashChange = () => {
+// A section that moved to another page leaves a link on its old page: the link
+// has the old heading id and the class "moved-anchor", and points at the new
+// place. Markdown: [Title](./new-page#new-id){#old-id .moved-anchor}
+// Opening the old URL follows that link. Without JavaScript the reader lands on
+// the link itself. The old URL is replaced, so Back does not return to it.
+//
+// Callers pass the hash that was asked for. location.hash may already be another
+// one, because the outline below writes the current heading into it.
+const followMovedAnchor = (hash: string): boolean => {
+    const target = hashTarget(hash)
+    if (!target?.matches('a.moved-anchor')) return false
+    // One frame later: VitePress scrolls to the old heading in the next frame,
+    // which would undo a jump to a place on the same page.
+    const { href } = target as HTMLAnchorElement
+    requestAnimationFrame(() => router.go(href, { replace: true }))
+    return true
+}
+
+const handleHashChange = (e: HashChangeEvent) => {
+    if (followMovedAnchor(new URL(e.newURL).hash)) return
     if (window.location.hash) {
         scrollToHash(window.location.hash)
     }
@@ -245,6 +264,7 @@ const onPopState = (e: PopStateEvent) => {
 // on a link navigation, the saved position on Back/Forward, otherwise the top.
 const placeContainer = () => {
     bindScrollListener()
+    if (followMovedAnchor(route.hash)) return
     const container = getContainer()
     const restore = poppedPath === route.path ? poppedScroll : undefined
     poppedPath = null
@@ -279,6 +299,7 @@ onMounted(() => {
     window.addEventListener('popstate', onPopState)
     window.addEventListener('click', handleSameHashClick, { capture: true })
     bindScrollListener()
+    if (followMovedAnchor(window.location.hash)) return
     if (window.location.hash) scrollToHash(window.location.hash, 'auto')
     nextTick(updateActiveOutline)
 })
