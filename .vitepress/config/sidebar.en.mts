@@ -222,7 +222,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Player Cache',
                 link: 'advanced/player-cache',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Player Data',
+                        link: 'advanced/player-data'
+                    },
+                    {
+                        text: 'Cooldowns',
+                        link: 'advanced/cooldowns'
+                    },
+                    {
+                        text: 'Requests Between Players',
+                        link: 'advanced/player-requests'
+                    }
+                ]
             },
             {
                 text: 'Player Holds',

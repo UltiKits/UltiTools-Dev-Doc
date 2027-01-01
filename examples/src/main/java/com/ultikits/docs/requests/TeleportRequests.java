@@ -22,13 +22,14 @@ public class TeleportRequests implements Listener {
     // Each open request and its deadline, a System.nanoTime() value. Oldest request first.
     private final Map<Pair, Long> open = new LinkedHashMap<>();
 
-    /** Opens a request. Returns false if this player already has one open to the same target. */
+    /** Returns false if this player already has a request open to the same target. */
     public boolean offer(UUID from, UUID to) {
         dropExpired();
-        return open.putIfAbsent(new Pair(from, to), System.nanoTime() + TIMEOUT.toNanos()) == null;
+        long deadline = System.nanoTime() + TIMEOUT.toNanos();
+        return open.putIfAbsent(new Pair(from, to), deadline) == null;
     }
 
-    /** Closes a request to accept, deny or cancel it. Returns false if it is not open (any more). */
+    /** Call it to accept, deny or cancel. Returns false if the request is not open. */
     public boolean take(UUID from, UUID to) {
         dropExpired();
         return open.remove(new Pair(from, to)) != null;
@@ -37,7 +38,10 @@ public class TeleportRequests implements Listener {
     /** The players whose requests to this player are open, oldest request first. */
     public List<UUID> incoming(UUID to) {
         dropExpired();
-        return open.keySet().stream().filter(pair -> pair.to().equals(to)).map(Pair::from).toList();
+        return open.keySet().stream()
+                .filter(pair -> pair.to().equals(to))
+                .map(Pair::from)
+                .toList();
     }
 
     @EventHandler
