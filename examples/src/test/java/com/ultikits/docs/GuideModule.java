@@ -6,12 +6,16 @@ import com.ultikits.docs.cache.PlaySessionService;
 import com.ultikits.docs.cache.RoundKills;
 import com.ultikits.docs.cooldown.MentionLimiter;
 import com.ultikits.docs.data.AuditEntry;
+import com.ultikits.docs.holds.ArenaCommand;
 import com.ultikits.docs.playerdata.JoinTitle;
 import com.ultikits.docs.playerdata.PlayerProfile;
 import com.ultikits.docs.playerdata.PointShop;
 import com.ultikits.docs.playerdata.TitleService;
 import com.ultikits.docs.requests.TeleportRequests;
 import com.ultikits.docs.storage.PlayerHome;
+import com.ultikits.docs.toggles.BoardToggle;
+import com.ultikits.docs.toggles.MineConfig;
+import com.ultikits.docs.toggles.MineToggles;
 import com.ultikits.docs.transactions.AuditService;
 import com.ultikits.docs.transactions.Friend;
 import com.ultikits.docs.transactions.FriendService;
@@ -41,6 +45,10 @@ public class GuideModule extends UltiToolsPlugin {
         beans.registerBean(HomeService.class);
         beans.registerBean(PlaySessionService.class);
         beans.registerBean(TeleportRequests.class);
+        beans.registerSingleton("mineConfig", new MineConfig("mine.yml"));
+        beans.registerBean(ArenaCommand.class);
+        beans.registerBean(BoardToggle.class);
+        beans.registerBean(MineToggles.class);
         // The framework looks for @PlayerCache in the beans that exist once this method has ended.
         beans.getBean(RoundKills.class);
         beans.getBean(HomeService.class);

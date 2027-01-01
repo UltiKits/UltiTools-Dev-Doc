@@ -375,6 +375,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'server/data-storage'
             },
             {
+                text: '玩家功能的服主设置',
+                link: 'server/player-features'
+            },
+            {
                 text: '界面与物品运维',
                 link: 'server/ui-and-items'
             }
