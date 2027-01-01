@@ -23,7 +23,7 @@ The list starts with the problems. Click a row for the full reason and how to fi
 | `Not applied` | An install, update or uninstall did not work at the last start |
 | `Running` | The module is loaded, or the plugin is connected |
 
-Fix the cause, then restart the server. A reload does not start a module. See [A module did not start](./modules#not-started) for common causes.
+Fix the cause, then restart the server. A reload does not start a module. Click an entry marked `Not applied`, then `Pending changes`, to see the changes that are still waiting and [undo them](./modules#pages). See [A module did not start](./modules#not-started) for common causes.
 
 `Module market` opens the page for [installing and updating modules](./modules#pages).
 
@@ -50,5 +50,7 @@ The page cannot link or unlink the server. Run `/ulticloud login` or `/ulticloud
 ## When the Page Does Nothing {#outdated}
 
 If something changed after you opened the page, for example a module was unloaded, a click does nothing and the page says so. Click `Refresh` and try again.
+
+On all in-game administration pages, a question before a step such as `Reload all` or `Uninstall` ignores a confirmation in its first second, so that a double click does not answer it. Wait a moment and click again. `Back` works at once.
 
 If an action takes longer than about 10 seconds, the page closes. The action goes on, and the result appears in chat.
