@@ -20,8 +20,8 @@ public class RankLine {
     // #region tag
     /** The server owner writes, for example, "Rank: <papi:vault_rank>". */
     public Component render(Player player, String ownerText) {
-        TagResolver papi = TagResolver.resolver("papi", (arguments, context) -> {
-            String name = arguments.popOr("placeholder name").value();
+        TagResolver papi = TagResolver.resolver("papi", (args, context) -> {
+            String name = args.popOr("placeholder name").value();
             return Tag.selfClosingInserting(Component.text(
                     PlaceholderApiText.resolve(player, "%" + name + "%")));
         });

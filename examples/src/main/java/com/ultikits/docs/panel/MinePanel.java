@@ -31,8 +31,10 @@ public class MinePanel {
     public void register() {
         var panel = UltiTools.getInstance().getPanelResponderRegistry();
         String name = module.getPluginName();
-        panel.registerResponder("mymine.online", this::online, name, module);
-        panel.registerResponder("mymine.coins", this::coins, name, module);
+        panel.registerResponder(
+                "mymine.online", this::online, name, module);
+        panel.registerResponder(
+                "mymine.coins", this::coins, name, module);
     }
     // #endregion register
 

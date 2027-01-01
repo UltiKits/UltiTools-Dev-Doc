@@ -11,7 +11,7 @@ import lombok.Getter;
 public class GreetingConfig extends AbstractConfigEntity {
     // #region setting
     @ConfigEntry(path = "join-message",
-            comment = "You can use {player} and {days}. '' uses the default text")
+            comment = "{player} and {days} work here. '' is the default text")
     private ConfigText joinMessage = ConfigText.of("");
     // #endregion setting
 

@@ -18,7 +18,8 @@ public class StallPicker {
     /** Waits until the player clicks a block. */
     public void pick(Player player) {
         cancel(player.getUniqueId());
-        TempListener listener = TempListener.common(PlayerInteractEvent.class)
+        TempListener listener = TempListener
+                .common(PlayerInteractEvent.class)
                 .filter(event -> event.getPlayer().equals(player)
                         && event.getClickedBlock() != null)
                 .eventHandler(event -> {
