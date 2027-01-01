@@ -39,14 +39,6 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'essentials/config-file'
             },
             {
-                text: '数据存储',
-                link: 'essentials/data-storage'
-            },
-            {
-                text: '流式查询 DSL',
-                link: 'essentials/query-dsl'
-            },
-            {
                 text: '消息与语言（7.0）',
                 link: 'essentials/messages'
             },
@@ -65,6 +57,44 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '事务',
                 link: 'advanced/transactions'
+            }
+        ]
+    },
+    {
+        base: "/guide/",
+        text: '数据存储',
+        items: [
+            {
+                text: '数据存储',
+                link: 'essentials/data-storage'
+            },
+            {
+                text: '实体与列',
+                link: 'essentials/data/entities'
+            },
+            {
+                text: '增删改查',
+                link: 'essentials/data/operations'
+            },
+            {
+                text: '条件与查询',
+                link: 'essentials/query-dsl'
+            },
+            {
+                text: '唯一与索引',
+                link: 'essentials/data/unique-and-indexes'
+            },
+            {
+                text: '改表结构与升级',
+                link: 'essentials/data/upgrades'
+            },
+            {
+                text: '存储后端的差异',
+                link: 'essentials/data/backends'
+            },
+            {
+                text: '多台服务器共用数据库',
+                link: 'essentials/data/shared-database'
             }
         ]
     },
@@ -251,6 +281,16 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: 'UltiTools 6.x 迁移',
                 link: 'advanced/upgrading-to-7'
+            }
+        ]
+    },
+    {
+        base: "/guide/",
+        text: '给服主',
+        items: [
+            {
+                text: '数据存储运维',
+                link: 'server/data-storage'
             }
         ]
     },

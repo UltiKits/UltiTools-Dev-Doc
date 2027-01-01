@@ -1,0 +1,103 @@
+# 改表结构与升级
+
+新版本改了实体类，服主那里的表还是旧的。本页说明 UltiTools 会自动做什么，哪些要你自己处理。
+
+| 改动 | 自动处理吗 | 你要做什么 |
+|---|---|---|
+| [加一列](#add-column) | 会加列，但旧行没有值 | 决定旧行的值 |
+| [加宽一列](#widen-column) | 不会，只在日志里给出语句 | 在更新说明里告诉服主 |
+| [换列的类型](#change-type) | 不会 | 加一个新列，再搬数据 |
+| [改字段名或枚举名](#rename) | 不会 | 写上旧名字 |
+| [改 ID 的写法](#moving-to-chosen-ids) | 不会 | 搬数据 |
+| 删掉一个字段 | SQLite 和 MySQL 保留旧列，JSON 在下次保存这一行时丢掉旧值 | 确认旧值真的不要了 |
+
+改表名等于换成一张新的空表。在 SQLite 和 MySQL 上，改列名等于加一个新的空列。旧数据都不会跟过来。
+
+## 加一列 {#add-column}
+
+给实体加一个带 `@Column` 的字段，UltiTools 打开旧表时会自动加上这一列。已有的列不会改名、改类型或删除。
+
+旧行在新列里没有值，读出来是：
+
+| 字段 | SQLite、MySQL | JSON |
+|---|---|---|
+| `int`、`long`、`boolean` 等 | 字段的初始值，没写就是 `0` 或 `false` | 同左 |
+| `String`、`Integer` 等 | `null`，不管有没有写初始值 | 字段的初始值，没写就是 `null` |
+
+想让旧行有一个固定的值，在列类型里写默认值，例如 `@Column(value = "level", type = "INT DEFAULT 1")`。再给字段写上同样的初始值，JSON 的结果就一致了。实体类要有无参构造器，初始值才有效。
+
+::: danger 新列不能写 NOT NULL，除非同时写 DEFAULT
+旧行没有值可填，加列会失败，表打不开，你的模块也就用不了。
+:::
+
+数据库账号要有改表的权限。没有权限时，让服主手工加上这一列。
+
+## 加宽一列 {#widen-column}
+
+例如把 `TEXT` 改成 `LONGTEXT`。UltiTools 不会自己改，因为大表可能锁很久，而且撤不回来。MySQL 上，它打开表时会在日志里给出一条 `ALTER TABLE` 语句。
+
+请在更新说明里写明这件事，让服主停服、备份，再执行日志里的语句。执行前先运行 `SHOW CREATE TABLE`，看看这一列有没有自己的字符集或默认值，有就补进语句里。
+
+SQLite 不检查长度，不用处理。
+
+## 换列的类型 {#change-type}
+
+UltiTools 不会改已有列的类型，只改注解没有效果。加一个新列，把旧值搬过去。下面把以元为单位的 `balance` 换成以分为单位的 `balance_cents`，SQLite 和 MySQL 都能用：
+
+```sql
+ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
+UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
+```
+
+1. 停服并备份。
+2. 在一份副本上执行，抽几名玩家核对余额。
+3. 在正式的数据库上执行，然后再换上新版本。
+
+顺序不能反。新版本先运行，玩家的余额会从 `0` 开始算，之后再搬就分不清哪个是对的。
+
+- 旧列是 MySQL 的 `FLOAT` 时，已经丢掉的数字找不回来，要用别的记录核对。
+- JSON 没有 SQL 可用。让实体同时保留新旧两个字段，由代码把每一行转换完，下一个版本再删掉旧字段。太早删掉，旧值会在第一次保存时永远消失。
+
+## 改字段名或枚举名 {#rename}
+
+SQLite 和 MySQL 按列名保存，只改 Java 字段名没有影响。JSON 按 Java 字段名保存，所以要写上旧名字：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/Shop.java#renamed
+
+枚举常量改名时，三种存储都要写旧名字。
+
+遇到不认识的枚举名，字段读出来是 `null`。用读到的那个对象保存，原来的名字还会保留。复制成新对象再保存，原来的名字就没了。确实想清空时，调用 `update(列名, null, id)`。
+
+字段、枚举或实体上有 `@JsonAdapter` 时，不认识的枚举名不会保留，请先备份再升级。
+
+## 改 ID 的写法 {#moving-to-chosen-ids}
+
+以前用随机 ID，现在想用玩家的 UUID 作 ID，旧行不会自动改。用新 ID 查不到它们，玩家看起来就像丢了数据。
+
+1. 停掉所有会写这张表的服务器，备份。
+2. 在一台没有玩家的服务器上，用旧实体读出所有行。一名玩家有好几行时，决定留哪一行。
+3. 新建对象，设好新 ID，复制其他字段，再插入。不要改了已读出对象的 ID 再插入，SQLite 和 MySQL 会拒绝。
+4. 核对新行，再删掉旧行，然后换上新版本。
+
+只是想防止重复，可以不改 ID，用 [`@Unique`](./unique-and-indexes#unique)。
+
+## 数据升级步骤 {#upgrade-steps}
+
+<!-- 7.17.0：接口定稿后写这一节。 -->
+
+## 一张表只用一个实体类 {#shared-tables}
+
+不要让两个实体类写同一个 `@Table` 名字。只有一种情况避不开：服务器运行时[替换你的模块](../../advanced/player-cache#player-data-replacement)，新旧两份代码会同时使用这张表。在 JSON 上：
+
+- 保存一行时，只写自己有的字段，对方独有的字段不变。两边都有的字段，以后写的为准。
+- 删掉再插入的行，不会带上对方独有的字段。
+- 重启后只剩新的实体类。它第一次保存某一行时，会去掉自己没有的字段。
+
+其他限制见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md)。
+
+## 发布前检查 {#before-release}
+
+- 换一个新的版本号。UltiTools 看到版本号变了，才会在打开数据前保存一份副本。版本号不变的 `-SNAPSHOT` 构建没有这份副本，运行中替换模块也没有。
+- 用一份旧版本留下的真实数据，在 SQLite 和 JSON 上各启动一次，看日志有没有警告。有 MySQL 用户时也要测 MySQL。
+- 加了 `@Unique`、加宽了列或换了类型，在更新说明里写明服主要做什么，并提醒先备份。
+- 不要用自己的连接打开 UltiTools 管理的 SQLite 文件。

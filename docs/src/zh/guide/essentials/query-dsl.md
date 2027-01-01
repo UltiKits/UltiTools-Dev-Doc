@@ -1,167 +1,153 @@
-# 流式查询 DSL
+# 条件与查询
 
-本页介绍自 v7.0.0 起适用的查询 API，概览见 [7.0.0 发布说明](../release-notes/7.0.0)。
+读数据时有两种写条件的方式。`query()` 可以一步步加条件，还能排序和分页。`WhereCondition` 直接传给 `getAll`、`exist`、`del` 等方法，全部在数据库里比较。
 
-`DataOperator#query()` 创建一个可链式调用的查询构建器。
+本页的例子用这个实体，`homes` 是它的 `DataOperator<PlayerHome>`：
 
-## 基本用法
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHome.java
 
-在模块中，通过 `plugin.getDataOperator(HomeEntity.class)` 获取操作器。实体必须注册在当前模块的数据作用域中。普通 Paper 插件调用 `UltiToolsAPI.connect(this)` 成功后，使用 `UltiToolsAPI.getDataOperator(this, HomeEntity.class)`。实体发现、额外注册和所有权错误见[实体注册](./data-storage#entity-registration)。
+## 基本用法 {#基本用法}
 
-```java
-DataOperator<HomeEntity> dataOperator = plugin.getDataOperator(HomeEntity.class);
+<a id="完整示例"></a>
 
-// 查找某个玩家的所有家
-List<HomeEntity> homes = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .list();
-```
+查找一名玩家的某个家：
 
-各代码片段独立使用，操作器须与实体类型对应。[完整示例](#完整示例)中的 `HomeEntity` 映射 `player_id` 和 `name`；使用 `world` 的片段假定你已添加该映射。`playerOperator` 是 `DataOperator<PlayerEntity>`，这些片段假定实体映射 `balance_cents` 和 `level`。请使用 `@Column` 中的列名而不是 Java 字段名。自 v7.7.2 起，MySQL、SQLite 和 JSON 遇到未知列都会在调用 `where` 或 `and` 时立即抛出 `DataAccessException`（`ULTI-3007`）。读取和删除都会拒绝 `where("name").list()` 这样的不完整调用链。每次比较都要指定自己的列和非空操作数。
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#find
 
-## 条件
+`where` 和 `and` 写的是 `@Column` 里的列名，不是 Java 字段名。写错列名，或者漏写比较（例如 `where("name").list()`），会马上抛出 `DataAccessException`。
 
-### where / and
+每次查询都重新调用 `query()`。同一个查询对象会保留之前加过的条件。
 
-用 `where(column)` 指定第一个条件的列，用 `and(column)` 指定后续列。两者都只选择下一次比较使用的列；比较调用才添加条件。所有条件必须同时满足，`where` 不会清除已有条件。
+## 查询在哪里执行 {#where-it-runs}
 
-```java
-// 根据玩家和名称查找特定的家
-HomeEntity home = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .and("name").eq("base")
-    .first();
-```
+`query()` 只把 `eq` 交给数据库，其他条件、排序和分页都在内存里做。
 
-### 比较运算符
+![一次查询的执行过程。数据库只用 eq 条件筛选，5 万行剩下 300 行，全部读进内存。内存里再做其他条件、排序和分页，最后返回 10 行。](./data/query-steps.svg)
 
-在调用 `where()` 或 `and()` 之后，链接以下运算符之一：
+所以 `limit(10)` 不等于只读 10 行。没有 `eq` 条件时，整张表都会读出来。JSON 没有数据库，所有行本来就在内存里。表很大时这样做：
 
-| 运算符 | 说明 | 示例 |
-|--------|------|------|
-| `eq(value)` | 交给后端的 `WhereCondition`，比较方式为 `EQUAL` | `.where("name").eq("base")` |
-| `ne(value)` | 字段值非空，按 Java 相等规则与操作数不相等 | `.where("name").ne("base")` |
-| `gt(value)` | 大于 | `.where("level").gt(10)` |
-| `lt(value)` | 小于 | `.where("balance_cents").lt(100_000)` |
-| `gte(value)` | 大于等于 | `.where("level").gte(5)` |
-| `lte(value)` | 小于等于 | `.where("balance_cents").lte(50_000)` |
-| `like(pattern)` | 匹配整个非空值的字符串表示（见下文） | `.where("name").like("%base%")` |
-| `in(collection)` | 字段值非空，且与集合中的某项匹配（见下文） | `.where("world").in(worlds)` |
+- 至少写一个 `eq` 条件，把范围缩小，并给那一列[加索引](./data/unique-and-indexes#index)。
+- 大于、小于和包含，可以改用 [`WhereCondition`](#where-condition)，它们在数据库里执行。
+- 处理整张表用 [`forEachBatch`](./data/operations#table-batches)。
+- 排行榜这类结果，在异步任务里定时算好，再放进缓存。
 
-操作数应与字段的 Java 类型一致。示例中的 `playerUuid` 是由 `uuid.toString()` 得到的 `String`。自 v7.8.0 起，对 `String` 字段使用 `ne(uuid)` 会排除该 UUID 的文本，`in(List.of(uuid))` 会匹配该文本。此前，前者会保留所有非空字符串，后者一行也匹配不到。用这两个条件删除数据前，请先用 `list()` 核对结果。两者在内存中比较，普通字符串相等判断区分大小写。SQL 中的 `eq` 仍使用数据库的排序规则。
+## 条件 {#条件}
 
-```java
-// 查找余额在 100 到 1000 之间的玩家
-List<PlayerEntity> players = playerOperator.query()
-    .where("balance_cents").gte(10_000)
-    .and("balance_cents").lte(100_000)
-    .list();
+<a id="where-and"></a><a id="比较运算符"></a>
 
-// 查找特定世界中的家
-List<String> worlds = Arrays.asList("world", "world_nether");
-List<HomeEntity> homes = dataOperator.query()
-    .where("world").in(worlds)
-    .list();
-```
+第一个条件用 `where`，后面的用 `and`。所有条件都要满足，没有「或者」。
 
-自 v7.7.2 起，`like` 在读取和删除时匹配完整的非空值。`%` 匹配零个或多个字符，`_` 匹配一个字符，两者都可以匹配换行。其他字符（包括反斜杠）都按字面匹配。JSON、SQLite 和 MySQL 只忽略 ASCII 字母的大小写，不受数据库排序规则影响。
+| 写法 | 含义 | 在哪里比较 |
+|---|---|---|
+| `eq(值)` | 等于 | 数据库 |
+| `ne(值)` | 不等于 | 内存 |
+| `gt(值)`、`gte(值)` | 大于、大于等于 | 内存 |
+| `lt(值)`、`lte(值)` | 小于、小于等于 | 内存 |
+| `in(集合)` | 等于集合里的某一个 | 内存 |
+| `like(模式)` | 整个值符合模式，`%` 代表任意多个字符，`_` 代表一个字符 | 内存 |
 
-自 v7.7.2 起，JSON 文本等值比较会区分 `"007"` 和 `"7"`。需要按数值比较时请使用数值字段。所有条件必须匹配同一存储行，不受实体的相等规则或条件顺序影响。`id` 与 `getById` 使用同一个键，即使实体 ID 是从其他字段计算的。请确保序列化及生命周期回调不会改变派生 ID。
+值的类型要和字段一致，例如 `int` 字段传整数。玩家 UUID 存成 `String` 时，可以传 `UUID`，也可以传它的文本。
 
-自 v7.8.0 起，ID 参数统一用 `toString()`，声明为 `JSON` 的列沿用原来的绑定方式。对映射为 Java `String` 的非主键文本列使用 `eq`、`ne`、`in` 和范围条件时，有限数值采用 [`Number.toString()` 的文本形式](./data-storage#string-operands)（浮点数的正零和负零都对应 `"0.0"`），枚举采用 Gson 序列化名称。例如，`where("label").in(List.of(7, Mode.OPEN))` 可以匹配 `"7"` 和 `"OPEN"`（假设 Gson 把 `Mode.OPEN` 写为 `"OPEN"`），不会匹配 `"007"`。MySQL 的 `eq` 遵循列的排序规则，内存中的比较区分大小写。调用 `delete()` 前请先用 `list()` 核对结果。
+## 空值 {#null-values}
 
-字段为 `null` 时不满足任何范围条件。对数值字段使用范围条件时，标准的有限数值按精确值比较（浮点值按其实际二进制值），而不是统一转成 `double`。内置后端拒绝 `eq(null)` 及以 `NaN`、无穷大为条件值的 `eq`。`eq(null)` 并不表示 `IS NULL`。
+列里是 `null` 的行，不满足上面任何一个条件，`ne` 也不例外。
 
-## 排序
+条件的值不能是 `null`、`NaN` 或无穷大，会抛出异常。要找还没填的行，先 `list()`，再在 Java 里筛选。只有 [`updateIf`](./data/operations#conditional-update) 可以用 `null` 表示空列。
 
-使用 `orderBy(column)` 升序或 `orderByDesc(column)` 降序。只保留最后一次指定的排序列和方向。升序时 `null` 排在最前，降序时排在最后。
+## 排序 {#排序}
 
-```java
-// 按余额降序获取玩家
-List<PlayerEntity> richest = playerOperator.query()
-    .orderByDesc("balance_cents")
-    .list();
+`orderBy(列名)` 从小到大，`orderByDesc(列名)` 从大到小。空值算最小。
 
-// 按等级升序排序
-List<PlayerEntity> sorted = playerOperator.query()
-    .orderBy("level")
-    .list();
-```
+- 只能按一列排序。写了几次，只有最后一次有效。
+- 排序的列名写错时，结果不到两行就不会报错，行数多了才抛出异常。测试时至少准备两行数据。
 
-## 分页
+## 分页 {#分页}
 
-对排序后的结果先应用 `offset(start)`（跳过的行数，默认 `0`），再应用 `limit(count)`（最多返回的行数，默认不限）。负偏移不跳过任何行，负上限表示不限，`limit(0)` 返回空结果。
+`offset` 是跳过几行，`limit` 是最多取几行：
 
-```java
-// 获取第 2 页，每页 10 条
-int pageSize = 10;
-int page = 2;
-List<PlayerEntity> pageResults = playerOperator.query()
-    .orderBy("id")
-    .limit(pageSize)
-    .offset((page - 1) * pageSize)
-    .list();
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#page
 
-内置后端使用默认查询实现。`list()` 把 `eq` 转成 `WhereCondition` 交给 `getAll(...)`；没有 `eq` 就调用无条件的 `getAll()`。MySQL 和 SQLite 在 SQL 中应用这些等值条件，JSON 后端自行匹配。其他条件、排序和截取在取回候选结果后由 DSL 在内存中执行。即使只取一页，也会先读取全部候选行。大表在 MySQL 或 SQLite 上可改用[数据存储](./data-storage)中的 `DataOperator.page(...)`，不要假定 JSON 的无条件分页与 SQL 相同。
+分页时一定要排序，否则每次的顺序可能不同，翻页会漏掉或重复。
 
-## 终端操作
+## 终端操作 {#终端操作}
 
-每个查询链必须以终端操作结束：
+最后要调用下面的一个方法，查询才会执行：
 
-| 方法 | 返回类型 | 说明 |
-|------|----------|------|
-| `list()` | `List<T>` | 返回筛选、排序和分页后的结果 |
-| `first()` | `T` | 将构建器的上限收窄为最多一行并返回该行，无结果时返回 `null` |
-| `exists()` | `boolean` | 无条件时检查 `getAll()` 是否非空；仅有 `eq` 时调用 `exist(...)`。这两条路径忽略分页；含其他条件时使用 `first()` |
-| `count()` | `long` | 统计应用偏移量和条数上限后的匹配行数 |
-| `delete()` | `int` | 按 ID 逐条删除 `list()` 选出的行；内置后端返回实际删除数 |
+| 方法 | 返回 |
+|---|---|
+| `list()` | 所有结果 |
+| `first()` | 第一行，没有时返回 `null` |
+| `exists()` | 有没有结果 |
+| `count()` | 行数 |
+| `delete()` | 删掉查到的行，返回实际删除的行数 |
 
-```java
-// 检查玩家是否有家
-boolean hasHomes = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .exists();
+- 没有排序时，`first()` 返回哪一行是不确定的。
+- 只有 `eq` 条件，又没有排序时，SQLite 和 MySQL 上的 `first()` 只读一行，`count()` 只让数据库计数，不会运行 `onLoad()`。
+- `exists()` 不看 `offset` 和 `limit`。
 
-// 统计玩家的家数量
-long homeCount = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .count();
+### 删除查到的行 {#delete-matches}
 
-// 删除特定世界的所有家
-int deleted = dataOperator.transaction(() -> dataOperator.query()
-        .where("world").eq("old_world")
-        .delete());
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#delete
 
-如果需要整次删除一起提交或回滚，请像上例一样显式开启事务。带返回值的 `transaction` 重载声明了 `throws Exception`。
+- SQLite 和 MySQL 每删 100 行提交一次。中途失败，前面删掉的不会回来。要么全删、要么不删时，像上面这样放进事务。
+- 它先查出行，再按 ID 删除，删除前不再检查条件。查到之后才被改过的行也会删掉。
+- 没有条件会抛出异常。要清空整张表，在事务里用 `getAll()` 读出全部行，再逐行调用 `delById`。
+- 删除每一行之前会运行实体的 `onDelete()`。
 
-自 v7.8.0 起，没有活动事务时，SQLite 和 MySQL 先在事务外选取并检查全部 ID 一次，此时会调用 `onLoad()`。随后每批最多处理 100 个 ID，v7.7.4 则逐行提交。每批先取得 SQLite 写锁或按 ID 顺序锁定 MySQL 行，再按原查询顺序读取当前值。已被删除的行不会触发 `onDelete()`。
+第一次写删除条件时，先用同样的条件调用 `list()`，看看查到的是不是你想删的行。
 
-`onDelete()` 在批事务内运行。回调或语句失败时，当前批次及回调通过同一事务管理器写入的数据一起回滚，之前的提交和外部操作仍可能生效。即使回调捕获了加入当前事务的嵌套操作的异常，事务已标记为仅回滚时仍会整批回滚。重试前逐个核对原 ID 是否仍在，提交失败时尤其如此。
+## WhereCondition {#where-condition}
 
-请通过同一个存储获取操作器。直接构造的多个操作器若不共享 JDBC 事务管理器，即使用同一个连接池也可能等待连接或锁而超时。显式指定非 JDBC 事务管理器时不会自动分批。JSON 的事务行为保持不变。
+`WhereCondition` 在数据库里比较。下面在一个世界里按名字搜索：
 
-构建器有状态，独立查询请重新调用 `query()`。`delete()` 先检查所选行的 ID；若任一 ID 为 `null`，会在删除任何行之前抛出 `DataAccessException`（`ULTI-3007`）。异常原文为 `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#search
 
-自 v7.7.2 起，缺少过滤条件或条件不完整时，`delete()` 会在删除前拒绝调用。每次比较要有各自的 `where(column)` 或 `and(column)`，并使用映射列和非空操作数。排序、限制条数和偏移量不算过滤条件。缺少可选条件时请跳过删除。没有条件的 `list()` 仍返回所有行。如确实需要清空表，先用 `getAll()` 读取一次所有行；任一 ID 为空就停止，否则对检查过的 ID 逐个调用 `delById`。在内置后端上，如果需要原子性，将读取、检查和删除放在同一个 `DataOperator.transaction(...)` 中。
+| 写法 | 含义 |
+|---|---|
+| `WhereCondition.eq(列名, 值)` | 等于 |
+| `WhereCondition.gt(列名, 值)` | 大于 |
+| `WhereCondition.lt(列名, 值)` | 小于 |
+| `WhereCondition.contains(列名, 文本)` | 包含这段文本 |
+| `WhereCondition.startsWith(列名, 文本)` | 以这段文本开头 |
+| `WhereCondition.endsWith(列名, 文本)` | 以这段文本结尾 |
 
-内置后端对按 ID 找到的每个实体调用 `onDelete()`，只统计实际删除的行，写入时不重新检查原查询条件。第三方操作器的默认计数以删除前后的存在性检查估算。
+传入多个条件时，全部都要满足。后三个把 `%` 和 `_` 当成普通字符，所以可以直接放玩家输入的文本。
 
-自 v7.8.0 起，在 SQLite 或 MySQL 上，未指定排序且无过滤条件或只有 `eq` 条件时，`count()` 使用 SQL `COUNT(*)`，`first()` 通过 `LIMIT 1` 最多读取一行（设置 `limit(0)` 时为零行）。此前这两个操作都会加载所有候选行。现在 `count()` 不调用 `onLoad()`，`first()` 只对返回的实体调用一次。需要特定的一行时，请显式指定排序。
+`WhereCondition` 不能排序。条件是动态拼出来的，先检查它是不是空的，见[查询](./data/operations#read)里的说明。
 
-指定了排序、使用其他过滤条件或使用 JSON 时，`count()` 和 `first()` 仍通过 `list()` 读取。通过 `getAll(...)` 读取时，内置后端会在内存处理前对每个候选实体调用 `onLoad()`。如果需要这些回调，请显式调用 `list()`。仅含 `eq` 条件的 `exists()` 不走这条读取路径。
+## 大小写和数字的比较 {#comparison}
 
-## 完整示例
+同一个条件在不同存储上，结果可能不同：
 
-下面的模块服务通过查询 DSL 查找、列出、检查和删除家。请将带 `@Table` 的 `HomeEntity` 随所属模块打包。
+| 写法 | SQLite | MySQL | JSON |
+|---|---|---|---|
+| 两种 `eq` 比较文本 | 区分大小写 | 默认不区分大小写和重音 | 区分大小写 |
+| `contains`、`startsWith`、`endsWith` | 不区分英文字母的大小写 | 默认不区分大小写和重音 | 区分大小写 |
+| `query()` 的 `ne`、`in` | 区分大小写 | 区分大小写 | 区分大小写 |
+| `query()` 的 `like` | 不区分英文字母的大小写 | 不区分英文字母的大小写 | 不区分英文字母的大小写 |
 
-编译 `HomeServiceImpl` 示例前，请先[配置 Lombok](../quick-start#lombok)。
+要在哪里都一样，就在保存前把文本统一成小写，查询时也传小写。需要显示原来的写法时，另存一列。
 
-<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeEntity.java
+比较数字时：
 
-<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
+- 字段用数字类型，条件也传数字，不要传 `"10"` 这样的文本。在 MySQL 上，文本 `"10"` 排在 `"2"` 前面。
+- 列写上数字的 `type`，例如 `BIGINT`。否则 MySQL 会把它当小数比较，超过 2^53 的整数就不准了。JSON 上的 `WhereCondition` 总是这样。
+- SQLite 上比较 `float` 字段，条件也要传 `float`。
 
-::: tip 直接使用条件
-你也可以直接把 `WhereCondition` 传给 `DataOperator`。注意，后端的比较语义不一定与 DSL 的内存比较相同。
+### 文本列里的数字和枚举 {#string-operands}
+
+字段是 `String`，条件传数字时，UltiTools 先用 `toString()` 把数字变成文本再比较。`7` 找 `"7"`，`7.0` 找 `"7.0"`，都找不到 `"007"`。很大和很小的小数会变成 `"1.0E15"` 这样的写法。最好直接传文本。
+
+条件传枚举时，比较的是保存用的名字，也就是常量名，或者 `@SerializedName` 里写的名字。
+
+7.8.0 以前写入的行可能用了别的写法，见 [7.8.0 发布说明](../release-notes/7.8.0)。
+
+## getLike {#getlike}
+
+`getLike(列名, 值, LikeType)` 是较早的方法。新代码请用 `contains`、`startsWith` 和 `endsWith`。
+
+::: danger getLike 的列名会直接拼进 SQL
+列名只能是写死在代码里的文本。把玩家输入或命令参数当成列名，别人就能改写你的 SQL。
 :::
+
+在 SQLite 和 MySQL 上，值里的 `%` 和 `_` 是通配符，传入 `%` 会查出所有非空的行。在 JSON 上它们是普通字符，而且区分大小写，整数会按 `15.0` 这样的文本比较。值和 `LikeType` 都不能传 `null`。
