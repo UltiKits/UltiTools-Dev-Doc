@@ -70,7 +70,8 @@ mysql:
 很老的表可能不支持表情符号等四字节字符，日志会有警告。停服、备份并确认没有重复的键之后，可以这样转换：
 
 ```sql
-ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
+ALTER TABLE table_name ROW_FORMAT=DYNAMIC,
+  CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
 ```
 
 ## UltiTools 没有启动 {#unavailable-backend}
@@ -78,7 +79,8 @@ ALTER TABLE table_name ROW_FORMAT=DYNAMIC, CONVERT TO CHARACTER SET utf8mb4 COLL
 设置的存储用不了，UltiTools 就不会启动。服务器继续运行，但所有模块和依赖 UltiTools 的插件都没有启用，登录保护这类功能也不生效。控制台会写明原因：
 
 ```text
-UltiTools 没有启动。config.yml 里 datasource.type 配置为 '<configured>'，但这个数据存储用不了。原因：<reason>
+UltiTools 没有启动。config.yml 里 datasource.type 配置为 '<configured>'，
+但这个数据存储用不了。原因：<reason>
 ```
 
 常见原因：

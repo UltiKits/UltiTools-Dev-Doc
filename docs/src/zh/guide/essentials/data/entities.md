@@ -48,8 +48,11 @@
 只在显示和读入时换算：
 
 ```java
-String shown = BigDecimal.valueOf(cents, 2).toPlainString();               // 1234 -> "12.34"
-long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();  // 不足一分的金额会抛出异常
+// 1234 变成 "12.34"
+String shown = BigDecimal.valueOf(cents, 2).toPlainString();
+
+// "12.34" 变成 1234，不足一分的金额会抛出异常
+long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();
 ```
 
 乘法和除法要先想好怎么取整。`cents * 3 / 100` 是 3% 的利息，不足一分的部分舍去。[经济系统](../../advanced/economy)的接口使用 `double`，请在调用它的地方换算。
