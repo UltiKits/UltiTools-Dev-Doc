@@ -63,6 +63,18 @@ test('release notes and pages outside the guide are left out', (t) => {
   assert.match(stdout, /1 pages checked, 0 over the limit/);
 });
 
+test('special characters in a file name stay inside one warning', (t) => {
+  const { status, stdout, warnings } = check(t, {
+    'guide/a,b:100%\n::error::x.md': 'a'.repeat(20_001),
+    'zh/guide/page.md': '字',
+  });
+  assert.equal(status, 0);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /file=[^,]*a%2Cb%3A100%25%0A%3A%3Aerror%3A%3Ax\.md,title=/);
+  assert.match(warnings[0], /title=Long guide page::.*a,b:100%25%0A::error::x\.md has 20,001/);
+  assert.doesNotMatch(stdout, /^::error/m);
+});
+
 test('a missing directory is reported instead of looking like a pass', (t) => {
   const { status, warnings } = check(t, { 'guide/page.md': 'a' });
   assert.equal(status, 0);

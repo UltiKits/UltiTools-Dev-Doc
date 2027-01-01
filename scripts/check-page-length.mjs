@@ -28,6 +28,9 @@ const LIMITS = [
 ];
 
 const source = process.argv[2] ?? 'docs/src';
+// Escapes for GitHub workflow commands. Properties need two more than the message.
+const message = (text) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+const property = (text) => message(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
 const number = (value) => value.toLocaleString('en-US');
 
 let pages = 0;
@@ -43,11 +46,11 @@ for (const { directory, limit } of LIMITS) {
       pages += 1;
       if (length <= limit) continue;
       long += 1;
-      console.log(`::warning file=${file},title=Long guide page::${file} has ${number(length)} characters, `
+      console.log(`::warning file=${property(file)},title=Long guide page::${message(file)} has ${number(length)} characters, `
         + `over the limit of ${number(limit)}. Consider splitting it. See AGENTS.md.`);
     }
   } catch (error) {
-    console.log(`::warning title=Page length not checked::${directory}: ${error.message}`);
+    console.log(`::warning title=Page length not checked::${directory}: ${message(error.message)}`);
   }
 }
 console.log(`check-page-length: ${pages} pages checked, ${long} over the limit`);
