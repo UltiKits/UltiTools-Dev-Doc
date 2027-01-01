@@ -8,11 +8,9 @@ import GitChangelogClientOnly from './components/GitChangelogClientOnly.vue'
 
 import { enhanceAppWithTabs } from 'vitepress-plugin-tabs/client'
 import giscusTalk from 'vitepress-plugin-comment-with-giscus'
-import vitepressBackToTop from 'vitepress-plugin-back-to-top'
 import vitepressNprogress from 'vitepress-plugin-nprogress'
 import imageViewer from 'vitepress-plugin-image-viewer';
 
-import 'vitepress-plugin-back-to-top/dist/style.css'
 import 'vitepress-plugin-nprogress/lib/css/index.css'
 import '@nolebase/vitepress-plugin-highlight-targeted-heading/client/style.css'
 import '@nolebase/vitepress-plugin-inline-link-preview/client/style.css'
@@ -37,7 +35,6 @@ export default {
         ctx.app.provide('DeveloperHome', DeveloperHome)
         vitepressNprogress(ctx)
         enhanceAppWithTabs(ctx.app)
-        vitepressBackToTop()
         ctx.app.use(NolebaseInlineLinkPreviewPlugin)
         ctx.app.use(NolebaseGitChangelogPlugin)
         // 必须在 use(NolebaseGitChangelogPlugin) 之后：这一行按同名覆盖插件注册

@@ -12,7 +12,7 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
 </script>
 
 <template>
-  <main class="home">
+  <div class="home">
     <Symbols />
     <section class="hero">
       <div class="scenery"></div>
@@ -169,33 +169,10 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
         </div>
       </div>
     </section>
-    <footer>
-      <div class="wrap">
-        <div class="signature">
-          <strong>UltiTools</strong><span>{{ home.platform }}</span>
-        </div>
-        <div v-for="[title, links] in home.footer" :key="title">
-          <h2>{{ title }}</h2>
-          <a
-            v-for="[label, href] in links"
-            :key="href"
-            :href="href"
-            :target="href === '/api/' ? '_self' : undefined"
-            >{{ label }}<Icon v-if="href.startsWith('https:')" name="out"
-          /></a>
-        </div>
-      </div>
-    </footer>
-  </main>
+  </div>
 </template>
 <style scoped src="./home.css"></style>
 <style>
-/* The mobile nav is already in the document flow. */
-@media (min-width: 60rem) {
-  .VPContent.is-home {
-    padding-top: calc(var(--vp-nav-height) + var(--ut-tabbar-height, 0px));
-  }
-}
 .VPHome:has(.home) {
   margin-bottom: 0;
 }

@@ -25,7 +25,6 @@
 .filename,
 .bar,
 .lead,
-.signature strong,
 .home article h3,
 .entry h3 a,
 .ui h3 a {
@@ -234,45 +233,8 @@ h3 small {
 .home article .more {
   margin-top: auto;
 }
-footer {
-  border-top: 1px solid var(--thin);
-  font-size: 14px;
-  color: var(--muted);
-}
-footer .wrap {
-  padding-block: 36px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-.signature {
-  grid-column: 1/-1;
-}
-.signature strong {
-  font-size: 21px;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-  margin-bottom: 6px;
-}
-.signature .mark {
-  width: 30px;
-}
-footer h2 {
-  color: var(--ink);
-  font-size: 15px;
-  letter-spacing: 0;
-  margin-bottom: 8px;
-}
-footer a {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  gap: 5px;
-  min-height: 32px;
-}
 .home,
-.wrap,
-footer {
+.wrap {
   overflow-wrap: anywhere;
 }
 .home p,
@@ -375,12 +337,6 @@ footer {
   .ui {
     padding: 28px;
   }
-  .signature {
-    grid-column: auto;
-  }
-  footer .wrap {
-    grid-template-columns: 1.2fr 1fr;
-  }
   .scenery {
     background-size: 100% 60%;
   }
@@ -439,9 +395,6 @@ footer {
   .scenery:after {
     right: 19%;
     top: 13%;
-  }
-  footer .wrap {
-    grid-template-columns: 1.4fr 1fr 1fr 1fr;
   }
   .shop {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
@@ -505,9 +458,6 @@ footer {
   }
   .ways {
     gap: 56px;
-  }
-  footer .wrap {
-    padding-block: 46px;
   }
   .scenery {
     background-size: 100% 100%;

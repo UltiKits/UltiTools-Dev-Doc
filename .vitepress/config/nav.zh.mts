@@ -1,6 +1,6 @@
 const navZH = [
     {
-        text: '深度指南',
+        text: '指南',
         activeMatch: `/guide/(?!release-notes/)`,
         link: '/guide/introduction',
     },
@@ -16,7 +16,7 @@ const navZH = [
     // rel="noreferrer"；'_self' 不触发这条分支，外观与点击行为都不变，只是
     // 不再被拦截。
     {
-        text: 'API 接口',
+        text: 'API',
         activeMatch: `/api/`,
         link: '/api/',
         skipVersioning: true,
@@ -33,10 +33,6 @@ const navZH = [
         link: '/zh/guide/release-notes/7.16.0',
         skipVersioning: true
     }
-    // 版本切换器不是 nav 项。它由 Layout.vue 直接渲染：桌面端在导航栏标题
-    // 右侧，手机端在屏幕菜单底部，版本数据取自构建期清单
-    // version-pages.generated.mjs。留在这里会被 SecondNavBar 与
-    // VPNavScreenMenu 各渲染一份，且位置只能落在 tab 行或菜单列表里。
 ]
 
 export { navZH }

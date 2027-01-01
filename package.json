@@ -33,9 +33,9 @@
     "vitepress-plugin-llms": "1.15.0"
   },
   "dependencies": {
+    "@vueuse/core": "^15.0.0",
     "typewriter-effect": "^3.3.0",
     "viewerjs": "^1.15.2",
-    "vitepress-plugin-back-to-top": "^1.0.1",
     "vitepress-plugin-comment-with-giscus": "^1.1.12",
     "vitepress-plugin-image-viewer": "^1.1.3",
     "vitepress-plugin-nprogress": "^0.1.1",
