@@ -22,6 +22,8 @@ import 'viewerjs/dist/viewer.min.css';
 import './styles/main.css'
 
 import Layout from './Layout.vue'
+// @ts-ignore
+import DeveloperHome from "./components/home/DeveloperHome.vue"
 
 // noinspection JSUnusedGlobalSymbols
 export default {
@@ -32,6 +34,7 @@ export default {
         // registers the global Badge component; run it first or every <Badge>
         // renders as an empty comment node.
         DefaultTheme.enhanceApp?.(ctx)
+        ctx.app.provide('DeveloperHome', DeveloperHome)
         vitepressNprogress(ctx)
         enhanceAppWithTabs(ctx.app)
         vitepressBackToTop()
