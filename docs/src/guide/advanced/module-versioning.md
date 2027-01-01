@@ -6,7 +6,7 @@ This page is for module authors. If you write an external plugin, you only need 
 
 ## Choosing the version number {#choosing-the-number}
 
-Ask one question: after swapping in the new JAR, does the server owner have to do anything else?
+It depends on whether the server owner has to do anything else after swapping in the new JAR:
 
 | | What the owner does | Example |
 |---|---|---|

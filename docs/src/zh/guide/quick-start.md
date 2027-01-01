@@ -238,7 +238,7 @@ gradle build
 
 | 出现的情况 | 原因和改法 |
 |---|---|
-| `ul list` 里说模块没有启动 | 后面写了[原因和改法](./advanced/startup-phases#did-not-start) |
+| `ul list` 里说模块没有启动 | 它下面列出了[原因和改法](./advanced/startup-phases#did-not-start) |
 | `ul list` 里没有它 | JAR 放错了目录，对照上面的目录图。还找不到，就看启动日志 |
 | 模块在，命令没有 | `HelloCommand` 不在主类所在的包里 |
 | 回复的是 `hellomodule:command.hello` | 语言文件没有打进 JAR，检查 `messages/` 的位置 |
