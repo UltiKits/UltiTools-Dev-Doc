@@ -1,37 +1,20 @@
-# Player Link
+# Player Links
 
-::: info As of v6.3.1
-The player-link API on this page is new in UltiTools-API v6.3.1 and needs a server linked with `/ulticloud login`.
-:::
+With a player link, a player opens the UltiCloud website from the game and proves that the person on the website is this player. It is typically used for a `/panel` command: you request a link and send it to the player, the player confirms on the website, and your code receives the result and creates a game account if one is needed.
 
-A player link proves that the person using the UltiCloud web panel owns a game identity on this server.
-A module asks for a link when a player runs a command such as `/panel`, shows the player the one-time URL,
-and is told later how the web user proved the identity. The module never sees the server's UltiCloud
-credential and never talks to UltiCloud over HTTP: the framework carries every message on its own
-connection.
+The server has to be [linked to UltiCloud](./cloud-login) first. Modules and external plugins can both use this.
 
-The API is `com.ultikits.ultitools.websocket.CloudPlayerLinks`. Get the single instance with
-`UltiTools.getInstance().getCloudPlayerLinks()`. It exists from the moment the framework is enabled until it
-is disabled, before, during and between connections, and it returns `null` only before the framework has
-enabled.
+## How It Works {#overview}
 
-As of v7.10.0, a module or connected external plugin can also inject `CloudPlayerLinks` into a managed bean,
-through a constructor parameter or an `@Autowired` field.
+![Steps of a player link: the player runs a command. Your code calls create, receives a URL and sends it to the player. After the player confirms on the web page, the framework calls your onCompleted. You create the account, save the completionId together with the result, and answer. If the framework does not receive the answer, the same completion arrives again. You then find the saved result by its completionId and answer with it, without creating a second account.](./player-link-flow.svg)
 
-## Requesting a link
+Your code can run twice for the same confirmation. That is why you have to recognise repeats by `completionId` when you [handle the result](#completed).
 
-`create(requester, playerUuid, playerName, gameAuth, offeredProofs)` sends one request and returns a
-`CompletableFuture<LinkCreation>` at once, without blocking, even on the main thread.
+## Getting the API {#get}
 
-| Argument | Meaning |
-|---|---|
-| `requester` | The calling module, for ownership and diagnostics. With the [external plugin overload](/guide/advanced/panel-integration#external-plugin-player-links) added in v7.2.0, pass the plugin's `JavaPlugin` instance instead. |
-| `playerUuid`, `playerName` | The player's Minecraft UUID and name |
-| `gameAuth` | `GameAuth.none()` when no login plugin is involved, or `GameAuth.authPlugin(authenticated, accountExists)` when one authenticates players on this server |
-| `offeredProofs` | One to three `LinkProof` values this server can support: `IN_GAME_SESSION`, `LINKED_WEB_ACCOUNT`, `WEB_REGISTRATION` |
+Inject `CloudPlayerLinks` into a bean <Badge type="info" text="7.10+" />, or call `UltiTools.getInstance().getCloudPlayerLinks()`. You can get it even while the server is not connected to UltiCloud.
 
-The framework fills in whether the server runs in online mode. The gateway decides which of the offered
-proofs it accepts and returns them in `acceptedProofs()`.
+## Requesting a Link {#create}
 
 <!-- UltiCloudDocSnippetsTest: player-link-create -->
 ```java
@@ -63,63 +46,53 @@ public class PanelLinkRequest {
 }
 ```
 
-The future always completes normally. A failed answer carries a `Failure` and a safe message:
+| Parameter | Meaning |
+|---|---|
+| First argument | The instance of your module main class, or the `JavaPlugin` instance of an external plugin |
+| `playerUuid`, `playerName` | UUID and name of the player |
+| `gameAuth` | `GameAuth.none()` if the server has no login plugin. With a login plugin, `GameAuth.authPlugin(loggedIn, accountExists)` |
+| `offeredProofs` | The proofs you accept, one to three |
+
+| `LinkProof` | How the player proves it |
+|---|---|
+| `IN_GAME_SESSION` | The player is in the game right now |
+| `LINKED_WEB_ACCOUNT` | With a web account that is already linked to this player |
+| `WEB_REGISTRATION` | By registering a new web account. Accepted only if you state with `authPlugin(false, false)` that this player has no game account yet |
+
+The method returns at once and may be called on the server thread.
+
+### Failed Requests {#create-failures}
+
+Problems with the connection or with permissions do not throw. Check `failure()`:
 
 | `Failure` | Meaning |
 |---|---|
-| `NOT_CONNECTED` | The server has no open UltiCloud connection; nothing was sent |
-| `RATE_LIMITED` | The gateway's rate limit was reached; a later attempt may succeed |
-| `LINK_NOT_PERMITTED` | The gateway refuses to issue a link: the server is suspended, the owner disabled player links, the game identity is banned, or none of the offered proofs is acceptable for the reported game authentication |
-| `TIMED_OUT` | The gateway did not answer within 30 seconds |
-| `INTERNAL_ERROR` | The gateway answered with an unexpected error |
+| `NOT_CONNECTED` | The server is not connected to UltiCloud at the moment |
+| `RATE_LIMITED` | Too many requests, try again later |
+| `LINK_NOT_PERMITTED` | UltiCloud refused: the owner turned player links off, the player is banned, or none of the proofs fits |
+| `TIMED_OUT` | No answer within 30 seconds |
+| `INTERNAL_ERROR` | Any other error |
 
-For example, the gateway rejects `create(..., GameAuth.none(), EnumSet.of(LinkProof.WEB_REGISTRATION))` with
-`LINK_NOT_PERMITTED`. It allows `web_registration` only when a login plugin reports that it has no account for the player name,
-for example with `GameAuth.authPlugin(false, false)`.
+::: warning Wrong arguments throw directly
+With an empty name, or without one to three proofs, `create` throws an `IllegalArgumentException`. If another argument is `null`, it throws a `NullPointerException`. These exceptions are not in the future, so `handle` and `exceptionally` do not see them.
+:::
 
-The future may complete on a framework thread. As of v7.0.0, continue in the player's entity context before you
-call Bukkit API, using the module's injected [`Scheduler`](/guide/advanced/scheduled-tasks#scheduler-api), for example
-`future.thenAcceptAsync(text -> player.sendMessage(text), scheduler.entity(player))`. If the player has left
-by then, that executor rejects the task and the dependent stage completes exceptionally with
-`RejectedExecutionException`.
+### Sending the Link to the Player {#send}
 
-## Link lifetime and expiry
+The future can complete on a thread of the framework. Switch to the thread of the player before you send the message:
 
-A link is valid for 600 seconds from the moment the gateway issued it and works once. `expiresAt()` is
-already converted to this server's clock. Requesting a new link for the same player cancels the previous
-one. Using a link does not extend it.
+```java
+future.thenAcceptAsync(text -> player.sendMessage(text),
+        scheduler.entity(player));
+```
 
-When a link stops being usable, the handler's `onExpired` receives a `LinkExpiry` with one of three
-reasons:
+If the player has left, nothing is sent and the following stages end with a `RejectedExecutionException`.
 
-| `ExpiryReason` | Meaning |
-|---|---|
-| `EXPIRED` | Nobody completed the link within its 600 seconds |
-| `CANCELLED` | A newer link replaced it, or the plugin or the player cancelled it |
-| `DENIED` | The web user refused on the confirmation page |
+A link is valid for 10 minutes and works once. A new link for the same player cancels the old one.
 
-An expiry is a notice, delivered at most once, and it gets no reply. The framework never invents an expiry:
-a link whose `expiresAt()` has passed without any event is the module's to treat as expired.
+## Handling the Result {#completed}
 
-## Handling completed links
-
-A module registers one `LinkEventHandler` while it enables and removes it when it unloads. The handler's
-`onCompleted` receives a `LinkCompletion` and answers what the module did about the game account.
-
-Supply an `AccountStore` backed by your plugin's database; the interfaces below belong to the example,
-not UltiTools. `findResult` returns `null` if the completion ID has no stored result. Run the lookup,
-account creation and result write in one transaction that commits or rolls back as a unit. Put a unique
-constraint on the `completionId` column of the results table.
-
-A redelivery can overlap with an earlier call that is still running after the 30-second handler timeout.
-If both calls find no stored result, the second transaction cannot commit a result for the same ID.
-Let it fail and roll back the account change. Do not catch the unique-constraint exception inside
-`inTransaction`; let it propagate out of `onCompleted`. The framework sends no result for that failed call; the
-next redelivery that reaches the handler reads the stored result. Keep stored results across restarts for
-at least 24 hours. You can delete them after that.
-
-If another plugin or authentication system owns the accounts and cannot participate in the same
-transaction, make account creation itself idempotent by `completionId` so retries do not repeat it.
+Register a `LinkEventHandler`. A module registers it in `registerSelf()`, an external plugin in `onEnable()` right after connecting. If you register only after the server has started, you miss links that were completed while the server was down, without any notice.
 
 <!-- UltiCloudDocSnippetsTest: player-link-handler -->
 ```java
@@ -183,105 +156,77 @@ public class PanelLinkHandler implements CloudPlayerLinks.LinkEventHandler {
 }
 ```
 
-`provisionGameAccount()` is `true` when the module has to create a game account for the player, which is
-always the case for `WEB_REGISTRATION`; `webUsername()` then names the new UltiKits web account. Answer with
-one `GameAccountResult`:
+Implement the `AccountStore` of this example with your own database:
 
-| `GameAccountResult` | When to answer it |
-|---|---|
-| `CREATED` | The module created the game account |
-| `NOT_REQUESTED` | No account was needed |
-| `ACCOUNT_EXISTS` | The player already has a game account on this server |
-| `REGISTRATION_REJECTED` | This server's own rules refused the account, for example an IP registration cap, a banned name or closed registration |
-| `AUTH_PLUGIN_UNAVAILABLE` | No usable in-game login plugin is available, so no account can be created |
+- Find the result, create the account and save the result in one transaction.
+- Give the `completionId` column of the result table a unique constraint. If two calls run at the same time, the later one then fails and rolls back. Do not catch this exception, let it leave `onCompleted`.
+- Keep a result for at least 24 hours, also across restarts.
+- If another plugin manages the accounts and cannot take part in the transaction, its own operation for creating accounts has to recognise repeats by `completionId`.
 
-`REGISTRATION_REJECTED` and `AUTH_PLUGIN_UNAVAILABLE` are different answers: the first means the login
-plugin works and refused this player, the second means there is no login plugin to ask.
-
-## Handler contract
-
-- One module owns the handler at a time. The same module may replace its own handler; `setHandler` from
-  another module throws `IllegalStateException` while one is set. `removeHandler` from a module that does
-  not own the handler does nothing.
-- The framework releases the handler when its module unloads, also when a newer copy of the module fails to
-  load.
-- `onCompleted` and `onExpired` run on a framework worker thread, never on the main thread or the thread that
-  reads the connection. Blocking work is allowed there; Bukkit API calls belong on the main thread.
-- A handler that does not answer within 30 seconds, returns `null`, throws, or completes its future
-  exceptionally produces no result. The gateway can redeliver the same completion when the server
-  reconnects within the delivery window.
-- After server startup, without a handler, a completion that asks for an account is answered
-  `AUTH_PLUGIN_UNAVAILABLE`, and any other completion `NOT_REQUESTED`.
-- The handler stays registered across reconnects until the module removes it or unloads.
-
-As of v7.4.0, delivery begins when the worker thread selects the registered handler, for both completions
-and expiries. This applies to modules and external plugins. A handler registered after arrival can receive
-the event if it is registered before delivery. Removing a handler before delivery prevents the call.
-Removing it once delivery has begun does not prevent the call or cancel its work.
-
-As of v7.7.0, if the worker finds no handler for a completion during server startup, the framework defers
-the completion until startup finishes. It then checks for a handler again. If none is registered, it replies
-with the result above. An expiry without a handler is still dropped with a warning and no reply, even during startup.
-
-## Results across restarts
-
-As of v7.6.0, the documented at-least-once delivery contract applies from the gateway to the
-framework, not to handler calls. Delivery behavior is unchanged. The gateway can resend an unanswered
-completion on reconnect for up to 24 hours after completion (`deliver_until`). An undelivered
-completion is discarded at the end of that window, for example if the server stayed offline the
-whole time.
-
-The framework tries to write the result to `<server root>/.ultikits/cloud-outbox.json` before replying.
-Redelivery replays a retained receipt without calling the handler. Replay after a restart requires the receipt
-to have reached disk. Without a retained receipt, only a handler registered at delivery can be called.
-As of v7.7.0, the framework defers the no-handler result during startup. Once startup is finished, if no
-handler is registered at delivery, the framework records and sends that result. Once the gateway receives it,
-it stops redelivering, and a handler registered later does not receive the completion.
-
-As of v7.5.0, the framework uses the current open connection for a new completion result, including
-when no handler is registered. If the connection was replaced while the completion was queued, the
-replacement receives the result. If no connection is open at send time, a retained receipt can answer a redelivery.
-
-During shutdown, a completion that has not reached the handler can be left unanswered and redelivered after
-the next start.
-
-As of v7.5.0, if the player-link worker rejects an event because cloud features are stopping, the
-framework leaves a completion unanswered for redelivery and drops an expiry with a warning and no reply.
-
-As of v6.5.0, the framework processes held events after the synchronous callbacks of `create(...)` return.
-If the create fails because the connection closes, the framework releases held completions for redelivery
-after reconnecting. Held expiries do not wait for a retry.
-
-## Known limitations
-
-::: warning Duplicate calls after shutdown or a crash
-Even after the handler has completed its work, shutdown can prevent the framework from scheduling the 30-second handler deadline, accepting the result, or writing the receipt to disk.
-If the receipt did not reach disk, redelivery after restart can call the handler again. A crash before the write completes has the same risk.
+::: danger Without this check, accounts are created twice
+If the server stops or crashes during the work, or your code does not answer within 30 seconds, the same completion arrives again, even if the account already exists.
 :::
 
-Use `LinkCompletion#completionId()` as the stable key for deduplicating side effects. Keep the deduplication
-state across restarts for at least 24 hours, for example by recording the ID together with the account change.
-The same rule applies to module handlers and to external plugin handlers connected through `UltiToolsAPI.connect`.
+### Answers {#answers}
 
-- If the handler does not answer within 30 seconds, the gateway can redeliver even if the handler has already changed the account.
-- A receipt is discarded when its ID is evicted or expires. The shared cache defaults to 1,000 IDs and retains them for up to 24 hours; the gateway can change both limits. Redelivery after eviction or expiry can call the handler again.
-- If there is no adopted server credential when the framework records the result, there is no active receipt ledger. A later redelivery cannot replay a receipt for that result.
-- A result larger than 4 KiB is not stored, so a redelivery can call the handler again. The framework's own
-  result texts are far below that.
-- When the framework cannot resolve its state directory, results are not kept and redeliveries are not
-  recognised.
+If `provisionGameAccount()` is `true`, you have to create a game account for the player. `webUsername()` is the name of the new web account.
 
-On restart, the handler registration order differs for modules and external plugins:
+| `GameAccountResult` | When to use it |
+|---|---|
+| `CREATED` | You created the account |
+| `NOT_REQUESTED` | No account was needed |
+| `ACCOUNT_EXISTS` | The player already has a game account |
+| `REGISTRATION_REJECTED` | Your rules do not allow it, for example because registration is closed |
+| `AUTH_PLUGIN_UNAVAILABLE` | There is no usable login plugin |
 
-- Modules: the framework loads modules before starting the cloud connection. Handlers registered
-  during module enable are already available when the gateway redelivers.
-- External plugins: a plugin can register its handler only after `UltiToolsAPI.connect(this)` succeeds
-  in its `onEnable`. The framework connects asynchronously, so redelivery after `welcome` can arrive
-  before that registration. As of v7.7.0, the framework defers a completion with no handler until the
-  server finishes enabling plugins. Register during `onEnable` to receive such a deferred completion;
-  registering after startup can still be too late.
+Returning `null`, throwing an exception, or not answering within 30 seconds is no answer. The completion can then arrive again.
 
-## See also
+### Rules for Handlers {#handler-rules}
 
-- [Cloud Login](/guide/advanced/cloud-login): linking the server to UltiCloud
-- [Panel Integration](/guide/advanced/panel-integration): module requests from the panel and sensitive commands
+- A server has only one handler. If somebody else has registered one, `setHandler` throws an `IllegalStateException`. It also does so for an external plugin that is not connected.
+- Both methods run on background threads of the framework and may use a database. Switch threads before you call the server API.
+- When the module unloads or the external plugin disconnects, its handler is removed.
+- Without a handler, the framework answers for you: `AUTH_PLUGIN_UNAVAILABLE` if an account is needed, and `NOT_REQUESTED` otherwise. A handler registered later does not receive this completion.
+
+## Links That No Longer Work {#expired}
+
+When a link can no longer be used, `onExpired` receives the reason:
+
+| `ExpiryReason` | Meaning |
+|---|---|
+| `EXPIRED` | Nobody completed it within 10 minutes |
+| `CANCELLED` | There is a newer link, or it was cancelled |
+| `DENIED` | The person on the website refused |
+
+This notice can get lost and is not sent again. If your code stores links, treat a link as expired once `expiresAt()` has passed.
+
+## After a Shutdown {#restart}
+
+Completions that were not handled when the server stopped arrive again after the next start, for up to 24 hours. After that they are dropped, and the player has to request a new link.
+
+The framework remembers completions that were answered and usually repeats the earlier answer by itself. This record may not have reached the disk, and it is cleared after a while, so you still have to recognise repeats yourself.
+
+## External Plugins {#external-plugin-player-links}
+
+External plugins use the same methods with their `JavaPlugin` instance as the first argument:
+
+<!-- UltiCloudDocSnippetsTest: external-plugin-player-links -->
+```java
+private CompletableFuture<CloudPlayerLinks.LinkCreation> requestPlayerLink(
+        UUID playerUuid, String playerName, CloudPlayerLinks.GameAuth gameAuth,
+        Set<CloudPlayerLinks.LinkProof> offeredProofs) {
+    CloudPlayerLinks links = UltiTools.getInstance().getCloudPlayerLinks();
+    return links.create(this, playerUuid, playerName, gameAuth, offeredProofs);
+}
+
+private void registerPlayerLinkHandler(CloudPlayerLinks.LinkEventHandler handler) {
+    CloudPlayerLinks links = UltiTools.getInstance().getCloudPlayerLinks();
+    links.setHandler(this, handler);
+}
+```
+
+Call `UltiToolsAPI.connect(this)` before you register the handler.
+
+## Where Old Links Went {#moved}
+
+MOVED
