@@ -8,7 +8,7 @@
 
 登记一次，每次执行功能时问一下 `isOn`：
 
-<<< @/../examples/src/main/java/com/ultikits/docs/toggles/BoardToggle.java
+<<< @/../examples/src/main/java/com/ultikits/docs/toggles/BoardToggle.java#example
 
 | `define` 的参数 | 含义 |
 |---|---|

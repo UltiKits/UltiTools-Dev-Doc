@@ -20,10 +20,12 @@ public class TransferService {
         }
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
+                // #region homepage
                 accounts.writeTransaction(() -> {
                     change(from, -cents);
                     change(to, cents);
                 });
+                // #endregion homepage
                 return Result.DONE;
             } catch (Stopped stopped) { // Rolled back: neither account changed.
                 if (stopped.result != Result.BUSY) {

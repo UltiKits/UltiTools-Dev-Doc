@@ -8,7 +8,7 @@ Modules and external plugins can both use it.
 
 Register the toggle once, and ask `isOn` each time you act:
 
-<<< @/../examples/src/main/java/com/ultikits/docs/toggles/BoardToggle.java
+<<< @/../examples/src/main/java/com/ultikits/docs/toggles/BoardToggle.java#example
 
 | Argument of `define` | Meaning |
 |---|---|

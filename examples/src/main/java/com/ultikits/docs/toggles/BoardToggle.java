@@ -1,3 +1,4 @@
+// #region example
 package com.ultikits.docs.toggles;
 
 import com.ultikits.ultitools.annotations.Service;
@@ -12,9 +13,11 @@ public class BoardToggle {
 
     public BoardToggle(PlayerToggles toggles, Messages messages,
                        MineConfig config) {
+        // #region homepage
         board = toggles.define("scoreboard",
                 messages.text("toggle.scoreboard"),
                 config::isScoreboardShown).register();
+        // #endregion homepage
     }
 
     public void refresh(Player player) {
@@ -25,3 +28,4 @@ public class BoardToggle {
         }
     }
 }
+// #endregion example

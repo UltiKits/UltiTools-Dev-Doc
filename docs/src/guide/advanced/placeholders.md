@@ -6,7 +6,7 @@ Server owners write placeholders such as `%mymine_coins%` in scoreboards, chat f
 
 Put `@Placeholder` on methods of a class with `@Service` or a similar annotation:
 
-<<< @/../examples/src/main/java/com/ultikits/docs/mine/CoinPlaceholders.java
+<<< @/../examples/src/main/java/com/ultikits/docs/mine/CoinPlaceholders.java#example
 
 `CoinBoard` is a component of your own that keeps this data in memory. In a module named `MyMine`, this gives three placeholders:
 

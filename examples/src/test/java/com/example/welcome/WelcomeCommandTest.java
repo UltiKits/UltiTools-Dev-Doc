@@ -1,3 +1,4 @@
+// #region example
 package com.example.welcome;
 
 import com.ultikits.ultitools.testkit.UltiToolsTest;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @UltiToolsTest(WelcomeModule.class)
 class WelcomeCommandTest {
+    // #region homepage
     @Test
     void greetsThePlayer(ServerMock server) {
         var player = server.addPlayer("Alex");
@@ -16,4 +18,6 @@ class WelcomeCommandTest {
 
         assertEquals("§aWelcome, Alex!", player.nextMessage());
     }
+    // #endregion homepage
 }
+// #endregion example
