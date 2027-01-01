@@ -109,7 +109,7 @@ UiService ui = UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class);
 
 ### 显示失败时之前的界面 {#unsupported}
 
-滑块的数值太大时，之前的界面保持打开。自 v7.18.0 起，文字过长或无法渲染时，它也保持打开。`UiPage` 的第一页也一样，只是遇到这样的文字时，结果是 `INTERRUPTED`，不是 `UNSUPPORTED`。
+滑块的数值太大时，之前的界面保持打开。自 v7.18.0 起，新对话框的文字过长或无法渲染时，它也保持打开。`UiPage` 的第一页也一样，只是遇到这样的文字时，结果是 `INTERRUPTED`，不是 `UNSUPPORTED`。
 
 下面几种情况下，之前的界面已经结束，只有它在显示的容器也随之结束：
 

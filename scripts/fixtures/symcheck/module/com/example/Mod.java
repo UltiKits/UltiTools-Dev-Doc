@@ -4,6 +4,7 @@ import com.ultikits.ultitools.abstracts.Base;
 import com.ultikits.ultitools.entities.Mode;
 import com.ultikits.ultitools.entities.ModeException;
 import com.ultikits.ultitools.interfaces.Operator;
+import com.ultikits.ultitools.interfaces.Order;
 import com.ultikits.ultitools.interfaces.SubOperator;
 
 // Every call below resolves at run time against the full fixture framework.
@@ -34,6 +35,7 @@ public class Mod extends Base implements Cloneable {
         mode.label();
         failure.getMessage();
         new ModeException("text");
+        Order.naturalOrder();
         switch (mode) {
             case ON:
                 return 1;

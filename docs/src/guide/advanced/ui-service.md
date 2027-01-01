@@ -109,7 +109,7 @@ A chest screen does not always close when the player changes world, and a telepo
 
 ### The previous screen after a failure {#unsupported}
 
-When a slider has very large numbers, the previous screen stays open. As of v7.18.0, it also stays open when a text is too long or cannot be rendered. The same applies to the first view of a `UiPage`, but with such a text the page ends with `INTERRUPTED` instead of `UNSUPPORTED`.
+When a slider has very large numbers, the previous screen stays open. As of v7.18.0, it also stays open when a text in the new dialog is too long or cannot be rendered. The same applies to the first view of a `UiPage`, but with such a text the page ends with `INTERRUPTED` instead of `UNSUPPORTED`.
 
 In these cases, the previous screen has already ended, and so has a container that only it was showing:
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression test for symcheck.py. Compiles the fixture under
 # scripts/fixtures/symcheck/ into a framework JAR, a "trimmed" framework JAR
-# (an interface method, an enum method and a constructor removed) and a module
+# (two interface methods, an enum method and a constructor removed) and a module
 # JAR, then runs the real symcheck.py against both framework JARs. Needs a JDK
 # (javac, jar, javap).
 #
@@ -10,8 +10,8 @@
 #             once reported those (e.g. Operator.getClass) as missing. It also
 #             calls methods that a framework enum and a framework exception
 #             inherit from JDK classes, e.g. Mode.name (issue #839).
-#   trimmed : exit 1, exactly three missing members: Operator.removable,
-#             Mode.label and the ModeException(String) constructor. This is the
+#   trimmed : exit 1, exactly four missing members: Operator.removable,
+#             Order.naturalOrder, Mode.label and ModeException(String). This is the
 #             control that looking into the JDK does not hide a real miss.
 set -euo pipefail
 
@@ -25,7 +25,7 @@ cp -R "$FIX/fw/." "$WORK/fw-src/"
 javac --release 8 -nowarn -d "$WORK/fw" $(find "$WORK/fw-src" -name '*.java')
 jar cf "$WORK/fw.jar" -C "$WORK/fw" .
 
-for source in interfaces/Operator.java entities/Mode.java entities/ModeException.java; do
+for source in interfaces/Operator.java interfaces/Order.java entities/Mode.java entities/ModeException.java; do
   grep -v 'REMOVABLE$' "$FIX/fw/com/ultikits/ultitools/$source" \
     > "$WORK/fw-src/com/ultikits/ultitools/$source"
 done
@@ -53,13 +53,14 @@ else
 fi
 
 missing=$(printf '%s\n' "$trim_out" | grep -c 'missing member' || true)
-if [ "$trim_exit" = "1" ] && [ "$missing" = "3" ] \
+if [ "$trim_exit" = "1" ] && [ "$missing" = "4" ] \
    && printf '%s\n' "$trim_out" | grep -q 'Operator.removable:()V' \
    && printf '%s\n' "$trim_out" | grep -q 'Mode.label:()V' \
+   && printf '%s\n' "$trim_out" | grep -q 'Order.naturalOrder:()Ljava/util/Comparator;' \
    && printf '%s\n' "$trim_out" | grep -q 'ModeException.<init>:(Ljava/lang/String;)V'; then
-  echo "PASS trimmed: exit 1, exactly the three removed members reported"
+  echo "PASS trimmed: exit 1, exactly the four removed members reported"
 else
-  echo "FAIL trimmed: exit $trim_exit with $missing missing members, expected exit 1 with only the three removed members"
+  echo "FAIL trimmed: exit $trim_exit with $missing missing members, expected exit 1 with only the four removed members"
   printf '%s\n' "$trim_out"
   status=1
 fi

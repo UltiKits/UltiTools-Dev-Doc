@@ -249,7 +249,15 @@ def jdk_entry(fqcn):
     java.lang.Throwable。两个 JAR 里都没有这些类，所以要问 JDK 它们声明了什么。
     """
     r = subprocess.run(["javap", "-protected", "-s", fqcn], capture_output=True, text=True)
-    return parse_members(r.stdout).get(fqcn) if r.returncode == 0 else None
+    if r.returncode != 0:
+        return None
+    entry = parse_members(r.stdout).get(fqcn)
+    if entry and entry[2]:
+        # Static methods of an interface are not inherited; its constants are.
+        # 接口的静态方法不会继承，常量会。
+        inherited = [x for x in r.stdout.splitlines() if not ("(" in x and " static " in x)]
+        entry = parse_members("\n".join(inherited)).get(fqcn)
+    return entry
 
 
 def parse_members(text):
