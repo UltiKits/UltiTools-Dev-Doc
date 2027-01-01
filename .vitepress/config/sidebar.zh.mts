@@ -76,8 +76,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                         link: 'essentials/config/types'
                     },
                     {
+                        text: '用 record 保存一组值',
+                        link: 'essentials/config/records'
+                    },
+                    {
                         text: '用命令修改配置',
                         link: 'essentials/config/saving'
+                    },
+                    {
+                        text: '重载配置',
+                        link: 'essentials/config/reloading'
+                    },
+                    {
+                        text: '代管服主的文件',
+                        link: 'essentials/config/operator-files'
                     },
                     {
                         text: '配置校验',
@@ -367,6 +379,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '数据存储运维',
                 link: 'server/data-storage'
+            },
+            {
+                text: '修改配置文件',
+                link: 'server/configuration'
             },
             {
                 text: '整页组件界面的服主设置',

@@ -9,7 +9,7 @@ Configuration files belong to the server owner. A program writes to them only wh
 Player data, counters, and the time of the last run are not the server owner's settings. Keep them in the [database](../data-storage).
 
 ::: warning Do not change a field and then call save()
-`save()` does not throw when it could not write a setting. The command tells the admin that the change was saved, and after a restart it is gone. Use the three methods in the picture. They throw an exception when nothing was saved.
+`save()` does not throw when it could not write a setting. The command tells the admin that the change was saved, and after a restart it is gone. Use the three methods in the picture, which throw an exception instead.
 :::
 
 ## Changing a Setting <Badge type="info" text="7.10+" /> {#change-and-save}
@@ -72,7 +72,7 @@ Common reasons for a refusal:
 - The setting is written in a form that cannot be changed alone, for example with a YAML anchor, or on one line with another key. The server owner has to write one key per line.
 - The setting contains [an entry that could not be read](#unread-entries).
 
-For how the file has to be written, see [Configuration for Server Owners](../../server/configuration#refused).
+For how the file has to be written, see [Editing Configuration Files](../../server/configuration#refused).
 
 ## Rules for the New Value {#new-values}
 

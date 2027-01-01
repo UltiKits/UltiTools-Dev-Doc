@@ -42,12 +42,17 @@ public class AutoReplyConfig extends AbstractConfigEntity {
     // #region check
     @Override
     protected void check(ConfigProblems problems) {
-        if (!defaultReply.isEmpty() && !replies.containsKey(defaultReply)) {
-            problems.refuse("default-reply '" + defaultReply + "' is not in replies");
-        }
-        if (replies.isEmpty()) {
+        if (getReplies().isEmpty()) {
             problems.warn("replies is empty, so nobody gets an answer");
         }
+        if (defaultReply != null && !defaultReply.isEmpty() && !getReplies().containsKey(defaultReply)) {
+            problems.refuse("default-reply '" + defaultReply + "' is not in replies");
+        }
+    }
+
+    /** The field is null when the file has "replies:" with nothing below it. */
+    public Map<String, AutoReply> getReplies() {
+        return replies == null ? Map.of() : replies;
     }
     // #endregion check
 
@@ -65,9 +70,5 @@ public class AutoReplyConfig extends AbstractConfigEntity {
 
     public String getPrefix() {
         return prefix;
-    }
-
-    public Map<String, AutoReply> getReplies() {
-        return replies;
     }
 }

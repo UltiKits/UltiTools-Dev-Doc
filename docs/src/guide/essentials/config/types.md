@@ -59,7 +59,7 @@ After you change an `int` that counted seconds to a `Duration`, old files still 
 You can use `MILLISECONDS`, `TICKS`, `SECONDS`, `MINUTES`, `HOURS`, and `DAYS`. The `30` in the file stays as it is, and the server owner can also write `1m`.
 
 ::: warning Old numbers in lists, maps, and records are skipped
-`bareNumber` applies only to the field itself. In a list or map, the entry with `30` is skipped. In a record, the whole record cannot be read. Tell server owners in your release notes to add the unit.
+`bareNumber` applies only to the field itself. In a list or map, the entry with `30` is skipped, and in a record, the whole record cannot be read. Tell server owners in your release notes to add the unit.
 :::
 
 `bareNumber` cannot be combined with your own converter for `Duration`.
@@ -126,7 +126,7 @@ Sounds that a resource pack adds are not in the server's registry, so keep their
 - A map key can be a `String`, a number, an enum, or a `UUID`. A `UUID` needs all 36 characters.
 - A key inside a map is one whole key. A `.` in it does not mean a level.
 - A `null` item of a list is skipped. A `null` value in a map is kept, so your code has to handle it.
-- When the file has only the name of the setting and nothing below it (`prices:`), the field is `null`, not an empty map. Check it before you use it.
+- When the file has only the name of the setting and nothing below it (`prices:`), the field is `null`, not an empty map. Let the getter return `prices == null ? Map.of() : prices`, and read it through the getter in `check` too.
 
 ## Saved Locations {#saved-locations}
 

@@ -72,7 +72,7 @@ config.changeAndSave(Map.of("enabled", true, "max-per-minute", 5));
 - 那一项的写法不能单独修改，例如用了 YAML 锚点，或和别的键写在同一行。服主要把它改成一行一个键。
 - 设置里有[读不出来的条目](#unread-entries)。
 
-文件写法的具体要求见[给服主的配置说明](../../server/configuration#refused)。
+文件写法的具体要求见[修改配置文件](../../server/configuration#refused)。
 
 ## 新值的要求 {#new-values}
 

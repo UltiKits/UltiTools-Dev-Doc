@@ -117,6 +117,15 @@ class SpawnConfigTest {
     }
 
     @Test
+    void anEmptiedMapIsReadAsEmptyAndCanBeFilledAgain(ServerMock server) throws IOException {
+        Files.writeString(replyFile, "enabled: true\nreplies:\n");
+        module.reloadWithReport();
+        assertTrue(replies.getReplies().isEmpty());
+        server.dispatchCommand(server.getConsoleSender(), "autoreply add shop Use /shop");
+        assertEquals("Use /shop", replies.getReplies().get("shop").answer());
+    }
+
+    @Test
     void aReloadRebuildsTheIndex() throws IOException {
         Files.writeString(replyFile, original.replace("- address", "- website"));
         module.reloadWithReport();

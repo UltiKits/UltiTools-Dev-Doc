@@ -79,8 +79,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'essentials/config/types'
                     },
                     {
+                        text: 'Records',
+                        link: 'essentials/config/records'
+                    },
+                    {
                         text: 'Changing Settings from Commands',
                         link: 'essentials/config/saving'
+                    },
+                    {
+                        text: 'Reloading Configurations',
+                        link: 'essentials/config/reloading'
+                    },
+                    {
+                        text: 'Files Managed for the Server Owner',
+                        link: 'essentials/config/operator-files'
                     },
                     {
                         text: 'Validation',
@@ -370,6 +382,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Running Data Storage',
                 link: 'server/data-storage'
+            },
+            {
+                text: 'Editing Configuration Files',
+                link: 'server/configuration'
             },
             {
                 text: 'Component Page Settings',
