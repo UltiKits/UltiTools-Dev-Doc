@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="712" viewBox="0 0 560 712" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="710" rx="14"/>
+  <text class="tb" x="280" y="36" font-weight="600">getById 和 update：后写的盖掉先写的</text>
+  <text class="soft" x="140" y="70">甲扣 40</text>
+  <text class="soft" x="420" y="70">乙扣 30</text>
+  <rect class="box" x="20" y="82" width="240" height="44" rx="9"/>
+  <text x="140" y="111" font-weight="600">读到 100</text>
+  <rect class="box" x="300" y="82" width="240" height="44" rx="9"/>
+  <text x="420" y="111" font-weight="600">读到 100</text>
+  <path class="line" marker-end="url(#a)" d="M140 126v20"/>
+  <path class="line" marker-end="url(#a)" d="M420 126v76"/>
+  <rect class="box" x="20" y="152" width="240" height="44" rx="9"/>
+  <text x="140" y="181" font-weight="600">写入 60</text>
+  <rect class="bad" x="300" y="208" width="240" height="44" rx="9"/>
+  <text x="420" y="237" font-weight="600">写入 70</text>
+  <text class="tb" x="280" y="286">最后是 70，甲扣的 40 没了</text>
+  <path class="line" d="M20 308h520" stroke-dasharray="5 6"/>
+  <text class="tg" x="280" y="344" font-weight="600">modify：发现变了就重来</text>
+  <text class="soft" x="140" y="378">甲扣 40</text>
+  <text class="soft" x="420" y="378">乙扣 30</text>
+  <rect class="box" x="20" y="390" width="240" height="44" rx="9"/>
+  <text x="140" y="419" font-weight="600">读到 100</text>
+  <rect class="box" x="300" y="390" width="240" height="44" rx="9"/>
+  <text x="420" y="419" font-weight="600">读到 100</text>
+  <path class="line" marker-end="url(#a)" d="M140 434v20"/>
+  <path class="line" marker-end="url(#a)" d="M420 434v76"/>
+  <rect class="box" x="20" y="460" width="240" height="44" rx="9"/>
+  <text x="140" y="489" font-weight="600">写入 60</text>
+  <rect class="blue" x="300" y="516" width="240" height="70" rx="9"/>
+  <text x="420" y="544.5" font-weight="600">余额变了，没有写</text>
+  <text x="420" y="571.5">重新读到 60</text>
+  <path class="line" marker-end="url(#a)" d="M420 586v20"/>
+  <rect class="good" x="300" y="612" width="240" height="44" rx="9"/>
+  <text x="420" y="641" font-weight="600">写入 30</text>
+  <text class="tg" x="280" y="690">最后是 30，两次都扣到了</text>
+</svg>

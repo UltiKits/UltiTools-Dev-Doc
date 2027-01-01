@@ -9,7 +9,8 @@ public class RewardClaims {
     private final DataOperator<PendingReward> rewards;
     private final String serverId;
 
-    public RewardClaims(DataOperator<PendingReward> rewards, String serverId) {
+    public RewardClaims(DataOperator<PendingReward> rewards,
+                        String serverId) {
         this.rewards = rewards;
         this.serverId = serverId;
     }
@@ -21,8 +22,8 @@ public class RewardClaims {
             return false;
         }
         reward.setClaimedBy(serverId);
-        // The database writes only if the column is still empty. Of all servers, one gets true.
-        if (!rewards.updateIf(reward, WhereCondition.builder().column("claimed_by").value(null).build())) {
+        // Writes only if the column is still empty. One server gets true.
+        if (!rewards.updateIf(reward, WhereCondition.eq("claimed_by", null))) {
             return false;
         }
         delivery.run();
@@ -30,8 +31,11 @@ public class RewardClaims {
         return true;
     }
 
-    /** Rows this server took but never finished, for example because it crashed. */
+    /** Rows this server took but never finished, for example after a crash. */
     public List<PendingReward> unfinished() {
-        return rewards.query().where("claimed_by").eq(serverId).and("delivered").eq(false).list();
+        return rewards.query()
+                .where("claimed_by").eq(serverId)
+                .and("delivered").eq(false)
+                .list();
     }
 }

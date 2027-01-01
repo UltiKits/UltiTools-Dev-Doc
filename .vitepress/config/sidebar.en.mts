@@ -10,6 +10,8 @@ import {DefaultTheme} from "vitepress/theme";
 type SidebarItemExt = DefaultTheme.SidebarItem & { skipVersioning?: boolean }
 
 const sidebarGuideEN: SidebarItemExt[] = [
+    // A topic that spans several pages is one collapsed entry: link is its
+    // original page, items are the others.
     {
         base: '/guide/',
         text: 'Get Started',
@@ -29,44 +31,99 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Core Capabilities',
         items: [
             {
-                text: 'Command Executor',
-                link: 'essentials/cmd-executor'
+                text: 'Commands',
+                link: 'essentials/cmd-executor',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'Event Listener',
                 link: 'essentials/event-listener'
             },
             {
-                text: 'Config File',
-                link: 'essentials/config-file'
+                text: 'Configuration',
+                link: 'essentials/config-file',
+                collapsed: true,
+                items: [
+                    {
+                        text: 'Validation',
+                        link: 'advanced/config-validation'
+                    },
+                    {
+                        text: 'Custom Converters',
+                        link: 'advanced/config-converters'
+                    },
+                    {
+                        text: 'Feature Switches and Optional Dependencies',
+                        link: 'advanced/conditional-registration'
+                    }
+                ]
             },
             {
                 text: 'Data Storage',
-                link: 'essentials/data-storage'
+                link: 'essentials/data-storage',
+                collapsed: true,
+                items: [
+                    {
+                        text: 'Entities and Columns',
+                        link: 'essentials/data/entities'
+                    },
+                    {
+                        text: 'Reading and Writing Rows',
+                        link: 'essentials/data/operations'
+                    },
+                    {
+                        text: 'Conditions and Queries',
+                        link: 'essentials/query-dsl'
+                    },
+                    {
+                        text: 'Unique Rows and Indexes',
+                        link: 'essentials/data/unique-and-indexes'
+                    },
+                    {
+                        text: 'Changing Tables',
+                        link: 'essentials/data/upgrades'
+                    },
+                    {
+                        text: 'Storage Backend Differences',
+                        link: 'essentials/data/backends'
+                    },
+                    {
+                        text: 'Several Servers, One Database',
+                        link: 'essentials/data/shared-database'
+                    }
+                ]
             },
             {
-                text: 'Query DSL',
-                link: 'essentials/query-dsl'
+                text: 'Transactions',
+                link: 'advanced/transactions',
+                collapsed: true,
+                items: [
+                    {
+                        text: 'Declarative Transactions',
+                        link: 'advanced/declarative-transactions'
+                    }
+                ]
             },
             {
-                text: 'Messages and Languages (7.0)',
-                link: 'essentials/messages'
+                text: 'Messages and Languages',
+                link: 'essentials/messages',
+                collapsed: true,
+                items: []
             },
             {
-                text: 'Items and Item Storage (7.0)',
-                link: 'essentials/items'
-            },
-            {
-                text: 'Notifications (7.0)',
+                text: 'Notifications',
                 link: 'essentials/notifications'
+            },
+            {
+                text: 'Items',
+                link: 'essentials/items',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'Exception Handling',
                 link: 'advanced/exception-handling'
-            },
-            {
-                text: 'Transactions',
-                link: 'advanced/transactions'
             }
         ]
     },
@@ -75,24 +132,18 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Framework Mechanisms',
         items: [
             {
+                text: 'Module Main Class',
+                link: 'advanced/ulti-tools-plugin'
+            },
+            {
                 text: 'Auto Register',
                 link: 'advanced/auto-register'
             },
             {
-                text: 'IOC Container',
-                link: 'advanced/ioc-container'
-            },
-            {
-                text: 'Conditional Registration',
-                link: 'advanced/conditional-registration'
-            },
-            {
-                text: 'Config Validation',
-                link: 'advanced/config-validation'
-            },
-            {
-                text: 'Config Converters',
-                link: 'advanced/config-converters'
+                text: 'IoC Container',
+                link: 'advanced/ioc-container',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'Module Load Ordering',
@@ -103,16 +154,47 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: 'Supporting servers below 1.21',
+                text: 'Supporting Servers Below 1.21',
                 link: 'advanced/older-servers'
             },
             {
-                text: 'External Plugin API',
-                link: 'advanced/external-plugin-api'
+                text: 'External Plugins',
+                link: 'advanced/external-plugin-api',
+                collapsed: true,
+                items: []
+            }
+        ]
+    },
+    {
+        base: '/guide/',
+        text: 'Players',
+        items: [
+            {
+                text: 'Player Cache',
+                link: 'advanced/player-cache',
+                collapsed: true,
+                items: [
+                    {
+                        text: 'Player Data',
+                        link: 'advanced/player-data'
+                    },
+                    {
+                        text: 'Cooldowns',
+                        link: 'advanced/cooldowns'
+                    },
+                    {
+                        text: 'Requests Between Players',
+                        link: 'advanced/player-requests'
+                    }
+                ]
             },
             {
-                text: 'UltiToolsPlugin Base Class',
-                link: 'advanced/ulti-tools-plugin'
+                text: 'Player Holds',
+                link: 'advanced/player-holds'
+            },
+            {
+                text: 'Player Toggles',
+                link: 'advanced/player-toggles'
             }
         ]
     },
@@ -122,23 +204,13 @@ const sidebarGuideEN: SidebarItemExt[] = [
         items: [
             {
                 text: 'Scheduled Tasks',
-                link: 'advanced/scheduled-tasks'
+                link: 'advanced/scheduled-tasks',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'Player, Entity, and Chunk Selections',
                 link: 'advanced/selections'
-            },
-            {
-                text: 'Player Cache',
-                link: 'advanced/player-cache'
-            },
-            {
-                text: 'Player Toggles',
-                link: 'advanced/player-toggles'
-            },
-            {
-                text: 'Player Holds',
-                link: 'advanced/player-holds'
             },
             {
                 text: 'Placeholders',
@@ -154,7 +226,9 @@ const sidebarGuideEN: SidebarItemExt[] = [
             },
             {
                 text: 'Panel Integration',
-                link: 'advanced/panel-integration'
+                link: 'advanced/panel-integration',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'Server Scheduled Tasks',
@@ -179,44 +253,45 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'UI System',
         items: [
             {
-                text: 'UI: Intents and Sessions (7.0)',
-                link: 'advanced/ui-service'
+                text: 'Dialogs and Menus',
+                link: 'advanced/ui-service',
+                collapsed: true,
+                items: []
             },
             {
-                text: 'Component pages',
-                link: 'advanced/layout-pages'
-            },
-            {
-                text: 'Custom components',
-                link: 'advanced/layout-custom'
-            },
-            {
-                text: 'Page layout',
-                link: 'advanced/layout-guide'
-            },
-            {
-                text: 'Component reference',
-                link: 'advanced/layout-components'
-            },
-            {
-                text: 'Form pages',
-                link: 'advanced/layout-forms'
-            },
-            {
-                text: 'Images and animation',
-                link: 'advanced/layout-images'
-            },
-            {
-                text: 'Component pages for server owners',
-                link: 'advanced/layout-settings'
-            },
-            {
-                text: 'GUI Interface',
-                link: 'advanced/gui'
+                text: 'Component Pages',
+                link: 'advanced/layout-pages',
+                collapsed: true,
+                items: [
+                    {
+                        text: 'Page Layout',
+                        link: 'advanced/layout-guide'
+                    },
+                    {
+                        text: 'Component Reference',
+                        link: 'advanced/layout-components'
+                    },
+                    {
+                        text: 'Form Pages',
+                        link: 'advanced/layout-forms'
+                    },
+                    {
+                        text: 'Custom Components',
+                        link: 'advanced/layout-custom'
+                    },
+                    {
+                        text: 'Images and Animation',
+                        link: 'advanced/layout-images'
+                    }
+                ]
             },
             {
                 text: 'Declarative GUI',
                 link: 'advanced/declarative-gui'
+            },
+            {
+                text: 'GUI Interface',
+                link: 'advanced/gui'
             }
         ]
     },
@@ -225,20 +300,24 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Toolchain',
         items: [
             {
+                text: 'Testing',
+                link: 'advanced/testing',
+                collapsed: true,
+                items: []
+            },
+            {
+                text: 'UltiKits CLI',
+                link: 'advanced/ultikits-cli',
+                collapsed: true,
+                items: []
+            },
+            {
                 text: 'UltiTools Maven Plugin',
                 link: 'advanced/maven-plugin'
             },
             {
-                text: 'Testing modules and plugins',
-                link: 'advanced/testing'
-            },
-            {
-                text: 'Project guidance for coding agents',
+                text: 'Project Guidance for Coding Agents',
                 link: 'advanced/ai-agents'
-            },
-            {
-                text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli'
             }
         ]
     },
@@ -248,11 +327,33 @@ const sidebarGuideEN: SidebarItemExt[] = [
         items: [
             {
                 text: 'Module Versioning',
-                link: 'advanced/module-versioning'
+                link: 'advanced/module-versioning',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'Migrating from UltiTools 6.x',
-                link: 'advanced/upgrading-to-7'
+                link: 'advanced/upgrading-to-7',
+                collapsed: true,
+                items: []
+            }
+        ]
+    },
+    {
+        base: '/guide/',
+        text: 'For Server Owners',
+        items: [
+            {
+                text: 'Running Data Storage',
+                link: 'server/data-storage'
+            },
+            {
+                text: 'Player Feature Settings',
+                link: 'server/player-features'
+            },
+            {
+                text: 'Component Page Settings',
+                link: 'advanced/layout-settings'
             }
         ]
     },

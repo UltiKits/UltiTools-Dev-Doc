@@ -64,7 +64,7 @@ jobs:
   compile:
     name: Compile documentation examples
     runs-on: ubuntu-latest
-    # Only checks out the repo and runs `mvn compile` — no GitHub API writes
+    # Only checks out the repo and runs `mvn test` — no GitHub API writes
     # happen here, so this job gets nothing beyond read access to contents.
     # Permissions are declared per job, not once at the top of this file:
     # only the status-lights job needs `issues: write`.
@@ -85,8 +85,8 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Compile examples against released UltiTools-API
-        run: mvn -B -f examples/pom.xml compile
+      - name: Compile and test examples against released UltiTools-API
+        run: mvn -B -f examples/pom.xml test
 
   version-consistency:
     name: Docs version matches latest release

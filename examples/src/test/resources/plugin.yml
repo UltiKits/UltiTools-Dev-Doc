@@ -1,0 +1,5 @@
+# Describes GuideModule, which loads the annotated services of the guide for the tests.
+name: GuideModule
+version: 1.0.0
+main: com.ultikits.docs.GuideModule
+api-version: 71600
