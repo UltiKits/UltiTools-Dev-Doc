@@ -77,7 +77,7 @@ jobs:
 
       - name: Test snapshot verification, merge provenance, and metadata retries
         run: |
-          node --test scripts/test-verify-snapshot.mjs scripts/test-inject-alpha.mjs scripts/test-snippet-references.mjs
+          node --test scripts/test-verify-snapshot.mjs scripts/test-inject-alpha.mjs scripts/test-snippet-references.mjs scripts/test-moved-anchors.mjs
           bash scripts/test-alpha-merge.sh
           bash scripts/test-fetch-central-metadata.sh
 
