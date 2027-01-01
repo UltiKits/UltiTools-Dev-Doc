@@ -308,7 +308,12 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '模块版本规范',
                 link: 'advanced/module-versioning',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '二进制兼容',
+                        link: 'advanced/binary-compatibility'
+                    }
+                ]
             },
             {
                 text: 'UltiTools 6.x 迁移',
@@ -329,6 +334,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '整页组件界面的服主设置',
                 link: 'advanced/layout-settings'
+            },
+            {
+                text: '安装、更新和排查模块',
+                link: 'server/modules'
             }
         ]
     },

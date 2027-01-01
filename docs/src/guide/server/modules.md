@@ -1,0 +1,106 @@
+# Install, Update and Troubleshoot Modules
+
+This page is for server owners. It covers installing, updating and uninstalling modules with `/upm`, and what to do when a module does not start. Operators and the console can run the commands.
+
+## First start {#first-start}
+
+On its first start UltiTools downloads the libraries it needs, so the server must be able to reach `maven-central.storage-download.googleapis.com`. Later starts do not download them again.
+
+If the download fails, the log may only say `Error resolving libraries`. Check the network. To use a mirror, set the environment variable `PAPER_DEFAULT_CENTRAL_REPOSITORY` to its address before starting the server.
+
+## Managing modules with /upm {#upm}
+
+| Command | What it does |
+|---|---|
+| `/upm list` | Lists the modules you can install |
+| `/upm versions <module>` | Lists the versions of a module |
+| `/upm install <module> [version]` | Installs a module. Without a version, the newest one that works here |
+| `/upm check` | Shows which modules have an update |
+| `/upm update <module>` | Updates one module. `/upm update all` updates all of them |
+| `/upm uninstall <module>` | Uninstalls a module |
+| `/upm pending` | Shows changes that are still waiting, and the results of the last start |
+| `/upm revoke <module>` | Takes back a waiting change, or cancels a download |
+
+Installs, updates and uninstalls take effect at the **next restart**. Until then the old modules keep running, and `/ul reload` does not apply the changes.
+
+::: danger Back up your worlds before uninstalling a module with custom enchantments
+When the server saves a chunk, these enchantments are lost from the items for good. Installing the module again does not bring them back. Recipes, advancements and item groups from the module also disappear.
+:::
+
+- Only the last change you asked for is kept for each module. If you update and then uninstall, the restart uninstalls.
+- To keep a module you meant to uninstall, use `/upm revoke <module>`, or `/upm install` with the version that is running.
+- `/upm update` never installs an older version. To go back, name the version: `/upm install <module> <version>`.
+- You can also uninstall a JAR you copied into the module directory yourself. It does not have to be loaded.
+- Over RCON, the results appear in the server console.
+
+### Names of modules {#upm-names}
+
+`<module>` can be the name shown by `/ul list` or the module's identifier (`identify-string` in its `plugin.yml`). Upper and lower case do not matter.
+
+If several modules match, the command changes nothing and lists them. Try again with a name or identifier that only one of them has. If two modules cannot be told apart at all, stop the server and delete the JAR from the module directory by hand.
+
+### What happens at the restart {#restart}
+
+At the restart UltiTools uninstalls first, then installs and updates, and only then loads modules. If a new version does not start, the old one is put back. If a newly installed module does not start, its JAR is removed. `/upm pending` shows the results, and the start-up log has the details.
+
+**Let the server finish starting before you stop it.** If it is stopped halfway, the next start takes back installs and updates that were not confirmed yet.
+
+| What you see | What to do |
+|---|---|
+| Install says a file with this name exists | UltiTools does not overwrite it. Move or delete the file and install again |
+| Update says there are several copies | The module directory has several JARs of one module. Keep one, restart, then update |
+| The module is still there after an uninstall | The JAR was replaced or renamed after you asked, so UltiTools did not delete it. Run `/upm uninstall` again |
+| A change needs to be handled by hand | Look at the files named in the start-up log. The backups are in `.ultikits/upm-transactions/` in the server directory. `/upm revoke` cannot take such a change back |
+| The module directory and the transaction directory are on different file systems | `plugins` and the server directory must be on one disk. Do not mount `plugins` separately |
+| The power failed or the system crashed | The last change may not have been recorded. Check with `/upm pending` |
+
+::: danger If the log says an uninstall record could not be cleared
+Make `.ultikits/upm-transactions/` writable again and check with `/upm pending` that the uninstall is gone before you put the JAR back. Otherwise the next start deletes it again.
+:::
+
+If the log says a change record cannot be read, also fix the permissions first, check with `/upm pending`, and then try again.
+
+## A module did not start {#not-started}
+
+`/ul list` shows the modules and plugins that did not start, and why <Badge type="info" text="7.13+" />:
+
+```text
+HelloModule 1.0.0
+StatsPlugin 2.1.0 (connected external plugin)
+Did not start (1):
+  Shop 1.0.0 (Shop-1.0.0.jar)
+    Reason: [ULTI-6003] Module 'Shop' requires Vault, which is not installed or not enabled; the module is not loaded.
+    How to fix: first install the module or plugin the reason names and make sure it starts, then restart the server.
+```
+
+| What you see | Usual reason |
+|---|---|
+| You replaced the JAR and nothing changed | The old JAR is still in the module directory. The log has `ULTI-6021`. Keep only one |
+| `ULTI-6020` | The module needs a newer UltiTools. Upgrade UltiTools or use an older version of the module |
+| `ULTI-6011` | The module does not fit this version of UltiTools. Use the version made for it |
+| `ULTI-6003` | A plugin or module it needs is missing |
+
+The full error is in `logs/latest.log`.
+
+::: warning Before you send a log to someone
+Delete passwords and addresses from it. UltiTools hides some of them, but it does not recognise every way of writing one.
+:::
+
+If a script reads `/ul list`, read only the lines of the form `<name> <version>`. Other lines may change.
+
+After replacing a JAR, restart the server completely. Do not reload UltiTools with the server's `/reload` or a plugin manager. `/ul reload` only reads the configuration and messages again.
+
+## Records of custom content {#custom-content}
+
+Some modules add enchantments, tags and data packs to the game. The start-up log has a line with how many each module added:
+
+```text
+Module 'MyModule' added custom content at this start: 1 enchantment(s), 2 tag change(s), 1 data pack(s).
+```
+
+UltiTools records them in `plugins/UltiTools/bootstrap/contributions.json`. After you remove a module, the next start tells you what is missing.
+
+- Do not edit this file or the ZIPs in `plugins/UltiTools/bootstrap/datapacks/`. They are generated.
+- If the file is damaged, UltiTools renames it, keeps it and starts a new record. You get no message about modules you had removed before that.
+- It is normal that a module did not start and its enchantments are still there, because they are added before the module starts. To get rid of them, remove the JAR and restart.
+- A module's data pack you turned off with `/datapack disable` may be on again after the module failed to start and then recovered.

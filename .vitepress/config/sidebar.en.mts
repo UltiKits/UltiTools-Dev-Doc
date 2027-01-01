@@ -287,7 +287,12 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Module Versioning',
                 link: 'advanced/module-versioning',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Binary Compatibility',
+                        link: 'advanced/binary-compatibility'
+                    }
+                ]
             },
             {
                 text: 'Migrating from UltiTools 6.x',
@@ -304,6 +309,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Component Page Settings',
                 link: 'advanced/layout-settings'
+            },
+            {
+                text: 'Install, Update and Troubleshoot Modules',
+                link: 'server/modules'
             }
         ]
     },
