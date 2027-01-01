@@ -21,6 +21,7 @@ import 'virtual:group-icons.css'
 import 'viewerjs/dist/viewer.min.css';
 import './styles/main.css'
 import './styles/prose.css'
+import { useArticleTables } from './article-tables.mjs'
 import { useArticleCopy } from './article-copy.mjs'
 
 import Layout from './Layout.vue'
@@ -52,6 +53,7 @@ export default {
 
         imageViewer(route);
         useArticleCopy()
+        useArticleTables()
 
         // The one giscus setup for the whole site (Layout.vue used to run a second
         // one). A fixed `lang` computed here would

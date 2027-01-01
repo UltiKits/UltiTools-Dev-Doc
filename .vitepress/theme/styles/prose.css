@@ -55,6 +55,7 @@ main .vp-doc a:not(.header-anchor) {
 }
 main .vp-doc a:hover { text-decoration-thickness: 2px; }
 main .vp-doc .header-anchor:focus-visible { opacity: 1; }
+main .vp-doc .custom-block :not(pre) > code,
 main .vp-doc :not(pre) > code {
   color: var(--var);
   background: var(--inline);
@@ -63,12 +64,15 @@ main .vp-doc :not(pre) > code {
   font-size: .9em;
   overflow-wrap: anywhere;
 }
+main .vp-doc .custom-block a > code,
 main .vp-doc a > code { color: inherit; }
 
 main .vp-doc :is(div[class*="language-"], .vp-code-group, .table-scroll) {
   margin: 22px 0;
   border: 1px solid var(--thin);
   border-radius: var(--corner);
+}
+main .vp-doc :is(div[class*="language-"], .vp-code-group) {
   background: var(--code);
   overflow: hidden;
 }
@@ -134,7 +138,7 @@ main .vp-doc .vp-code-group .blocks button.copy { z-index: 3; }
 @media (scripting: none) {
   main .vp-doc .vp-code-group .blocks div[class*="language-"] { display: block; }
   main .vp-doc .vp-code-group .tabs, main .vp-doc button.copy { display: none; }
-  main .vp-doc .vp-code-group .blocks span.lang { display: block; }
+  main .vp-doc .vp-code-group .blocks span.lang { display: block; padding-right: 18px; white-space: normal; }
 }
 
 main .vp-doc .table-scroll { overflow: auto; background: var(--bg); }

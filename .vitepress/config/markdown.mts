@@ -10,6 +10,8 @@ function syntax(type: "light" | "dark", [fg, bg, keyword, annotation, string, nu
         settings: [
             { settings: { foreground: fg, background: bg } },
             { scope: "keyword, storage", settings: { foreground: keyword } },
+            { scope: "storage.modifier.import.java", settings: { foreground: fg } },
+            { scope: "storage.type.annotation.java, punctuation.definition.annotation.java", settings: { foreground: annotation } },
             { scope: "constant, entity.name.type, entity.name.tag, meta.annotation, support.type", settings: { foreground: annotation } },
             { scope: "string", settings: { foreground: string } },
             { scope: "constant.numeric", settings: { foreground: number } },
@@ -29,8 +31,15 @@ const markdownConfig: MarkdownOptions = {
     },
     config(md) {
         // Move keyboard scrolling to the viewport around the native table.
-        md.renderer.rules.table_open = (tokens, i, options, _env, self) =>
-            '<div class="table-scroll" tabindex="0">' + self.renderToken(tokens, i, options)
+        md.renderer.rules.table_open = (tokens, i, options, env, self) => {
+            const headers = []
+            for (let j = i + 1; j < tokens.length && tokens[j].type !== "thead_close"; j++) {
+                if (tokens[j].type === "inline") headers.push(tokens[j].content)
+            }
+            const name = headers.join(", ") || (env.localeIndex === "zh" ? "表格" : "Table")
+            return `<div class="table-scroll" role="group" aria-label="${md.utils.escapeHtml(name)}">`
+                + self.renderToken(tokens, i, options)
+        }
         md.renderer.rules.table_close = () => '</table></div>\n'
 
         // Javadoc is served outside VitePress. A target delegates clicks to the browser.
@@ -46,6 +55,16 @@ const markdownConfig: MarkdownOptions = {
         md.use(tabsMarkdownPlugin)
         md.use(InlineLinkPreviewElementTransform)
         md.use(groupIconMdPlugin)
+
+        // VitePress strips the bracketed title while rendering a fence. Keep it
+        // in the fallback bar when scripting is off and all panels are visible.
+        const fence = md.renderer.rules.fence!
+        md.renderer.rules.fence = (...args) => {
+            const title = args[0][args[1]].info.match(/\[(.*)\]/)?.[1]
+            const html = fence(...args)
+            return title ? html.replace(/<span class="lang">[^<]*<\/span>/,
+                () => `<span class="lang" v-pre>${md.utils.escapeHtml(title)}</span>`) : html
+        }
     }
 }
 
