@@ -1,167 +1,153 @@
-# Query DSL
+# Conditions and Queries
 
-This page describes the query API as of v7.0.0. See the [7.0.0 release notes](../release-notes/7.0.0) for an overview.
+There are two ways to write conditions. `query()` adds them step by step, and can also sort and page. `WhereCondition` goes directly into methods such as `getAll`, `exist`, and `del`, and is compared entirely in the database.
 
-`DataOperator#query()` creates a fluent query builder.
+The examples on this page use this entity. `homes` is its `DataOperator<PlayerHome>`:
 
-## Basic Usage
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHome.java
 
-In a module, get the operator with `plugin.getDataOperator(HomeEntity.class)`. The entity must be registered to that module’s data scope. In a standalone Paper plugin, use `UltiToolsAPI.getDataOperator(this, HomeEntity.class)` after a successful `UltiToolsAPI.connect(this)`. See [Entity Registration](./data-storage#entity-registration) for entity discovery, additional registration, and ownership errors.
+## Basic Usage {#basic-usage}
 
-```java
-DataOperator<HomeEntity> dataOperator = plugin.getDataOperator(HomeEntity.class);
+<a id="complete-example"></a>
 
-// Find all homes belonging to a player
-List<HomeEntity> homes = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .list();
-```
+This finds one home of a player:
 
-Use each fragment with an operator for its entity type. The `HomeEntity` in the [complete example](#complete-example) maps `player_id` and `name`; the fragments using `world` assume you added that mapping. `playerOperator` is a `DataOperator<PlayerEntity>` whose entity maps `balance_cents` and `level`. Use the `@Column` name rather than the Java field name. As of v7.7.2, MySQL, SQLite and JSON reject unknown columns immediately in `where` or `and` with `DataAccessException` (`ULTI-3007`). Reads and deletes also reject incomplete chains such as `where("name").list()`. Give each comparison its own column and a non-null operand.
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#find
 
-## Conditions
+`where` and `and` take the column name from `@Column`, not the Java field name. A wrong column name, or a missing comparison such as `where("name").list()`, throws a `DataAccessException` at once.
 
-### where / and
+Call `query()` again for every query. A query object keeps the conditions you have added before.
 
-Use `where(column)` for the first condition and `and(column)` for subsequent ones. Both select the column for the next comparison; the comparison adds the condition. All conditions must match, and `where` does not clear earlier conditions.
+## Where a Query Runs {#where-it-runs}
 
-```java
-// Find a specific home by player and name
-HomeEntity home = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .and("name").eq("base")
-    .first();
-```
+`query()` gives only `eq` to the database. Other conditions, sorting, and paging happen in memory.
 
-### Comparison Operators
+![How a query runs. The database filters only by eq, which leaves 300 of 50,000 rows, and all 300 are read into memory. The other conditions, sorting, and paging run in memory, and 10 rows come back.](./data/query-steps.svg)
 
-After calling `where()` or `and()`, chain one of these operators:
+So `limit(10)` does not mean that only 10 rows are read. Without an `eq` condition, the whole table is read. JSON has no database, and all its rows are in memory anyway. For a large table:
 
-| Operator | Description | Example |
-|----------|-------------|---------|
-| `eq(value)` | Backend `WhereCondition` with `EQUAL` | `.where("name").eq("base")` |
-| `ne(value)` | Non-null field value unequal to the operand in Java | `.where("name").ne("base")` |
-| `gt(value)` | Greater than | `.where("level").gt(10)` |
-| `lt(value)` | Less than | `.where("balance_cents").lt(100_000)` |
-| `gte(value)` | Greater than or equal to | `.where("level").gte(5)` |
-| `lte(value)` | Less than or equal to | `.where("balance_cents").lte(50_000)` |
-| `like(pattern)` | Matches the entire string representation of a non-null value (see below) | `.where("name").like("%base%")` |
-| `in(collection)` | Non-null field value matching an element of the collection (see below) | `.where("world").in(worlds)` |
+- Write at least one `eq` condition to narrow it down, and [add an index](./data/unique-and-indexes#index) to that column.
+- For greater than, less than, and contains, you can use [`WhereCondition`](#where-condition), which runs in the database.
+- To go through the whole table, use [`forEachBatch`](./data/operations#table-batches).
+- Calculate results such as a leaderboard regularly in an async task, and keep them in a cache.
 
-Match the field’s Java type. In these examples, `playerUuid` is a `String` from `uuid.toString()`. As of v7.8.0, for a `String` field, `ne(uuid)` excludes the UUID’s text and `in(List.of(uuid))` matches it. Previously `ne(uuid)` kept every non-null string and `in(List.of(uuid))` matched none. Check the results with `list()` before using either filter for deletion. Both filters compare in memory and are case-sensitive for ordinary string equality. The database’s collation still applies to SQL `eq`.
+## Conditions {#conditions}
 
-```java
-// Find players with balance between 100 and 1000
-List<PlayerEntity> players = playerOperator.query()
-    .where("balance_cents").gte(10_000)
-    .and("balance_cents").lte(100_000)
-    .list();
+<a id="where-and"></a><a id="comparison-operators"></a>
 
-// Find homes in specific worlds
-List<String> worlds = Arrays.asList("world", "world_nether");
-List<HomeEntity> homes = dataOperator.query()
-    .where("world").in(worlds)
-    .list();
-```
+The first condition uses `where`, and the next ones use `and`. All of them must hold. There is no "or".
 
-As of v7.7.2, `like` matches the entire non-null value for reads and deletes. `%` matches zero or more characters and `_` matches exactly one, including line breaks. All other characters, including backslashes, are literal. JSON, SQLite and MySQL ignore case only for ASCII letters, regardless of database collation.
+| Call | Meaning | Where it is compared |
+|---|---|---|
+| `eq(value)` | Equal to | Database |
+| `ne(value)` | Not equal to | Memory |
+| `gt(value)`, `gte(value)` | Greater than, greater than or equal to | Memory |
+| `lt(value)`, `lte(value)` | Less than, less than or equal to | Memory |
+| `in(collection)` | Equal to one of the values | Memory |
+| `like(pattern)` | The whole value matches the pattern. `%` is any number of characters, and `_` is one character | Memory |
 
-As of v7.7.2, JSON text equality keeps `"007"` distinct from `"7"`. Use a numeric field for numeric equality. Every condition must match the same stored row, regardless of entity equality or condition order. `id` refers to the same key as `getById`, including for entities with a derived ID. Keep derived IDs stable across serialization and lifecycle callbacks.
+The value must have the type of the field, for example an integer for an `int` field. If a player UUID is stored as a `String`, you can pass the `UUID` or its text.
 
-As of v7.8.0, ID operands use `toString()` and columns declared as `JSON` retain their previous bindings. On non-key text columns mapped to Java `String`, `eq`, `ne`, `in` and range filters use [`Number.toString()`](./data-storage#string-operands) for finite numbers (both signs of floating-point zero become `"0.0"`) and Gson names for enums. For example, `where("label").in(List.of(7, Mode.OPEN))` matches `"7"` and `"OPEN"` if Gson writes `Mode.OPEN` as `"OPEN"`. It excludes `"007"`. MySQL applies the column collation to `eq`, while in-memory filters compare case sensitively. Check the result with `list()` before calling `delete()`.
+## Empty Values {#null-values}
 
-A `null` field never satisfies a range filter. In range filters on numeric fields, standard finite numbers are compared at their exact values (the actual binary value for floating point), rather than all being converted to `double`. The built-in backends reject `eq(null)` and `eq` with a NaN or infinite condition value. `eq(null)` does not mean `IS NULL`.
+A row whose column is `null` meets none of the conditions above, not even `ne`.
 
-## Ordering
+The value of a condition cannot be `null`, `NaN`, or infinity. These throw an exception. To find rows that have no value yet, call `list()` and filter in Java. Only [`updateIf`](./data/operations#conditional-update) accepts `null` for an empty column.
 
-Use `orderBy(column)` for ascending order or `orderByDesc(column)` for descending order. Only the last ordering call takes effect. Sorting puts `null` first in ascending order and last in descending order.
+## Ordering {#ordering}
 
-```java
-// Get players sorted by balance, highest first
-List<PlayerEntity> richest = playerOperator.query()
-    .orderByDesc("balance_cents")
-    .list();
+`orderBy(column)` sorts from small to large, and `orderByDesc(column)` from large to small. Empty values are the smallest.
 
-// Sort by level ascending
-List<PlayerEntity> sorted = playerOperator.query()
-    .orderBy("level")
-    .list();
-```
+- You can sort by one column only. If you call it several times, the last one counts.
+- A wrong column name here gives no error while the result has fewer than two rows, and throws an exception once it has more. Test with at least two rows.
 
-## Pagination
+## Pagination {#pagination}
 
-After sorting, `offset(start)` skips rows (default `0`), then `limit(count)` caps what remains (unlimited by default). A negative offset skips nothing, a negative limit is unlimited, and `limit(0)` returns no rows.
+`offset` is how many rows to skip, and `limit` is how many to return at most:
 
-```java
-// Get page 2 with 10 items per page
-int pageSize = 10;
-int page = 2;
-List<PlayerEntity> pageResults = playerOperator.query()
-    .orderBy("id")
-    .limit(pageSize)
-    .offset((page - 1) * pageSize)
-    .list();
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#page
 
-The built-in backends use the default query implementation. `list()` passes `eq` conditions to `getAll(...)` as `WhereCondition` objects, or calls unfiltered `getAll()` if there are none. MySQL and SQLite apply those equality conditions in SQL; the JSON backend matches them itself. The DSL applies other filters, sorting, and slicing in memory after reading the candidates. Even a single page loads all candidates first. For large tables on MySQL or SQLite, consider `DataOperator.page(...)` in [Data Storage](./data-storage); do not assume unfiltered JSON pagination behaves like SQL.
+Always sort when you page. Otherwise the order can change between calls, and pages miss or repeat rows.
 
-## Terminal Operations
+## Terminal Operations {#terminal-operations}
 
-Every query chain must end with a terminal operation:
+A query runs only when you call one of these at the end:
 
-| Method | Return Type | Description |
-|--------|-------------|-------------|
-| `list()` | `List<T>` | Returns the filtered, sorted, and sliced results |
-| `first()` | `T` | Narrows the builder’s limit to at most one row and returns that row, or `null` if empty |
-| `exists()` | `boolean` | Tests `getAll()` for emptiness with no filters, or calls `exist(...)` with only `eq` filters. Both paths ignore pagination. Other filters use `first()` |
-| `count()` | `long` | Counts matching rows after applying the offset and limit |
-| `delete()` | `int` | Deletes the rows selected by `list()` individually by ID; built-in backends return the actual number removed |
+| Method | Returns |
+|---|---|
+| `list()` | All results |
+| `first()` | The first row, or `null` if there is none |
+| `exists()` | Whether there is a result |
+| `count()` | The number of rows |
+| `delete()` | Deletes the rows it finds and returns how many it deleted |
 
-```java
-// Check if a player has any homes
-boolean hasHomes = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .exists();
+- Without sorting, it is not defined which row `first()` returns.
+- With only `eq` conditions and no sorting, `first()` reads one row on SQLite and MySQL, and `count()` only lets the database count. It does not run `onLoad()`.
+- `exists()` ignores `offset` and `limit`.
 
-// Count homes for a player
-long homeCount = dataOperator.query()
-    .where("player_id").eq(playerUuid)
-    .count();
+### Deleting What a Query Finds {#delete-matches}
 
-// Delete all homes in a specific world
-int deleted = dataOperator.transaction(() -> dataOperator.query()
-        .where("world").eq("old_world")
-        .delete());
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#delete
 
-Use the explicit transaction above when the entire deletion must succeed or roll back together. The value-returning `transaction` overload declares `throws Exception`.
+- SQLite and MySQL commit after every 100 deleted rows. If it fails halfway, the rows deleted before do not come back. To delete all or nothing, put it in a transaction as above.
+- It finds the rows first and then deletes them by ID, without checking the conditions again. A row that changed after it was found is deleted too.
+- Without a condition it throws an exception. To empty a table, read all rows with `getAll()` in a transaction and call `delById` for each.
+- It runs `onDelete()` of the entity before it deletes each row.
 
-As of v7.8.0, without an active transaction, SQLite and MySQL select and validate all IDs once before starting any batch. Selection calls `onLoad()` outside the batches. Each batch handles up to 100 IDs, replacing the per-row commits in v7.7.4. It takes the SQLite write lock or locks MySQL rows in ID order, then reads current values in the original query order. Missing rows skip `onDelete()`.
+When you write a delete condition for the first time, call `list()` with the same conditions and check that it finds the rows you want to delete.
 
-`onDelete()` runs inside the batch. If a hook or statement fails, the batch rolls back, including callback writes through the same transaction manager. Earlier commits and external effects can survive. Catching an exception from a nested operation that joined the batch cannot undo a rollback-only mark. Check which original IDs still exist before retrying, especially if the commit itself failed.
+## WhereCondition {#where-condition}
 
-Get operators from the same store. Directly constructed operators without a shared JDBC transaction manager can time out waiting for a connection or lock even when they share a pool. Setting a non-JDBC manager disables automatic batching. JSON keeps its transaction behavior.
+`WhereCondition` is compared in the database. This searches the homes of one world by name:
 
-The builder is stateful; call `query()` again for an independent query. `delete()` checks all selected IDs first and throws `DataAccessException` (`ULTI-3007`) before deleting anything if any ID is `null`. The exception message is `Query#delete() matched a <entity class> row with a null id, which no delete can address; nothing was deleted.`
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#search
 
-As of v7.7.2, `delete()` refuses an absent or incomplete filter before deleting anything. Give each comparison its own `where(column)` or `and(column)` with a mapped column and a non-null operand. An order, limit or offset isn't a filter. Skip the delete when an optional filter is absent. Unfiltered `list()` still returns all rows. To clear a table intentionally, read the rows once with `getAll()`, stop if any ID is null, then call `delById` for each checked ID. Use one `DataOperator.transaction(...)` for the read, checks and deletes when you need atomicity on the built-in backends.
+| Call | Meaning |
+|---|---|
+| `WhereCondition.eq(column, value)` | Equal to |
+| `WhereCondition.gt(column, value)` | Greater than |
+| `WhereCondition.lt(column, value)` | Less than |
+| `WhereCondition.contains(column, text)` | Contains the text |
+| `WhereCondition.startsWith(column, text)` | Starts with the text |
+| `WhereCondition.endsWith(column, text)` | Ends with the text |
 
-Built-in backends call `onDelete()` for each entity found by ID. They count only rows actually removed and do not recheck the original filters at write time. With a third-party operator using the default fallback, the count is estimated by checking existence before and after deletion.
+If you pass several conditions, all of them must hold. The last three treat `%` and `_` as ordinary characters, so you can pass text that a player typed.
 
-As of v7.8.0, an unordered SQLite or MySQL query with no filters or only `eq` filters uses SQL `COUNT(*)` for `count()` and fetches at most one row for `first()` with `LIMIT 1` (zero with `limit(0)`). Previously both operations loaded every candidate. Now `count()` skips `onLoad()` and `first()` calls it only for the returned entity. Use an explicit order if you need a particular row.
+`WhereCondition` cannot sort. If you build conditions at run time, check that there is at least one. See the note under [Read](./data/operations#read).
 
-For ordered queries, other filters and JSON, `count()` and `first()` still use `list()`. Reads through `getAll(...)` call `onLoad()` for every candidate before in-memory processing. Call `list()` explicitly if you need those callbacks. The equality-only `exists()` path skips that read.
+## Comparing Text and Numbers {#comparison}
 
-## Complete Example
+The same condition can give different results on different storages:
 
-This module service uses the DSL to find, list, check, and delete homes. Package the `@Table`-annotated `HomeEntity` in the owning module’s JAR.
+| Call | SQLite | MySQL | JSON |
+|---|---|---|---|
+| Both kinds of `eq` on text | Case matters | By default, case and accents do not matter | Case matters |
+| `contains`, `startsWith`, `endsWith` | The case of English letters does not matter | By default, case and accents do not matter | Case matters |
+| `ne` and `in` of `query()` | Case matters | Case matters | Case matters |
+| `like` of `query()` | The case of English letters does not matter | The case of English letters does not matter | The case of English letters does not matter |
 
-Before compiling the `HomeServiceImpl` example, [configure Lombok](../quick-start#lombok).
+To get the same result everywhere, turn the text into lower case before you store it, and pass lower case when you query. If you need to show the original spelling, store it in another column.
 
-<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeEntity.java
+For numbers:
 
-<<< @/../examples/src/main/java/com/ultikits/docs/query/HomeServiceImpl.java
+- Use a number type for the field and pass a number in the condition, not text such as `"10"`. On MySQL, the text `"10"` sorts before `"2"`.
+- Give the column a number `type` such as `BIGINT`. Otherwise MySQL compares it as a decimal, and integers above 2^53 are no longer exact. `WhereCondition` on JSON always works that way.
+- For a `float` field on SQLite, pass a `float` in the condition too.
 
-::: tip Direct conditions
-You can also pass `WhereCondition` directly to `DataOperator`. Backend comparisons do not necessarily behave like the DSL’s in-memory comparisons.
+### Numbers and Enums in Text Columns {#string-operands}
+
+If the field is a `String` and the condition has a number, UltiTools first turns the number into text with `toString()`. `7` finds `"7"`, `7.0` finds `"7.0"`, and neither finds `"007"`. Very large and very small decimals become text such as `"1.0E15"`. It is best to pass text directly.
+
+If the condition has an enum, its stored name is compared. That is the name of the constant, or the name in `@SerializedName`.
+
+Rows written before 7.8.0 may use another form. See the [7.8.0 release notes](../release-notes/7.8.0).
+
+## getLike {#getlike}
+
+`getLike(column, value, LikeType)` is an older method. In new code, use `contains`, `startsWith`, and `endsWith`.
+
+::: danger The column name of getLike goes directly into the SQL
+It must be text that is fixed in your code. If you use player input or a command argument as the column name, others can rewrite your SQL.
 :::
+
+On SQLite and MySQL, `%` and `_` in the value are wildcards, and `%` finds every row that is not empty. On JSON they are ordinary characters, case matters, and integers are compared as text such as `15.0`. Neither the value nor the `LikeType` can be `null`.

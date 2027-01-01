@@ -80,9 +80,11 @@ accounts.insert(account);
 ## 查询 {#read}
 
 ```java
-Account account = accounts.getById(playerId.toString());                  // 没有时返回 null
-Optional<Account> found = accounts.findById(playerId.toString());         // 没有时返回空的 Optional
-List<Account> named = accounts.getAll(WhereCondition.eq("player_name", "Steve"));
+String id = playerId.toString();
+Account account = accounts.getById(id);              // 没有时返回 null
+Optional<Account> found = accounts.findById(id);     // 没有时为空
+List<Account> named = accounts.getAll(
+        WhereCondition.eq("player_name", "Steve"));
 ```
 
 更多条件、排序和分页见[条件与查询](../query-dsl)。
@@ -192,12 +194,12 @@ if (accounts.updateCounted("player_name", "Steve", id) == 0) {
 ## 删除 {#delete}
 
 ```java
-accounts.delById(id);                                          // 按 ID 删除
-boolean deleted = accounts.deleteById(id);                     // 7.10+，返回有没有删到
-accounts.del(WhereCondition.eq("player_name", "Steve"));       // 按条件删除
+accounts.delById(id);
+boolean deleted = accounts.deleteById(id); // 7.10+
+accounts.del(WhereCondition.eq("player_name", "Steve"));
 ```
 
-几处代码同时用 `deleteById` 删同一行，只有一处得到 `true`。需要「删掉才给奖励」时，看这个返回值。
+`deleteById` 返回有没有删到。几处代码同时用它删同一行，只有一处得到 `true`。需要「删掉才给奖励」时，看这个返回值。
 
 `del` 没有条件会抛出异常，不会清空整张表。它也不会运行实体的 `onDelete()`。按更复杂的条件删除，见[删除查到的行](../query-dsl#delete-matches)。
 

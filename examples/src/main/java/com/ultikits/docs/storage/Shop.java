@@ -22,7 +22,7 @@ public class Shop extends BaseDataEntity<String> {
     @Column("state")
     private State state;
 
-    // The field was called trades in version 1. The column name stays the same.
+    // The field was called trades in version 1. The column keeps its name.
     @Column(value = "trades", type = "INT")
     @SerializedName(value = "tradeCount", alternate = "trades")
     private int tradeCount;
