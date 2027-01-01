@@ -8,8 +8,9 @@ import {DefaultTheme} from "vitepress/theme";
 type SidebarItemExt = DefaultTheme.SidebarItem & { skipVersioning?: boolean }
 
 const sidebarGuideZH: SidebarItemExt[] = [
+    // 拆成几页的主题写成一个可展开的条目：link 是原来的页面，items 是拆出的子页。
     {
-        base: "/guide/",
+        base: '/guide/',
         text: '开始',
         items: [
             {
@@ -23,104 +24,118 @@ const sidebarGuideZH: SidebarItemExt[] = [
         ]
     },
     {
-        base: "/guide/",
+        base: '/guide/',
         text: '核心能力',
         items: [
             {
-                text: '命令执行器',
-                link: 'essentials/cmd-executor'
+                text: '命令',
+                link: 'essentials/cmd-executor',
+                collapsed: true,
+                items: []
             },
             {
                 text: '事件监听器',
                 link: 'essentials/event-listener'
             },
             {
-                text: '配置文件',
-                link: 'essentials/config-file'
+                text: '配置',
+                link: 'essentials/config-file',
+                collapsed: true,
+                items: [
+                    {
+                        text: '配置校验',
+                        link: 'advanced/config-validation'
+                    },
+                    {
+                        text: '自定义配置转换器',
+                        link: 'advanced/config-converters'
+                    },
+                    {
+                        text: '功能开关与可选依赖',
+                        link: 'advanced/conditional-registration'
+                    }
+                ]
             },
             {
-                text: '消息与语言（7.0）',
-                link: 'essentials/messages'
+                text: '数据存储',
+                link: 'essentials/data-storage',
+                collapsed: true,
+                items: [
+                    {
+                        text: '实体与列',
+                        link: 'essentials/data/entities'
+                    },
+                    {
+                        text: '增删改查',
+                        link: 'essentials/data/operations'
+                    },
+                    {
+                        text: '条件与查询',
+                        link: 'essentials/query-dsl'
+                    },
+                    {
+                        text: '唯一与索引',
+                        link: 'essentials/data/unique-and-indexes'
+                    },
+                    {
+                        text: '改表结构与升级',
+                        link: 'essentials/data/upgrades'
+                    },
+                    {
+                        text: '存储后端的差异',
+                        link: 'essentials/data/backends'
+                    },
+                    {
+                        text: '多台服务器共用数据库',
+                        link: 'essentials/data/shared-database'
+                    }
+                ]
             },
             {
-                text: '物品与物品存储（7.0）',
-                link: 'essentials/items'
+                text: '事务',
+                link: 'advanced/transactions',
+                collapsed: true,
+                items: []
             },
             {
-                text: '通知（7.0）',
+                text: '消息与语言',
+                link: 'essentials/messages',
+                collapsed: true,
+                items: []
+            },
+            {
+                text: '通知',
                 link: 'essentials/notifications'
+            },
+            {
+                text: '物品',
+                link: 'essentials/items',
+                collapsed: true,
+                items: []
             },
             {
                 text: '异常处理',
                 link: 'advanced/exception-handling'
-            },
-            {
-                text: '事务',
-                link: 'advanced/transactions'
             }
         ]
     },
     {
-        base: "/guide/",
-        text: '数据存储',
-        items: [
-            {
-                text: '数据存储',
-                link: 'essentials/data-storage'
-            },
-            {
-                text: '实体与列',
-                link: 'essentials/data/entities'
-            },
-            {
-                text: '增删改查',
-                link: 'essentials/data/operations'
-            },
-            {
-                text: '条件与查询',
-                link: 'essentials/query-dsl'
-            },
-            {
-                text: '唯一与索引',
-                link: 'essentials/data/unique-and-indexes'
-            },
-            {
-                text: '改表结构与升级',
-                link: 'essentials/data/upgrades'
-            },
-            {
-                text: '存储后端的差异',
-                link: 'essentials/data/backends'
-            },
-            {
-                text: '多台服务器共用数据库',
-                link: 'essentials/data/shared-database'
-            }
-        ]
-    },
-    {
-        base: "/guide/",
+        base: '/guide/',
         text: '框架机制',
         items: [
+            {
+                text: '模块主类',
+                link: 'advanced/ulti-tools-plugin'
+            },
             {
                 text: '自动注册',
                 link: 'advanced/auto-register'
             },
             {
-                text: 'IOC 容器',
-                link: 'advanced/ioc-container'
-            },
-            {
-                text: '条件注册',
-                link: 'advanced/conditional-registration'
-            },
-            {
-                text: '配置校验',
-                link: 'advanced/config-validation'
-            },
-            {
-                text: '配置转换器',
-                link: 'advanced/config-converters'
+                text: 'IoC 容器',
+                link: 'advanced/ioc-container',
+                collapsed: true,
+                items: []
             },
             {
                 text: '模块加载顺序',
@@ -135,38 +150,46 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/older-servers'
             },
             {
-                text: '外部插件 API',
-                link: 'advanced/external-plugin-api'
-            },
-            {
-                text: 'UltiToolsPlugin 基类',
-                link: 'advanced/ulti-tools-plugin'
+                text: '外部插件',
+                link: 'advanced/external-plugin-api',
+                collapsed: true,
+                items: []
             }
         ]
     },
     {
-        base: "/guide/",
-        text: '运行时',
+        base: '/guide/',
+        text: '玩家',
         items: [
             {
-                text: '定时任务',
-                link: 'advanced/scheduled-tasks'
-            },
-            {
-                text: '玩家、实体与区块选择',
-                link: 'advanced/selections'
-            },
-            {
                 text: '玩家缓存',
-                link: 'advanced/player-cache'
-            },
-            {
-                text: '玩家开关',
-                link: 'advanced/player-toggles'
+                link: 'advanced/player-cache',
+                collapsed: true,
+                items: []
             },
             {
                 text: '背包保管',
                 link: 'advanced/player-holds'
+            },
+            {
+                text: '玩家开关',
+                link: 'advanced/player-toggles'
+            }
+        ]
+    },
+    {
+        base: '/guide/',
+        text: '运行时',
+        items: [
+            {
+                text: '定时任务',
+                link: 'advanced/scheduled-tasks',
+                collapsed: true,
+                items: []
+            },
+            {
+                text: '玩家、实体与区块选择',
+                link: 'advanced/selections'
             },
             {
                 text: '占位符',
@@ -182,7 +205,9 @@ const sidebarGuideZH: SidebarItemExt[] = [
             },
             {
                 text: '面板集成',
-                link: 'advanced/panel-integration'
+                link: 'advanced/panel-integration',
+                collapsed: true,
+                items: []
             },
             {
                 text: '服务器定时任务',
@@ -203,94 +228,107 @@ const sidebarGuideZH: SidebarItemExt[] = [
         ]
     },
     {
-        base: "/guide/",
+        base: '/guide/',
         text: '界面系统',
         items: [
             {
-                text: '界面：意图与会话（7.0）',
-                link: 'advanced/ui-service'
+                text: '界面',
+                link: 'advanced/ui-service',
+                collapsed: true,
+                items: []
             },
             {
-                text: '整页组件界面',
-                link: 'advanced/layout-pages'
-            },
-            {
-                text: '组件自定义',
-                link: 'advanced/layout-custom'
-            },
-            {
-                text: '页面排版',
-                link: 'advanced/layout-guide'
-            },
-            {
-                text: '组件参考',
-                link: 'advanced/layout-components'
-            },
-            {
-                text: '表单页',
-                link: 'advanced/layout-forms'
-            },
-            {
-                text: '图片与动画',
-                link: 'advanced/layout-images'
-            },
-            {
-                text: '整页组件界面的服主设置',
-                link: 'advanced/layout-settings'
-            },
-            {
-                text: 'GUI 界面',
-                link: 'advanced/gui'
+                text: '整页组件',
+                link: 'advanced/layout-pages',
+                collapsed: true,
+                items: [
+                    {
+                        text: '页面排版',
+                        link: 'advanced/layout-guide'
+                    },
+                    {
+                        text: '组件参考',
+                        link: 'advanced/layout-components'
+                    },
+                    {
+                        text: '表单页',
+                        link: 'advanced/layout-forms'
+                    },
+                    {
+                        text: '组件自定义',
+                        link: 'advanced/layout-custom'
+                    },
+                    {
+                        text: '图片与动画',
+                        link: 'advanced/layout-images'
+                    }
+                ]
             },
             {
                 text: '声明式 GUI',
                 link: 'advanced/declarative-gui'
+            },
+            {
+                text: 'GUI 界面',
+                link: 'advanced/gui'
             }
         ]
     },
     {
-        base: "/guide/",
+        base: '/guide/',
         text: '工具链',
         items: [
+            {
+                text: '测试',
+                link: 'advanced/testing',
+                collapsed: true,
+                items: []
+            },
+            {
+                text: 'UltiKits CLI',
+                link: 'advanced/ultikits-cli',
+                collapsed: true,
+                items: []
+            },
             {
                 text: 'UltiTools Maven 插件',
                 link: 'advanced/maven-plugin'
             },
             {
-                text: '模块与插件测试',
-                link: 'advanced/testing'
-            },
-            {
                 text: '编程助手的项目指南',
                 link: 'advanced/ai-agents'
-            },
-            {
-                text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli'
             }
         ]
     },
     {
-        base: "/guide/",
+        base: '/guide/',
         text: '发布',
         items: [
             {
                 text: '模块版本规范',
-                link: 'advanced/module-versioning'
+                link: 'advanced/module-versioning',
+                collapsed: true,
+                items: []
             },
             {
                 text: 'UltiTools 6.x 迁移',
-                link: 'advanced/upgrading-to-7'
+                link: 'advanced/upgrading-to-7',
+                collapsed: true,
+                items: []
             }
         ]
     },
     {
-        base: "/guide/",
+        base: '/guide/',
         text: '给服主',
         items: [
             {
                 text: '数据存储运维',
                 link: 'server/data-storage'
+            },
+            {
+                text: '整页组件界面的服主设置',
+                link: 'advanced/layout-settings'
             }
         ]
     },
