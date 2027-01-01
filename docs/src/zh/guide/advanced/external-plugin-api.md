@@ -47,6 +47,8 @@ dependencies {
 
 :::
 
+还要声明 Paper API 和它的仓库。完整的构建文件见快速开始的 [Maven](../quick-start#maven-构建配置) 和 [Gradle](../quick-start#gradle) 两节。
+
 `provided` 和 `compileOnly` 不能省。把 UltiTools 打进你的 JAR，`connect` 会失败，日志会写明是哪个插件。
 
 ### 2. 插件描述文件中的依赖

@@ -151,7 +151,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: '支持 1.21 以下的服务器',
+                text: '旧版服务器',
                 link: 'advanced/older-servers'
             },
             {

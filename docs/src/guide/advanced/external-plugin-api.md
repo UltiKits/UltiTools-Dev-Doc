@@ -47,6 +47,8 @@ dependencies {
 
 :::
 
+You also need the Paper API and its repository. Quick Start has complete build files for [Maven](../quick-start#maven-build) and [Gradle](../quick-start#gradle).
+
 Do not leave out `provided` or `compileOnly`. If UltiTools is packed into your JAR, `connect` fails, and the log names the plugin.
 
 ### 2. Dependencies in plugin descriptors

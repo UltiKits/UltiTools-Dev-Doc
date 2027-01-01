@@ -1,0 +1,2 @@
+command:
+  hello: '<green>Hello from HelloModule!</green>'

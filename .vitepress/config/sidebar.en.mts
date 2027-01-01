@@ -154,7 +154,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: 'Supporting Servers Below 1.21',
+                text: 'Older Servers',
                 link: 'advanced/older-servers'
             },
             {
