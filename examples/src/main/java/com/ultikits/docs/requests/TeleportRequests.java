@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// Open requests from one player to another. Held in memory only; use it on the server thread only.
+// Kept in memory. Call the methods on the server thread only.
 @EventListener
 public class TeleportRequests implements Listener {
 
@@ -19,23 +19,23 @@ public class TeleportRequests implements Listener {
 
     private record Pair(UUID from, UUID to) { }
 
-    // Each open request and its deadline, a System.nanoTime() value. Oldest request first.
+    // Each open request and its deadline, oldest request first.
     private final Map<Pair, Long> open = new LinkedHashMap<>();
 
-    /** Returns false if this player already has a request open to the same target. */
+    /** Returns false if the same request is already open. */
     public boolean offer(UUID from, UUID to) {
         dropExpired();
         long deadline = System.nanoTime() + TIMEOUT.toNanos();
         return open.putIfAbsent(new Pair(from, to), deadline) == null;
     }
 
-    /** Call it to accept, deny or cancel. Returns false if the request is not open. */
+    /** Ends a request. Returns false if it is not open. */
     public boolean take(UUID from, UUID to) {
         dropExpired();
         return open.remove(new Pair(from, to)) != null;
     }
 
-    /** The players whose requests to this player are open, oldest request first. */
+    /** Who has asked this player, oldest request first. */
     public List<UUID> incoming(UUID to) {
         dropExpired();
         return open.keySet().stream()
@@ -47,7 +47,8 @@ public class TeleportRequests implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID left = event.getPlayer().getUniqueId();
-        open.keySet().removeIf(pair -> pair.from().equals(left) || pair.to().equals(left));
+        open.keySet().removeIf(pair ->
+                pair.from().equals(left) || pair.to().equals(left));
     }
 
     private void dropExpired() {

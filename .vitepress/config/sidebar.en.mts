@@ -401,6 +401,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/configuration'
             },
             {
+                text: 'Player Feature Settings',
+                link: 'server/player-features'
+            },
+            {
                 text: 'Component Page Settings',
                 link: 'advanced/layout-settings'
             }

@@ -398,6 +398,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'server/configuration'
             },
             {
+                text: '玩家功能的服主设置',
+                link: 'server/player-features'
+            },
+            {
                 text: '整页组件界面的服主设置',
                 link: 'advanced/layout-settings'
             }

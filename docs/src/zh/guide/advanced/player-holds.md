@@ -1,366 +1,160 @@
-# 背包保管
+# 背包保管 <Badge type="info" text="7.14+" />
 
-自 v7.14.0 起，`PlayerHolds` 在一局游戏期间替玩家保管背包和经验，结束后原样归还。玩家退出、服务器崩溃或停止、你的模块或插件卸载之后，东西同样会还给玩家。你不需要编写文件、数据表或恢复代码。
+小游戏、竞技场开始时，要先收走玩家的背包和经验，结束后原样还给他。`PlayerHolds` 就是做这件事的。玩家中途退出、服务器崩溃、模块被卸载，东西也会还回去，你不用写存档和恢复的代码。
 
-```java
-holds.take(player, Part.INVENTORY, Part.EXPERIENCE); // refuses, or takes everything
-player.getInventory().addItem(new ItemStack(Material.WOODEN_SWORD));
-// ... the game ...
-holds.giveBack(player); // every slot and the experience are as before
-```
+模块和外部插件都可以用。
 
-## 基本用法
+::: danger 把玩家送到别的服务器之前，先归还
+清空整个背包的插件、在服务器之间同步背包的插件，都不知道有东西正在保管，玩家的东西可能会丢。每个世界有单独的背包时，先传送再收走，先归还再传送。
+:::
 
-注入 `PlayerHolds`，游戏开始时调用 `take`，结束时调用 `giveBack`：
+## 基本用法 {#基本用法}
 
-```java
-package com.example.arena;
+注入 `PlayerHolds`，开始时调用 `take`，结束时调用 `giveBack`：
 
-import com.ultikits.ultitools.abstracts.command.BaseCommandExecutor;
-import com.ultikits.ultitools.annotations.command.CmdExecutor;
-import com.ultikits.ultitools.annotations.command.CmdMapping;
-import com.ultikits.ultitools.annotations.command.CmdSender;
-import com.ultikits.ultitools.annotations.command.CmdTarget;
-import com.ultikits.ultitools.services.PlayerHolds;
-import com.ultikits.ultitools.services.PlayerHolds.Part;
-import org.bukkit.Material;
-import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-
-@CmdExecutor(alias = {"arena"}, permission = "arena.play", description = "Play in the arena")
-@CmdTarget(CmdTarget.CmdTargetType.PLAYER)
-public class ArenaCommand extends BaseCommandExecutor {
-    private final PlayerHolds holds;
-
-    public ArenaCommand(PlayerHolds holds) {
-        this.holds = holds;
-    }
-
-    @CmdMapping(format = "join")
-    public void join(@CmdSender Player player) {
-        if (holds.isHeld(player)) {
-            return; // already in the game: take would return normally, and the sword would be given again
-        }
-        // Check everything else first, such as a free place. This line refuses or succeeds completely.
-        holds.take(player, Part.INVENTORY, Part.EXPERIENCE);
-        player.getInventory().addItem(new ItemStack(Material.WOODEN_SWORD));
-    }
-
-    @CmdMapping(format = "leave")
-    public void leave(@CmdSender Player player) {
-        holds.giveBack(player);
-    }
-
-    @Override
-    protected void handleHelp(CommandSender sender) { }
-}
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/ArenaCommand.java
 
 | 方法 | 作用 |
-| --- | --- |
-| `take(player, parts...)` | 保管指定的部分并清空它们；无法保管时抛出 [`Refusal`](#refusals)，不做任何改动 |
-| `giveBack(player)` | 归还全部内容。如果你不再保管该玩家的任何东西，返回 `true` |
-| `isHeld(player)` | 你是否正在保管该玩家的东西 |
+|---|---|
+| `take(player, parts...)` | 收走并清空指定的部分。不能保管时抛出 [`Refusal`](#refusals)，什么都不改 |
+| `giveBack(player)` | 全部归还。你手里已经没有这名玩家的东西时，返回 `true` |
+| `isHeld(player)` | 你是否正在保管这名玩家的东西 |
 
-| 部分 | 保管的内容 |
-| --- | --- |
-| `INVENTORY` | 所有槽位，包括盔甲和副手。之后背包为空 |
-| `EXPERIENCE` | 等级、进度和总经验。之后三者都为零 |
+| 部分 | 收走的内容 |
+|---|---|
+| `INVENTORY` | 整个背包，包括盔甲和副手 |
+| `EXPERIENCE` | 等级、进度和总经验 |
 
-- 请在一次调用中写出所有部分。如果你已经保管了这些部分，`take` 正常返回，最初的原件不变。如果之后的代码只能执行一次，请先检查 `isHeld`。如果只保管了其中一部分，抛出 `IllegalStateException`。
-- 保管背包时，`take` 会先关闭玩家打开的界面，光标上和合成格中的物品随之回到背包。`giveBack` 同样会关闭界面。
-- 所有方法都要在服务器线程上调用，在其他线程上调用会抛出 `IllegalStateException`。
-- 生命值、药水效果、游戏模式、末影箱和所在位置不在保管范围内。
+- 要收走的部分写在同一次调用里。已经收走以后再调用，不会报错，最初的东西也不变，但后面的代码会再运行一次，所以先检查 `isHeld`。只收走过其中一部分时，会抛出 `IllegalStateException`。
+- `take` 和 `giveBack` 会关掉玩家打开的界面，光标上的物品先回到背包。
+- 所有方法都要在服务器线程上调用。
+- 生命值、药水效果、游戏模式、末影箱和位置不在保管范围内，要自己处理。
 
-### 模块
+### 模块 {#模块}
 
-请在模块的 `plugin.yml` 中声明 `api-version: 71400`。见[按 API 级别选择版本](./module-versioning#按-api-级别选择版本)。
+在 `plugin.yml` 里写 `api-version: 71400`。见[按 API 级别选择版本](./module-versioning#按-api-级别选择版本)。
 
-### 外部插件
+### 外部插件 {#外部插件}
 
-已连接插件的组件以同样的方式注入 `PlayerHolds`。主类可以在 `connect` 返回后获取它：
+组件里照常注入。在主类里，`connect` 之后再取：
 
-```java
-package com.example.arenaplugin;
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/ArenaPlugin.java#plugin
 
-import com.ultikits.ultitools.api.UltiToolsAPI;
-import com.ultikits.ultitools.services.PlayerHolds;
-import com.ultikits.ultitools.services.PlayerHolds.Part;
-import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
-
-public final class ArenaPlugin extends JavaPlugin {
-    private PlayerHolds holds;
-
-    @Override
-    public void onEnable() {
-        UltiToolsAPI.connect(this);
-        holds = UltiToolsAPI.getBeanRegistry(this).getBean(PlayerHolds.class);
-    }
-
-    public void startGame(Player player) {
-        holds.take(player, Part.INVENTORY, Part.EXPERIENCE);
-    }
-
-    public void endGame(Player player) {
-        holds.giveBack(player);
-    }
-
-    @Override
-    public void onDisable() {
-        UltiToolsAPI.disconnect(this);
-    }
-}
-```
-
-请声明 `depend: [UltiTools]`，使你的插件先于 UltiTools 停用。服务器需要安装 UltiTools 7.14.0 或更高版本。
+`plugin.yml` 里要写 `depend: [UltiTools]`。这样你的插件先停用，那时背包里还是游戏的物品，可以放心清空。没写的话，你的 `onDisable()` 可能在归还之后才运行，清空的就是玩家自己的东西。
 
 ## 游戏期间得到的东西 {#void}
 
-归还会替换背包和经验，不会合并。玩家在此期间得到的一切都作废，包括投票奖励、`/give` 的物品和捡到的东西。因此，`PlayerHolds` 不适合需要保留所得的场景，例如登录界面或管理模式。
+归还时会替换整个背包，不会合并。玩家在游戏里捡到的、投票奖励、`/give` 给的，都会消失。登录界面、管理模式这类要保留所得的功能，不适合用它。
 
-奖品请用 [`OwedItems`](../essentials/items#owed-items) 发放，它会等到玩家拿回自己的背包后再送达：
+奖品用[欠玩家的物品](../essentials/items#owed-items)发放，它会等玩家拿回自己的背包再给：
 
-```java
-owed.give(winner.getUniqueId(), List.of(new ItemStack(Material.DIAMOND, 3)), "arena prize");
-holds.giveBack(winner);
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/Prizes.java#prize
 
-物品也可能离开游戏。如果不允许，请阻止玩家丢弃物品，以及把物品放进末影箱和其他容器。
-
-你保管背包期间，其他模块和插件的发放会等待，或计为未送达：
-
-| 发放方式 | 结果 |
-| --- | --- |
-| 任何所有者的 `OwedItems` | 保持 `WAITING`，归还后送达 |
-| 其他所有者的 `UiService.deliver` 和 `canDeliver` | 所有物品都计为未送达，`canDeliver` 返回 `false` |
-| 其他所有者的容器归还物品 | 交给该容器的未送达处理器 |
-| 你自己的 `deliver` 和容器 | 物品放进游戏中的背包，随它一起作废 |
+游戏里的物品也可能被带出去。不允许的话，要阻止玩家丢弃物品，以及把物品放进末影箱和别的箱子。
 
 ## 在事件中调用 {#events}
 
-在 `PlayerInteractEvent`、`PlayerInteractEntityEvent` 和 `PlayerInteractAtEntityEvent` 中，先调用 `setCancelled(true)`，再调用 `take` 或 `giveBack`。否则服务器会用错的物品做完这次交互。
+在事件里直接调用，服务器可能用错的背包做完这个事件，取消了也一样。按事件分两种情况：
 
-在其他与物品或打开的界面有关的事件中，例如丢弃、放置、食用、射击、拾取、点击、拖拽和关闭，请在下一 tick 再调用 `take` 或 `giveBack`。如果事件不应生效，还要取消它。否则服务器可能用错的背包做完这个事件，取消之后也一样。
+| 事件 | 做法 |
+|---|---|
+| `PlayerInteractEvent`、`PlayerInteractEntityEvent`、`PlayerInteractAtEntityEvent` | 先 `setCancelled(true)`，再调用 |
+| 其他和物品、界面有关的事件，例如丢弃、放置、食用、射击、拾取、点击、拖拽、关闭界面 | 下一 tick 再调用。不想让事件生效，还要取消它 |
 
-```java
-package com.example.arena;
+在关闭界面的事件里马上调用 `take`，还可能抛出 `IllegalStateException`。
 
-import com.ultikits.ultitools.annotations.EventListener;
-import com.ultikits.ultitools.exceptions.Refusal;
-import com.ultikits.ultitools.scheduling.Scheduler;
-import com.ultikits.ultitools.services.PlayerHolds;
-import com.ultikits.ultitools.services.PlayerHolds.Part;
-import com.ultikits.ultitools.text.Messages;
-import org.bukkit.Material;
-import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerDropItemEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/ArenaListener.java#events
 
-@EventListener
-public class ArenaListener implements Listener {
-    private final PlayerHolds holds;
-    private final Messages messages;
-    private final Scheduler scheduler;
-    private final ArenaMap map;
+例子里的 `map` 是你自己的类，它知道场地在哪里。
 
-    public ArenaListener(PlayerHolds holds, Messages messages, Scheduler scheduler, ArenaMap map) {
-        this.holds = holds;
-        this.messages = messages;
-        this.scheduler = scheduler;
-        this.map = map;
-    }
+## 归还的时间 {#give-back}
 
-    @EventHandler
-    public void onSign(PlayerInteractEvent event) {
-        if (!map.isJoinSign(event.getClickedBlock())) {
-            return;
-        }
-        event.setCancelled(true); // before take or giveBack
-        try {
-            holds.take(event.getPlayer(), Part.INVENTORY, Part.EXPERIENCE);
-        } catch (Refusal refusal) {
-            messages.send(event.getPlayer(), refusal.getText());
-        }
-    }
-
-    @EventHandler
-    public void onDrop(PlayerDropItemEvent event) {
-        Player player = event.getPlayer();
-        if (!holds.isHeld(player)) {
-            return;
-        }
-        event.setCancelled(true); // nothing leaves the arena
-        if (event.getItemDrop().getItemStack().getType() == Material.BARRIER) {
-            // Dropping the exit item ends the game, on the next tick.
-            scheduler.entity(player).run(() -> holds.giveBack(player));
-        }
-    }
-}
-```
-
-`ArenaMap` 代表你自己的组件，它知道场地中的各个位置。
-
-## 归还的时机 {#give-back}
-
-| 情况 | 玩家何时拿回全部东西 |
-| --- | --- |
+| 情况 | 玩家什么时候拿回东西 |
+|---|---|
 | 你调用 `giveBack` | 立即 |
-| 你为死亡状态的玩家调用 `giveBack` | 重生时。`giveBack` 返回 `false` |
-| 玩家退出 | `PlayerQuitEvent` 的最后阶段，在服务器保存玩家数据之前 |
-| 你的模块卸载或启动失败，或你的插件被停用或断开连接 | 下一 tick |
-| 服务器停止 | 所有模块和插件结束之后，服务器保存玩家数据之前 |
-| 服务器崩溃 | 玩家下次进服时，即使你的模块或插件已不再安装 |
+| 玩家已经死亡时，你调用 `giveBack` | 重生时。这时返回 `false` |
+| 玩家退出 | `PlayerQuitEvent` 的最后，服务器存档之前 |
+| 模块卸载或启动失败，插件停用或断开 | 下一 tick |
+| 服务器停止 | 所有模块和插件结束以后，服务器存档之前 |
+| 服务器崩溃 | 玩家下次进服时，即使你的模块已经删掉 |
 
-你自己的清理代码先运行。优先级低于 `MONITOR` 的退出监听器、`onUnregister()`、`@PreDestroy` 和 `onDisable()` 可以照常清空背包，因为那时仍是游戏中的背包。它们可以调用 `giveBack`，也可以交给框架处理。不要在 `MONITOR` 优先级的退出监听器中清空背包。
+你自己的清理代码会先运行。退出监听器、`onUnregister()`、`@PreDestroy` 和 `onDisable()` 里可以照常清空背包，那时还是游戏的背包。
+
+::: danger 不要在 MONITOR 优先级的退出监听器里清空背包
+那时玩家自己的东西可能已经还回去了，清空的就是它们。
+:::
 
 ### 死亡 {#deaths}
 
-死亡不会结束保管，玩家重生后仍在游戏中。如果死亡应当结束游戏，请在死亡事件中调用 `giveBack`：
+死亡不会结束保管，玩家重生后还在游戏里。要在死亡时结束游戏，在死亡事件里归还：
 
-```java
-@EventHandler
-public void onDeath(PlayerDeathEvent event) {
-    if (holds.isHeld(event.getPlayer())) {
-        event.getDrops().clear(); // the items of the game stay in the game
-        event.setDroppedExp(0);
-        holds.giveBack(event.getPlayer()); // false: the hand-back follows on the respawn
-    }
-}
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/ArenaListener.java#death
 
-示例适用于同时保管两个部分的情况。如果只保管其中一个部分，请只清除相应的掉落物或经验，因为另一个部分属于玩家自己。
+例子收走了背包和经验两部分。只收走一部分时，只清掉那一部分的掉落，另一部分是玩家自己的。
 
 ### 模块的新版本 {#new-versions}
 
-保管按名称归属于你的模块或插件。因此，替换正在运行的模块后，新版本仍然保管着旧版本收走的东西，不会归还给任何玩家。你的代码启动时，请用 `isHeld` 检查一遍在线玩家，对不再继续的游戏逐个调用 `giveBack`。
+在服务器运行时换上模块的新版本，东西不会还给玩家，而是由新版本继续保管。新版本启动时，把不再继续的游戏结束掉：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/ArenaListener.java#replaced
 
 ### 崩溃 {#crashes}
 
-原件与背包一起存放在玩家自己的存档文件中。崩溃后，文件中是 `take` 之前或之后的状态，不会只有一半。玩家进服时拿回自己的东西，早于 `PlayerJoinEvent` 中优先级高于 `LOWEST` 的监听器。
+崩溃以后，玩家进服时会先拿回东西，你的 `PlayerJoinEvent` 监听器再运行（优先级为 `LOWEST` 的除外）。UltiTools 不会移动玩家，他可能还站在场地里，要把他送走：
 
-归还的只有东西。框架不会移动玩家，因此请把在你的场地内进服的玩家送走。下面的组件同时处理这两种情况：
-
-```java
-package com.example.arena;
-
-import com.ultikits.ultitools.annotations.EventListener;
-import com.ultikits.ultitools.annotations.PostConstruct;
-import com.ultikits.ultitools.services.PlayerHolds;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-
-@EventListener
-public class ArenaRecovery implements Listener {
-    private final PlayerHolds holds;
-    private final ArenaMap map;
-
-    public ArenaRecovery(PlayerHolds holds, ArenaMap map) {
-        this.holds = holds;
-        this.map = map;
-    }
-
-    /** A replaced version may have left players in a game that this version does not continue. */
-    @PostConstruct
-    public void endOldGames() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (holds.isHeld(player)) {
-                holds.giveBack(player);
-                player.teleportAsync(map.lobby());
-            }
-        }
-    }
-
-    /** After a crash the player has their own things again, but still stands in the arena. */
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        if (map.contains(event.getPlayer().getLocation())) {
-            event.getPlayer().teleportAsync(map.lobby());
-        }
-    }
-}
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/ArenaListener.java#join
 
 ## 拒绝 {#refusals}
 
-如果无法安全保管，`take` 不做任何改动，并抛出带有玩家提示的 `Refusal`。在命令和菜单按钮中，框架会[显示这段文字](./exception-handling#refusals)。在事件监听器和定时任务中，请自行捕获并发送 `getText()`。
+不能安全保管时，`take` 什么都不改，并抛出 `Refusal`，里面有给玩家看的提示。在命令和菜单按钮里，UltiTools 会[自动显示它](./exception-handling#refusals)。在监听器和定时任务里，要像上面的 `onSign` 那样自己捕获并发送。
 
 | 原因 | 玩家看到的提示 |
-| --- | --- |
-| 其他模块或插件正在保管该玩家的东西 | 现在不行：`<owner>` 还替你保管着东西，先从那边退出来。 |
-| 玩家处于死亡状态 | 你现在是死亡状态，不能这样做。 |
-| 光标上或打开的界面中的物品放不进背包 | 你手上拿着的或打开的界面里的东西放不进背包，先腾出位置。 |
-| 某件物品无法存储 | 背包第 `<slot>` 格的东西没法安全保管，先放进箱子里。 |
-| 服务器不保存该玩家的数据，例如 `spigot.yml` 中设置了 `players.disable-saving: true` | 现在不行：服务器没有保存你的背包，请告诉管理员。 |
-| 已存储的保管记录[无法读取](#unreadable) | 你的东西还在，但没能还给你。东西没有丢，请找管理员。 |
+|---|---|
+| 别的模块或插件正在保管他的东西 | 现在不行：`<owner>` 还替你保管着东西，先从那边退出来。 |
+| 玩家已经死亡 | 你现在是死亡状态，不能这样做。 |
+| 光标上或打开的界面里的物品放不进背包 | 你手上拿着的或打开的界面里的东西放不进背包，先腾出位置。 |
+| 有一件物品存不下来 | 背包第 `<slot>` 格的东西没法安全保管，先放进箱子里。 |
+| 服务器不保存玩家数据，例如 `spigot.yml` 里设置了 `players.disable-saving: true` | 现在不行：服务器没有保存你的背包，请告诉管理员。 |
+| 以前的保管记录读不出来 | 你的东西还在，但没能还给你。东西没有丢，请找管理员。 |
 
-同一时间只能有一个所有者保管某个玩家的东西。同一模块的两个游戏共用一份记录：其中一个归还后，另一个也不再保管任何东西。
+一名玩家同一时间只能由一个模块或插件保管。同一个模块里的两个游戏共用一份：一个归还了，另一个手里也就没有了。
 
-## 自己的容器 {#containers}
+## 限制 {#limitations}
 
-你的 [`SlotContainer`](./ui-service) 归还给被保管玩家的物品会放进游戏中的背包，并随它一起作废。如果容器中有玩家在游戏之前就拥有的东西，请先结束容器，再调用 `take`。
+- 背包里的数据越多，`take` 越慢。装满成书的潜影盒占满背包时，可能会卡服一秒以上。
+- 别的插件的界面以后还给玩家的物品，会放进他当时的背包。
 
-容器也可能比游戏存在得更久，例如队伍共用的箱子。你保管背包期间玩家放进去的物品，在游戏结束后不再属于该玩家。容器结束时，它的未送达处理器会收到这些物品，对应的 UUID 是 `00000000-0000-0000-0000-000000000000`。请在那里丢弃它们：
+### 别人给玩家的物品 {#deliveries}
 
-```java
-package com.example.arena;
+你保管背包期间，其他功能想给这名玩家物品时：
 
-import com.ultikits.ultitools.annotations.Service;
-import com.ultikits.ultitools.services.OwedItems;
-import com.ultikits.ultitools.ui.ContainerSpec;
-import com.ultikits.ultitools.ui.Disposition;
-import com.ultikits.ultitools.ui.UndeliveredHandler;
-import java.util.UUID;
+| 发放方式 | 结果 |
+|---|---|
+| 任何人的 `OwedItems` | 一直等待，归还以后再给 |
+| 别的模块或插件调用 `UiService.deliver`、`canDeliver` | 都算没有送达，`canDeliver` 返回 `false` |
+| 别的模块或插件的容器归还物品 | 交给那个容器的未送达处理器 |
+| 你自己的 `deliver` 和容器 | 放进游戏的背包，和它一起消失 |
 
-@Service
-public class TeamChests {
-    private static final UUID NOBODY = new UUID(0, 0);
+### 自己的容器 {#containers}
 
-    private final OwedItems owed;
+你的 [`SlotContainer`](./ui-service) 里有玩家自己的东西时，先结束容器，再调用 `take`。不然还给他的东西会和游戏的背包一起消失。
 
-    public TeamChests(OwedItems owed) {
-        this.owed = owed;
-    }
+有的容器比游戏存在得更久，例如队伍共用的箱子。玩家在游戏期间放进去的物品，游戏结束后不再属于他。容器结束时，这些物品会交给未送达处理器，玩家的 UUID 是全零的 `00000000-0000-0000-0000-000000000000`。在那里把它们丢掉：
 
-    public ContainerSpec teamChest() {
-        UndeliveredHandler keep = owed.handler("team chest");
-        return ContainerSpec.storage(27)
-                .disposition(Disposition.RETURN_TO_CONTRIBUTORS)
-                .endWhenUnviewed(false)
-                .undelivered((player, items) -> {
-                    if (!player.equals(NOBODY)) { // Items of a finished game belong to nobody: discard them.
-                        keep.undelivered(player, items);
-                    }
-                })
-                .build();
-    }
-}
-```
+<<< @/../examples/src/main/java/com/ultikits/docs/holds/TeamChests.java#chest
 
-如果不做这项检查，`owed.handler` 会存下一条不属于任何玩家的记录，并在日志中给出警告。
+不检查的话，`owed.handler` 会存下一条不属于任何人的记录，并在日志里警告。
 
-## 存储 {#storage}
+### 存放的位置 {#storage}
 
-保管记录以 `ultitools:player_hold` 存放在玩家的持久数据中。没有数据表、配置项或命令。没有代码调用 `take` 的服务器不会存储任何内容。
+保管的东西和背包一起存在玩家自己的存档文件里，没有数据表，也没有配置项。所以崩溃以后，文件里要么是收走之前的样子，要么是收走之后的样子，不会只有一半。
 
-### 无法读取的记录 {#unreadable}
+记录损坏，或者由更新的版本写入时，UltiTools 读不出来。它不会改动记录和背包，对这名玩家调用 `take` 会被拒绝。服主怎么处理，见[读不出来的保管记录](../server/player-features#unreadable-hold)。
 
-记录可能已损坏，也可能由更新版本的 UltiTools 或 Minecraft 写入。此时框架既不改动记录，也不改动背包。玩家每次进服时，框架都会提示玩家，并记录一行 `SEVERE` 日志，写明该玩家的存档文件；对该玩家调用 `take` 会被拒绝。没有命令可以移除这样的记录。日志会告诉服主该怎么做：重新使用较新的版本，或停服后从备份恢复该文件。
+## 旧链接去哪了 {#moved}
 
-### 降级 {#downgrades}
+有两节写给服主的内容搬到了别的页。打开旧链接会自动转到新位置。没有转过去时，在这里查找。
 
-服务器退回 7.14.0 之前的版本时，请先结束所有游戏，再正常停服。旧版本不认识保管记录，玩家在那里会继续使用游戏中的背包。重新运行 7.14.0 或更高版本并且玩家进服后，玩家自己的东西会替换那时拥有的一切。
-
-## 已知限制 {#limitations}
-
-- 替换整个背包、清除玩家持久数据或在服务器之间同步背包的其他插件不了解保管记录。把玩家送往其他服务器之前，请先归还。如果每个世界有各自的背包，请先传送再保管，先归还再传送。
-- 如果其他插件恰好在归还时从服务器线程以外调用 `Player#saveData()`，存档文件可能缺少物品，直到下一次保存。在那次保存之前崩溃，这些物品会丢失。
-- 其他插件的界面之后归还的物品，会放进玩家当时的背包。
-- 没有声明 `depend: [UltiTools]` 的插件可能在 UltiTools 之后停用。那时东西已经全部归还，因此它不能在 `onDisable()` 中清空背包。
-- 背包中的数据越多，`take` 在服务器线程上所需的时间越长。装满成书的潜影盒占满背包时，可能需要一秒或更久。
+| 现在的页面 | 原来的标题 |
+|---|---|
+| 玩家功能的服主设置 | [无法读取的记录](../server/player-features#unreadable-hold){#unreadable .moved-anchor}、[降级](../server/player-features#downgrade){#downgrades .moved-anchor} |

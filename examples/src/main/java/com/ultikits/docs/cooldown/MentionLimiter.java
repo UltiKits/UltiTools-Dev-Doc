@@ -20,7 +20,8 @@ public class MentionLimiter {
             return true;
         }
         Duration left = cooldowns.remaining(player, "mention");
-        player.sendMessage(Component.text("Wait " + (left.toSeconds() + 1) + " s."));
+        long seconds = left.toSeconds() + 1;
+        player.sendMessage(Component.text("Wait " + seconds + " s."));
         return false;
     }
 }
