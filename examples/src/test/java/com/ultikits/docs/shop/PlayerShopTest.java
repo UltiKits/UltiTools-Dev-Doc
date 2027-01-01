@@ -4,6 +4,9 @@ import com.ultikits.ultitools.annotations.Autowired;
 import com.ultikits.ultitools.testkit.UltiToolsTest;
 import com.ultikits.ultitools.testkit.doubles.TestEconomy;
 import com.ultikits.ultitools.utils.PurchaseResult;
+import com.ultikits.ultitools.scheduling.Scheduler;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlayerShopTest {
     @Autowired private ShopModule module;
     @Autowired private PlayerShop shop;
+    @Autowired private Scheduler scheduler;
     private PlayerMock player;
     private TestEconomy economy;
 
@@ -44,16 +48,24 @@ class PlayerShopTest {
     }
 
     @Test
-    void recordsOnlyAfterDelivery(ServerMock server) {
+    void recordsOnlyAfterDelivery(ServerMock server) throws Exception {
+        var writes = scheduler.serial("shop-receipts");
+        var release = new CompletableFuture<Void>();
+        writes.run(release::join);
         var order = shop.buy(player, Product.DIAMOND).toCompletableFuture();
         assertEquals(60, economy.balanceOf(player));
         assertFalse(player.getInventory().contains(Material.DIAMOND));
         assertTrue(receipts().isEmpty());
-        server.getScheduler().performOneTick();
+        try {
+            server.getScheduler().performOneTick();
+            assertTrue(receipts().isEmpty(), "Writes must wait for the receipt queue");
+        } finally {
+            release.complete(null);
+        }
+        var rows = writes.supply(this::receipts).get(5, TimeUnit.SECONDS);
         assertEquals(PurchaseResult.DELIVERED, order.getNow(null));
         assertEquals(1, player.getInventory().getItem(0).getAmount());
         assertEquals(Material.DIAMOND, player.getInventory().getItem(0).getType());
-        var rows = receipts();
         assertEquals(1, rows.size());
         assertEquals(player.getUniqueId().toString(), rows.getFirst().getPlayerId());
         assertEquals("DIAMOND", rows.getFirst().getItem());

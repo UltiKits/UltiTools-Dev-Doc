@@ -68,14 +68,17 @@ public class PlayerShop extends BaseCommandExecutor {
 
     private void saveReceipt(Player player, Product item) {
         var receipt = new Receipt(player.getUniqueId(), item);
-        try {
-            module.getDataOperator(Receipt.class).insert(receipt);
-        } catch (RuntimeException failure) {
-            // Delivery is final. Never refund an item the player already has.
-            module.getLogger().error(failure, "Missing receipt " + receipt.getId()
-                    + " for " + receipt.getPlayerId() + ": " + item + " at " + item.price);
-            messages.sendPath(player, "shop.missing_receipt");
-        }
+        var recipient = scheduler.entity(player);
+        scheduler.serial("shop-receipts").run(() -> {
+            try {
+                module.getDataOperator(Receipt.class).insert(receipt);
+            } catch (RuntimeException failure) {
+                // Delivery is final. Never refund an item the player already has.
+                module.getLogger().error(failure, "Missing receipt " + receipt.getId()
+                        + " for " + receipt.getPlayerId() + ": " + item + " at " + item.price);
+                recipient.run(() -> messages.sendPath(player, "shop.missing_receipt"));
+            }
+        });
     }
 
     private Text feedback(PurchaseResult result) {
