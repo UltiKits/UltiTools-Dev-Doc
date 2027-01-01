@@ -513,6 +513,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/modules'
             },
             {
+                text: 'Server Status and Reloading',
+                link: 'server/status'
+            },
+            {
                 text: 'Cloud Login',
                 link: 'advanced/cloud-login'
             },
@@ -608,6 +612,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.18.0',
+                link: 'release-notes/7.18.0'
+            },
             {
                 text: '7.17.0',
                 link: 'release-notes/7.17.0'

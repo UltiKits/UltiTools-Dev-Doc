@@ -54,13 +54,18 @@ The world of a location is `world_key`, for example `minecraft:the_nether`. Chan
 - To restore a whole section, delete all keys in it, or the name of the section too. Do not write `teleport: {}` or `teleport: ~`, because the framework then adds nothing to it.
 - A file that you delete is created again at the next start. This includes files that come with a module, such as warps and kits. To turn one off, use the switch in the file.
 
+As of v7.18.0, UltiTools also completes its own `plugins/UltiTools/config.yml`. The first start after an update adds every missing setting with its default value and comment. Your own lines stay as they are, and nothing works differently.
+
+- To keep a section out of this file, leave only its name, for example `email:`. This does not work for `ultipanel`, whose missing settings are still added. A section that you delete or comment out is added again at the next start.
+- A section written as `email: {}`, or with dots such as `mysql.host: db`, cannot be completed. While settings are missing from it, every start logs a warning. Your settings still apply. To stop the warning, write the settings indented below the name of the section.
+
 ## Changes That Do Not Take Effect {#not-applied}
 
 | What you see | Result | What to do |
 |---|---|---|
 | A reload says that a file cannot be read or a value is not allowed | All settings of this file keep their previous values | Correct it as described, then reload |
 | The file cannot be read at startup | The defaults are used, and your file is not overwritten | Correct the line named in the log, then reload |
-| A value is not allowed at startup, and the module did not start | The module has no commands, and the file is not changed | See the reason with `/ul list`, correct it, and restart the server. A reload does not help |
+| A value is not allowed at startup, and the module did not start | The module has no commands, and the file is not changed | See the reason with [`/ul`](./status) in the game <Badge type="info" text="7.18+" /> or `/ul list` in the console, correct it, and restart the server. A reload does not help |
 | A value is wrong and the default is used | The other settings work as usual | Correct it as the log says, then reload |
 | One item of a list is wrong | The item is skipped, and the others work as usual | The same |
 
@@ -80,6 +85,8 @@ Commands in the game and the panel change one setting and leave everything else 
 | One item of the list cannot be read | Correct it, or load the world it is in, then reload |
 | The write would lose or move a comment | Change this setting by hand |
 | Another program is using the file (Windows) | Close the editor or sync program and try again |
+
+As of v7.18.0, `ULTI-5012` in the log can mean that a module or plugin changed the named settings but could not save them, because the file could not be read or written the last time. Correct the file or its permissions, run `/ul reload`, and check these settings in the file. In the game, a change can look saved although the file does not have it. If a change is missing in the file, make it again.
 
 A comment is safest on its own line above the setting. When a list gets longer or shorter, comments beside its items can be lost.
 

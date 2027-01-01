@@ -46,7 +46,7 @@ Do not change your numbering scheme later, for example from `2026.1` to `1.0`. O
 |---|---|---|
 | 7.0.0, 7.9.0 | `700`, `790` | Before 7.10.0: the version without the dots |
 | 7.10.0, 7.10.1 | `71000`, `71001` | From 7.10.0: major × 10000 + minor × 100 + patch |
-| 7.17.0, 8.0.0 | `71700`, `80000` | The same |
+| 7.18.0, 8.0.0 | `71800`, `80000` | The same |
 
 UltiTools checks it when it loads a module and when `/upm` installs one. It must be a whole number, at least `700`, and no higher than the level of the UltiTools on the server. Otherwise the module is not loaded or not installed.
 
@@ -87,7 +87,7 @@ Put it in `onEnable()`, before `UltiToolsAPI.connect(this)`.
 
 ## The framework's own version {#differences-from-the-framework-s-version}
 
-The version of `UltiTools-API` itself is not strict semantic versioning, and a minor version may remove an interface. For what each version changed, see the [release notes](../release-notes/7.17.0) and [`COMPATIBILITY.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md).
+The version of `UltiTools-API` itself is not strict semantic versioning, and a minor version may remove an interface. For what each version changed, see the [release notes](../release-notes/7.18.0) and [`COMPATIBILITY.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md).
 
 ## Two copies of one module {#two-copies-of-one-module}
 

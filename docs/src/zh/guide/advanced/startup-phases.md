@@ -16,7 +16,7 @@
 name: MyModule
 main: com.example.mymodule.MyModule
 version: '1.0.0'
-api-version: 71700
+api-version: 71800
 bootstrapper: com.example.mymodule.FrostBootstrap
 ```
 

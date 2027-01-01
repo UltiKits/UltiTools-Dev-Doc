@@ -46,7 +46,7 @@ UltiTools 用版本号判断有没有更新。它按 `.` 和 `-` 分段，一段
 |---|---|---|
 | 7.0.0、7.9.0 | `700`、`790` | 7.10.0 之前：去掉版本号里的点 |
 | 7.10.0、7.10.1 | `71000`、`71001` | 7.10.0 起：主版本 × 10000 + 次版本 × 100 + 补丁版本 |
-| 7.17.0、8.0.0 | `71700`、`80000` | 同上 |
+| 7.18.0、8.0.0 | `71800`、`80000` | 同上 |
 
 加载模块和用 `/upm` 安装时，UltiTools 都会检查它：必须是整数，不低于 `700`，也不高于服务器上 UltiTools 的级别。不符合的模块不会加载，也不会安装。
 
@@ -87,7 +87,7 @@ if (UltiTools.getPluginVersion() < 71000) {
 
 ## 框架的版本号 {#与框架版本号的区别}
 
-`UltiTools-API` 自己的版本号不是严格的语义化版本，小版本也可能移除接口。每个版本改了什么，见[发布说明](../release-notes/7.17.0)和 [`COMPATIBILITY.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md)。
+`UltiTools-API` 自己的版本号不是严格的语义化版本，小版本也可能移除接口。每个版本改了什么，见[发布说明](../release-notes/7.18.0)和 [`COMPATIBILITY.md`](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md)。
 
 ## 同一模块的两个副本 {#同一模块的两个副本}
 

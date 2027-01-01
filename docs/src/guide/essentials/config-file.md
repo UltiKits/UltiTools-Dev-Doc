@@ -105,7 +105,7 @@ private boolean teleportOnJoin = true;
 
 - Put the most recent name first. If the file has the new name, it is used. Otherwise, the first old name that is found is used.
 - At the next start, the framework copies the value and the comment above it to the new name. The old key stays in the file, and UltiTools never deletes it. If the server owner goes back to the previous version of your module, the setting is still there. While the two keys have different values, every start logs a warning. The server owner can delete the old key by hand once there is no need to go back.
-- Do not use an old name for another new setting later. That setting would read the old value left in the file.
+- Never use an old name for a different setting, even in a later version that no longer lists it in `previousPaths`. The old key is still in the file, so the new setting would read the old value.
 - Use it only for a rename. Do not use it when the meaning, the unit, or the file changed.
 - The new name can be below the old one, for example when `spawn` becomes `spawn.location`. The framework then reads the old value but does not move it at startup, and every start logs a warning until the server owner edits the file. The other way round, from `spawn.location` to `spawn`, the module does not load.
 - It also works on a component of a record, with names of a single level. There, startup only reads the old name and does not change the file. When your code changes a record and saves it, the new name is written.
@@ -182,6 +182,8 @@ Do not use both ways together. While automatic registration is on, an additional
 ## Files That Cannot Be Read {#unreadable-file}
 
 If the YAML is wrong, the file is not UTF-8, or there is no permission to read it, startup continues with the defaults and logs one `SEVERE` message. The file is not overwritten. Nothing can be written to it either until it is corrected and reloaded. When the same error happens during a reload, the previous values stay in use.
+
+As of v7.18.0, `save()` logs a warning with the code `ULTI-5012` when it cannot write a change for this reason. See [the rules of `save()`](./config/saving#save).
 
 For what server owners often ask about quotes, indentation, and restoring defaults, see [Editing Configuration Files](../server/configuration). You can send that page to them directly.
 

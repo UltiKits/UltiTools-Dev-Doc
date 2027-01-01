@@ -74,7 +74,7 @@ If the server requires its own resource pack, UltiTools does not offer another d
 
 ## Merging into your own pack {#merged}
 
-1. Unpack the panel pack that matches your UltiTools version. For 7.17.0 that is [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.17.0/ultitools-dialog-panel-3.zip).
+1. Unpack the panel pack that matches your UltiTools version. For 7.18.0 that is [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip).
 2. Copy the whole `assets/ultitools` directory into your pack, replace the old one and keep the license file.
 3. Update the download address and the hash, and set `mode: "merged"`.
 
@@ -168,7 +168,24 @@ item-names:
 
 ## Items owed to players {#owed-items}
 
-If a player is offline or has no room, a plugin can store items and hand them over at the next join or respawn. This needs no action from you. If the server crashes during a delivery, nobody knows whether the player has the items, and you have to decide:
+If a player is offline or has no room, a plugin can store items and hand them over at the next join or respawn. This needs no action from you. If the server crashes during a delivery, nobody knows whether the player has the items, and you have to decide.
+
+As of v7.18.0, run `/ul owed` in the game to open the list of these deliveries:
+
+![The Owed items page with five of seven deliveries. Each row shows the player, the items and when the delivery started](./ui-and-items/owed-items.webp)
+
+1. Click a delivery to see the player, the items, the plugin, the reason and the server.
+2. Ask the player whether the items arrived, and make sure that the listed server is not still delivering them.
+3. Click one of the two buttons and confirm.
+
+| Button | Effect | Risk |
+|---|---|---|
+| `Deliver again` | The player receives the items now or at the next join | A player who already has the items gets them a second time |
+| `Write off` | The player does not receive the items | A player who does not have them yet never gets them. This cannot be undone |
+
+The buttons are missing while this server is still delivering the items. If the record changed after you opened it, nothing is done and the list is shown again. The page works with and without the dialog resource pack.
+
+These commands do the same, also in the console:
 
 | Command | Effect |
 |---|---|
@@ -176,7 +193,7 @@ If a player is offline or has no room, a plugin can store items and hand them ov
 | `/ul owed redeliver <id>` | Delivers the items again |
 | `/ul owed void <id>` | Writes the items off |
 
-The commands require an operator. The last two first show the record and a command with a confirmation code. Before you confirm, check whether the player already has the items and whether the listed server is still delivering them. If you run a command from the panel or RCON, its output appears in the server console.
+Only operators can open the page, and only operators and the console can run the commands. There is no new permission. The last two commands first show the record and a command with a confirmation code. If you run a command from the panel or RCON, its output appears in the server console.
 
 - The records are in UltiTools' own table `ultitools_owed_items`. Finished records are deleted at the first server start after 30 days.
 - After a downgrade to 7.9.0 or earlier, undelivered items stay in this table and are not lost. They are delivered once 7.10.0 or later runs again.

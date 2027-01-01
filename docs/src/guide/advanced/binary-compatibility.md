@@ -38,7 +38,7 @@ python3 UltiTools-Dev-Doc/scripts/symcheck.py MyModule-1.0.0.jar UltiTools-API-7
 
 The second file is the version your `api-version` stands for, not the version you compile with. You can download it from [Maven Central](https://central.sonatype.com/artifact/com.ultikits/UltiTools-API).
 
-Exit code `0` only means that no method or class is missing. It does not prove that the JAR works. With `1` it lists what is missing. Raise `api-version`, or stop using those methods. If it lists `name()` or `ordinal()` of a framework enum, that is a false alarm you can ignore.
+Exit code `0` only means that no method or class is missing. It does not prove that the JAR works. With `1` it lists what is missing. Raise `api-version`, or stop using those methods.
 
 ### What the script cannot find {#annotations}
 

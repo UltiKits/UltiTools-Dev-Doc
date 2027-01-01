@@ -67,7 +67,7 @@
 
 ## 模块的安装和更新 {#pending-changes}
 
-`/upm install`、`/upm update` 和 `/upm uninstall` 排队到下次启动才执行。面板可以查看并撤销还没有执行的项目，也可以在服务器上用 `/upm pending` 和 `/upm revoke <模块名>`。
+`/upm install`、`/upm update` 和 `/upm uninstall` 排队到下次启动才执行。面板可以查看并撤销还没有执行的项目，也可以在服务器上用 `/upm pending` 和 `/upm revoke <模块名>`。自 v7.18.0 起，管理员（OP）还可以在游戏里用[待生效的变更页面](./modules#pages)。
 
 - `/ul reload` 不会执行排队的项目。
 - 上次启动时失败的项目不能从面板撤销，见[重启时发生了什么](./modules#restart)。

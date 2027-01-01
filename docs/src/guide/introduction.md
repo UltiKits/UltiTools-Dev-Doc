@@ -4,7 +4,7 @@ footer: false
 
 # Introduction
 
-UltiTools is a Paper plugin. It takes care of commands, configuration, data, messages and UI, so you only write your own features. This guide is for UltiTools-API 7.17.
+UltiTools is a Paper plugin. It takes care of commands, configuration, data, messages and UI, so you only write your own features. This guide is for UltiTools-API 7.18.
 
 ## What is UltiTools?
 

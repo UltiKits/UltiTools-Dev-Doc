@@ -41,10 +41,10 @@ CLI 生成的 `AGENTS.md` 写好了怎样读文档、构建和运行测试，多
 
 | 语言 | 地址 |
 |---|---|
-| 中文 | `https://dev.ultikits.com/zh/v7.17.0/llms-full.txt` |
-| 英文 | `https://dev.ultikits.com/v7.17.0/llms-full.txt` |
+| 中文 | `https://dev.ultikits.com/zh/v7.18.0/llms-full.txt` |
+| 英文 | `https://dev.ultikits.com/v7.18.0/llms-full.txt` |
 
-快照版本要写全，例如 `v7.17.1-SNAPSHOT`。
+快照版本要写全，例如 `v7.18.1-SNAPSHOT`。
 
 ## 检查助手写的代码 {#迁移诊断}
 
