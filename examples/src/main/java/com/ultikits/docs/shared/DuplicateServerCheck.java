@@ -9,7 +9,8 @@ public class DuplicateServerCheck {
     private final String serverId;
     private final String boot = UUID.randomUUID().toString();
 
-    public DuplicateServerCheck(DataOperator<ServerMark> marks, String serverId) {
+    public DuplicateServerCheck(DataOperator<ServerMark> marks,
+                                String serverId) {
         this.marks = marks;
         this.serverId = serverId;
     }

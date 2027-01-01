@@ -124,7 +124,12 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '事务',
                 link: 'advanced/transactions',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '声明式事务',
+                        link: 'advanced/declarative-transactions'
+                    }
+                ]
             },
             {
                 text: '消息与语言',

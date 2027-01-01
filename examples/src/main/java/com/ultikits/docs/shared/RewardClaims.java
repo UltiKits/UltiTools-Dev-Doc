@@ -9,7 +9,8 @@ public class RewardClaims {
     private final DataOperator<PendingReward> rewards;
     private final String serverId;
 
-    public RewardClaims(DataOperator<PendingReward> rewards, String serverId) {
+    public RewardClaims(DataOperator<PendingReward> rewards,
+                        String serverId) {
         this.rewards = rewards;
         this.serverId = serverId;
     }
