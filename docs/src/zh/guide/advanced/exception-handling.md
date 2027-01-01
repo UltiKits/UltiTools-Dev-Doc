@@ -84,6 +84,8 @@
 | [`@Transactional`](./declarative-transactions#rollback-rules) 方法 | 撤销，除非 `noRollbackFor` 写了它 | 按规则撤销 |
 | `@ExceptionCatch` 方法 | 传给调用方，除非 `value` 写了它 | 符合 `value` 时捕获 |
 
+拒绝时如果又出了故障，例如事务撤销失败，那个故障会记录在日志里。
+
 在命令里怎样用，见[检查权限和条件](../essentials/command/guards#refusals)。
 
 ### 要自己发送的地方 {#uncaught-refusals}

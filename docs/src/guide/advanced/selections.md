@@ -14,14 +14,14 @@ Modules and external plugins can both use it. An external plugin does not have t
 |---|---|---|
 | `Players.online()` | Players who are online | Name |
 | `Players.withPermission(node)` | Online players with a permission | Name |
-| `Players.visibleTo(viewer)` <Badge type="info" text="7.10+" /> | Online players that `viewer` can see, including themselves. Vanished players are left out. The console sees everyone | Name |
+| `Players.visibleTo(viewer)` <Badge type="info" text="7.10+" /> | Online players that `viewer` can see, including themselves. Vanished players are left out. Empty if `viewer` is offline. The console sees everyone | Name |
 | `Players.near(location, radius)` | Online players nearby | Nearest first |
 | `Entities.near(location, radius)` | Loaded entities nearby, including players | Nearest first |
 | `Entities.type(type)` | Loaded entities of one type | UUID |
 | `Entities.inWorld(world)` | Loaded entities in one world | UUID |
 | `Chunks.inRadius(location, radius)` | Loaded chunks in a square around the location. The radius is in chunks | Nearest first |
 
-Distances are measured as a sphere and include height. A query does not load chunks.
+Distances are measured as a sphere and include height. A radius of 0 finds only players and entities at exactly this position, or the chunk it is in. A query does not load chunks.
 
 `withPermission` covers players on the whole server. For nearby players only, use `near` with `filter` as above.
 

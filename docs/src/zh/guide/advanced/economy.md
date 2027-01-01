@@ -37,7 +37,7 @@
 
 ### 发货出错时退不退 {#delivery-failures}
 
-发货没有开始时，不管选哪个参数都会退款。例如玩家离开了、正在死亡界面，或者模块已经卸载。
+发货没有开始时，不管选哪个参数都会退款，只试一次。例如玩家离开了、正在死亡界面，或者模块已经卸载。
 
 发货做到一半出错时，由你选择：
 
@@ -48,7 +48,7 @@
 
 ### 停服和崩溃 {#shutdown-and-crashes}
 
-正常停服时，还没发货的购买会退款。如果经济插件先停用了，结果是 `REFUND_UNCONFIRMED`。外部插件把经济插件写进 `softdepend` 就能避免，模块没有办法控制。
+正常停服时，还没发货的购买会退款。这时处理结果的代码仍然可以用 [`PlayerData#change`](./player-data#player-data-unload) 保存数据 <Badge type="info" text="7.11+" />。如果经济插件先停用了，结果是 `REFUND_UNCONFIRMED`。外部插件把经济插件写进 `softdepend` 就能避免，模块没有办法控制。
 
 ::: danger 扣款后服务器崩溃，不会退款
 也没有记录。卖贵重的东西时，请自己保存购买记录。
@@ -72,7 +72,7 @@ if (EconomyUtils.withdraw(player, 10)) {
 | `withdraw(player, amount)` | 有没有扣款成功 |
 | `deposit(player, amount)` | 有没有发钱成功 |
 | `transfer(from, to, amount)` | 有没有转账成功 |
-| `format(amount)` | 金额的文字，格式由经济插件决定 |
+| `format(amount)` | 金额的文字，格式由经济插件决定。没有经济插件时保留两位小数 |
 
 金额不是大于 0 的普通数字时，`withdraw`、`deposit` 和 `transfer` 返回 `false`。
 

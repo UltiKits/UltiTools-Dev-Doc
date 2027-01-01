@@ -52,6 +52,7 @@ public final class ExistingClock implements BeanInstantiationExtension {
 The class and its constructor without parameters must be `public`. Also add a file `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension` to the JAR, with the full name of one implementation per line.
 
 - Returning `null` leaves the bean to the framework. An object you return still gets its fields filled in and `@PostConstruct` run.
+- For a bean created anew at each lookup (a prototype), return a new object every time. Returning the same one again fails.
 - Override `constructorCandidates` to rule out constructors. Return only some of the list you receive, and never an empty list.
 - If either method throws, creating this bean fails. If the implementation itself cannot be found or created, there is only a warning.
 - They run on the thread that creates the bean, possibly on several threads at once.

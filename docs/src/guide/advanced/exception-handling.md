@@ -84,6 +84,8 @@ It is not for failures. If something really went wrong, such as a lost database 
 | A [`@Transactional`](./declarative-transactions#rollback-rules) method | Undone, unless `noRollbackFor` names it | Undone according to the rules |
 | An `@ExceptionCatch` method | Passed to the caller, unless `value` names it | Caught if it fits `value` |
 
+If something also fails on the way, such as undoing the transaction, that failure is logged.
+
 How to use it in commands is in [checking permissions and conditions](../essentials/command/guards#refusals).
 
 ### Where You Have to Send It Yourself {#uncaught-refusals}

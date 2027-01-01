@@ -6,7 +6,7 @@ The server has to be [linked to UltiCloud](./cloud-login) first. Modules and ext
 
 ## How It Works {#overview}
 
-![Steps of a player link: the player runs a command. Your code calls create, receives a URL and sends it to the player. After the player confirms on the web page, the framework calls your onCompleted. You create the account, save the completionId together with the result, and answer. If the framework does not receive the answer, the same completion arrives again. You then find the saved result by its completionId and answer with it, without creating a second account.](./player-link-flow.svg)
+![Steps of a player link: the player runs a command, your code calls create and sends the URL. After the player confirms on the web page, the framework calls onCompleted. You create the account, save the completionId with the result, and answer. If no answer arrives, the same completion comes again, and you answer with the saved result.](./player-link-flow.svg)
 
 Your code can run twice for the same confirmation, so recognise repeats by `completionId` when you [handle the result](#completed).
 
@@ -86,7 +86,7 @@ future.thenAcceptAsync(text -> player.sendMessage(text),
         scheduler.entity(player));
 ```
 
-If the player has left, nothing is sent and the following stages end with a `RejectedExecutionException`.
+If the player has left, nothing is sent, and later stages end with a `RejectedExecutionException`.
 
 A link is valid for 10 minutes and works once. A new link for the same player cancels the old one.
 

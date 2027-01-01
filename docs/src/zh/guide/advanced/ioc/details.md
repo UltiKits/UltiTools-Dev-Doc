@@ -52,6 +52,7 @@ public final class ExistingClock implements BeanInstantiationExtension {
 类和它的无参构造器都要是 `public`。再在 JAR 里放一个文件 `META-INF/services/com.ultikits.ultitools.context.BeanInstantiationExtension`，每行写一个实现类的全名。
 
 - 返回 `null` 表示不处理，由框架创建。返回的对象仍会填入字段并运行 `@PostConstruct`。
+- 每次查找都新建的 Bean（原型），每次都要返回新的对象，重复返回时创建失败。
 - 重写 `constructorCandidates` 可以排除不该用的构造器。只能返回传入列表的一部分，不能是空的。
 - 两个方法抛出异常时，这个 Bean 创建失败。找不到或无法创建实现类时，只有一条警告。
 - 它们在创建 Bean 的线程上运行，可能同时被几个线程调用。

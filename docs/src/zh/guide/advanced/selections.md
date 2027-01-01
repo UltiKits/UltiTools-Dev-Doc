@@ -14,14 +14,14 @@
 |---|---|---|
 | `Players.online()` | 在线玩家 | 名字 |
 | `Players.withPermission(node)` | 有某个权限的在线玩家 | 名字 |
-| `Players.visibleTo(viewer)` <Badge type="info" text="7.10+" /> | `viewer` 能看到的在线玩家，包括自己。看不到隐身的玩家。控制台能看到所有人 | 名字 |
+| `Players.visibleTo(viewer)` <Badge type="info" text="7.10+" /> | `viewer` 能看到的在线玩家，包括自己。看不到隐身的玩家。`viewer` 离线时没有结果，控制台能看到所有人 | 名字 |
 | `Players.near(location, radius)` | 附近的在线玩家 | 从近到远 |
 | `Entities.near(location, radius)` | 附近已加载的实体，包括玩家 | 从近到远 |
 | `Entities.type(type)` | 某种类型的已加载实体 | UUID |
 | `Entities.inWorld(world)` | 某个世界里已加载的实体 | UUID |
 | `Chunks.inRadius(location, radius)` | 周围一个正方形里已加载的区块，半径以区块计算 | 从近到远 |
 
-距离按球形计算，包括高度。查询不会加载区块。
+距离按球形计算，包括高度。半径是 0 时只找正好在这个位置的玩家和实体，或这个位置所在的区块。查询不会加载区块。
 
 `withPermission` 查的是全服的玩家。只要附近的人时，像上面那样用 `near` 加 `filter`。
 

@@ -37,7 +37,7 @@ New results may be added later, so `switch` needs a `default`.
 
 ### Refunding a Failed Delivery {#delivery-failures}
 
-If the delivery does not start, the money is given back whichever argument you choose. This happens when the player has left or is on the death screen, or the module was unloaded.
+If the delivery does not start, the money is given back whichever argument you choose. This is tried once. Examples are a player who has left or is on the death screen, and a module that was unloaded.
 
 If the delivery fails halfway, you decide:
 
@@ -48,7 +48,7 @@ If the delivery fails halfway, you decide:
 
 ### Stopping and Crashing {#shutdown-and-crashes}
 
-When the server stops normally, purchases not delivered yet are refunded. If the economy plugin was disabled before, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`. A module cannot control it.
+When the server stops normally, purchases not delivered yet are refunded. Code that handles the result can still store data with [`PlayerData#change`](./player-data#player-data-unload) then <Badge type="info" text="7.11+" />. If the economy plugin was disabled before, the result is `REFUND_UNCONFIRMED`. An external plugin avoids this by listing the economy plugin in `softdepend`. A module cannot control it.
 
 ::: danger If the server crashes after taking the money, there is no refund
 There is no record either. If you sell valuable things, store the purchases yourself.
@@ -72,7 +72,7 @@ The player can be an `OfflinePlayer` or a `UUID`. Call these methods on the serv
 | `withdraw(player, amount)` | Whether the money was taken |
 | `deposit(player, amount)` | Whether the money was given |
 | `transfer(from, to, amount)` | Whether the transfer worked |
-| `format(amount)` | The amount as text, in the format of the economy plugin |
+| `format(amount)` | The amount as text, in the format of the economy plugin. With two decimals if there is none |
 
 If the amount is not an ordinary number above 0, `withdraw`, `deposit` and `transfer` return `false`.
 
