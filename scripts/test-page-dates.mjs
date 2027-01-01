@@ -117,3 +117,15 @@ test('a tracked page that is missing from the working tree is skipped', async ()
   assert.equal(await history.pageCommit('docs/src/renamed.md'), undefined);
   assert.deepEqual((await history.allPageCommits('docs')).map(({ file }) => file), [newPage]);
 });
+
+test('history keeps three newest changes per page and dates use the newest one', async () => {
+  const dir = clone();
+  for (const subject of ['one', 'two', 'three']) {
+    writeFileSync(path.join(dir, oldPage), subject);
+    git(dir, ['commit', '-qam', subject]);
+  }
+  const history = createPageHistory(dir);
+  const recent = (await history.allPageCommits('docs')).filter(row => row.file === oldPage);
+  assert.deepEqual(recent.map(row => row.commit.subject), ['three', 'two', 'one']);
+  assert.deepEqual(await history.pageCommit(oldPage), recent[0].commit);
+});

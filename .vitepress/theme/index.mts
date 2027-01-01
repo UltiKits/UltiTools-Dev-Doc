@@ -17,7 +17,9 @@ import '@nolebase/vitepress-plugin-inline-link-preview/client/style.css'
 import '@nolebase/vitepress-plugin-git-changelog/client/style.css'
 import 'virtual:group-icons.css'
 import 'viewerjs/dist/viewer.min.css';
-import './styles/main.css'
+import './styles/prose.css'
+import { useArticleTables } from './article-tables.mjs'
+import { useArticleCopy } from './article-copy.mjs'
 
 import Layout from './Layout.vue'
 // @ts-ignore
@@ -37,11 +39,7 @@ export default {
         enhanceAppWithTabs(ctx.app)
         ctx.app.use(NolebaseInlineLinkPreviewPlugin)
         ctx.app.use(NolebaseGitChangelogPlugin)
-        // 必须在 use(NolebaseGitChangelogPlugin) 之后：这一行按同名覆盖插件注册
-        // 的全局组件，把 changelog 整块移出服务端渲染。理由与实测见
-        // components/GitChangelogClientOnly.vue 的头注释。GitChangelogMarkdownSection
-        // 往每个 markdown 里插的是字面量 <NolebaseGitChangelog />，所以覆盖点
-        // 就是这个名字。
+        // Keep the plugin contributor list and render the history in a native disclosure.
         ctx.app.component('NolebaseGitChangelog', GitChangelogClientOnly);
     },
     setup() {
@@ -50,6 +48,8 @@ export default {
         const route = useRoute();
 
         imageViewer(route);
+        useArticleCopy()
+        useArticleTables()
 
         // The one giscus setup for the whole site (Layout.vue used to run a second
         // one). A fixed `lang` computed here would

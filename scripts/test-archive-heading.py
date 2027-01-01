@@ -9,6 +9,26 @@ from playwright.sync_api import sync_playwright
 port = os.getenv("DOCS_PREVIEW_PORT", "4173")
 
 
+def check_table_scroll(browser):
+    page = browser.new_page(viewport={"width": 320, "height": 844})
+    page.route("https://**", lambda route: route.abort())
+    page.goto(f"http://localhost:{port}/guide/essentials/data-storage.html")
+    page.evaluate("document.fonts.ready")
+    tables = page.locator("main .vp-doc .table-scroll")
+    wide = tables.evaluate_all("els => els.findIndex(el => el.scrollWidth > el.clientWidth)")
+    assert wide >= 0, "Expected a wide table at 320px"
+    table = tables.nth(wide)
+    page.wait_for_function("el => el.tabIndex === 0", arg=table.element_handle())
+    table.focus()
+    page.keyboard.press("ArrowRight")
+    # Setting scrollLeft in a script also works with overflow:hidden.
+    page.wait_for_function("el => el.scrollLeft > 0", arg=table.element_handle(), timeout=3000)
+    print("Wide table after ArrowRight:", table.evaluate("el => el.scrollLeft"))
+    assert table.get_attribute("role") and table.get_attribute("aria-label")
+    assert tables.evaluate_all("els => els.every(el => el.scrollWidth > el.clientWidth || el.tabIndex < 0)")
+    page.close()
+
+
 def check_code_width(browser):
     page = browser.new_page()
     page.route("https://**", lambda route: route.abort())
@@ -206,6 +226,7 @@ def check_release_discussions(browser):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    check_table_scroll(browser)
     check_release_discussions(browser)
     failures = list(check_outline_tap(browser))
     for locale in ("", "zh/"):

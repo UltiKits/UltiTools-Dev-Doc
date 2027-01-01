@@ -12,7 +12,7 @@ export const siteContributor = 'Ling Bao';
 
 // The plugin's own data covers every commit of every page: the names of all
 // authors and co-authors, and avatar URLs that contain a hash of their email
-// address. This version publishes only the last commit of each page, dated like
+// address. This version publishes up to three commits per page, dated like
 // the page footer, and the one contributor above.
 function pageChangelog() {
     let data: Promise<string> | undefined;
