@@ -45,7 +45,7 @@ mvn clean verify
 ultikits publish target/MyModule-1.2.0.jar --changelog "修复了传送失败后仍然扣钱的问题"
 ```
 
-版本号、名称取自 JAR 里的 `plugin.yml`，其余取自 `ultikits.json`。第一次发布时，CLI 会先创建模块。
+版本号取自 JAR 里的 `plugin.yml`，其余取自 `ultikits.json`。第一次发布时，CLI 会先创建模块。
 
 同时在 GitHub Release 提供下载时，两边要用同一个文件，不要重新构建。
 

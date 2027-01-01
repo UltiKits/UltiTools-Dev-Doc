@@ -133,6 +133,7 @@ Leaving out a step can give you a wrong pass:
 - Add a control: a value you deliberately do not save must be gone after the crash.
 - Call `assertNoErrors()` before `kill()` too. A crash can lose the last lines of the log.
 - To find errors during shutdown, call `stop()` and then `assertNoErrors()`. The log of the automatic shutdown at the end is not checked.
+- During shutdown, Paper itself sometimes logs `Accessing poi chunk off-main`, followed by `Error executing task on Server`. `assertNoErrors()` ignores both, unless the stack trace contains code of a plugin.
 - Start the server again before a test ends, use different values in each test, and do not run these tests in parallel.
 - Players have to `join` again after a restart. A normal shutdown does not fire `PlayerQuitEvent` for players who are online. Code that saves only in this event loses data.
 

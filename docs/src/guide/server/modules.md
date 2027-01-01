@@ -13,8 +13,8 @@ If the download fails, the log may only say `Error resolving libraries`. Check t
 | Command | What it does |
 |---|---|
 | `/upm list` | Lists the modules you can install |
-| `/upm versions <module>` | Lists the versions of a module |
-| `/upm install <module> [version]` | Installs a module. Without a version, the newest one that works here |
+| `/upm versions <identifier>` | Lists the versions of a module |
+| `/upm install <identifier> [version]` | Installs a module. Without a version, the newest one that works here |
 | `/upm check` | Shows which modules have an update |
 | `/upm update <module>` | Updates one module. `/upm update all` updates all of them |
 | `/upm uninstall <module>` | Uninstalls a module |
@@ -29,15 +29,18 @@ When the server saves a chunk, these enchantments are lost from the items for go
 
 - Only the last change you asked for is kept for each module. If you update and then uninstall, the restart uninstalls.
 - To keep a module you meant to uninstall, use `/upm revoke <module>`, or `/upm install` with the version that is running.
-- `/upm update` never installs an older version. To go back, name the version: `/upm install <module> <version>`.
+- `/upm update` never installs an older version. To go back, name the version: `/upm install <identifier> <version>`.
 - You can also uninstall a JAR you copied into the module directory yourself. It does not have to be loaded.
 - Over RCON, the results appear in the server console.
 
 ### Names of modules {#upm-names}
 
-`<module>` can be the name shown by `/ul list` or the module's identifier (`identify-string` in its `plugin.yml`). Upper and lower case do not matter.
+- `install` and `versions` take only the identifier. Run `/upm list` in the console: the install command under each module contains it.
+- `update`, `uninstall` and `revoke` take the identifier or the name shown by `/ul list`.
 
-If several modules match, the command changes nothing and lists them. Try again with a name or identifier that only one of them has. If two modules cannot be told apart at all, stop the server and delete the JAR from the module directory by hand.
+The identifier is `identify-string` in the module's `plugin.yml`. It can differ from the name. Upper and lower case do not matter in either.
+
+If several modules match in an update, uninstall or revoke, the command changes nothing and lists them. Try again with a name or identifier that only one of them has. If two modules cannot be told apart at all, stop the server and delete the JAR from the module directory by hand.
 
 ### What happens at the restart {#restart}
 

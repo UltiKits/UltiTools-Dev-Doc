@@ -133,6 +133,7 @@ dependencies: {server: {UltiTools: {load: BEFORE, required: true, join-classpath
 - 加一个对照：故意不保存的值，崩溃后必须消失。
 - 在 `kill()` 之前也调用 `assertNoErrors()`，崩溃时最后几行日志可能丢失。
 - 要查停服时的错误，先 `stop()`，再 `assertNoErrors()`。测试结束时自动停服，那时的日志不会再检查。
+- 停服时，Paper 自己有时会报 `Accessing poi chunk off-main`，后面跟着 `Error executing task on Server`。`assertNoErrors()` 会忽略它们。堆栈里有插件的代码时不会忽略。
 - 测试结束前把服务器启动回来，每个测试用不同的值，不要并行运行。
 - 重启后玩家要重新 `join`。正常停服时，在线玩家不会触发 `PlayerQuitEvent`，只在这个事件里存数据的代码会丢数据。
 

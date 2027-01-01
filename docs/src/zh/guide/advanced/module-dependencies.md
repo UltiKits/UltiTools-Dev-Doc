@@ -2,6 +2,8 @@
 
 你的模块要用另一个模块时，在主类上声明依赖。UltiTools 会先加载对方；对方不在时，也不会让你的模块带着缺失的依赖启动。
 
+本页只适用于模块。外部插件由 Paper 加载，要在自己的 `plugin.yml` 或 `paper-plugin.yml` 里声明依赖。
+
 ## 声明依赖 {#声明依赖}
 
 <<< @/../examples/src/main/java/com/ultikits/docs/modules/ShopModule.java

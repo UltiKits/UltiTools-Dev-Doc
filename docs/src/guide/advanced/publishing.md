@@ -45,7 +45,7 @@ mvn clean verify
 ultikits publish target/MyModule-1.2.0.jar --changelog "Players no longer pay for a failed teleport"
 ```
 
-The version and the name come from `plugin.yml` in the JAR, the rest from `ultikits.json`. The first time, the CLI creates the module.
+The version comes from `plugin.yml` in the JAR, the rest from `ultikits.json`. The first time, the CLI creates the module.
 
 If you also offer the JAR in a GitHub Release, use the same file for both. Do not build it again.
 

@@ -38,11 +38,24 @@ python3 UltiTools-Dev-Doc/scripts/symcheck.py MyModule-1.0.0.jar UltiTools-API-7
 
 第二个文件要用 `api-version` 对应的版本，不是你编译用的版本。它可以从 [Maven Central](https://central.sonatype.com/artifact/com.ultikits/UltiTools-API) 下载。
 
-退出码是 `0` 就没有问题。是 `1` 时会列出缺的内容，你要提高 `api-version`，或者不用它们。
+退出码 `0` 只表示没有缺少的方法和类，不保证 JAR 能用。是 `1` 时会列出缺的内容，你要提高 `api-version`，或者不用它们。列出的是框架枚举的 `name()` 或 `ordinal()` 时，是误报，可以忽略。
 
 ### 脚本查不出来的问题 {#annotations}
 
-旧版本不认识的注解属性会被直接忽略，**不报错**，这项设置也不起作用：
+脚本只看方法和类在不在。所以发布前还要在那个版本的 UltiTools 上真正运行一次，例如用[真服务器测试](./testing-real-server)。已知查不出来的有这些，可能还有别的：
+
+| 情况 | 运行时的结果 |
+|---|---|
+| 你的方法和框架新加的 `final` 方法重名 | `IncompatibleClassChangeError` |
+| 你继承的框架类变成了 `final` | `IncompatibleClassChangeError` |
+| 你实现的框架接口多了一个方法 | `AbstractMethodError` |
+| 方法改成了静态的，或者不再公开 | `IncompatibleClassChangeError`、`IllegalAccessError` |
+| [`switch` 没有 `default`](./upgrading-within-7#recompile)，框架加了新成员 | `MatchException` |
+| 用反射按名字找的方法没有了 | `NoSuchMethodException` |
+| 你的类继承了别的插件或库的类 | 列在「无法判定」下面，不影响退出码，要自己核对 |
+| 旧版本不认识的注解属性 | **不报错**，这项设置不起作用 |
+
+最后一种目前有：
 
 | 写法 | 从哪个版本起有用 |
 |---|---|
@@ -55,7 +68,8 @@ python3 UltiTools-Dev-Doc/scripts/symcheck.py MyModule-1.0.0.jar UltiTools-API-7
 
 - 从 7.0.0 起，7.x 的公开接口不会无故改掉。要移除的接口会先标上 `@Deprecated(forRemoval = true)`，至少再过一个次版本才移除。计划见[废弃清单](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md)。
 - 标有 `@ApiStatus.Experimental` 的接口不在承诺之内，每个次版本都可能变。
-- 到 7.16.0 为止有一个例外：7.10.0 给两个基类加了 `final` 方法。`AbstractConfigEntity` 的子类不能再有自己的 `loadWarnings()`，`BaseCommandExecutor` 的子类不能再有自己的 `refuseWhileOff(CommandContext)`。
+- 新版本会给 `Arg`、`Text`、`Capability` 和 `UiIntent` 加新成员。没有 `default` 的 `switch` 遇到它们会抛错，见[没有 default 的 switch](./upgrading-within-7#recompile)。
+- 7.10.0 给两个基类加了 `final` 方法，和你的方法重名时类会加载失败。`AbstractConfigEntity` 的子类不能再有自己的 `loadWarnings()`，`BaseCommandExecutor` 的子类不能再有自己的 `refuseWhileOff(CommandContext)`。
 
 编译时打开 `-Xlint:removal`，会提示你用到了哪些将要移除的接口。
 

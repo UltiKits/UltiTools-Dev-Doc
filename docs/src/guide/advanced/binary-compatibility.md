@@ -38,11 +38,24 @@ python3 UltiTools-Dev-Doc/scripts/symcheck.py MyModule-1.0.0.jar UltiTools-API-7
 
 The second file is the version your `api-version` stands for, not the version you compile with. You can download it from [Maven Central](https://central.sonatype.com/artifact/com.ultikits/UltiTools-API).
 
-Exit code `0` means no problem. With `1` it lists what is missing. Raise `api-version`, or stop using those methods.
+Exit code `0` only means that no method or class is missing. It does not prove that the JAR works. With `1` it lists what is missing. Raise `api-version`, or stop using those methods. If it lists `name()` or `ordinal()` of a framework enum, that is a false alarm you can ignore.
 
 ### What the script cannot find {#annotations}
 
-An older version ignores annotation attributes it does not know. There is **no error**, and the setting has no effect:
+The script only checks whether methods and classes exist. So also run the JAR once on that UltiTools version before you release it, for example in a [real-server test](./testing-real-server). These cases are known to be missed, and there may be others:
+
+| Case | What happens at run time |
+|---|---|
+| Your method has the same name as a new `final` method of the framework | `IncompatibleClassChangeError` |
+| A framework class you extend became `final` | `IncompatibleClassChangeError` |
+| A framework interface you implement got another method | `AbstractMethodError` |
+| A method became static, or is no longer public | `IncompatibleClassChangeError`, `IllegalAccessError` |
+| A [`switch` without `default`](./upgrading-within-7#recompile) meets a new member | `MatchException` |
+| A method you look up by name through reflection is gone | `NoSuchMethodException` |
+| Your class extends a class of another plugin or library | Listed under "inconclusive" without changing the exit code; check it yourself |
+| An annotation attribute the older version does not know | **No error**, and the setting has no effect |
+
+The last case currently applies to:
 
 | Code | Works from |
 |---|---|
@@ -55,7 +68,8 @@ If you use one, raise `api-version` to that version.
 
 - From 7.0.0 on, public interfaces of 7.x do not change without notice. One that will be removed is first marked `@Deprecated(forRemoval = true)` and stays for at least one more minor version. The plan is in the [deprecation list](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/DEPRECATIONS.md).
 - Interfaces marked `@ApiStatus.Experimental` are not covered. They can change in any minor version.
-- Up to 7.16.0 there is one exception: 7.10.0 added `final` methods to two base classes. A subclass of `AbstractConfigEntity` can no longer have its own `loadWarnings()`, and a subclass of `BaseCommandExecutor` can no longer have its own `refuseWhileOff(CommandContext)`.
+- New versions add members to `Arg`, `Text`, `Capability` and `UiIntent`. A `switch` without `default` throws an error when it meets one. See [a switch without default](./upgrading-within-7#recompile).
+- 7.10.0 added `final` methods to two base classes. If your method has the same name, the class fails to load. A subclass of `AbstractConfigEntity` can no longer have its own `loadWarnings()`, and a subclass of `BaseCommandExecutor` can no longer have its own `refuseWhileOff(CommandContext)`.
 
 Compile with `-Xlint:removal` to see which interfaces you use that are going to be removed.
 

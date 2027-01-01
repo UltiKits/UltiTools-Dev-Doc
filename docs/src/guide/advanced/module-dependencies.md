@@ -2,6 +2,8 @@
 
 When your module uses another module, declare the dependency on your main class. UltiTools loads the other module first, and does not start yours when something it requires is missing.
 
+This page is for modules only. Paper loads external plugins, so they declare dependencies in their own `plugin.yml` or `paper-plugin.yml`.
+
 ## Declaring dependencies {#declaring-dependencies}
 
 <<< @/../examples/src/main/java/com/ultikits/docs/modules/ShopModule.java

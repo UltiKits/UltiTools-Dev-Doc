@@ -27,7 +27,7 @@ Declare `CapturedLog` as a parameter of a test method to get it:
 <<< @/../examples/src/test/java/com/example/welcome/MessagesTest.java#log{java}
 
 - `assertWarning` looks for a warning and `assertError` for an error. The whole line must be this message. A module name in front of it is ignored.
-- `assertNoWarnings()` also counts warnings that UltiTools logged at startup. Call `log.clear()` first, then run what you test.
+- `assertNoWarnings()` counts from the moment modules and external plugins start to load, including warnings that UltiTools logs while loading them. Earlier startup warnings do not count. To check a single action, call `log.clear()` first.
 - For fixed text or an exception, use `log.entries()`.
 - Only lines written through `getLogger()` are visible. Lines from `getSLF4JLogger()` or `getComponentLogger()` and text sent to the console are not, so "no warnings" always passes for them.
 
@@ -95,7 +95,8 @@ The method must be `static` and have `@ConfigureTestBeans`. It runs once, before
 
 - UltiTools does nothing with your stand-in: it injects no fields, applies no `@Transactional`, and registers no commands, listeners or scheduled tasks of it.
 - The type you replace must belong to exactly one service.
-- You cannot replace configuration classes or objects that UltiTools provides, such as `UiService`. For configuration, see the next section.
+- If you replace a `@Configuration` class, the `@Bean` methods of the stand-in still run, but its `@Autowired` fields are `null`. If the methods need them, set them up in the test first.
+- You cannot replace `@ConfigEntity` classes or objects that UltiTools provides, such as `UiService`. For configuration, see the next section.
 
 ## Change a setting {#change-a-setting}
 

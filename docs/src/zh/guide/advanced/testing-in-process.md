@@ -27,7 +27,7 @@
 <<< @/../examples/src/test/java/com/example/welcome/MessagesTest.java#log{java}
 
 - `assertWarning` 找警告，`assertError` 找错误。整行文字要与这条消息相同，模块名前缀会忽略。
-- `assertNoWarnings()` 连 UltiTools 自己启动时的警告也算在内。先调用 `log.clear()`，再执行要测的操作。
+- `assertNoWarnings()` 从模块和外部插件开始加载时算起，UltiTools 在加载它们时写的警告也算。更早的启动警告不算。只想检查某个操作，就先调用 `log.clear()`。
 - 要查固定文字或异常，用 `log.entries()`。
 - 只能看到 `getLogger()` 写的日志。`getSLF4JLogger()`、`getComponentLogger()` 写的和直接发给控制台的都看不到，对它们断言「没有警告」总会通过。
 
@@ -95,7 +95,8 @@ int count = new TestTime(server).advanceUntil(visits.count(), Duration.ofSeconds
 
 - UltiTools 不会处理你的替身：不注入字段，不应用 `@Transactional`，里面的命令、监听器和定时任务也不会注册。
 - 要替换的类型只能对应一个服务。
-- 配置类和 `UiService` 这类由 UltiTools 提供的对象不能替换。改配置用下一节的写法。
+- 替换 `@Configuration` 类时，替身里的 `@Bean` 方法照样运行，但 `@Autowired` 字段是 `null`。方法要用到它们，就在测试里先准备好。
+- `@ConfigEntity` 配置类和 `UiService` 这类由 UltiTools 提供的对象不能替换。改配置用下一节的写法。
 
 ## 修改配置 {#change-a-setting}
 

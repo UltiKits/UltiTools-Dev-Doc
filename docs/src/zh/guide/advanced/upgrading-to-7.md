@@ -162,6 +162,7 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 - `@ConfigEntry(parser = …)` 没有了，改成 [`@ConfigConverterFor`](./config-converters)。{#legacy-config-data}
 - 旧的 `Location` 仍然能读。保存以后多了 `world_key`，手动换世界要改它，改 `world` 不起作用。见[保存的位置](../essentials/config-file#saved-locations)。
 - `saveConfig(path, type)` 的路径没有注册时，现在抛出 `IllegalStateException`，以前是空指针异常。{#config-save-and-flush}
+- 主类用带参数的 `UltiToolsPlugin` 构造函数、又打开了配置自动注册的，JAR 里的配置类现在也会注册，文件写到资源目录。其中有一个校验不通过，模块就不加载。
 
 ## 外部插件 {#external-paper-plugins}
 
@@ -172,6 +173,8 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
   - 文件：停服备份以后，把 `plugins/UltiTools/` 里属于你的文件搬到 `plugins/<插件名>/`。不要搬整个目录。
 - 带 `@ConditionalOnConfig` 的类，现在只有配置里的键是 `true` 时才注册，没有提示。配置从你自己的数据目录读取。{#_7-2-起的注入与服务}
 - `UltiToolsAPI.disconnect(this)` 只能在服务器线程调用。{#_7-3-起的断开线程规则}
+- 带 `@Transactional` 或 `@ExceptionCatch` 的服务类不能是 `final` 或 `sealed`，也不能只有私有构造函数，否则 `connect` 会失败。
+- 不能再注入 `UltiTools` 类型，否则 `connect` 会失败。需要它时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。
 
 更多例子见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
 
