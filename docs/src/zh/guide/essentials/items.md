@@ -36,7 +36,7 @@
 .addLore(messages.key("shop.diamond.price"), Arg.number("price", 100))
 ```
 
-- 语言文件里用 MiniMessage，不能用 `&` 颜色码。服主在配置文件里写的文字要支持 `&`，请用 [`ConfigText`](./messages#config-text)。
+- 语言文件里用 MiniMessage，不能用 `&` 颜色码。服主在配置文件里写的文字要支持 `&`，请用 [`ConfigText`](./message/config-text)。
 - 说明行默认是正体。要斜体就在文字里写 `<i>`。
 - 找不到文本键时显示键名，并记一条警告。
 - 带玩家档案的头颅也能改名，你设置的名字优先于档案里的名字。

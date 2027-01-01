@@ -1,6 +1,6 @@
 # Cooldowns <Badge type="info" text="7.10+" />
 
-Inject `Cooldowns` to limit how often a player can do something, such as mentioning others in the chat or clicking a button. Modules and external plugins can use it. For commands, [`@CmdCD`](../essentials/cmd-executor#cooldown-and-execution-lock) is simpler.
+Inject `Cooldowns` to limit how often a player can do something, such as mentioning others in the chat or clicking a button. Modules and external plugins can use it. For commands, [`@CmdCD`](../essentials/command/guards#cooldown) is simpler.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cooldown/MentionLimiter.java
 

@@ -64,7 +64,7 @@ With the `json` store, a change is first in memory and is written to the file wi
 
 ## Items for Points {#purchase}
 
-When a player buys something for points, they may have left by the time the points are taken. Then give the points back. Hand out the item with [`runOrElse`](./scheduled-tasks#run-or-else), which runs exactly one of its two functions:
+When a player buys something for points, they may have left by the time the points are taken. Then give the points back. Hand out the item with [`runOrElse`](./scheduling/scheduler#run-or-else), which runs exactly one of its two functions:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/playerdata/PointShop.java#buy
 
@@ -73,7 +73,7 @@ When a player buys something for points, they may have left by the time the poin
 - Do not wait for the refund, for example with `join()`. It can run on the thread of the change before it. Then it waits until the unload runs out of time, and the refund is lost.
 - Do not use methods with `Async` in their name, such as `thenRunAsync`, for the steps after the payment. When the module unloads, they may not run, and nothing tells you.
 - The refund can also fail or not be stored, so the example logs the player and the points there too.
-- To hand out the item on the next join instead of refunding it, use [owed items](../essentials/items#owed-items).
+- To hand out the item on the next join instead of refunding it, use [owed items](../essentials/item/owed-items).
 
 If the server crashes after the payment and before the hand-out, neither function runs.
 
@@ -107,4 +107,4 @@ See [Several Servers, One Database](../essentials/data/shared-database) for the 
 - Open the data before the unload, for example in the constructor. Once the unload has started, the first call of `of` for an entity is refused.
 - Refund with `change`, not with `modify` of a data operator. `change` waits for the earlier changes of this player. `modify` does not, so its result can be overwritten.
 - Do not wait for other changes or for the server thread in `onUpdate` and `onCreate` of the entity. On SQLite, all your other player data waits too, for up to 30 seconds.
-- A [serial queue](./scheduled-tasks#ordered-background-work) takes no new tasks once the unload has started. Put work that follows a change into the same queue task.
+- A [serial queue](./scheduling/scheduler#serial) takes no new tasks once the unload has started. Put work that follows a change into the same queue task.

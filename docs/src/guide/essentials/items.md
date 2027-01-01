@@ -36,7 +36,7 @@ Names and lore lines are `Text`, written like [messages](./messages):
 .addLore(messages.key("shop.diamond.price"), Arg.number("price", 100))
 ```
 
-- Language files use MiniMessage, not `&` color codes. To accept `&` in text that the server owner writes in a config file, use [`ConfigText`](./messages#config-text).
+- Language files use MiniMessage, not `&` color codes. To accept `&` in text that the server owner writes in a config file, use [`ConfigText`](./message/config-text).
 - Lore is upright by default. Write `<i>` in the text to make it italic.
 - If a text key does not exist, the key itself is shown and a warning is logged.
 - A player head with a profile can be renamed too. Your name takes precedence over the name in the profile.

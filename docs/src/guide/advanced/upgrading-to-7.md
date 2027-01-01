@@ -64,7 +64,7 @@ Write `@AsyncCommand(processingMessageKey = …)` as `<namespace>:<path>`. If it
 `i18n(...)` and `lang/` are gone. Use [`Messages`](../essentials/messages) now: {#removed-text-apis}
 
 1. Move the texts from `lang/` to `src/main/resources/messages/<locale>.yml`. Keys become lowercase with dots, such as `home.set`.
-2. Change `&a` and `§a` in the texts to MiniMessage, such as `<green>`. See [legacy color codes](../essentials/messages#legacy-text).
+2. Change `&a` and `§a` in the texts to MiniMessage, such as `<green>`. See [legacy color codes](../essentials/message/config-text#legacy-text).
 3. If your source language is not English, write `source-language: zh`, for example, in `plugin.yml`. Without it English is assumed, and there is no error.
 4. Use the injected `Messages` in code:
 
@@ -110,7 +110,7 @@ Item names are no longer italic by default. Put colours and styles into the text
 
 ## Scheduled tasks {#scheduler-and-screens}
 
-- Tasks that use the Bukkit scheduler directly should use the injected [`Scheduler`](./scheduled-tasks#scheduler-api). Otherwise they keep running after the module is unloaded.
+- Tasks that use the Bukkit scheduler directly should use the injected [`Scheduler`](./scheduling/scheduler). Otherwise they keep running after the module is unloaded.
 - `@Scheduled(async = true)` now counts real time. It no longer slows down when the server lags.
 - `@Scheduled(delay = …)` must not be negative, or the module is not loaded. Write `0` for no delay.
 - Do not submit tasks in `onUnregister()` or `@PreDestroy`. It throws an exception there.

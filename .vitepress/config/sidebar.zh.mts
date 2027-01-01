@@ -137,6 +137,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                     {
                         text: '多台服务器共用数据库',
                         link: 'essentials/data/shared-database'
+                    },
+                    {
+                        text: '数据库出错时',
+                        link: 'essentials/data/errors'
                     }
                 ]
             },
@@ -155,7 +159,16 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '消息与语言',
                 link: 'essentials/messages',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '服主书写的文字',
+                        link: 'essentials/message/config-text'
+                    },
+                    {
+                        text: '注解里的文字',
+                        link: 'essentials/message/annotation-text'
+                    }
+                ]
             },
             {
                 text: '通知',
@@ -181,7 +194,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 ]
             },
             {
-                text: '异常处理',
+                text: '异常与拒绝',
                 link: 'advanced/exception-handling'
             }
         ]
@@ -202,7 +215,12 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: 'IoC 容器',
                 link: 'advanced/ioc-container',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '容器细节',
+                        link: 'advanced/ioc/details'
+                    }
+                ]
             },
             {
                 text: '模块加载顺序',
@@ -267,10 +285,19 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '运行时',
         items: [
             {
-                text: '定时任务',
+                text: '定时方法 @Scheduled',
                 link: 'advanced/scheduled-tasks',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '调度器',
+                        link: 'advanced/scheduling/scheduler'
+                    },
+                    {
+                        text: '传送',
+                        link: 'advanced/scheduling/teleports'
+                    }
+                ]
             },
             {
                 text: '玩家、实体与区块选择',
@@ -289,22 +316,23 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/sharing-services'
             },
             {
-                text: '面板集成',
+                text: '响应面板请求',
                 link: 'advanced/panel-integration',
                 collapsed: true,
-                items: []
-            },
-            {
-                text: '服务器定时任务',
-                link: 'advanced/server-schedule'
+                items: [
+                    {
+                        text: '敏感命令',
+                        link: 'advanced/panel/sensitive-commands'
+                    },
+                    {
+                        text: '面板参考',
+                        link: 'advanced/panel/reference'
+                    }
+                ]
             },
             {
                 text: '经济系统',
                 link: 'advanced/economy'
-            },
-            {
-                text: '云端登录',
-                link: 'advanced/cloud-login'
             },
             {
                 text: '玩家链接',
@@ -466,6 +494,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'server/configuration'
             },
             {
+                text: '语言与文字',
+                link: 'server/language'
+            },
+            {
                 text: '玩家功能的服主设置',
                 link: 'server/player-features'
             },
@@ -476,6 +508,26 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '安装、更新和排查模块',
                 link: 'server/modules'
+            },
+            {
+                text: '云端登录',
+                link: 'advanced/cloud-login'
+            },
+            {
+                text: '面板的权限与日志',
+                link: 'server/panel-access'
+            },
+            {
+                text: '用面板管理服务器',
+                link: 'server/panel-operations'
+            },
+            {
+                text: '服务器定时任务',
+                link: 'advanced/server-schedule'
+            },
+            {
+                text: '常见问题',
+                link: 'server/common-problems'
             }
         ]
     },

@@ -64,7 +64,7 @@ api-version: 700
 `i18n(...)` 和 `lang/` 没有了。现在用 [`Messages`](../essentials/messages)：{#removed-text-apis}
 
 1. 把 `lang/` 里的文字搬到 `src/main/resources/messages/<语言>.yml`。键改成小写加点的形式，例如 `home.set`。
-2. 文字里的 `&a`、`§a` 改成 MiniMessage，例如 `<green>`。转换办法见[旧式颜色码](../essentials/messages#legacy-text)。
+2. 文字里的 `&a`、`§a` 改成 MiniMessage，例如 `<green>`。转换办法见[旧式颜色码](../essentials/message/config-text#legacy-text)。
 3. 源语言不是英文时，在 `plugin.yml` 里写 `source-language: zh`。漏写会按英文处理，不报错。
 4. 代码改用注入的 `Messages`：
 
@@ -110,7 +110,7 @@ ItemStack item = itemRenderer.render(spec, player);
 
 ## 定时任务 {#scheduler-and-screens}
 
-- 直接用 Bukkit 调度器的任务，改用注入的 [`Scheduler`](./scheduled-tasks#调度器-api)。不改的话，模块卸载后它们还在运行。
+- 直接用 Bukkit 调度器的任务，改用注入的 [`Scheduler`](./scheduling/scheduler)。不改的话，模块卸载后它们还在运行。
 - `@Scheduled(async = true)` 现在按实际时间计时，服务器卡顿时也不会变慢。
 - `@Scheduled(delay = …)` 不能是负数，否则模块不会加载。不用等待就写 `0`。
 - 不要在 `onUnregister()` 和 `@PreDestroy` 里提交任务，这时会抛出异常。

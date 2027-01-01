@@ -64,7 +64,7 @@
 
 ## 扣了东西再给物品 {#purchase}
 
-玩家花点数买东西，扣除成功以后，玩家可能已经退出。这时要把点数还给他。用 [`runOrElse`](./scheduled-tasks#run-or-else) 给物品，它保证两个函数里恰好运行一个：
+玩家花点数买东西，扣除成功以后，玩家可能已经退出。这时要把点数还给他。用 [`runOrElse`](./scheduling/scheduler#run-or-else) 给物品，它保证两个函数里恰好运行一个：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/playerdata/PointShop.java#buy
 
@@ -73,7 +73,7 @@
 - 退还时不要等待 `change` 的结果，例如调用 `join()`。它可能就在上一次修改的线程上，会一直等到卸载超时，退款也跟着丢掉。
 - 扣除之后的步骤不要用 `thenRunAsync` 这类带 `Async` 的方法。模块卸载时它可能不运行，也没有任何提示。
 - 退还也可能失败或没有保存，所以例子里同样记下玩家和点数。
-- 不想退款，而是等玩家下次进服再给，用[欠玩家的物品](../essentials/items#owed-items)。
+- 不想退款，而是等玩家下次进服再给，用[欠玩家的物品](../essentials/item/owed-items)。
 
 服务器在扣除之后、给物品之前崩溃，两个函数都不会运行。
 
@@ -107,4 +107,4 @@
 - 在卸载之前打开数据，例如在构造方法里。卸载开始以后，第一次对某个实体调用 `of` 会被拒绝。
 - 退还时用 `change`，不要用操作器的 `modify`。`change` 会排在这名玩家之前的修改后面，`modify` 不会，结果可能被盖掉。
 - 实体的 `onUpdate` 和 `onCreate` 里不要等待别的修改或服务器线程。在 SQLite 上，你的其他玩家数据都要跟着等，最长 30 秒。
-- 卸载开始后，[串行队列](./scheduled-tasks#有序后台任务)不再接受新任务。要在修改完成以后做的工作，写在同一个队列任务里。
+- 卸载开始后，[串行队列](./scheduling/scheduler#serial)不再接受新任务。要在修改完成以后做的工作，写在同一个队列任务里。

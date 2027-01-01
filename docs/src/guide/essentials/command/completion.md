@@ -42,7 +42,7 @@ The method can have only the parameters below. `String` is the part being typed,
 | `(CommandSender, String)` | `(Player, Command, String[])` |
 | `(CommandSender, Command, String[])` | |
 
-Return a `List<String>`. With other parameters, the module does not load. The [panel](../../advanced/panel-integration#command-completion) also asks for suggestions <Badge type="info" text="7.11+" />; the sender is not a `Player` then.
+Return a `List<String>`. With other parameters, the module does not load. The [panel](../../advanced/panel/reference#command-output) also asks for suggestions <Badge type="info" text="7.11+" />; the sender is not a `Player` then.
 
 ## Built-in Suggestions {#built-in}
 
@@ -70,7 +70,7 @@ public class WarpAdminCommand extends BaseCommandExecutor { /* … */ }
 
 `WarpSuggestions` must be a bean, for example with `@Component`. `@CmdSuggest` belongs on the class; on a method it has no effect. This works in modules only. In an external plugin, put the method in the command class or use a [parser](./arguments#custom-type-parsers).
 
-If the method is found in neither place, a module shows the text of `suggest` as a hint. It can also be a key in the [language files](../messages#module-annotation-text). An external plugin shows nothing. If you misspell a method name, that text is what you see.
+If the method is found in neither place, a module shows the text of `suggest` as a hint. It can also be a key in the [language files](../message/annotation-text). An external plugin shows nothing. If you misspell a method name, that text is what you see.
 
 ## One Method for All Arguments {#override}
 

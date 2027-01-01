@@ -132,7 +132,7 @@ Name the type in a constructor, or put `@Autowired` on a field:
 | `Plugin`, `JavaPlugin` or your main class | Your own plugin. In a module, `Plugin` gives you UltiTools |
 | Your own services and configuration classes | That object |
 | `Messages` | [Sending messages](../essentials/messages) |
-| `Scheduler` | [Scheduling tasks](./scheduled-tasks) |
+| `Scheduler` | [Scheduling tasks](./scheduling/scheduler) |
 | `UiService` | [Opening screens](./ui-service) |
 | `Cooldowns` <Badge type="info" text="7.10+" /> | [Cooldowns](./cooldowns) |
 | `PlayerDataService` <Badge type="info" text="7.10+" /> | [Player data](./player-data) |
@@ -185,7 +185,7 @@ Write a `@ConfigEntity` class and inject it, as described in [Configuration file
 
 `/ul reload` reads your configuration and messages again but does not reconnect the plugin. For a reload command of your own, call `UltiToolsAPI.reloadAndReply(this, sender)` <Badge type="info" text="7.10+" />. It reloads and tells the sender the result. After replacing the JAR, restart the server.
 
-The times of `@Scheduled` and the cooldown of `@CmdCD` can also come from the configuration. See [scheduled tasks](./scheduled-tasks#config-bound-timing) and [command cooldowns](../essentials/command/guards#cooldown-from-config). {#config-bound-timing}
+The times of `@Scheduled` and the cooldown of `@CmdCD` can also come from the configuration. See [scheduled tasks](./scheduled-tasks#config-bound) and [command cooldowns](../essentials/command/guards#cooldown-from-config). {#config-bound-timing}
 
 ## Messages {#external-plugin-messages}
 
@@ -211,7 +211,7 @@ if (UltiTools.getPluginVersion() < 71000) { // 7.10.0
 
 ## Panel and UltiCloud
 
-Once connected, you can [answer requests from the web panel](./panel-integration#external-plugins) and [create player links](./panel-integration#external-plugin-player-links).
+Once connected, you can [answer requests from the web panel](./panel-integration#external-plugins) and [create player links](./player-link#external-plugin-player-links).
 
 ## Tests {#command-tests}
 

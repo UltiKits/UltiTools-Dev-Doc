@@ -14,7 +14,7 @@ To deny or cancel a request, call `take` and do nothing else.
 
 - Call `take` before you teleport. Then a second click on "accept" does not teleport again.
 - The player who runs the command is the receiver, so they go into `to`. The other way round, players could accept requests sent to somebody else.
-- Call all methods on the server thread. In a `@RunAsync` command, switch to [`scheduler.global()`](./scheduled-tasks#scheduler-api) first.
+- Call all methods on the server thread. In a `@RunAsync` command, switch to [`scheduler.global()`](./scheduling/scheduler) first.
 - Every method first drops expired requests, so you do not need a clean-up task.
 - Open requests are lost when the module unloads or the server stops.
 

@@ -140,6 +140,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Several Servers, One Database',
                         link: 'essentials/data/shared-database'
+                    },
+                    {
+                        text: 'When the Database Fails',
+                        link: 'essentials/data/errors'
                     }
                 ]
             },
@@ -158,7 +162,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Messages and Languages',
                 link: 'essentials/messages',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Text Written by the Server Owner',
+                        link: 'essentials/message/config-text'
+                    },
+                    {
+                        text: 'Text in Annotations',
+                        link: 'essentials/message/annotation-text'
+                    }
+                ]
             },
             {
                 text: 'Notifications',
@@ -184,7 +197,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 ]
             },
             {
-                text: 'Exception Handling',
+                text: 'Exceptions and Refusals',
                 link: 'advanced/exception-handling'
             }
         ]
@@ -205,7 +218,12 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'IoC Container',
                 link: 'advanced/ioc-container',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Container Details',
+                        link: 'advanced/ioc/details'
+                    }
+                ]
             },
             {
                 text: 'Module Load Ordering',
@@ -270,13 +288,22 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Runtime',
         items: [
             {
-                text: 'Scheduled Tasks',
+                text: 'Scheduled Methods',
                 link: 'advanced/scheduled-tasks',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'The Scheduler',
+                        link: 'advanced/scheduling/scheduler'
+                    },
+                    {
+                        text: 'Teleports',
+                        link: 'advanced/scheduling/teleports'
+                    }
+                ]
             },
             {
-                text: 'Player, Entity, and Chunk Selections',
+                text: 'Selecting Players, Entities and Chunks',
                 link: 'advanced/selections'
             },
             {
@@ -288,26 +315,27 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/module-eventbus'
             },
             {
-                text: 'Sharing Services',
+                text: 'Shared Services',
                 link: 'advanced/sharing-services'
             },
             {
-                text: 'Panel Integration',
+                text: 'Answering Panel Requests',
                 link: 'advanced/panel-integration',
                 collapsed: true,
-                items: []
-            },
-            {
-                text: 'Server Scheduled Tasks',
-                link: 'advanced/server-schedule'
+                items: [
+                    {
+                        text: 'Sensitive Commands',
+                        link: 'advanced/panel/sensitive-commands'
+                    },
+                    {
+                        text: 'Panel Reference',
+                        link: 'advanced/panel/reference'
+                    }
+                ]
             },
             {
                 text: 'Economy',
                 link: 'advanced/economy'
-            },
-            {
-                text: 'Cloud Login',
-                link: 'advanced/cloud-login'
             },
             {
                 text: 'Player Link',
@@ -469,6 +497,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/configuration'
             },
             {
+                text: 'Language and Text',
+                link: 'server/language'
+            },
+            {
                 text: 'Player Feature Settings',
                 link: 'server/player-features'
             },
@@ -479,6 +511,26 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Install, Update and Troubleshoot Modules',
                 link: 'server/modules'
+            },
+            {
+                text: 'Cloud Login',
+                link: 'advanced/cloud-login'
+            },
+            {
+                text: 'Panel Permissions and Logs',
+                link: 'server/panel-access'
+            },
+            {
+                text: 'Managing the Server From the Panel',
+                link: 'server/panel-operations'
+            },
+            {
+                text: 'Server Scheduled Tasks',
+                link: 'advanced/server-schedule'
+            },
+            {
+                text: 'Common Problems',
+                link: 'server/common-problems'
             }
         ]
     },

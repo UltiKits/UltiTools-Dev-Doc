@@ -1,6 +1,6 @@
 # 冷却 <Badge type="info" text="7.10+" />
 
-注入 `Cooldowns`，就能限制玩家多久可以做一次某件事，例如在聊天里提到别人、点击按钮。模块和外部插件都可以用。命令的冷却用 [`@CmdCD`](../essentials/cmd-executor#冷却与执行锁) 更简单。
+注入 `Cooldowns`，就能限制玩家多久可以做一次某件事，例如在聊天里提到别人、点击按钮。模块和外部插件都可以用。命令的冷却用 [`@CmdCD`](../essentials/command/guards#cooldown) 更简单。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cooldown/MentionLimiter.java
 
