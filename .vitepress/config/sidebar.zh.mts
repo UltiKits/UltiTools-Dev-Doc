@@ -282,25 +282,29 @@ const sidebarGuideZH: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: '组件参考',
+                        text: '组件',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: '表单页',
+                        text: '表单排版',
                         link: 'advanced/layout-forms'
                     },
                     {
-                        text: '组件自定义',
+                        text: '自定义组件',
                         link: 'advanced/layout-custom'
                     },
                     {
                         text: '图片与动画',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: '部件与限制',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
             {
-                text: '声明式 GUI',
+                text: '声明式界面',
                 link: 'advanced/declarative-gui'
             },
             {

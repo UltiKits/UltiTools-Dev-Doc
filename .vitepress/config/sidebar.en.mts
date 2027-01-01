@@ -285,11 +285,11 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: 'Component Reference',
+                        text: 'Components',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: 'Form Pages',
+                        text: 'Form Layouts',
                         link: 'advanced/layout-forms'
                     },
                     {
@@ -299,6 +299,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Images and Animation',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: 'Parts and Limits',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
