@@ -178,7 +178,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Player Cache',
                 link: 'advanced/player-cache',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Player Data',
+                        link: 'advanced/player-data'
+                    },
+                    {
+                        text: 'Cooldowns',
+                        link: 'advanced/cooldowns'
+                    },
+                    {
+                        text: 'Requests Between Players',
+                        link: 'advanced/player-requests'
+                    }
+                ]
             },
             {
                 text: 'Player Holds',
@@ -367,6 +380,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Running Data Storage',
                 link: 'server/data-storage'
+            },
+            {
+                text: 'Player Feature Settings',
+                link: 'server/player-features'
             },
             {
                 text: 'Component Page Settings',

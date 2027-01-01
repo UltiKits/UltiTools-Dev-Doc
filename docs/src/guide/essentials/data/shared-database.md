@@ -10,9 +10,10 @@ When another server changes the data, your server is not told. What you have in 
 
 - Do not change a balance in a cache and write the whole row back. That overwrites the changes of the other server. Use [`modify`](./operations#modify), which works with the newest value in the database.
 - To change one column, use `update(column, value, id)`.
+- Keep a player in the cache only while they are on this server, and remove them when they quit.
 - When a player moves to another server, let the old server finish saving before the new one reads.
 
-For how to write a cache, see [Caches on a shared MySQL database](../../advanced/player-cache#caching-on-a-shared-mysql-database).
+If each player has only one row, use [player data](../../advanced/player-data), which already follows these rules. For several rows, see [Caching Several Stored Rows](../../advanced/player-cache#caching-stored-data).
 
 ## Work for One Server Only {#claim}
 

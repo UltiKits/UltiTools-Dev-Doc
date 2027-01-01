@@ -175,7 +175,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '玩家缓存',
                 link: 'advanced/player-cache',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '玩家数据',
+                        link: 'advanced/player-data'
+                    },
+                    {
+                        text: '冷却',
+                        link: 'advanced/cooldowns'
+                    },
+                    {
+                        text: '玩家之间的请求',
+                        link: 'advanced/player-requests'
+                    }
+                ]
             },
             {
                 text: '背包保管',
@@ -364,6 +377,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '数据存储运维',
                 link: 'server/data-storage'
+            },
+            {
+                text: '玩家功能的服主设置',
+                link: 'server/player-features'
             },
             {
                 text: '整页组件界面的服主设置',
