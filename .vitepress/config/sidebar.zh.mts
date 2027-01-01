@@ -249,10 +249,19 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '运行时',
         items: [
             {
-                text: '定时任务',
+                text: '定时方法 @Scheduled',
                 link: 'advanced/scheduled-tasks',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '调度器',
+                        link: 'advanced/scheduling/scheduler'
+                    },
+                    {
+                        text: '传送',
+                        link: 'advanced/scheduling/teleports'
+                    }
+                ]
             },
             {
                 text: '玩家、实体与区块选择',

@@ -252,10 +252,19 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Runtime',
         items: [
             {
-                text: 'Scheduled Tasks',
+                text: 'Scheduled Methods',
                 link: 'advanced/scheduled-tasks',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'The Scheduler',
+                        link: 'advanced/scheduling/scheduler'
+                    },
+                    {
+                        text: 'Teleports',
+                        link: 'advanced/scheduling/teleports'
+                    }
+                ]
             },
             {
                 text: 'Player, Entity, and Chunk Selections',
