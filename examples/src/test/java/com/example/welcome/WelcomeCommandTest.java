@@ -7,9 +7,9 @@ import org.mockbukkit.mockbukkit.ServerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-// #region homepage
 @UltiToolsTest(WelcomeModule.class)
 class WelcomeCommandTest {
+    // #region homepage
     @Test
     void greetsThePlayer(ServerMock server) {
         var player = server.addPlayer("Alex");
@@ -18,6 +18,6 @@ class WelcomeCommandTest {
 
         assertEquals("§aWelcome, Alex!", player.nextMessage());
     }
+    // #endregion homepage
 }
-// #endregion homepage
 // #endregion example
