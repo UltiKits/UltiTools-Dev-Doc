@@ -9,6 +9,7 @@ Show a confirmation and delete only when the player chooses "Yes":
 <<< @/../examples/src/main/java/com/ultikits/docs/ui/HomeDialogs.java#confirm
 
 - Check `isCompleted()` first. When the player closed the screen without an answer, `value()` throws an `IllegalStateException`.
+- An exception in a result callback is neither shown to the player nor logged. Catch the exceptions of anything that can fail there.
 - `scheduler.entity(player)` runs the callback on the thread that owns the player, so it is safe to change the player there. See [threads](#threads).
 - `yesTone(Tone.DANGER)` <Badge type="info" text="7.15+" /> marks a dangerous action and puts "No" first.
 
@@ -100,9 +101,13 @@ You can call `session.close()` from any thread, and more than once.
 | `TIMED_OUT` | The time limit was reached |
 | `CLOSED_BY_CODE` | You called `session.close()` |
 | `OWNER_UNLOADED` | The module was unloaded or the external plugin was disconnected |
-| `UNSUPPORTED` | It cannot be shown to this player, for example because a text is too long. The previous screen stays open |
+| `UNSUPPORTED` | It cannot be shown to this player, for example because a slider has very large numbers or a text is too long. [The previous screen may be gone](#unsupported) |
 
 A chest screen does not always close when the player changes world, and a teleport does not close it. Whatever the reason, a screen with containers saves and returns items in the same way. See [who owns the items at the end](./ui/containers#end).
+
+### The previous screen after a failure {#unsupported}
+
+When a slider has very large numbers, the previous screen stays open. When a text is too long or a form check throws an exception, the previous screen has already ended, and so has a container that only it was showing. To keep a chest screen, ask with [`ask`](./ui/chest#ask). It stays in all of these cases.
 
 ### What interrupted it {#close-cause}
 

@@ -17,8 +17,8 @@ A `Grid` is a menu that looks like a chest: 1 to 6 rows of 9 slots, filled with 
 
 Actions run on the server thread, so do not wait for a database in them. When an action throws a [`Refusal`](../exception-handling#refusals), the player sees its message in chat and the screen stays open. Any other exception is logged, and the screen also stays open.
 
-::: warning A Refusal in a callback is not shown
-Only icon actions work this way. In a `result()` callback or a container callback, catch the `Refusal` yourself and send its `getText()`.
+::: warning Exceptions in callbacks are not shown
+Only icon actions work this way. An exception in a `result()` callback is neither shown nor logged, and one in a container callback is only logged. Catch them yourself, send the `getText()` of a `Refusal` to the player, and log the others.
 :::
 
 ## Asking before acting {#ask}

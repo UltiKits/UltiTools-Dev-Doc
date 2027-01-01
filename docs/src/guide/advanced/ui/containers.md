@@ -14,10 +14,19 @@ The player puts items in and clicks a button to sell them. If they close the scr
 
 - `bindRange(row, column, count, container, firstIndex, mode)` binds a run of slots. Rows, columns and indexes start at 0.
 - `BindingMode.EDITABLE` lets the viewer put items in and take them out. `BindingMode.VIEW` only shows them.
-- `drain()` takes every item and ends the container. The items are yours from then on, and the framework no longer returns them.
-- `returnDuringQuit(true)` <Badge type="info" text="7.10+" /> gives a quitting player the items before the server saves their data. Without it, those items go to the `undelivered` handler.
+- `drain()` takes every item and ends the container. The items are yours from then on, and the framework no longer returns them. The list contains empty slots; remove them before you work out a price.
+- `returnDuringQuit(true)` <Badge type="info" text="7.10+" /> gives a quitting player the items before the server saves their data. Without it, those items go to the `undelivered` handler. What does not fit, and everything of a player who quits while dead, goes there too.
+- `pay` returns `false` only if the seller was certainly not paid, and only then are the items given back. If it throws an exception, the money may already have been paid, so the example only logs it and an administrator decides. Giving the items back after every exception could leave the player with both the money and the items.
 
-A trade works the same way. Give each player a container, bind their own as `EDITABLE` and the other one as `VIEW`. When both have confirmed, lock the containers with `setReadOnly(true)`, then `drain()` both and swap the items.
+## Trade: two viewers {#trade}
+
+Each player has a container. Bind their own as `EDITABLE` and the other one as `VIEW`. When both have confirmed, the items are swapped:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/ui/Trade.java#trade
+
+- Create the containers with `endWhenUnviewed(false)`, and call `end()` on both when either session ends. `returnDuringQuit(true)` alone is not enough. It does not end a container that someone else still views or that has `endWhenUnviewed(false)`, so the player who quit would not get the items back.
+- In the example, both players get their own items back when either of them closes the screen, quits or dies.
+- Confirming locks a player's own items. When either offer changes, both have to confirm again. Otherwise the player who confirmed first may not get what they saw.
 
 ## Backpack: save on close {#commit}
 
@@ -33,7 +42,7 @@ These are the two methods of the store. When reading fails, let the stage fail. 
 
 `baseline(...)` holds the items that are already there on opening. They belong to no player. The list must be as long as the container; `ItemStackUtils.toSlots` fills it up. [Storing Items](../../essentials/item/storage) explains how items become text.
 
-The example does not save while the backpack is open, so a server crash loses the changes made since it was opened. For more safety, set a flag in `onChange` and call `commit()` at intervals.
+The example does not save while the backpack is open. After a server crash, items put in since it was opened can be lost, and items taken out can exist twice. [Errors, quitting and crashes](#failures) explains why. To limit the damage, set a flag in `onChange` and call `commit()` at intervals.
 
 ### Answers of the store {#store-answers}
 
@@ -44,6 +53,7 @@ The example does not save while the backpack is open, so a server crash loses th
 | `StoreAnswer.unknown(cause)` | You cannot tell whether it was written | The container becomes `FAILED`, nothing is returned, and your store is responsible for the items |
 
 - `current` must be as long as the container. Any other length counts as `unknown`, and nothing is returned.
+- After `refused`, items that a player has already taken out are not reclaimed. If `current` still contains them, they exist twice.
 - A stage that fails or answers after the commit timeout also counts as `unknown`. The timeout is 30 seconds. Change it with `commitTimeout`, up to 10 minutes.
 - After `unknown`, keep a record from which the items can be restored. The example writes them to the log.
 - If nobody put anything in or took anything out, the store is not called.
@@ -78,6 +88,17 @@ Handle this case in your own handler:
 
 `owed.handler("reason")` stores such items, but nobody receives them and the log shows a warning. If the initial items should be returned to a player, pass them with `initial(playerUuid, items)`. They then count as put in by that player.
 
+### Errors, quitting and crashes {#failures}
+
+| Case | What happens to the items |
+|---|---|
+| A player quits and nobody else is viewing | The container ends and is saved or returned. Items owed to that player go to `undelivered`; with `returnDuringQuit(true)` they first go back into the inventory |
+| A player quits while someone else is viewing, or with `endWhenUnviewed(false)` | The container does not end and keeps the items until the last viewer closes it or you call `end()` |
+| The server crashes | The contents are only in memory, and the server saves inventories separately. Without a commit, items put in can be lost, and items taken out can exist twice |
+| Your code throws an exception after `drain()` | The framework returns nothing. Give the items back or log them for an administrator |
+| The `undelivered` handler throws an exception | The items are not handed over again, and the log does not list them. Store them first in the handler |
+| The store throws an exception | It counts as `unknown` |
+
 ### Opening another screen {#open-another-screen}
 
 `ui.show` replaces the player's current screen. If they are the only viewer of the container, the container ends, and its items are committed or returned.
@@ -93,7 +114,7 @@ A container that was never shown does not end by itself. The backpack example ch
 <Badge type="info" text="7.10+" /> `ui.container(key, loader)` keeps one container per key. Two players who open the same backpack see the same items and cannot save two different copies.
 
 - If the container is open, it is returned and `loader` is not called. It may be saving (`COMMITTING`) or already `FAILED`; check `state()`.
-- While it is being saved, the call waits for the save and then loads.
+- If the previous container was closed and its last save is still running, the call waits for it and then calls `loader`.
 - If the last save timed out and the store has still not answered, the call fails with `CommitPendingException`. The key opens again once the store answers, so give your write its own time limit to make sure it always completes.
 - After an `unknown` answer, `loader` is still called. It has to find out what was really stored.
 - `loader` runs on the server thread. The framework sets no time limit on loading.
@@ -114,13 +135,17 @@ If you take payment before you give the items, first check that they fit <Badge 
 if (!ui.canDeliver(player, goods)) {
     return; // Ask the player to make room. Nothing was charged.
 }
-charge(player, price);
+if (!charge(player, price)) {
+    return; // Certainly not charged.
+}
 ui.deliver(player, goods).thenAccept(delivery -> {
     if (!delivery.undelivered().isEmpty()) {
         owed.give(player.getUniqueId(), delivery.undelivered(), "shop");
     }
 });
 ```
+
+If `charge` throws an exception, you cannot tell whether the player was charged. Do not give the items then, and log it for an administrator.
 
 `canDeliver` reserves no space, so you still have to handle `undelivered()`. Items count as undelivered in these cases:
 
@@ -150,7 +175,7 @@ ContainerSpec.storage(27).policy(request -> switch (request.kind()) {
 })
 ```
 
-`TransferDecision.allowAtMost(amount)` allows part of it. The policy runs on the server thread and must not wait.
+`TransferDecision.allowAtMost(amount)` allows part of it. The policy runs on the server thread and must not wait. If it throws an exception, the transfer is refused.
 
 - A policy may call `session.close()` and the container's `end()`. They take effect after the current gesture.
 - It must not call `setReadOnly`, `load`, `commit`, `drain` or `player.closeInventory()`.

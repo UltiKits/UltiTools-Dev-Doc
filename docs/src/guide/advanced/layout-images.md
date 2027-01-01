@@ -74,7 +74,7 @@ See [limits of images](./layout-parts#images) for the file sizes.
 - `Spinner` is a turning ring, and `Skeleton` is a placeholder bar. Players with a plain dialog see the text in the brackets.
 - The ring must be as wide as it is high.
 - When the data is ready, use a `UiPage` to replace them with the real content.
-- `fadeIn` is the time of the fade-in, from 0 to 400 milliseconds. The default is 300. It plays only when a page opens or its title changes. On a form page it can only be 0.
+- `fadeIn` is the time of the fade-in, from 0 to 400 milliseconds. The default is 300. It plays only when a page opens or its title changes. A page that fills all 18 lines does not fade in by default; set `fadeIn` explicitly if you want it. On a form page it can only be 0.
 
 See [custom components](./layout-custom#theme) for colours and themes.
 

@@ -121,7 +121,7 @@ The last argument turns the new value into an action:
 ![An open menu with Oak and Pine](./layout/dropdown.webp)
 
 - Your state decides whether the menu is open. Open it on `"open"`, and close it on `"close"` or after a choice.
-- Both `dismiss` and `openAction` are required, or an exception is thrown.
+- `dismiss` is required, or `build()` throws an exception. Set `openAction` too. Without it, a closed menu cannot be clicked, and an open menu throws an exception.
 - A page can have only one open menu, and a form page can have none.
 - For a button with three dots, add `.trigger(PopupMenu.Trigger.MORE)`.
 
@@ -175,7 +175,7 @@ Convert the colours when you read an image. Passing the result of `getRGB` direc
 
 ![The arrow next to Oak points down because it is open, and the bar next to Pine shows that it is selected](./layout/tree.webp)
 
-Each entry needs its own ID. The second argument of `TreeList.of` is the number of lines on a page, and `pageCount()` gives the number of pages.
+Each entry needs its own ID. The second argument of `TreeList.of` is the number of lines on a page, and `pageCount()` gives the number of pages. Each line is 14 pixels high.
 
 ### Table {#table}
 

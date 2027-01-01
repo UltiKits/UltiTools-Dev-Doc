@@ -14,10 +14,19 @@
 
 - `bindRange(行, 列, 数量, 容器, 起始索引, 模式)` 绑定一排槽位。行、列和索引都从 0 开始。
 - `BindingMode.EDITABLE` 允许放入和取出，`BindingMode.VIEW` 只能看。
-- `drain()` 取走全部物品并结束容器。取走以后物品归你，框架不再归还。
-- `returnDuringQuit(true)` <Badge type="info" text="7.10+" /> 让退出的玩家在存档之前拿回物品。不写时，他的物品交给 `undelivered` 处理器。
+- `drain()` 取走全部物品并结束容器。取走以后物品归你，框架不再归还。列表里有空槽位，计算价格前要去掉。
+- `returnDuringQuit(true)` <Badge type="info" text="7.10+" /> 让退出的玩家在存档之前拿回物品。不写时，他的物品交给 `undelivered` 处理器。背包放不下的，以及玩家在死亡时退出的，也交给它。
+- `pay` 只在确定没有付款时返回 `false`，这时才退还物品。它抛出异常时，钱可能已经付了，示例只写日志，由管理员决定。如果出现任何异常都退还，玩家可能既拿到钱又拿回物品。
 
-双方交易也这样做：每人一个容器，自己的用 `EDITABLE`，对方的用 `VIEW`。双方确认后用 `setReadOnly(true)` 锁住，再各自 `drain()` 后交换。
+## 交易：两个人一起看 {#trade}
+
+每人一个容器，自己的用 `EDITABLE`，对方的用 `VIEW`。双方都确认后交换：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/ui/Trade.java#trade
+
+- 容器要写 `endWhenUnviewed(false)`，并在任何一方的会话结束时调用两个容器的 `end()`。只靠 `returnDuringQuit(true)` 不够：还有别人在看，或写了 `endWhenUnviewed(false)` 时，它不会结束容器，退出的玩家就拿不回物品。
+- 示例里任何一方关闭界面、退出或死亡，双方各自拿回自己的物品。
+- 确认后自己的物品被锁住。任何一方改动物品，双方都要重新确认，否则先确认的玩家可能换不到他看到的东西。
 
 ## 背包：关闭时保存 {#commit}
 
@@ -33,7 +42,7 @@
 
 `baseline(...)` 是打开时已有的物品，不属于任何玩家。列表长度必须等于容器大小，`ItemStackUtils.toSlots` 可以补齐。物品怎样变成文本，见[存储物品](../../essentials/item/storage)。
 
-示例中途不保存，服务器崩溃时会丢掉这次打开后的改动。要更安全，可以在 `onChange` 里标记，再隔一段时间调用 `commit()`。
+示例中途不保存。服务器崩溃时，这次打开以后放入的物品可能丢失，取出的物品可能多出一份，原因见[出错、退出和崩溃](#failures)。要减少损失，可以在 `onChange` 里标记，再隔一段时间调用 `commit()`。
 
 ### 存储的回答 {#store-answers}
 
@@ -44,6 +53,7 @@
 | `StoreAnswer.unknown(cause)` | 不知道写没写进去 | 容器变成 `FAILED`，不退还，物品由你的存储负责 |
 
 - `current` 的长度必须等于容器大小，不相等时按 `unknown` 处理，不退还物品。
+- 回答 `refused` 时，玩家已经取出的物品不会收回。`current` 里还有同一件时，它就多出一份。
 - 阶段以异常结束，或者超过提交时限才回答，也按 `unknown` 处理。时限默认 30 秒，用 `commitTimeout` 修改，最长 10 分钟。
 - 按 `unknown` 处理以后，你要留下能找回物品的记录。示例把内容写进日志。
 - 没有人放入或取出时，框架不调用存储。
@@ -78,6 +88,17 @@
 
 `owed.handler("原因")` 会把这些物品存下来，但没有人会收到，日志里有一条警告。需要归还的初始物品请用 `initial(玩家 UUID, 物品)`，它们算作这名玩家放入的。
 
+### 出错、退出和崩溃 {#failures}
+
+| 情况 | 物品怎样处理 |
+|---|---|
+| 玩家退出，没有别人在看 | 容器结束，保存或归还。要还给他的物品交给 `undelivered`，写了 `returnDuringQuit(true)` 时先放回背包 |
+| 玩家退出，还有别人在看，或写了 `endWhenUnviewed(false)` | 容器不结束，物品留在里面。等最后一人关闭，或由你调用 `end()` |
+| 服务器崩溃 | 容器的内容只在内存里，玩家背包由服务器另外存档。没有保存时，放入的物品可能丢失，取出的可能多出一份 |
+| `drain()` 以后，你的代码抛出异常 | 框架不归还。你要退还，或写日志交给管理员 |
+| `undelivered` 处理器抛出异常 | 框架不会再交一次，日志里没有物品内容。处理器要先把物品存下来 |
+| 存储抛出异常 | 按 `unknown` 处理 |
+
 ### 打开别的界面 {#open-another-screen}
 
 `ui.show` 会替换玩家当前的界面。如果他是容器唯一的观看者，容器随之结束，物品被提交或归还。
@@ -93,7 +114,7 @@
 <Badge type="info" text="7.10+" /> `ui.container(key, loader)` 保证一个键同时只有一个容器。两名玩家打开同一个背包，看到的是同一份物品，不会各存各的。
 
 - 容器已经打开时直接返回它，不调用 `loader`。它可能正在保存（`COMMITTING`）或已经 `FAILED`，可以检查 `state()`。
-- 正在保存时，等保存结束再读取。
+- 上一个容器已经关闭、还在做最后的保存时，等它结束再调用 `loader`。
 - 上次保存超时，而存储还没有回答时，以 `CommitPendingException` 失败。存储回答以后才能再打开，所以你的写入要有自己的时限，保证最后会完成。
 - 存储回答过 `unknown` 时，仍会调用 `loader`。`loader` 要自己查明实际存了什么。
 - `loader` 在服务器线程上运行，框架不限制读取时间。
@@ -114,13 +135,17 @@
 if (!ui.canDeliver(player, goods)) {
     return; // 请玩家腾出空间，还没有扣款
 }
-charge(player, price);
+if (!charge(player, price)) {
+    return; // 确定没有扣款
+}
 ui.deliver(player, goods).thenAccept(delivery -> {
     if (!delivery.undelivered().isEmpty()) {
         owed.give(player.getUniqueId(), delivery.undelivered(), "shop");
     }
 });
 ```
+
+`charge` 抛出异常时，不知道有没有扣款。这时不要发放物品，写日志交给管理员。
 
 `canDeliver` 不会预留空间，所以仍然要处理 `undelivered()`。下面的情况物品都算「未送达」：
 
@@ -150,7 +175,7 @@ ContainerSpec.storage(27).policy(request -> switch (request.kind()) {
 })
 ```
 
-`TransferDecision.allowAtMost(数量)` 允许一部分。策略在服务器线程上运行，不能等待。
+`TransferDecision.allowAtMost(数量)` 允许一部分。策略在服务器线程上运行，不能等待。它抛出异常时，按拒绝处理。
 
 - 可以在策略里调用 `session.close()` 和容器的 `end()`，它们等这次操作完成后才生效。
 - 不能调用 `setReadOnly`、`load`、`commit`、`drain` 和 `player.closeInventory()`。

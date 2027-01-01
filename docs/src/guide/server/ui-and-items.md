@@ -9,7 +9,7 @@ UltiTools can draw a plugin's dialogs as panels with a background and styled but
 - Players on Bedrock or on other versions.
 - Players who decline the download or whose download fails. UltiTools does not kick them.
 
-After the server has shown its first dialog or component page, players are asked about the download the next time they join. Players who are online have to join again.
+After the server has shown its first dialog or component page, players are asked about the download the next time they join. A form shown on its own does not count, so a server that only uses forms, for example in a login plugin, does not ask. Players who are online have to join again.
 
 ### Settings {#settings}
 

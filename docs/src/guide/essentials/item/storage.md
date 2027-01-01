@@ -10,6 +10,8 @@
 
 Read first, then clear or replace the inventory. In the opposite order, a damaged text costs the player all their items.
 
+To move items from the inventory into the database, clear the inventory only after the text has been stored. To move them back, put them into the inventory first and then delete the record. If the server crashes between the two steps, the items exist twice; in the opposite order they are lost. To take away an inventory only during a minigame, use [Player Holds](../../advanced/player-holds) <Badge type="info" text="7.14+" />, which handles crashes and quitting.
+
 All of these methods are <Badge type="info" text="7.10+" />:
 
 | Method | Effect |

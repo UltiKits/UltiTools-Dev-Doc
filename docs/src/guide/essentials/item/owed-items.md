@@ -29,6 +29,8 @@ If the stage fails, look at the cause:
 - [`CommitOutcomeUnknownException`](../../advanced/transactions#commit-outcome-unknown): the database did not confirm the write, so the items may be stored. Do not give them again either.
 - Any other cause: the items were not stored. The log lists them.
 
+If an item cannot be turned into text, `give` itself throws an `IllegalArgumentException`, and nothing is stored either.
+
 The cause can be wrapped in a `CompletionException`. The example unwraps it with `getCause()`. Callbacks run on a framework thread, so do not wait in them. Use [`scheduler.global()`](../../advanced/scheduled-tasks#scheduler-api) for work on the server.
 
 `deliver(player)` only delivers what your own module or plugin owes.

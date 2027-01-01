@@ -20,6 +20,8 @@ When the action has to wait, use `onAsync` and return a `CompletionStage`. If sa
 
 The input objects are part of the state, so the values are always read with the inputs of the current page.
 
+`save` returns `false` only if the order was certainly not saved, and only then is the form shown again. If you cannot tell, let the stage fail. The window closes and the player sees an error message. Showing the form again in that case could store the order twice.
+
 While waiting, the player sees:
 
 | Time | What the player sees |

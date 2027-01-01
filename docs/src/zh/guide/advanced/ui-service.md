@@ -9,6 +9,7 @@
 <<< @/../examples/src/main/java/com/ultikits/docs/ui/HomeDialogs.java#confirm
 
 - 先检查 `isCompleted()`。玩家没有回答就关掉界面时，`value()` 抛出 `IllegalStateException`。
+- 结果的回调抛出异常时，玩家看不到提示，日志里也没有。会失败的操作要在回调里捕获异常。
 - `scheduler.entity(player)` 让回调在玩家所属的线程上运行，这样才能安全地操作玩家。见[线程](#threads)。
 - `yesTone(Tone.DANGER)` <Badge type="info" text="7.15+" /> 标出危险操作，并把「否」排在前面。
 
@@ -100,9 +101,13 @@ UiService ui = UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class);
 | `TIMED_OUT` | 超过时限 |
 | `CLOSED_BY_CODE` | 你调用了 `session.close()` |
 | `OWNER_UNLOADED` | 模块卸载或外部插件断开 |
-| `UNSUPPORTED` | 无法向这个玩家显示，例如文字过长。之前的界面保持打开 |
+| `UNSUPPORTED` | 无法向这个玩家显示，例如滑块的数值太大，或文字过长。[之前的界面不一定还在](#unsupported) |
 
 箱子界面在玩家换世界时不一定关闭，传送也不会关闭它。有容器的界面不论因为什么关闭，保存和归还的做法都一样，见[结束时物品归谁](./ui/containers#end)。
+
+### 显示失败时之前的界面 {#unsupported}
+
+滑块的数值太大时，之前的界面保持打开。文字过长，或表单的检查抛出异常时，之前的界面已经结束，只有它在显示的容器也随之结束。要保留箱子界面，用 [`ask`](./ui/chest#ask) 提问，这几种情况下它都会留下。
 
 ### 被什么打断 {#close-cause}
 

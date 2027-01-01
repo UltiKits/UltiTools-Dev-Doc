@@ -121,7 +121,7 @@
 ![展开橡木和松木](./layout/dropdown.webp)
 
 - 是否展开由你的状态决定。收到 `"open"` 时展开，收到 `"close"` 或选中一项后收起。
-- `dismiss` 和 `openAction` 都要写，否则抛出异常。
+- `dismiss` 必须写，否则 `build()` 抛出异常。`openAction` 也要写：不写时，收起的菜单点不开，展开的菜单抛出异常。
 - 一页只能有一个展开的菜单，表单页里不能用。
 - 省略号按钮：加上 `.trigger(PopupMenu.Trigger.MORE)`。
 
@@ -175,7 +175,7 @@
 
 ![橡木旁的向下折角箭头表示已展开，松木旁的竖条表示已选中](./layout/tree.webp)
 
-每个条目的 ID 不能重复。`TreeList.of` 的第二个参数是每页的行数，用 `pageCount()` 得到总页数。
+每个条目的 ID 不能重复。`TreeList.of` 的第二个参数是每页的行数，用 `pageCount()` 得到总页数。每行高 14 像素。
 
 ### 表格
 
