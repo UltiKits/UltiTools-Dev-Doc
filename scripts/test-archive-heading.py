@@ -12,7 +12,7 @@ port = os.getenv("DOCS_PREVIEW_PORT", "4173")
 def check_table_scroll(browser):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     page.route("https://**", lambda route: route.abort())
-    page.goto("http://localhost:4173/guide/essentials/data-storage.html")
+    page.goto(f"http://localhost:{port}/guide/essentials/data-storage.html")
     page.evaluate("document.fonts.ready")
     tables = page.locator("main .vp-doc .table-scroll")
     wide = tables.evaluate_all("els => els.findIndex(el => el.scrollWidth > el.clientWidth)")

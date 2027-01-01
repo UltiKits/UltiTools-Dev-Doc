@@ -17,7 +17,6 @@ import '@nolebase/vitepress-plugin-inline-link-preview/client/style.css'
 import '@nolebase/vitepress-plugin-git-changelog/client/style.css'
 import 'virtual:group-icons.css'
 import 'viewerjs/dist/viewer.min.css';
-import './styles/main.css'
 import './styles/prose.css'
 import { useArticleTables } from './article-tables.mjs'
 import { useArticleCopy } from './article-copy.mjs'
