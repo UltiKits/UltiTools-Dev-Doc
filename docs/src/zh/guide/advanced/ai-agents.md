@@ -1,32 +1,51 @@
 # 编程助手的项目指南
 
-自 v7.1.0 起，模块作者和使用 UltiTools 的外部插件开发者都可以让编程助手先读项目所依赖版本的文档。文档包、`AGENTS.md` 和[实验性测试包](./testing)可以分别使用，不要求项目采用脚手架或某种测试流程。
+编程助手凭记忆写出的代码，常常用错版本。让它先读你所依赖的那个版本的文档。模块和外部插件的做法相同。
 
 ## 与依赖匹配的本地文档
 
-面向 7.1.0 及以上版本时，[CLI 脚手架](./ultikits-cli#scaffold-tests)已配置 Maven 插件 2.1.0。运行 `mvn initialize`，然后打开 `target/ultitools-docs/VERSION`，核对 Maven 实际解析的框架版本。该目录由构建生成，不要在这里保存项目说明。
+UltiTools 的 JAR 里带着自己的文档。用 [CLI](./ultikits-cli) 生成的工程，运行：
 
-| 路径（相对于 `target/ultitools-docs/`） | 用途 |
-| --- | --- |
-| `README.md`、`index.json`、`index.schema.json` | 文档包入口、本版本实际包含的文件清单及其格式 |
-| `errors/`、`migration/` | 按错误码查原因与修法；查阅迁移说明和 `migration/migrations.json` 替换表 |
-| `testkit/` | 解析到测试包依赖且其 JAR 携带文档包时，包含测试包自己的索引、错误码与测试参考 |
-| `guide/llms-full.txt` | 与 `VERSION` 对应的英文指南全文；只有允许下载且能取得文件或缓存时才有 |
+```bash
+mvn initialize
+```
 
-手写 Maven 工程依赖 `com.ultikits:UltiTools-API` 7.1.0 或更高版本时，同样可以调用[文档与迁移目标](./maven-plugin#docs-and-migration)。外部插件仍保留自己的 `JavaPlugin`，在描述文件中声明依赖，并在启用时调用 `UltiToolsAPI.connect(this)`；不需要把它改成模块，也不使用模块的复制或上传目标。不用 Maven 插件时，也可以在这些版本的框架 JAR 的 `META-INF/ultitools-docs/` 中直接读取文档包。UltiTools-API 7.0.0 及更早版本不含文档包和迁移表。
+文档就在 `target/ultitools-docs/` 里。先打开其中的 `VERSION`，确认版本没错：
 
-自 v7.7.0 起，框架主 JAR 和源码 JAR 包含相同的文档包，其中包括 `index.json`。可用任一 JAR 中的 `migration/migrations.schema.json` 离线校验随包提供的 `migration/migrations.json`。
+| 路径 | 内容 |
+|---|---|
+| `README.md`、`index.json` | 从哪里开始读，以及文件清单 |
+| `errors/` | 每个错误码的原因和改法 |
+| `migration/` | 移除了什么，换成什么 |
+| `testkit/` | 测试包自己的文档和错误码，依赖了测试包才有 |
+| `guide/llms-full.txt` | 本站同一版本的英文全文，下载成功才有 |
+
+这个目录每次构建都会重新生成，不要把自己的文件放在里面。
+
+- 自己写的 Maven 工程，先加上[文档目标](./maven-plugin#docs-and-migration)。
+- 用 Gradle 时，直接打开 UltiTools-API 的 JAR，文档在 `META-INF/ultitools-docs/` 里。
 
 ## 项目根目录的 AGENTS.md
 
-面向 7.1.0 及以上版本时，[CLI 模板](./ultikits-cli#scaffold-tests)（模块和外部插件各一种）生成的 `AGENTS.md` 列出生成文档、使用 JDK 25 构建和运行进程内测试的命令，也说明如何在本人同意 Mojang EULA 后选用真服务器测试。测试包不验证客户端可见效果；是否使用以及测试什么由作者决定。
+CLI 生成的 `AGENTS.md` 写好了怎样读文档、构建和运行测试，多数编程助手会自动读它。
 
-`<!-- ultitools:managed:start -->` 和 `<!-- ultitools:managed:end -->` 标出以后 CLI 可能刷新的范围，不表示构建会重写文件。项目约定写在标记之外。你也可以修改或删除整个文件；手写工程可以在自己的说明中指向本地文档或线上全文。
+自己的约定写在 `<!-- ultitools:managed:start -->` 和 `<!-- ultitools:managed:end -->` 之外。标记里面的内容，以后可能由 CLI 更新。
+
+::: warning 不要让助手替你同意 EULA
+真服务器测试要你本人同意 [Mojang EULA](https://aka.ms/MinecraftEULA) 才能运行。这个设置请自己写，不要交给助手。
+:::
 
 ## 按版本访问线上全文
 
-用 `https://dev.ultikits.com/v<版本>/llms-full.txt` 访问英文全文，中文在版本前加 `/zh`。例如正式版 `7.0.0` 的中文地址是 `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`；正式版 `7.1.0` 的英文地址是 `https://dev.ultikits.com/v7.1.0/llms-full.txt`。每个正式版的 `llms.txt` 索引和 `llms-full.txt` 全文会保留在各自的版本地址，即使站点不再保留该版页面。查阅快照版本时，保留 `-SNAPSHOT` 后缀，不要用站点根目录的全文替代项目所用版本。根目录的 `/llms.txt` 列出站点仍保留页面的版本和语言。
+助手能上网时，给它这个地址，把版本换成你的依赖版本：
 
-## 迁移诊断
+| 语言 | 地址 |
+|---|---|
+| 中文 | `https://dev.ultikits.com/zh/v7.16.0/llms-full.txt` |
+| 英文 | `https://dev.ultikits.com/v7.16.0/llms-full.txt` |
 
-更新依赖或应用助手的修改后，如果 POM 已绑定 `check-migration`，运行 `mvn verify` 即可。面向 7.1.0 及以上版本的两种 CLI 模板都会添加这项绑定。没有绑定时，可以[直接调用迁移检查目标](./maven-plugin#docs-and-migration)。`check-migration` 会扫描项目和测试的 Java 源码：命中迁移表中已移除的类或注解会使构建失败，命中仍存在但已弃用的条目只会警告。诊断会给出文件、行号、替代写法和本地文档位置。可用 `-Dultitools.migration.skip=true` 单独关闭检查；这不会关闭文档生成。
+快照版本要写全，例如 `v7.16.1-SNAPSHOT`。
+
+## 检查助手写的代码 {#迁移诊断}
+
+改完以后运行 `mvn verify`。CLI 生成的工程会同时[检查迁移](./maven-plugin#docs-and-migration)：代码用到已移除的类或注解时，构建失败，并指出哪一行、换成什么。

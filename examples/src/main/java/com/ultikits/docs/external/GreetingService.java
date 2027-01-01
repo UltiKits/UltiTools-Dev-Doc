@@ -1,15 +1,18 @@
 package com.ultikits.docs.external;
 
-import com.ultikits.ultitools.annotations.*;
+import com.ultikits.ultitools.annotations.Service;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 @Service
 public class GreetingService {
+    private final Plugin plugin;
 
-    @Autowired
-    private StatsService statsService; // Injected by the IoC container
+    public GreetingService(Plugin plugin) { // your own plugin
+        this.plugin = plugin;
+    }
 
-    public void greetPlayer(Player player) {
-        player.sendMessage("Welcome! You have " + statsService.getVisits(player) + " visits.");
+    public void greet(Player player) {
+        player.sendPlainMessage("Welcome! " + plugin.getName() + " is running.");
     }
 }

@@ -4,27 +4,43 @@ footer: false
 
 # Introduction
 
-This guide describes UltiTools-API 7.x (examples target 7.16). See the [7.0.0 release notes](/guide/release-notes/7.0.0) for changes. The Quick Start module declares `api-version: 770`, so 7.0–7.6 servers refuse it.
+UltiTools is a Paper plugin. It takes care of commands, configuration, data, messages and UI, so you only write your own features. This guide is for UltiTools-API 7.16.
 
 ## What is UltiTools?
 
-UltiTools is a Paper plugin that loads modules and provides the APIs they use. An UltiTools module has its own JAR and lifecycle, but UltiTools loads it rather than Paper loading it as a standalone plugin. This guide covers modules. If you already maintain a standalone Paper plugin, see the [External Plugin API](/guide/advanced/external-plugin-api) instead.
+There are two ways to use UltiTools:
+
+![Paper loads UltiTools and your external plugin. UltiTools loads modules. An external plugin connects to UltiTools.](./advanced/diagrams/modules-and-external-plugins.svg)
+
+| | Module | External plugin |
+|---|---|---|
+| What it is | A JAR that UltiTools loads | Your own Paper plugin, which extends `JavaPlugin` |
+| Good for | New features | A plugin you already have that should use UltiTools |
+| Start here | [Quick Start](/guide/quick-start) | [External plugin API](/guide/advanced/external-plugin-api) |
+
+Most pages apply to both. A page for only one of them says so at the top.
 
 ## Runtime Requirements
 
-As of v7.0.0, the framework targets Paper 26.3 (build 258) with Java 25. Older Paper versions and plain Spigot are not supported targets. To build a 7.16 module, use JDK 25 and Maven; the module template compiles with `--release 25`.
-
-Every module JAR must declare an integer `api-version` from `700` through the running framework's API level, inclusive, in its root `plugin.yml`.
+- Server: Paper 26.3 (build 258) with Java 25. Older Paper versions and Spigot are not supported.
+- Development: JDK 25, and Maven or Gradle.
 
 ## Module APIs
 
-UltiTools provides [dependency injection](/guide/advanced/ioc-container), [configuration](/guide/essentials/config-file) and [data storage](/guide/essentials/data-storage). As of v7.0.0, annotation-based [commands](/guide/essentials/cmd-executor) register through Paper as Brigadier command trees, and modules send translated text using [`Messages`](/guide/essentials/messages) with `messages/<locale>.yml` catalogues.
-
-Start with [Quick Start](/guide/quick-start) to build a module, install it on a server and run its first command.
+| What you want to do | Page |
+|---|---|
+| Add a command | [Commands](/guide/essentials/cmd-executor) |
+| Let server owners change settings | [Configuration files](/guide/essentials/config-file) |
+| Save data | [Data storage](/guide/essentials/data-storage) |
+| Send players text in their language | [Messages and languages](/guide/essentials/messages) |
+| Open a UI | [UI](/guide/advanced/ui-service) |
+| Run something on a schedule | [Scheduled tasks](/guide/advanced/scheduled-tasks) |
+| Let your classes use each other | [Dependency injection](/guide/advanced/ioc-container) |
+| Test your code | [Testing](/guide/advanced/testing) |
 
 ## 6.x Documentation
 
-If you are working with 6.x, see the [archived v6.5.0 introduction](/v6.5.0/guide/introduction.html) and the [older-server archive note](/guide/advanced/older-servers). That compatibility guidance does not apply to 7.0. To move a module forward, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).
+If your server is older than Paper 26.3, stay on UltiTools 6.x and read the [archived 6.5.0 guide](/v6.5.0/guide/introduction.html). To move a 6.x module forward, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).
 
 ## The Team
 
@@ -61,7 +77,7 @@ const members = [
     name: 'Shpries',
     title: 'Developer',
     links: [
-      { icon: 'github', link: 'https://github.com/Shpries.png' }
+      { icon: 'github', link: 'https://github.com/Shpries' }
     ]
   },
 ]

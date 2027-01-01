@@ -213,14 +213,19 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: '支持 1.21 以下的服务器',
+                text: '旧版服务器',
                 link: 'advanced/older-servers'
             },
             {
                 text: '外部插件',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '外部插件参考',
+                        link: 'advanced/external-plugin-reference'
+                    }
+                ]
             }
         ]
     },
@@ -379,13 +384,24 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '测试',
                 link: 'advanced/testing',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '进程内测试',
+                        link: 'advanced/testing-in-process'
+                    },
+                    {
+                        text: '真服务器测试',
+                        link: 'advanced/testing-real-server'
+                    },
+                    {
+                        text: '单元测试',
+                        link: 'advanced/testing-units'
+                    }
+                ]
             },
             {
                 text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli',
-                collapsed: true,
-                items: []
+                link: 'advanced/ultikits-cli'
             },
             {
                 text: 'UltiTools Maven 插件',
@@ -402,16 +418,34 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '发布',
         items: [
             {
+                text: '发布模块',
+                link: 'advanced/publishing'
+            },
+            {
                 text: '模块版本规范',
                 link: 'advanced/module-versioning',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '二进制兼容',
+                        link: 'advanced/binary-compatibility'
+                    }
+                ]
             },
             {
                 text: 'UltiTools 6.x 迁移',
                 link: 'advanced/upgrading-to-7',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '旧新 API 对照',
+                        link: 'advanced/upgrading-to-7-api'
+                    },
+                    {
+                        text: '7.x 内升级',
+                        link: 'advanced/upgrading-within-7'
+                    }
+                ]
             }
         ]
     },
@@ -434,6 +468,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '界面与物品运维',
                 link: 'server/ui-and-items'
+            },
+            {
+                text: '安装、更新和排查模块',
+                link: 'server/modules'
             }
         ]
     },

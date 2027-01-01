@@ -4,11 +4,10 @@ import com.ultikits.ultitools.api.UltiToolsAPI;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class MyExternalPlugin extends JavaPlugin {
-
     @Override
     public void onEnable() {
         UltiToolsAPI.connect(this);
-        // Your plugin is now wired into UltiTools!
+        // Commands, listeners and services are ready from here on.
     }
 
     @Override

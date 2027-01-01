@@ -216,14 +216,19 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: 'Supporting Servers Below 1.21',
+                text: 'Older Servers',
                 link: 'advanced/older-servers'
             },
             {
                 text: 'External Plugins',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'External Plugin Reference',
+                        link: 'advanced/external-plugin-reference'
+                    }
+                ]
             }
         ]
     },
@@ -382,13 +387,24 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Testing',
                 link: 'advanced/testing',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'In-Process Tests',
+                        link: 'advanced/testing-in-process'
+                    },
+                    {
+                        text: 'Real-Server Tests',
+                        link: 'advanced/testing-real-server'
+                    },
+                    {
+                        text: 'Unit Tests',
+                        link: 'advanced/testing-units'
+                    }
+                ]
             },
             {
                 text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli',
-                collapsed: true,
-                items: []
+                link: 'advanced/ultikits-cli'
             },
             {
                 text: 'UltiTools Maven Plugin',
@@ -405,16 +421,34 @@ const sidebarGuideEN: SidebarItemExt[] = [
         text: 'Releasing',
         items: [
             {
+                text: 'Publishing a Module',
+                link: 'advanced/publishing'
+            },
+            {
                 text: 'Module Versioning',
                 link: 'advanced/module-versioning',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Binary Compatibility',
+                        link: 'advanced/binary-compatibility'
+                    }
+                ]
             },
             {
                 text: 'Migrating from UltiTools 6.x',
                 link: 'advanced/upgrading-to-7',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Old and New APIs',
+                        link: 'advanced/upgrading-to-7-api'
+                    },
+                    {
+                        text: 'Upgrading Within 7.x',
+                        link: 'advanced/upgrading-within-7'
+                    }
+                ]
             }
         ]
     },
@@ -437,6 +471,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'UI and Items',
                 link: 'server/ui-and-items'
+            },
+            {
+                text: 'Install, Update and Troubleshoot Modules',
+                link: 'server/modules'
             }
         ]
     },

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="356" viewBox="0 0 620 356" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="618" height="354" rx="14"/>
+  <text x="155" y="38" font-weight="600">你的电脑</text>
+  <text x="465" y="38" font-weight="600">服主的服务器</text>
+  <rect class="blue" x="20" y="54" width="270" height="71" rx="9"/>
+  <text x="155" y="82.9" font-weight="600">依赖版本 7.13.0</text>
+  <text x="155" y="109.9">编译时用它</text>
+  <rect class="box" x="330" y="54" width="270" height="71" rx="9"/>
+  <text x="465" y="82.9" font-weight="600">UltiTools 7.5.0</text>
+  <text x="465" y="109.9">运行时用它</text>
+  <path class="line" marker-end="url(#a)" d="M155 125v20"/>
+  <rect class="blue" x="20" y="151" width="270" height="71" rx="9"/>
+  <text x="155" y="179.9" font-weight="600">api-version: 700</text>
+  <text x="155" y="206.9">声明最低支持 7.0.0</text>
+  <path class="line" marker-end="url(#a)" d="M290 187h34"/>
+  <rect class="good" x="330" y="151" width="270" height="71" rx="9"/>
+  <text x="465" y="179.9" font-weight="600">加载时只比较这一个</text>
+  <text x="465" y="206.9">750 ≥ 700，允许加载</text>
+  <path class="line" marker-end="url(#a)" d="M465 222v20"/>
+  <rect class="bad" x="330" y="248" width="270" height="71" rx="9"/>
+  <text x="465" y="276.9" font-weight="600">运行到 7.10 的新方法</text>
+  <text x="465" y="303.9">NoSuchMethodError</text>
+  <text class="tg" x="155" y="274">把 api-version 写成</text>
+  <text class="tg" x="155" y="302">71000，就会在加载时</text>
+  <text class="tg" x="155" y="330">拒绝，不会中途出错</text>
+</svg>

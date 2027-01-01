@@ -1,12 +1,8 @@
-# Supporting servers below 1.21
+# Older servers
 
-This page points to historical guidance for older servers.
+UltiTools 7.x supports only Paper 26.3 with Java 25. It does not run on older Paper versions or on Spigot.
 
-As of v7.0.0, UltiTools targets **Paper 26.3 build 258 with Java 25**. The [framework build][pom] uses `paper-api:26.3.build.258-stable` and compiles with `--release 25`. This is a single target baseline, not a minimum-version range; older Paper builds and plain Spigot are not supported targets.
+If you cannot upgrade the server, stay on UltiTools 6.x and choose modules that support 6.x. The [archived 6.5.0 guide](/v6.5.0/guide/advanced/older-servers.html) explains how, and what the limits are.
 
-As of v7.0.0, the framework loads module JARs unchanged. It no longer rewrites bytecode at load time, probes the server API or runs start-up or offline linkage audits. See the [framework compatibility policy][admission] and [Migrating from UltiTools 6.x](./upgrading-to-7) before moving a module to the new baseline.
-
-If you must run on an older server, stay on the 6.x line and choose framework and module versions that support your server. See [Supporting servers below 1.21 in the archived 6.5.0 guide](/v6.5.0/guide/advanced/older-servers.html), which describes the historical adaptation, its limits and what to verify on older Paper versions.
-
-[pom]: https://github.com/UltiKits/UltiTools-Reborn/blob/main/pom.xml
-[admission]: https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#module-api-floor-700-and-plain-module-loading-as-of-700
+- To write a module for 6.x, create the project with the old command-line tool: `npx @ultikits/cli@2.0.1 create`.
+- To move a 6.x module to 7.x, see [Migrating from UltiTools 6.x](./upgrading-to-7).
