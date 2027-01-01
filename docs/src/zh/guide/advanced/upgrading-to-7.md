@@ -44,7 +44,7 @@ api-version: 700
 
 ## 命令 {#command-migration}
 
-命令现在由 Paper 注册。6.x 接受的一些格式会让模块加载失败，请对照[被拒绝的格式](../essentials/cmd-executor#被拒绝的格式)检查一遍。
+命令现在由 Paper 注册。6.x 接受的一些格式会让模块加载失败，请对照[被拒绝的格式](../essentials/command/registration#rejected-formats)检查一遍。
 
 下面这些编译不报错，但玩家的输入方式变了：
 
@@ -122,7 +122,7 @@ ItemStack item = itemRenderer.render(spec, player);
 | 6.x | 7.x |
 |---|---|
 | `BaseInventoryPage` | 继承 [`DeclarativeGui`](./declarative-gui)，在 `build()` 里返回组件 |
-| `BasePaginationPage` | [`PagedGrid`](./ui-service#paged-lists)（7.10 起），或者在 `DeclarativeGui` 里用 `GridView` |
+| `BasePaginationPage` | [`PagedGrid`](./ui/chest#paged)（7.10 起），或者在 `DeclarativeGui` 里用 `GridView` |
 | `BaseConfirmationPage`、`InventoryConfirm` | [`Confirm`](./ui-service#notice-and-confirm)，用 `UiService` 显示 |
 | `ChatConfirm` | 自己发[可点击的聊天提示](./ui-service#chat-confirmation) |
 
@@ -160,7 +160,7 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 
 - 配置类要放在你自己的 JAR 里。别的 JAR 里的不再被找到，也不报错。{#module-config-discovery}
 - `@ConfigEntry(parser = …)` 没有了，改成 [`@ConfigConverterFor`](./config-converters)。{#legacy-config-data}
-- 旧的 `Location` 仍然能读。保存以后多了 `world_key`，手动换世界要改它，改 `world` 不起作用。见[保存的位置](../essentials/config-file#saved-locations)。
+- 旧的 `Location` 仍然能读。保存以后多了 `world_key`，手动换世界要改它，改 `world` 不起作用。见[保存的位置](../essentials/config/types#saved-locations)。
 - `saveConfig(path, type)` 的路径没有注册时，现在抛出 `IllegalStateException`，以前是空指针异常。{#config-save-and-flush}
 - 主类用带参数的 `UltiToolsPlugin` 构造函数、又打开了配置自动注册的，JAR 里的配置类现在也会注册，文件写到资源目录。其中有一个校验不通过，模块就不加载。
 
@@ -176,7 +176,7 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 - 带 `@Transactional` 或 `@ExceptionCatch` 的服务类不能是 `final` 或 `sealed`，也不能只有私有构造函数，否则 `connect` 会失败。
 - 不能再注入 `UltiTools` 类型，否则 `connect` 会失败。需要它时，用 `Bukkit.getPluginManager().getPlugin("UltiTools")`。
 
-更多例子见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71)。
+更多例子见框架的 [7.1 兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/7.1.md)。
 
 ## 重新构建并检查产物 {#rebuild-and-check}
 

@@ -83,7 +83,7 @@ Put it in `onEnable()`, before `UltiToolsAPI.connect(this)`.
 
 - Write an `identify-string` of your own in `plugin.yml`. Without it, modules with the same name can be mixed up.
 - The version registered on UltiCloud must equal `version` in the JAR, or the download is refused.
-- If an owner updates with `/upm` and the new version does not start, UltiTools puts the old JAR back by itself.
+- If an owner updates with `/upm` and the new version does not start, UltiTools puts the old JAR back by itself. If the update had [converted data](../essentials/data/upgrades#upgrade-steps), the owner has [one more step](../server/modules#restart) to do.
 
 ## The framework's own version {#differences-from-the-framework-s-version}
 

@@ -46,6 +46,11 @@ If several modules match in an update, uninstall or revoke, the command changes 
 
 At the restart UltiTools uninstalls first, then installs and updates, and only then loads modules. If a new version does not start, the old one is put back. If a newly installed module does not start, its JAR is removed. `/upm pending` shows the results, and the start-up log has the details.
 
+As of v7.17.0, going back to the old version takes one more step if the update had already converted old data:
+
+- Data in SQLite or JSON: the module stays off at first. Restart once more. UltiTools then restores the data from before the update and puts the old version back.
+- Data in MySQL: only the old JAR comes back, and it refuses to load with the converted data. Stop the server, restore the database from your own backup, and start again.
+
 **Let the server finish starting before you stop it.** If it is stopped halfway, the next start takes back installs and updates that were not confirmed yet.
 
 | What you see | What to do |
@@ -77,8 +82,10 @@ Before upgrading, look at the versions you pass:
 | 7.10.1 | If UltiTools sends mail over SSL, `email.smtp.host` must be the host name in the mail server's certificate |
 | 7.13.1 | If the mail server has a self-signed certificate, import it into Java first. See the [7.13.1 release notes](../release-notes/7.13.1#what-you-may-need-to-change) |
 | 7.14.0 | Copies of the data are now kept automatically. They need about 5 times the size of the data on disk |
-| 7.15.0 | Players may be asked once more to download a resource pack when they join. Another plugin may kick them because of it. To turn it off, write `dialog-panel: {mode: "off"}` in `config.yml`. See [Component page settings](../advanced/layout-settings) |
+| 7.15.0 | Players may be asked once more to download a resource pack when they join. Another plugin may kick them because of it. If you do not need it, [turn the panel off](./ui-and-items#turn-off) |
 | 7.16.0 | If you host the panel resource pack yourself, update that copy too |
+| 7.17.0 | The first start adds missing `dialog-panel` and `item-names` settings to `config.yml`. To change one, edit the existing line and do not paste in a second section. See [Settings](./ui-and-items#settings) |
+| 7.17.0 | A module update may convert old data. SQLite and JSON data is [copied first](./data-storage#step-backups), so leave disk space for it. Back up MySQL yourself |
 
 Coming from 6.x, every module has to be replaced. See [Migrating from UltiTools 6.x](../advanced/upgrading-to-7#before-upgrade).
 

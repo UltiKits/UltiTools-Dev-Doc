@@ -51,19 +51,19 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | Version | What to check | What to do |
 |---|---|---|
 | 7.11.0, 7.12.0 | On a server linked to UltiCloud, the switches `file-read`, `file-write`, `commands` and `monitoring` allow more, for example downloading and uploading files | The owner checks `ultipanel.capabilities`. See [Panel integration](./panel-integration#capabilities-7-11) |
-| 7.11.0 | Giving something back with `DataOperator#modify` during unload may overwrite a change the player just made | Use [`PlayerData#change`](./player-cache#player-data-unload) |
+| 7.11.0 | Giving something back with `DataOperator#modify` during unload may overwrite a change the player just made | Use [`PlayerData#change`](./player-data#player-data-unload) |
 | 7.11.0, 7.12.0 | The framework now uses more panel message names. Registering a responder under one of them fails with `ULTI-7003` | Compare with the lists of [7.11.0](../release-notes/7.11.0#reserved-panel-message-names) and [7.12.0](../release-notes/7.12.0#reserved-panel-message-names), and rename yours |
 | 7.12.0 | A module does not load if its `plugin.yml` refers to large YAML anchors so often that it holds more than 100,000 values when written out | Write these values only once |
 | 7.12.1 | If your new version converts stored data and the module is replaced while running, the old copy writes the old value back at the end | Update with the server stopped |
 | 7.12.2 | A click listener with `ignoreCancelled = true` no longer gets empty clicks outside a chest screen of the framework | Remove it if you need these clicks |
 | 7.12.2 | Saving a setting from code throws `ConfigWriteRefusedException` and writes nothing if it would delete an entry that could not be read | Show `getReason()` to whoever ran the command |
 
-## 7.13.0 to 7.16.0 {#v7-13}
+## 7.13.0 to 7.17.0 {#v7-13}
 
 | Version | What to check | What to do |
 |---|---|---|
-| 7.13.0 | After you change a number setting to `Duration`, a number in an old file is ignored and the default is used | Name the old unit with [`bareNumber`](../essentials/config-file#bare-numbers) |
-| 7.13.1 | Items you put directly into a chest screen of the framework are taken out again | Use [`GridSession.update`](./ui-service#redrawing) |
+| 7.13.0 | After you change a number setting to `Duration`, a number in an old file is ignored and the default is used | Name the old unit with [`bareNumber`](../essentials/config/types#bare-numbers) |
+| 7.13.1 | Items you put directly into a chest screen of the framework are taken out again | Use [`GridSession.update`](./ui/chest#update) |
 | 7.13.1 | Downloading with `HttpDownloadUtils` from a server with a self-signed certificate fails | Open that connection yourself, with its own certificate settings |
 | 7.14.0 | The framework creates a table named `ultitools_player_toggles` | Do not use this name for a table of yours |
 | 7.14.0 | Items for a player do not arrive while another module is [holding the player's inventory](./player-holds) | Check `Delivery.undelivered()` |
@@ -72,6 +72,7 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | 7.16.0 | A confirmation screen may close without an answer | Check `isCompleted()` before `value()` |
 | 7.16.0 | A dialog is not shown if one text in it is longer than 65,535 bytes | Split the text |
 | 7.16.0 | A list of options from another caller may be empty, and then the index of the exit button is `-1` | Check `options().isEmpty()` first |
+| 7.17.0 | Passing a `Player`, an `OfflinePlayer` or an entity as a query condition or as the new value in `update` throws `DataAccessException` with `ULTI-3007`. Before, SQLite stored it as useless text, and `ne(player)` matched the rows of every player | Pass `getUniqueId()`, and check the rows stored before |
 
 ## A switch without default {#recompile}
 

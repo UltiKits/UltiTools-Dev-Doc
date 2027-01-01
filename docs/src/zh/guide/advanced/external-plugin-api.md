@@ -91,7 +91,7 @@ dependencies:
 ![你的插件在 onEnable 里调用 connect，UltiTools 扫描你的包，创建服务，注册命令和监听器，然后插件正常运行。Paper 停用插件时，UltiTools 先断开连接，停掉任务并撤销命令，之后才轮到你的 onDisable，这时 UltiTools 已经不能用。](./diagrams/external-plugin-lifecycle.svg)
 
 ::: warning onDisable() 里已经用不了 UltiTools
-Paper 停用插件时，UltiTools 会先断开，再轮到你的 `onDisable()`。需要数据或服务的收尾工作，写在服务的 `@PreDestroy` 方法里。在 `onDisable()` 里发给玩家的物品不会送达，要提前发，或用 [`OwedItems`](../essentials/items#owed-items) 保存。
+Paper 停用插件时，UltiTools 会先断开，再轮到你的 `onDisable()`。需要数据或服务的收尾工作，写在服务的 `@PreDestroy` 方法里。在 `onDisable()` 里发给玩家的物品不会送达，要提前发，或用 [`OwedItems`](../essentials/item/owed-items) 保存。
 :::
 
 连接失败时会抛出异常，原因见[连接失败](./external-plugin-reference#connect-failures)。服主能在 `/ul list` 里看到异常文字，所以不要在里面写密码。
@@ -134,9 +134,9 @@ Paper 停用插件时，UltiTools 会先断开，再轮到你的 `onDisable()`�
 | `Messages` | [发送消息](../essentials/messages) |
 | `Scheduler` | [安排任务](./scheduled-tasks) |
 | `UiService` | [打开界面](./ui-service) |
-| `Cooldowns` <Badge type="info" text="7.10+" /> | [冷却](./player-cache#cooldowns-outside-commands) |
-| `PlayerDataService` <Badge type="info" text="7.10+" /> | [玩家数据](./player-cache#player-data) |
-| `RecipeService`、`OwedItems` <Badge type="info" text="7.10+" /> | [配方](../essentials/items#注册配方)、[欠玩家的物品](../essentials/items#owed-items) |
+| `Cooldowns` <Badge type="info" text="7.10+" /> | [冷却](./cooldowns) |
+| `PlayerDataService` <Badge type="info" text="7.10+" /> | [玩家数据](./player-data) |
+| `RecipeService`、`OwedItems` <Badge type="info" text="7.10+" /> | [配方](../essentials/item/recipes)、[欠玩家的物品](../essentials/item/owed-items) |
 | `PlayerToggles`、`PlayerHolds` <Badge type="info" text="7.14+" /> | [玩家开关](./player-toggles)、[暂存玩家背包](./player-holds) |
 
 主类本身不是由 UltiTools 创建的，不能注入。在主类里用 `UltiToolsAPI.getBeanRegistry(this)` 取得服务，要在 `connect` 返回以后调用。
@@ -185,7 +185,7 @@ Paper 停用插件时，UltiTools 会先断开，再轮到你的 `onDisable()`�
 
 `/ul reload` 会重读你的配置和消息，但不会重新连接。自己写重载命令时，调用 `UltiToolsAPI.reloadAndReply(this, sender)` <Badge type="info" text="7.10+" />，它会重读并回复结果。更换 JAR 要重启服务器。
 
-`@Scheduled` 的时间和 `@CmdCD` 的冷却也可以从配置里读，见[定时任务](./scheduled-tasks#绑定到配置项的时间)和[命令冷却](../essentials/cmd-executor#配置项绑定的冷却时间)。{#config-bound-timing}
+`@Scheduled` 的时间和 `@CmdCD` 的冷却也可以从配置里读，见[定时任务](./scheduled-tasks#绑定到配置项的时间)和[命令冷却](../essentials/command/guards#cooldown-from-config)。{#config-bound-timing}
 
 ## 消息 {#external-plugin-messages}
 

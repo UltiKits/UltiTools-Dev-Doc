@@ -51,19 +51,19 @@
 | 版本 | 检查什么 | 怎么做 |
 |---|---|---|
 | 7.11.0、7.12.0 | 已绑定 UltiCloud 的服务器，`file-read`、`file-write`、`commands` 和 `monitoring` 开关包含了更多操作，例如下载和上传文件 | 服主检查 `ultipanel.capabilities`，见[面板集成](./panel-integration#capabilities-7-11) |
-| 7.11.0 | 卸载时用 `DataOperator#modify` 退还东西，可能盖掉玩家刚刚的修改 | 改用 [`PlayerData#change`](./player-cache#player-data-unload) |
+| 7.11.0 | 卸载时用 `DataOperator#modify` 退还东西，可能盖掉玩家刚刚的修改 | 改用 [`PlayerData#change`](./player-data#player-data-unload) |
 | 7.11.0、7.12.0 | 框架占用了一批新的面板消息名称。用这些名称注册响应器会失败，报 `ULTI-7003` | 对照 [7.11.0](../release-notes/7.11.0#保留的面板消息名称) 和 [7.12.0](../release-notes/7.12.0#保留的面板消息名称) 的清单，换掉重名的 |
 | 7.12.0 | 模块的 `plugin.yml` 里反复引用很大的 YAML 锚点，展开后超过 100,000 个值，模块不加载 | 这些值只写一次 |
 | 7.12.1 | 新版本会换算已存的数据时，在运行中替换模块，旧副本最后会写回旧值 | 停服再更新 |
 | 7.12.2 | `ignoreCancelled = true` 的点击监听器，不再收到框架箱子界面外的空点击 | 需要这些点击就去掉它 |
 | 7.12.2 | 用代码保存设置时，如果会删掉文件里读不出来的条目，会抛出 `ConfigWriteRefusedException`，什么都不写 | 把 `getReason()` 显示给执行命令的人 |
 
-## 7.13.0 到 7.16.0 {#v7-13}
+## 7.13.0 到 7.17.0 {#v7-13}
 
 | 版本 | 检查什么 | 怎么做 |
 |---|---|---|
-| 7.13.0 | 把数字设置改成 `Duration` 以后，旧配置里的数字会被忽略，用的是默认值 | 用 [`bareNumber`](../essentials/config-file#bare-numbers) 写明原来的单位 |
-| 7.13.1 | 直接往框架的箱子界面里放物品，会被还原 | 改用 [`GridSession.update`](./ui-service#redrawing) |
+| 7.13.0 | 把数字设置改成 `Duration` 以后，旧配置里的数字会被忽略，用的是默认值 | 用 [`bareNumber`](../essentials/config/types#bare-numbers) 写明原来的单位 |
+| 7.13.1 | 直接往框架的箱子界面里放物品，会被还原 | 改用 [`GridSession.update`](./ui/chest#update) |
 | 7.13.1 | 用 `HttpDownloadUtils` 从自签名证书的服务器下载会失败 | 自己打开这个连接，单独设置证书 |
 | 7.14.0 | 框架会建一张叫 `ultitools_player_toggles` 的表 | 你的表不要用这个名字 |
 | 7.14.0 | 其他模块正在[保管玩家的背包](./player-holds)时，发给玩家的物品送不到 | 检查 `Delivery.undelivered()` |
@@ -72,6 +72,7 @@
 | 7.16.0 | 确认界面可能没有回答就关掉了 | 先看 `isCompleted()`，再取 `value()` |
 | 7.16.0 | 传给对话框的一段文字超过 65,535 字节时，对话框不显示 | 拆成几段 |
 | 7.16.0 | 别人传来的选项列表可能是空的，这时退出按钮的序号是 `-1` | 先检查 `options().isEmpty()` |
+| 7.17.0 | 查询条件、`update` 的新值里直接传 `Player`、`OfflinePlayer` 或实体，会抛出 `DataAccessException`，报 `ULTI-3007`。以前在 SQLite 上会存成一段没用的文字，`ne(player)` 还会匹配到所有玩家的行 | 改传 `getUniqueId()`，并检查以前存进去的行 |
 
 ## 没有 default 的 switch {#recompile}
 

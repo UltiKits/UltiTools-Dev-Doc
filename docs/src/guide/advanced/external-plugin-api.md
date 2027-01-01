@@ -91,7 +91,7 @@ When `connect` returns, your commands, listeners and services are ready. The con
 ![Your plugin calls connect in onEnable. UltiTools scans your package, creates the services and registers commands and listeners, and then the plugin runs. When Paper disables the plugin, UltiTools disconnects first. It stops the tasks and removes the commands. Only then does your onDisable run, and UltiTools is already gone.](./diagrams/external-plugin-lifecycle.svg)
 
 ::: warning UltiTools is already gone in onDisable()
-When Paper disables your plugin, UltiTools disconnects before your `onDisable()` runs. Put closing work that needs data or services into a `@PreDestroy` method of a service. Items you give to players in `onDisable()` do not arrive, so give them earlier or keep them in [`OwedItems`](../essentials/items#owed-items).
+When Paper disables your plugin, UltiTools disconnects before your `onDisable()` runs. Put closing work that needs data or services into a `@PreDestroy` method of a service. Items you give to players in `onDisable()` do not arrive, so give them earlier or keep them in [`OwedItems`](../essentials/item/owed-items).
 :::
 
 If the connection fails, `connect` throws an exception. See [Failed connections](./external-plugin-reference#connect-failures). Server owners can read the exception text in `/ul list`, so never put a password into it.
@@ -134,9 +134,9 @@ Name the type in a constructor, or put `@Autowired` on a field:
 | `Messages` | [Sending messages](../essentials/messages) |
 | `Scheduler` | [Scheduling tasks](./scheduled-tasks) |
 | `UiService` | [Opening screens](./ui-service) |
-| `Cooldowns` <Badge type="info" text="7.10+" /> | [Cooldowns](./player-cache#cooldowns-outside-commands) |
-| `PlayerDataService` <Badge type="info" text="7.10+" /> | [Player data](./player-cache#player-data) |
-| `RecipeService`, `OwedItems` <Badge type="info" text="7.10+" /> | [Recipes](../essentials/items#registering-recipes), [items owed to players](../essentials/items#owed-items) |
+| `Cooldowns` <Badge type="info" text="7.10+" /> | [Cooldowns](./cooldowns) |
+| `PlayerDataService` <Badge type="info" text="7.10+" /> | [Player data](./player-data) |
+| `RecipeService`, `OwedItems` <Badge type="info" text="7.10+" /> | [Recipes](../essentials/item/recipes), [items owed to players](../essentials/item/owed-items) |
 | `PlayerToggles`, `PlayerHolds` <Badge type="info" text="7.14+" /> | [Player toggles](./player-toggles), [holding a player's inventory](./player-holds) |
 
 UltiTools does not create your main class, so nothing can be injected into it. In the main class, get a service from `UltiToolsAPI.getBeanRegistry(this)` after `connect` has returned.
@@ -185,7 +185,7 @@ Write a `@ConfigEntity` class and inject it, as described in [Configuration file
 
 `/ul reload` reads your configuration and messages again but does not reconnect the plugin. For a reload command of your own, call `UltiToolsAPI.reloadAndReply(this, sender)` <Badge type="info" text="7.10+" />. It reloads and tells the sender the result. After replacing the JAR, restart the server.
 
-The times of `@Scheduled` and the cooldown of `@CmdCD` can also come from the configuration. See [scheduled tasks](./scheduled-tasks#config-bound-timing) and [command cooldowns](../essentials/cmd-executor#binding-the-cooldown-to-a-config-key). {#config-bound-timing}
+The times of `@Scheduled` and the cooldown of `@CmdCD` can also come from the configuration. See [scheduled tasks](./scheduled-tasks#config-bound-timing) and [command cooldowns](../essentials/command/guards#cooldown-from-config). {#config-bound-timing}
 
 ## Messages {#external-plugin-messages}
 

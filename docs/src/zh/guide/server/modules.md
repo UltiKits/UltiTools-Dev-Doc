@@ -46,6 +46,11 @@ UltiTools 第一次启动时要下载运行库，服务器要能访问 `maven-ce
 
 重启时，UltiTools 先卸载，再安装和更新，然后才加载模块。新版本没能启动，就自动换回旧版本。新安装的模块没能启动，它的 JAR 会被移走。结果可以用 `/upm pending` 查看，详细原因在启动日志里。
 
+自 v7.17.0 起，更新时已经转换过旧数据的，换回旧版本要多做一步：
+
+- 数据在 SQLite 或 JSON 里：这个模块先停用。再重启一次，UltiTools 会恢复更新前的数据，然后换回旧版本。
+- 数据在 MySQL 里：只会换回旧 JAR，它读到转换过的数据会拒绝加载。停服，用你自己的备份恢复数据库，再启动。
+
 **等启动完成后再停服。** 中途停止，下次启动时会撤回还没确认的安装和更新。
 
 | 出现的情况 | 怎么处理 |
@@ -77,8 +82,10 @@ UltiTools 第一次启动时要下载运行库，服务器要能访问 `maven-ce
 | 7.10.1 | UltiTools 用 SSL 发邮件的，`email.smtp.host` 要写邮件服务器证书上的域名 |
 | 7.13.1 | 邮件服务器用自签名证书的，要先导入 Java，见 [7.13.1 发布说明](../release-notes/7.13.1#可能需要你调整的地方) |
 | 7.14.0 | 开始自动保存数据副本，大约要占数据大小 5 倍的磁盘空间。见[数据快照](./data-storage#data-snapshots) |
-| 7.15.0 | 玩家进服时可能多一次下载资源包的询问。别的插件可能因此踢出玩家，不需要就在 `config.yml` 里写 `dialog-panel: {mode: "off"}`，见[界面设置](../advanced/layout-settings) |
+| 7.15.0 | 玩家进服时可能多一次下载资源包的询问。别的插件可能因此踢出玩家。不需要就[关闭面板](./ui-and-items#turn-off) |
 | 7.16.0 | 自己提供面板资源包下载的，要同时更新那份资源包 |
+| 7.17.0 | 启动时会把缺少的 `dialog-panel` 和 `item-names` 设置补进 `config.yml`。要改就改已有的行，不要再贴一节，见[界面设置](./ui-and-items#settings) |
+| 7.17.0 | 更新模块时可能要转换旧数据。SQLite 和 JSON 会先[另存一份](./data-storage#step-backups)，要留出磁盘空间。MySQL 要自己先备份 |
 
 从 6.x 升级要更换所有模块，见 [UltiTools 6.x 迁移](../advanced/upgrading-to-7#before-upgrade)。
 

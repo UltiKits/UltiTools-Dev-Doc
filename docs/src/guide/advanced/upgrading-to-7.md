@@ -44,7 +44,7 @@ If a module is not loaded, search the start-up log for these texts:
 
 ## Commands {#command-migration}
 
-Paper now registers the commands. Some formats that 6.x accepted stop the module from loading. Compare yours with the [rejected formats](../essentials/cmd-executor#rejected-formats).
+Paper now registers the commands. Some formats that 6.x accepted stop the module from loading. Compare yours with the [rejected formats](../essentials/command/registration#rejected-formats).
 
 These compile without an error, but players type them differently:
 
@@ -122,7 +122,7 @@ All the old chest pages were removed and have to be written again: {#chest-and-c
 | 6.x | 7.x |
 |---|---|
 | `BaseInventoryPage` | Extend [`DeclarativeGui`](./declarative-gui) and return widgets from `build()` |
-| `BasePaginationPage` | [`PagedGrid`](./ui-service#paged-lists) (from 7.10), or `GridView` in a `DeclarativeGui` |
+| `BasePaginationPage` | [`PagedGrid`](./ui/chest#paged) (from 7.10), or `GridView` in a `DeclarativeGui` |
 | `BaseConfirmationPage`, `InventoryConfirm` | [`Confirm`](./ui-service#notice-and-confirm), shown with `UiService` |
 | `ChatConfirm` | Send a [clickable chat prompt](./ui-service#chat-confirmation) yourself |
 
@@ -160,7 +160,7 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 
 - Configuration classes must be in your own JAR. Those in another JAR are no longer found, and there is no error. {#module-config-discovery}
 - `@ConfigEntry(parser = …)` is gone. Use [`@ConfigConverterFor`](./config-converters). {#legacy-config-data}
-- Old `Location` values can still be read. Once saved, they also have a `world_key`. To change the world by hand, change that. Changing `world` has no effect. See [saved locations](../essentials/config-file#saved-locations).
+- Old `Location` values can still be read. Once saved, they also have a `world_key`. To change the world by hand, change that. Changing `world` has no effect. See [saved locations](../essentials/config/types#saved-locations).
 - If the path of `saveConfig(path, type)` is not registered, you now get an `IllegalStateException` instead of a null pointer exception. {#config-save-and-flush}
 - If your main class uses the `UltiToolsPlugin` constructor with parameters and configuration is registered automatically, the configuration classes in your JAR are now registered too, and their files go into the resource directory. If one of them fails validation, the module does not load.
 
@@ -176,7 +176,7 @@ The main class, `depend: [UltiTools]` and `UltiToolsAPI.connect(this)` stay as t
 - A service class with `@Transactional` or `@ExceptionCatch` must not be `final` or `sealed`, or have only private constructors. Otherwise `connect` fails.
 - You can no longer inject the type `UltiTools`; `connect` fails if you do. If you need it, use `Bukkit.getPluginManager().getPlugin("UltiTools")`.
 
-The framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md#71) have more examples.
+The framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/compatibility/7.1.md) have more examples.
 
 ## Rebuild and check the artifact {#rebuild-and-check}
 
