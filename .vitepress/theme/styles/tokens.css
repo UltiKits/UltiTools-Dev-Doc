@@ -1,0 +1,120 @@
+:root {
+  --bg: #fff;
+  --ink: #132444;
+  --body: #273c59;
+  --muted: #4c607c;
+  --link: #1758b8;
+  --focus: #2368d6;
+  --thin: #d9e3f0;
+  --wash: #f4f7fc;
+  --tint: #e8f1ff;
+  --ground: #eff5ff;
+  --hill: url(/home/day.svg);
+  --btn: #174fbf;
+  --btnText: #fff;
+  --sun: #ffcf91;
+  --code: #f6f9fe;
+  --codebar: #eef4fc;
+  --inline: #eaf0f9;
+  --var: #244064;
+  --kw: #963981;
+  --ann: #185bbf;
+  --str: #0c694c;
+  --num: #914400;
+  --fn: #6e47ac;
+  --line: #536680;
+  --tip: #09634d;
+  --tipBg: #ecf8f3;
+  --info: #254f95;
+  --infoBg: #eff5ff;
+  --warn: #814502;
+  --warnBg: #fff6e4;
+  --danger: #a22444;
+  --dangerBg: #fff0f3;
+  --shade: 0 12px 32px -10px #142e5933;
+  --scrim: #07193370;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, "PingFang SC",
+    "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --xs: 12px;
+  --sm: 13px;
+  --ui: 14px;
+  --note: 15px;
+  --text: 16px;
+  --h4: 18px;
+  --h3: 21px;
+  --h2: 25px;
+  --h1: 32px;
+  --u: 4px;
+  --s: 8px;
+  --m: 12px;
+  --l: 16px;
+  --xl: 24px;
+  --xxl: 32px;
+  --section: 48px;
+  --bar: 56px;
+  --g: 18px;
+  --max: 1216px;
+  --corner: 9px;
+}
+:root.dark {
+  --bg: #0b1529;
+  --ink: #f0f5ff;
+  --body: #cfdaed;
+  --muted: #afbfda;
+  --link: #91bbff;
+  --focus: #9bc6ff;
+  --thin: #293b58;
+  --wash: #111f36;
+  --tint: #182f54;
+  --ground: #101a2e;
+  --hill: url(/home/night.svg);
+  --btn: #e0ecff;
+  --btnText: #102e68;
+  --sun: #cddaf8;
+  --code: #0a1222;
+  --codebar: #14243e;
+  --inline: #1a2d4a;
+  --var: #e0e9f9;
+  --kw: #e6a4ff;
+  --ann: #89bbff;
+  --str: #90dfbd;
+  --num: #ffc393;
+  --fn: #ffe19c;
+  --line: #91a6c3;
+  --tip: #80dfbe;
+  --tipBg: #0d2c2e;
+  --info: #a2c7ff;
+  --infoBg: #132745;
+  --warn: #ffcb82;
+  --warnBg: #32271f;
+  --danger: #ffadb9;
+  --dangerBg: #351f30;
+  --shade: 0 15px 36px -10px #040a1870;
+  --scrim: #010612aa;
+}
+@media (min-width: 480px) {
+  :root {
+    --g: 24px;
+  }
+}
+@media (min-width: 768px) {
+  :root {
+    --g: 32px;
+    --bar: 64px;
+    --h1: 38px;
+    --h2: 27px;
+    --h3: 22px;
+  }
+}
+@media (min-width: 960px) {
+  :root {
+    --g: 24px;
+  }
+}
+@media (min-width: 1200px) {
+  :root {
+    --g: 32px;
+  }
+}
