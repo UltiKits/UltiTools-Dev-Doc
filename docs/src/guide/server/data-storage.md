@@ -172,7 +172,7 @@ To keep a copy for good, rename its directory. If you do not want snapshots, set
 
 ### Copies Before a Conversion {#step-backups}
 
-As of v7.17.0, when an update converts old data, UltiTools first saves a copy of the SQLite or JSON data in `plugins/UltiTools/step-backups/`. The line with `Saved data step backup` in the log names the directory.
+As of v7.17.0, when an update converts old data, UltiTools first saves a copy of the SQLite or JSON data in `plugins/UltiTools/step-backups/`. After the conversion, the line with `Final data step backup` in the log names the directory. If that line is missing, the conversion did not finish, and the line with `Saved data step backup` names it.
 
 There is no `RESTORE.txt` here. To go back, stop the server, install the old version, and replace the data as in [Restore](#restore). Use `data.db` for SQLite, or the contents of `data.zip` for JSON. `source` in `manifest.json` is the original place of the data.
 
