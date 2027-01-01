@@ -98,7 +98,7 @@ Implement `UiComponent`. `build` returns what to show, and `buildPlain` returns 
 - To be as wide as the parent, use `Style.builder().width(scope.defaultWidth())`. In a row it is 0, which means that the content decides the width.
 - `scope.theme()` is the current theme. With its colours, your component fits both the light and the dark look.
 
-If you want others to change only the colours and content of your component, you can use the `PartComponent` builder. See its Javadoc.
+To give your component to others, or to let them change its colours and content, see [Publishing a Component Library](./layout-library).
 
 ## Shapes {#shape-and-animation-sizes}
 

@@ -93,6 +93,7 @@ Controls.button(plain("Add"), 1).key("add")
 | [组件](./layout-components) | 有哪些现成的按钮、列表和图表，怎样写 |
 | [表单排版](./layout-forms) | 怎样给表单加页头、按钮和自己的样式 |
 | [自定义组件](./layout-custom) | 怎样改颜色和主题，怎样自己写组件 |
+| [发布自己的组件库](./layout-library) | 怎样把自己的组件交给别人用 |
 | [图片与动画](./layout-images) | 怎样把自己的图片放进页面 |
 | [部件与限制](./layout-parts) | 部件的名称，大小和数量的上限 |
 

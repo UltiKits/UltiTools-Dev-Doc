@@ -93,6 +93,7 @@ For actions such as a purchase, you still need an order number to charge only on
 | [Components](./layout-components) | Which buttons, lists and charts exist and how to write them |
 | [Form layouts](./layout-forms) | How to give a form a header, more buttons and your own style |
 | [Custom components](./layout-custom) | How to change colours and themes, and how to write a component |
+| [Publishing a component library](./layout-library) | How to let others use your components |
 | [Images and animation](./layout-images) | How to put your own images on a page |
 | [Parts and limits](./layout-parts) | Names of the parts, and limits of size and number |
 

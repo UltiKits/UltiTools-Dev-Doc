@@ -389,6 +389,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                         link: 'advanced/layout-custom'
                     },
                     {
+                        text: '发布自己的组件库',
+                        link: 'advanced/layout-library'
+                    },
+                    {
                         text: '图片与动画',
                         link: 'advanced/layout-images'
                     },

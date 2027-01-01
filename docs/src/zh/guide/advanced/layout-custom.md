@@ -98,7 +98,7 @@
 - 想占满父级的宽度，用 `Style.builder().width(scope.defaultWidth())`。在横排里它是 0，表示按内容决定宽度。
 - `scope.theme()` 是当前的主题，用它的颜色可以适应深浅两种主题。
 
-只让别人改你的组件的颜色和内容时，可以用 `PartComponent` 构建器，用法见它的 Javadoc。
+想把组件交给别人用，或者让别人也能改它的颜色和内容，见[发布自己的组件库](./layout-library)。
 
 ## 图形 {#图形和动画尺寸}
 
