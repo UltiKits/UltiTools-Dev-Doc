@@ -134,6 +134,12 @@ UltiTools calls your function once for every row. The second argument is the sam
 | The new entity gets `@Unique` | The target class of a step cannot have `@Unique`. Put it on a subclass with the same table name, and use the subclass everywhere else |
 | The table has rows, but perhaps none needs a change | Add `.mayChangeNothing()` after `convert(...)`. Otherwise it counts as a failure |
 
+These rules apply to every step:
+
+- JSON stores a value under the Java field name or `@SerializedName`, not under the `@Column` name. Keep the same stored name in all old classes and in the current class, and do not use it for another column.
+- A step adds the missing fields of the target class to every row, even if you return `false` for it. In such a row, they hold the initial value of the Java field on JSON, and are empty on SQLite and MySQL.
+- After you release a step, do not change `name` in `plugin.yml`, and do not turn a module into an external plugin or back. SQLite and JSON keep data by name, so the old data is not found under a new one. MySQL refuses to run the same step on the same table again under another name, and the module or plugin does not load.
+
 Tell server owners this before you release:
 
 - On SQLite and JSON, [a copy](../../server/data-storage#step-backups) is saved automatically before the conversion. On MySQL it is not, so they have to back up first.

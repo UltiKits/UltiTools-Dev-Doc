@@ -34,7 +34,7 @@ const navEN = [
     {
         text: 'Releases',
         activeMatch: `/guide/release-notes/`,
-        link: '/guide/release-notes/7.16.0',
+        link: '/guide/release-notes/7.17.0',
         skipVersioning: true
     }
 ]

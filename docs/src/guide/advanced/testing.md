@@ -27,8 +27,8 @@ Use JDK 25 and merge this into your build file:
 <properties>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-  <ultitools.version>7.16.0</ultitools.version>
-  <ultitools.testkit.version>7.16.0</ultitools.testkit.version>
+  <ultitools.version>7.17.0</ultitools.version>
+  <ultitools.testkit.version>7.17.0</ultitools.testkit.version>
 </properties>
 
 <repositories>
@@ -106,12 +106,12 @@ repositories {
 }
 
 val paperApi = "io.papermc.paper:paper-api:26.3.build.258-stable"
-val ultiToolsApi = "com.ultikits:UltiTools-API:7.16.0"
+val ultiToolsApi = "com.ultikits:UltiTools-API:7.17.0"
 
 dependencies {
     compileOnly(ultiToolsApi)
     compileOnly(paperApi)
-    testImplementation("com.ultikits:ultitools-testkit:7.16.0")
+    testImplementation("com.ultikits:ultitools-testkit:7.17.0")
     testImplementation(ultiToolsApi)
     testImplementation(paperApi)
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
@@ -130,7 +130,7 @@ tasks.test {
 
 :::
 
-- The first two parts of the test kit version and the UltiTools-API version must be the same, for example 7.16 for both. Otherwise the tests fail at once. The last part may differ: if there is no test kit with the same number, use the newest one of that line.
+- The first two parts of the test kit version and the UltiTools-API version must be the same, for example 7.17 for both. Otherwise the tests fail at once. The last part may differ: if there is no test kit with the same number, use the newest one of that line.
 - Declare the Paper API yourself. The test kit does not bring it.
 - If you also depend on MockBukkit directly, put the test kit before it.
 - In Maven, pin the version of Surefire. A very old Surefire does not run JUnit 5 and later, and the build still succeeds. With `failIfNoTests`, a build that runs no tests fails.

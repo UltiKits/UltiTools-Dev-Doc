@@ -12,7 +12,7 @@ Are you writing an ordinary Paper plugin and not a module? Start with the [Exter
 
 - JDK 25, and Maven or Gradle.
 - A Paper 26.3 server from the [Paper download page](https://papermc.io/downloads/paper). This guide was checked with [build 258](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258).
-- UltiTools 7.16.0 from [GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.16.0) or [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.16.0/UltiTools-API-7.16.0.jar), placed in the server's `plugins/`. The first start downloads libraries, so it needs network access.
+- UltiTools 7.17.0 from [GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.17.0) or [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.17.0/UltiTools-API-7.17.0.jar), placed in the server's `plugins/`. The first start downloads libraries, so it needs network access.
 
 ## Project Setup
 
@@ -54,7 +54,7 @@ HelloModule/
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.16.0</ultitools.version>
+    <ultitools.version>7.17.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -127,7 +127,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.ultikits:UltiTools-API:7.16.0")
+    compileOnly("com.ultikits:UltiTools-API:7.17.0")
     compileOnly("io.papermc.paper:paper-api:26.3.build.258-stable")
 }
 
@@ -160,7 +160,7 @@ An external plugin uses the same build, but its `plugin.yml` is [written differe
 name: HelloModule
 version: '${project.version}'
 main: com.example.hellomodule.HelloModule
-api-version: 71600
+api-version: 71700
 ```
 
 | Field | Meaning |
@@ -168,7 +168,7 @@ api-version: 71600
 | `name` | The name of the module |
 | `version` | The version of the module, filled in by the build |
 | `main` | The full name of the main class |
-| `api-version` | The oldest UltiTools version you support; `71600` is 7.16.0. An older UltiTools refuses to load the module. It is not the Paper version. [Module versioning](./advanced/module-versioning#version-selection-by-api-level) shows how to write it |
+| `api-version` | The oldest UltiTools version you support; `71700` is 7.17.0. An older UltiTools refuses to load the module. It is not the Paper version. [Module versioning](./advanced/module-versioning#version-selection-by-api-level) shows how to write it |
 
 ### Module Entry Point
 
@@ -223,7 +223,7 @@ Stop the server, put the JAR in place and start it again. The two JARs go to dif
 ```text
 server/
 └── plugins/
-    ├── UltiTools-API-7.16.0.jar          ← UltiTools
+    ├── UltiTools-API-7.17.0.jar          ← UltiTools
     └── UltiTools/
         └── plugins/
             └── HelloModule-1.0.0.jar     ← your module

@@ -2,7 +2,7 @@
 
 从一个 7.x 升级到更新的 7.x，通常不用改代码，也不用重新构建。本页列出要当心的变化。有些不报错，却会影响数据、权限或者玩家的物品。有些会让旧的 JAR 在服主换上新版 UltiTools 以后加载失败或报错。
 
-找到你现在的版本，看它后面的每一行。每个版本的全部变化见[发布说明](../release-notes/7.16.0)。从 6.x 升级的，请看 [UltiTools 6.x 迁移](./upgrading-to-7)。
+找到你现在的版本，看它后面的每一行。每个版本的全部变化见[发布说明](../release-notes/7.17.0)。从 6.x 升级的，请看 [UltiTools 6.x 迁移](./upgrading-to-7)。
 
 ::: tip 用到新功能时
 模块要提高 [`api-version`](./module-versioning#按-api-级别选择版本)，外部插件要[自己检查版本](./external-plugin-api#version-check)。只是换上新的 UltiTools，这两样都不用动。

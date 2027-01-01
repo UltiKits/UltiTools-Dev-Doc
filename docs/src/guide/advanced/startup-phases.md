@@ -16,7 +16,7 @@ Name a class with `bootstrapper:` in your module's `plugin.yml`:
 name: MyModule
 main: com.example.mymodule.MyModule
 version: '1.0.0'
-api-version: 71600
+api-version: 71700
 bootstrapper: com.example.mymodule.FrostBootstrap
 ```
 

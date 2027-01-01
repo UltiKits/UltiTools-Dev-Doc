@@ -2,7 +2,7 @@
 
 Moving from one 7.x version to a newer one usually needs no code change and no new build. This page lists the changes to be careful with. Some give no error, but they affect data, permissions or players' items. Others make an old JAR fail to load or throw an error once the server owner installs the newer UltiTools.
 
-Find your current version and read every row after it. The [release notes](../release-notes/7.16.0) list everything that changed in each version. If you come from 6.x, see [Migrating from UltiTools 6.x](./upgrading-to-7).
+Find your current version and read every row after it. The [release notes](../release-notes/7.17.0) list everything that changed in each version. If you come from 6.x, see [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 ::: tip When you use a new feature
 Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a module, and [check the version yourself](./external-plugin-api#version-check) in an external plugin. Neither is needed if you only install a newer UltiTools.

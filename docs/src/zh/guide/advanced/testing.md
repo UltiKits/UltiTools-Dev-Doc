@@ -27,8 +27,8 @@
 <properties>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-  <ultitools.version>7.16.0</ultitools.version>
-  <ultitools.testkit.version>7.16.0</ultitools.testkit.version>
+  <ultitools.version>7.17.0</ultitools.version>
+  <ultitools.testkit.version>7.17.0</ultitools.testkit.version>
 </properties>
 
 <repositories>
@@ -106,12 +106,12 @@ repositories {
 }
 
 val paperApi = "io.papermc.paper:paper-api:26.3.build.258-stable"
-val ultiToolsApi = "com.ultikits:UltiTools-API:7.16.0"
+val ultiToolsApi = "com.ultikits:UltiTools-API:7.17.0"
 
 dependencies {
     compileOnly(ultiToolsApi)
     compileOnly(paperApi)
-    testImplementation("com.ultikits:ultitools-testkit:7.16.0")
+    testImplementation("com.ultikits:ultitools-testkit:7.17.0")
     testImplementation(ultiToolsApi)
     testImplementation(paperApi)
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
@@ -130,7 +130,7 @@ tasks.test {
 
 :::
 
-- 测试包和 UltiTools-API 的前两段版本号必须相同，例如都是 7.16。不同时，测试直接失败。最后一段可以不同，没有同号的测试包就用这条版本线上最新的。
+- 测试包和 UltiTools-API 的前两段版本号必须相同，例如都是 7.17。不同时，测试直接失败。最后一段可以不同，没有同号的测试包就用这条版本线上最新的。
 - Paper API 要自己声明，测试包不会带上它。
 - 如果你还直接依赖 MockBukkit，把测试包写在它前面。
 - Maven 请固定 Surefire 的版本。很旧的 Surefire 不运行 JUnit 5 以后的测试，构建却显示成功。`failIfNoTests` 让「一个测试都没运行」变成失败。
