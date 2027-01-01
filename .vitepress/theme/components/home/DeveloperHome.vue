@@ -96,6 +96,7 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
       <div class="after">
         <div>
           <h2><code>/shop</code> · {{ home.shop.title }}</h2>
+          <p>{{ home.shop.overview }}</p>
           <a class="more" :href="home.shop.href"
             >{{ home.shop.source }} <Icon name="out"
           /></a>
