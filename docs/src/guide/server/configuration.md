@@ -13,7 +13,7 @@ This page is for server owners. It explains where the configuration files of mod
    | A separate plugin that uses UltiTools | `plugins/<plugin name>/` |
 
 2. Make a copy as a backup, then edit the file and save it.
-3. Run `/ul reload` in the game or in the console. To reload only one module, use `/ul reload <module>`.
+3. Run `/ul reload` in the game or in the console. To reload only one module or separate plugin, use `/ul reload <name>`.
 4. Read the reply. If it says that the reload was partial, it also lists the settings that did not take effect and why.
 
 After you change the JAR of a module or plugin, restart the server. A few settings of the framework itself, such as [data storage](./data-storage), also need a restart.
@@ -72,7 +72,7 @@ Commands in the game and the panel change one setting and leave everything else 
 
 | Reason | What to do |
 |---|---|
-| The file changed after it was read | Run `/ul reload`, check the setting, and try again |
+| The file changed after it was read. Only some modules and settings refuse for this reason | Run `/ul reload`, check the setting, and try again |
 | The file cannot be read, or there is no permission to write it | Correct the file or its permissions, then reload |
 | The setting is on one line with another one | Write one setting per line, then reload |
 | The section is written as `~` or `null` | Delete that value and leave only `name:`, then reload |

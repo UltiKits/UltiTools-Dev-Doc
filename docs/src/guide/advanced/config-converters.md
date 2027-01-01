@@ -36,7 +36,7 @@ It also works inside lists, maps, and records, such as `List<BlockPoint>`.
 `fromPlain(toPlain(x))` must `equals` the original `x`. Otherwise, a reload treats an unchanged setting as changed and can overwrite an edit of the server owner. The type needs a correct `equals`, and a record is the easiest way to get one.
 :::
 
-Both methods have to handle `null`. When the file has a key without a value, `fromPlain` receives `null`.
+When the file has a key without a value, the framework does not call the converter, and the field is `null`. Code that uses the setting has to check for it.
 
 ## Reporting Errors {#errors}
 

@@ -104,9 +104,9 @@ private boolean teleportOnJoin = true;
 ```
 
 - Put the most recent name first. If the file has the new name, it is used. Otherwise, the first old name that is found is used.
-- At the next start, the framework copies the value and the comment above it to the new name and keeps the old key for now. If the server owner goes back to the previous version of your module, the setting is still there. At a later start, the framework deletes the old key if its value has not changed and no comment would be lost.
+- At the next start, the framework copies the value and the comment above it to the new name and keeps the old key for now. If the server owner goes back to the previous version of your module, the setting is still there. At a later start, the framework deletes the old key if both keys have the same value and no comment would be lost. If the values differ, the old key stays and every start logs a warning until the server owner deletes it.
 - Use it only for a rename. Do not use it when the meaning, the unit, or the file changed.
-- The names of one setting cannot contain each other, such as `spawn` and `spawn.location`.
+- The new name can be below the old one, for example when `spawn` becomes `spawn.location`. The framework then reads the old value but does not change the file, and every start logs a warning until the server owner edits it. The other way round, from `spawn.location` to `spawn`, the module does not load.
 - It also works on a component of a record, with names of a single level. There, the old name is only read, and the file stays as it is.
 
 ::: warning An old key that was edited after going back to an old version

@@ -15,7 +15,9 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md …
 
 | Code | Meaning | Result |
 |---|---|---|
+| `ULTI-4006` | `@CmdCD` or `@UsageLimit` is used, but [its validator was left out](#execute-command) | The module does not load |
 | `ULTI-4007` | The `@` key in `suggest` is not registered | The module does not load |
+| `ULTI-4008` | The method named by `suggest` has [the wrong parameters](./completion#method) | The module does not load |
 | `ULTI-4011` to `ULTI-4016` | [A refused format](#rejected-formats) | The module does not load |
 | `ULTI-4017` | [A name conflict](#conflicts) | One command or alias is missing |
 | `ULTI-4018` | `@CmdTarget` [contradicts itself](../cmd-executor#permissions) | The class is not registered |
@@ -135,7 +137,7 @@ A [validator](./guards#validators) is enough in most cases. The two ways below n
 - Refusing after the call to `super` is too late: the sender sees the sentence, but the method still runs.
 - If you hand the call to another thread and then throw an exception, the method runs without the lock.
 
-**Replacing the built-in validators.** `super(chain)` uses your chain instead of the default one. Include the matching validators to keep the sender, permission, lock and cooldown checks. If you use `@CmdCD` or `@UsageLimit` without its validator, the command is refused.
+**Replacing the built-in validators.** `super(chain)` uses your chain instead of the default one. Include the matching validators to keep the sender, permission, lock and cooldown checks. If you use `@CmdCD` or `@UsageLimit` without its validator, the module does not load, and the code is `ULTI-4006`.
 
 - In a subclass of `UsageLockValidator`, call `super` in `onComplete`, `onRefused` and `releaseLock`.
 - If you extend or wrap `CooldownValidator`, call its `onRefused` for every call that should not leave a cooldown.

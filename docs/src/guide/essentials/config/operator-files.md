@@ -15,7 +15,7 @@ Do not change a file of an `@ConfigEntity` class with `OperatorFiles`. Use the [
 
 ## Editing a File {#edit}
 
-Read the file first, then write the keys to change:
+Read the file when the editor opens. To save, pass that snapshot and only the keys to change. If you read the file only when saving, you overwrite what the server owner changed in the meantime.
 
 <<< @/../examples/src/main/java/com/ultikits/docs/kits/KitFiles.java#edit
 

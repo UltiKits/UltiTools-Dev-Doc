@@ -15,7 +15,9 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md …
 
 | 错误码 | 含义 | 结果 |
 |---|---|---|
+| `ULTI-4006` | 用了 `@CmdCD` 或 `@UsageLimit`，却[去掉了对应的校验器](#execute-command) | 模块不加载 |
 | `ULTI-4007` | `suggest` 里的 `@` 键没有注册 | 模块不加载 |
+| `ULTI-4008` | `suggest` 指向的方法[参数不对](./completion#method) | 模块不加载 |
 | `ULTI-4011` 到 `ULTI-4016` | [格式被拒绝](#rejected-formats) | 模块不加载 |
 | `ULTI-4017` | [命令重名](#conflicts) | 少一条命令或一个别名 |
 | `ULTI-4018` | `@CmdTarget` [前后矛盾](../cmd-executor#permissions) | 这个类不注册 |
@@ -135,7 +137,7 @@ getCommandManager().register(this, DebugCommand.class);
 - 在调用 `super` 之后拒绝已经晚了：发送者看到这句话，但方法照样运行。
 - 把调用交给别的线程后又抛出异常时，方法会在没有锁的情况下运行。
 
-**替换内置校验器。** `super(chain)` 用你的校验链代替默认的。要保留发送者、权限、锁和冷却检查时，把对应的校验器都放进去。用了 `@CmdCD` 或 `@UsageLimit` 却没有对应的校验器时，命令会被拒绝。
+**替换内置校验器。** `super(chain)` 用你的校验链代替默认的。要保留发送者、权限、锁和冷却检查时，把对应的校验器都放进去。用了 `@CmdCD` 或 `@UsageLimit` 却没有对应的校验器时，模块不加载，错误码是 `ULTI-4006`。
 
 - 继承 `UsageLockValidator` 时，在 `onComplete`、`onRefused` 和 `releaseLock` 里都要调用 `super`。
 - 继承或包装 `CooldownValidator` 时，凡是不该留下冷却的调用，都要调用它的 `onRefused`。

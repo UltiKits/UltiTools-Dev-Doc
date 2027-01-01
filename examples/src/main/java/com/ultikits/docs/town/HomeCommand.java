@@ -6,6 +6,7 @@ import com.ultikits.ultitools.annotations.command.CmdMapping;
 import com.ultikits.ultitools.annotations.command.CmdParam;
 import com.ultikits.ultitools.annotations.command.CmdSender;
 import com.ultikits.ultitools.annotations.command.CmdTarget;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -31,7 +32,12 @@ public class HomeCommand extends BaseCommandExecutor {
     public void go(@CmdSender Player player,
                    @CmdParam(value = "name", suggest = "names")
                    String name) {
-        player.teleportAsync(homes.find(player, name));
+        Location home = homes.find(player, name);
+        player.teleportAsync(home).thenAccept(arrived -> {
+            if (!arrived) {
+                player.sendMessage("You could not be teleported.");
+            }
+        });
     }
 
     /** Tab completion for the name in "/home go". */

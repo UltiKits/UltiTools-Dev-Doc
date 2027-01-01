@@ -16,17 +16,22 @@ import java.util.Map;
 @Service
 public class KitFiles {
     // #region edit
+    /** Call this when the editor opens, and keep the result. */
+    public OperatorFiles.Snapshot open(File file) throws IOException {
+        return OperatorFiles.read(file);
+    }
+
     /** Returns what to tell the admin. */
-    public String saveItems(File file, String kit, ItemStack[] items)
+    public String saveItems(OperatorFiles.Snapshot opened,
+                            String kit, ItemStack[] items)
             throws IOException, ItemSerializationException {
-        OperatorFiles.Snapshot snapshot = OperatorFiles.read(file);
         Map<List<String>, Object> changes =
                 Map.of(List.of(kit, "items"),
                         ItemStackUtils.serializeItemsOrThrow(items));
 
-        return switch (OperatorFiles.write(snapshot, changes)) {
+        return switch (OperatorFiles.write(opened, changes)) {
             case WRITTEN, UNCHANGED -> "Saved.";
-            case FILE_CHANGED -> "Not saved, the file has changed. Try again.";
+            case FILE_CHANGED -> "Not saved, the file changed. Open it again.";
             case REFUSED -> "Not saved, see the console.";
         };
     }

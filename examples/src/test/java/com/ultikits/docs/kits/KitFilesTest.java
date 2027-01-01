@@ -3,6 +3,7 @@ package com.ultikits.docs.kits;
 import com.ultikits.ultitools.config.CrashSafeYamlFiles;
 import com.ultikits.ultitools.config.OperatorFiles;
 import com.ultikits.ultitools.config.OperatorFiles.WriteResult;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -40,6 +41,18 @@ class KitFilesTest {
         assertEquals(WriteResult.FILE_CHANGED,
                 OperatorFiles.write(snapshot, Map.of(List.of("starter", "items"), "new")));
         assertEquals("starter:\n  items: mine\n", Files.readString(file));
+    }
+
+    @Test
+    void savingAnEditorOpenedBeforeTheOwnersEditChangesNothing() throws Exception {
+        Path file = Files.writeString(folder.resolve("kits.yml"), "starter:\n  items: old\n");
+        KitFiles kits = new KitFiles();
+        OperatorFiles.Snapshot opened = kits.open(file.toFile());
+        Files.writeString(file, "starter:\n  items: mine\n");
+
+        assertTrue(kits.saveItems(opened, "starter", new ItemStack[0]).startsWith("Not saved"));
+        assertEquals("starter:\n  items: mine\n", Files.readString(file));
+        assertEquals("Saved.", kits.saveItems(kits.open(file.toFile()), "starter", new ItemStack[0]));
     }
 
     @Test

@@ -30,6 +30,7 @@ public class StaffCommand extends BaseCommandExecutor {
             return;
         }
         healed.setHealth(20);
+        sender.sendMessage("Healed " + healed.getName());
     }
     // #endregion optional
 
@@ -47,6 +48,8 @@ public class StaffCommand extends BaseCommandExecutor {
                          @CmdParam(value = "world", byName = true)
                          World world) {
         world.setStorm(false);
+        sender.sendMessage(world.hasStorm() ? "It is still raining."
+                : "The rain has stopped.");
     }
     // #endregion world
 
@@ -54,7 +57,9 @@ public class StaffCommand extends BaseCommandExecutor {
     @CmdMapping(format = "difficulty <level>")
     public void difficulty(@CmdSender Player player,
                            @CmdParam("level") Difficulty level) {
-        player.getWorld().setDifficulty(level);
+        World world = player.getWorld();
+        world.setDifficulty(level);
+        player.sendMessage("Difficulty: " + world.getDifficulty());
     }
     // #endregion enum
 
@@ -66,6 +71,8 @@ public class StaffCommand extends BaseCommandExecutor {
                         @CmdParam("reason") String reason) {
         Date until = new Date(System.currentTimeMillis() + time.toMillis());
         target.ban(reason, until, sender.getName());
+        sender.sendMessage(target.isBanned() ? "Banned until " + until
+                : "The player was not banned.");
     }
     // #endregion duration
 }

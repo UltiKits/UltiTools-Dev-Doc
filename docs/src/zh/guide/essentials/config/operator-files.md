@@ -15,7 +15,7 @@
 
 ## 修改文件 {#edit}
 
-先读取，再写入要改的键：
+打开编辑界面时读取文件，保存时传入那时的快照，只写要改的键。到保存时才读取，就会盖掉服主在这期间的修改。
 
 <<< @/../examples/src/main/java/com/ultikits/docs/kits/KitFiles.java#edit
 

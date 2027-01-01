@@ -23,7 +23,11 @@ public class WarpCommand extends BaseCommandExecutor {
     @CmdTarget(CmdTarget.CmdTargetType.PLAYER)
     @CmdMapping(format = "go <warp>")
     public void go(@CmdSender Player player, @CmdParam("warp") Warp warp) {
-        player.teleportAsync(warp.location());
+        player.teleportAsync(warp.location()).thenAccept(arrived -> {
+            if (!arrived) {
+                player.sendMessage("You could not be teleported.");
+            }
+        });
     }
     // #endregion go
 
@@ -35,6 +39,8 @@ public class WarpCommand extends BaseCommandExecutor {
         // Check again: the warp may have changed in the meantime.
         if (warps.delete(warp)) {
             sender.sendMessage("Deleted " + warp.name());
+        } else {
+            sender.sendMessage(warp.name() + " has changed or is gone.");
         }
     }
     // #endregion confirm

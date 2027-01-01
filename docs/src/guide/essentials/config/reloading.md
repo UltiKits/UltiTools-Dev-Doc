@@ -9,7 +9,7 @@ Server owners have these commands without any code from you:
 | Command | What it reloads |
 |---|---|
 | `/ul reload` | The framework's own settings, all modules, and connected external plugins |
-| `/ul reload <module>` | One module |
+| `/ul reload <name>` | One module or one connected external plugin |
 
 To offer the same in your own command, call `reloadAndReply` <Badge type="info" text="7.10+" />:
 

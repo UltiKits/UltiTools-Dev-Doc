@@ -32,7 +32,7 @@ config.changeAndSave(Map.of("enabled", true, "max-per-minute", 5));
 
 <<< @/../examples/src/main/java/com/ultikits/docs/spawn/AutoReplyCommand.java#add
 
-删除用 `removeOperatorEntry`：
+删除用 `removeOperatorEntry`。条目不存在时它什么也不做，也不抛异常，所以先检查：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/spawn/AutoReplyCommand.java#remove
 
@@ -67,7 +67,7 @@ config.changeAndSave(Map.of("enabled", true, "max-per-minute", 5));
 常见的拒绝原因有：
 
 - 上次读取文件失败，或启动时没能写入这个文件。修好文件或写入权限，再重载。
-- 文件里这一项写错了，正在用默认值。写入会丢掉服主写的内容，所以要先改好文件。
+- 文件里这一项写错了，正在用默认值，而且它写了 [`USE_DEFAULT`](../../advanced/config-validation#use-default) 或含有 [record](./records)。先改好文件。其他设置写错时，新值会直接盖掉写错的内容。
 - 配置类重写了 [`check`](../../advanced/config-validation#check)，而文件在读取之后改过。先重载，再试一次。
 - 那一项的写法不能单独修改，例如用了 YAML 锚点，或和别的键写在同一行。服主要把它改成一行一个键。
 - 设置里有[读不出来的条目](#unread-entries)。
