@@ -12,7 +12,7 @@ If the download fails, the log may only say `Error resolving libraries`. Check t
 
 As of v7.18.0, run `/upm` in the game to open the module market. Only operators can open it, as with every `/upm` command, and there is no new permission. It works with and without the [dialog resource pack](./ui-and-items#panel).
 
-![The Module updates page with a newer UltiTools version and three modules. Each module has an Update button, and Update all is at the top](./modules/updates.webp)
+![The Module market page with five of 13 modules. Each row shows what the module does, its downloads and the installed version. Search and the sort menu are at the top, Updates and Pending changes at the bottom](./modules/market.webp)
 
 | To do this | Click |
 |---|---|
