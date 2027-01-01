@@ -1,0 +1,207 @@
+/* The browser, VitePress and in-page links all scroll the same viewport. */
+html:root {
+  --anchor-offset: calc(var(--bar) + 24px);
+  scroll-padding-top: var(--anchor-offset);
+  --vp-nav-height: var(--bar);
+  --vp-font-family-base: var(--sans);
+  --vp-c-bg: var(--bg);
+  --vp-c-text-1: var(--body);
+  --vp-c-text-2: var(--muted);
+  --vp-c-brand-1: var(--link);
+  --vp-c-divider: var(--thin);
+}
+html body { min-width: 0; background: var(--bg); color: var(--body); font-family: var(--sans) }
+.Layout :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+.shell-skip { position: fixed; left: 10px; top: -100px; z-index: 50; background: var(--bg); padding: 10px }
+.shell-skip:focus { top: 10px }
+.shell-icon { width: 18px; height: 18px; flex: none }
+.shell-icon:is(.i-next,.i-out,.i-down) { width: 14px; height: 14px }
+.shell-mark { width: 32px }
+.site-header, .site-drawer, .VersionNoticeBar, .guide-tree, .site-footer { font: var(--ui)/1.5 var(--sans) }
+.site-header { position: sticky; top: 0; height: var(--bar); background: var(--bg); z-index: 25; border-bottom: 1px solid var(--thin) }
+/* Sticky controls already occupy the space reserved for article anchors. */
+.site-header :is(a, button, summary) { scroll-margin-top: calc(-1 * var(--anchor-offset)) }
+.mast, .mast a, .shell-settings, .shell-settings a, .shell-fly summary, .drawer-head, .trail, .toc strong,
+.to-start, .guide-row, .guide-row button, .lost section, .lost a, .lost button, .footer-links strong {
+  display: flex; align-items: center; gap: var(--s);
+}
+.mast { height: 100%; max-width: 1536px; margin: auto; padding-inline: var(--g); gap: 4px; white-space: nowrap }
+.site-brand { font: 750 19px/1.2 var(--sans); letter-spacing: -.035em; color: var(--ink); margin-right: auto }
+.site-brand span { font-size: 16px; font-weight: 450; color: var(--muted); margin-left: -2px }
+.mast > :is(.shell-links,.shell-settings,.UtVersionSwitcher), .mast .site-locale span,
+.mast .shell-links > .user-docs, .site-drawer .community-links .user-docs, .rail, .toc,
+.shell-theme .i-sun, .dark .shell-theme .i-moon { display: none }
+.dark .shell-theme .i-sun { display: block }
+.site-menu, .drawer-head button, .shell-theme { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px }
+.site-portal { color: var(--link); font-weight: 600 }
+.shell-fly { position: relative }
+.shell-fly summary { min-height: 38px; gap: 5px; list-style: none; cursor: pointer }
+.shell-fly summary::-webkit-details-marker { display: none }
+.shell-fly[open] .i-down { transform: rotate(180deg) }
+.shell-fly > div {
+  position: absolute; top: 100%; left: 0; min-width: 174px; width: max-content; max-width: 81vw;
+  border: 1px solid var(--thin); padding: 6px; border-radius: var(--corner); box-shadow: var(--shade);
+  background: var(--bg); z-index: 4; overflow: auto; max-height: 55dvh; overscroll-behavior: contain;
+}
+.shell-fly > div a { display: flex; justify-content: space-between; gap: 8px; min-height: 38px; align-items: center; padding: 7px 10px; border-radius: 5px }
+.shell-fly > div a:hover, .guide-row:hover, .shell-theme:hover, .site-menu:hover { background: var(--wash) }
+.UtVersionSwitcher summary { font-size: var(--sm); color: var(--link); padding-inline: 8px; background: var(--tint); min-height: 30px; border-radius: 6px; font-weight: 600 }
+[data-ut-unreleased-badge] { color: var(--warn); background: var(--warnBg); padding: 2px 6px; font-size: var(--xs) }
+.mast .VPNavBarSearch { padding: 0 }
+.mast .VPNavBarSearchButton { width: 40px; height: 40px; padding: 0; justify-content: center; color: var(--body); background: transparent; font-size: 18px }
+.mast .VPNavBarSearchButton :is(.keys,.text) { display: none }
+.mast .VPNavBarSearchButton .vpi-search { font-size: 18px }
+.site-drawer {
+  position: fixed; inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: none; width: min(360px,95vw);
+  max-width: none; padding: 0 18px 28px; border: 0; background: var(--bg); color: var(--body);
+  overscroll-behavior: contain; box-shadow: var(--shade); overflow-y: auto;
+}
+.site-drawer::backdrop { background: var(--scrim) }
+html:has(.site-drawer[open],.VPLocalSearchBox) { overflow: hidden }
+.drawer-head, .site-drawer .shell-settings, .site-drawer .shell-links { border-bottom: 1px solid var(--thin); justify-content: space-between }
+.drawer-head { height: 56px; position: sticky; top: 0; background: var(--bg); z-index: 5 }
+.site-drawer .shell-settings { padding-block: 10px; flex-wrap: wrap }
+.site-drawer .site-portal { order: 1; font-size: var(--sm); gap: 4px }
+.site-drawer .site-locale { margin-left: auto }
+.site-drawer .shell-links { padding-block: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-bottom: 16px }
+.site-drawer .shell-links > a { display: flex; align-items: center; min-height: 42px }
+.site-drawer .shell-fly .community-links { right: 0; left: auto }
+.shell-links [aria-current], .shell-links a:hover, .site-locale:hover, .site-footer a:hover, .toc a:hover { color: var(--link); font-weight: 600 }
+.shell-links > .user-docs { order: 1 }
+.shell-links > details { order: 2 }
+
+.VersionNoticeBar {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: 6px 8px;
+  padding: 12px var(--g); background: var(--warnBg); color: var(--warn); overflow-wrap: anywhere;
+}
+.VersionNoticeBar[data-ut-version-state="archived"] { background: var(--wash); color: var(--body) }
+.VersionNoticeBar > svg { margin-top: 3px }
+.VersionNoticeBar small { display: block; font: var(--xs)/1.6 var(--mono); margin-top: 3px }
+.VersionNoticeBar button { grid-area: 1/3; display: grid; place-items: center; min-width: 28px; height: 28px }
+.VersionNoticeBar a { grid-column: 2; text-decoration: underline; text-underline-offset: 3px; font-weight: 600 }
+
+.reader { display: grid; grid-template-columns: minmax(0,1fr); max-width: 1536px; margin: auto; padding-inline: var(--g); justify-content: center }
+.reader .vp-doc [id] { scroll-margin-top: 0 }
+.reader > main { width: min(100%,760px); margin-inline: auto; padding: 18px 0 56px; min-width: 0; overflow-wrap: anywhere }
+.trail { font-size: var(--sm); color: var(--muted); margin-bottom: 14px; min-height: 32px; line-height: 1.4 }
+.trail > a { flex: none; white-space: nowrap }
+.trail > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--link); font-weight: 600 }
+.local-outline { margin-left: auto; flex: none }
+.local-outline summary { min-height: 32px }
+.local-outline > .items { left: auto; right: 0; width: min(300px,88vw); max-height: min(55dvh, var(--available, 55dvh)) }
+.local-outline .items a { justify-content: start }
+.rail, .toc {
+  position: sticky; top: var(--bar); align-self: start; max-height: calc(100dvh - var(--bar));
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--thin) transparent;
+  padding-block: 32px; min-width: 0; overflow-wrap: anywhere;
+}
+.rail { height: calc(100dvh - var(--bar)); padding-right: 20px; border-right: 1px solid var(--thin) }
+.guide-children { margin: 4px 0 9px 15px; border-left: 1px solid var(--thin); padding-left: 8px }
+.guide-children .guide-children { margin-left: 11px }
+.guide-children.collapsed { display: none }
+.guide-tree > .guide-node + .guide-node { margin-top: 3px }
+.guide-row { gap: 0; border-radius: 6px; line-height: 1.45 }
+.guide-row :is(a,button) { padding: 7px 10px; min-height: 34px; text-align: left; color: var(--muted) }
+.guide-row a { flex: 1; min-width: 0 }
+.guide-row button:only-child { width: 100%; min-height: 37px; gap: 11px; font-weight: 600; color: var(--ink) }
+.guide-row .i-next { margin-left: auto }
+.guide-row [aria-expanded="true"] .i-next { transform: rotate(90deg) }
+.guide-node:has([aria-current]) > .guide-row button, .guide-row a:hover, .guide-row a[aria-current] { color: var(--link) }
+.guide-row:has([aria-current]) { background: var(--tint); font-weight: 650 }
+.guide-row :focus-visible, .toc a:focus-visible { outline-offset: -3px }
+.toc { padding-top: 42px; font: var(--sm)/1.45 var(--sans); color: var(--muted) }
+.toc strong { color: var(--ink); font-size: var(--ui); margin-bottom: 16px }
+.toc nav { border-left: 1px solid var(--thin) }
+.toc nav a { display: block; padding: 6px 4px 6px 15px; margin-left: -1px; border-left: 2px solid transparent }
+.toc nav .sub, .local-outline .items .sub { padding-left: 28px }
+.toc nav [aria-current] { border-left-color: var(--link); color: var(--link); font-weight: 600 }
+.to-start { padding-top: 14px; margin-top: 18px; border-top: 1px solid var(--thin); width: fit-content }
+.vp-doc .VPTeamMembers.small > .container { grid-template-columns: repeat(auto-fit, minmax(min(14rem,100%),1fr)) }
+.VPDoc .vp-doc div[class*="language-"], .VPDoc .vp-doc .vp-block, .VPDoc .vp-code-block-title-bar, .VPDoc .vp-code-group .tabs { margin-inline: 0 }
+.vp-doc .header-anchor:focus-visible { opacity: 1 }
+.reader .VPDocFooter { margin-top: 52px }
+
+.site-footer { border-top: 1px solid var(--thin); color: var(--muted); overflow-wrap: anywhere }
+.footer-links { width: min(var(--max),100% - var(--g) * 2); margin: auto; padding-block: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px }
+.footer-links > :first-child { grid-column: 1/-1 }
+.footer-links h2[id] { margin-top: 18px; margin-bottom: 0 }
+.footer-links strong { font-size: 21px; letter-spacing: -.04em; color: var(--ink); margin-bottom: 6px }
+.footer-links h2 { color: var(--ink); font-size: 15px; font-weight: 600; margin-bottom: 8px }
+.footer-links a { display: flex; gap: 5px; align-items: center; width: fit-content; min-height: 32px }
+.site-legal { padding: 16px var(--g); font-size: var(--xs); text-align: center; background: var(--wash) }
+.lost { min-height: 66vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 52px var(--g) }
+.lost > div { font: 750 clamp(80px,12vw,144px)/1 var(--mono); letter-spacing: -.08em; color: var(--link) }
+.lost h1 { font: 700 var(--h1)/1.32 var(--sans) }
+.lost p { color: var(--muted) }
+.lost section { margin-top: 12px; font-size: var(--ui); gap: 12px; flex-wrap: wrap; justify-content: center }
+.lost a, .lost button { padding-inline: 13px; border-radius: 8px; height: 44px }
+.lost a { background: var(--btn); color: var(--btnText) }
+.lost button { border: 1px solid var(--thin) }
+
+@media (min-width: 480px) {
+  .mast > .UtVersionSwitcher { display: block; margin: 0 auto 0 10px }
+  .mast .site-brand { margin-right: 0 }
+}
+@media (640px <= width < 960px), (min-width: 1120px) {
+  .mast .VPNavBarSearchButton {
+    width: auto; min-width: 152px; height: 36px; font-size: var(--sm); color: var(--muted);
+    background: var(--wash); border: 1px solid var(--thin); border-radius: 8px; padding-inline: 10px;
+  }
+  .mast .VPNavBarSearchButton:hover { background: var(--wash); border-color: var(--link) }
+  .mast .VPNavBarSearchButton .text { display: block }
+  .mast .VPNavBarSearchButton .keys { display: flex; margin-left: auto; background: var(--bg); border: 1px solid var(--thin); border-radius: 5px; padding: 2px 5px; font: var(--xs)/1.5 var(--sans) }
+}
+@media (min-width: 768px) {
+  .reader > main { padding-block: 34px 72px }
+  .trail { margin-bottom: 20px }
+  .footer-links { grid-template-columns: 1.4fr 1fr 1fr 1fr }
+  .footer-links > :first-child { grid-column: auto }
+}
+@media (min-width: 960px) {
+  .mast { gap: 12px }
+  .mast > .UtVersionSwitcher { margin: 0 }
+  .mast > :is(.shell-links,.shell-settings) { display: flex; align-items: center }
+  .mast .shell-settings { order: 2; gap: 3px }
+  .mast .site-locale { min-width: 36px; justify-content: center; height: 40px }
+  .mast .site-portal { border-left: 1px solid var(--thin); margin-left: 4px; padding-left: 14px; gap: 3px }
+  .mast .shell-links { height: 100%; margin-right: auto; gap: 18px }
+  .mast .shell-links > a { height: 100%; position: relative }
+  .mast .shell-links [aria-current]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--link); border-radius: 3px 3px 0 0 }
+  .mast .site-menu { display: none }
+  .VersionNoticeBar { display: flex; justify-content: center; gap: 12px }
+  .VersionNoticeBar a { flex: none }
+  .rail { display: block }
+  .reader.with-sidebar { grid-template-columns: 236px minmax(0,760px); column-gap: 36px }
+  .footer-links { padding-block: 46px }
+}
+@media (min-width: 1120px) {
+  .mast { gap: 16px }
+  .mast .shell-links { gap: 22px }
+  .mast .VPNavBarSearchButton { min-width: 164px }
+}
+@media (min-width: 1200px) {
+  .mast .shell-links > .user-docs { display: flex }
+  .mast .community-links .user-docs { display: none }
+  .reader.with-sidebar { grid-template-columns: 248px minmax(0,760px) 204px; column-gap: clamp(32px,3.5vw,56px) }
+  .reader > main { padding-top: 40px }
+  .with-sidebar .toc { display: block }
+  .with-sidebar .local-outline, .with-sidebar:has(.toc) main > .to-start { display: none }
+  .mast { gap: 16px }
+  .mast .shell-links { gap: 21px }
+  .mast .shell-settings { gap: 6px }
+}
+@media (min-width: 1360px) {
+  .reader.with-sidebar { grid-template-columns: 266px minmax(0,760px) 222px; column-gap: 56px }
+  .mast { padding-inline: 48px; gap: 20px }
+  .mast .shell-links { gap: 26px }
+  .mast .VPNavBarSearchButton { min-width: 210px }
+  .mast .site-locale span { display: inline }
+}
+@media (scripting: none) {
+  .mast .VPNavBarSearch, .mast .site-menu, .shell-theme, .VersionNoticeBar .notice-dismiss, .lost button, .guide-row .i-next { display: none }
+  .site-header { height: auto; position: static }
+  .mast { padding-block: 10px; flex-wrap: wrap; gap: 12px }
+  .mast > .UtVersionSwitcher, .rail, .guide-children.collapsed { display: block }
+  .mast > :is(.shell-links,.shell-settings) { display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
+  .rail { max-height: 40vh; position: static }
+}

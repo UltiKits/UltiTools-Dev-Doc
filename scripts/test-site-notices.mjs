@@ -45,4 +45,20 @@ for (const [locale, file, intro] of [['', 'index', 'A Java framework'], ['zh/', 
     const html = readFileSync(`.vitepress/dist/${locale}index.html`, 'utf8');
     assert.ok(html.includes(`href="./guide/release-notes/${CURRENT_VERSION}.html"`));
   });
+
+  for (const [page, version] of [
+    ['index.html', CURRENT_VERSION], ['guide/quick-start.html', CURRENT_VERSION],
+    ['v6.5.0/index.html', '6.5.0'], ['v6.5.0/guide/quick-start.html', '6.5.0'],
+  ]) {
+    test(`footer links to the matching release notes (${locale}${page})`, () => {
+      const html = readFileSync(`.vitepress/dist/${locale}${page}`, 'utf8');
+      const footer = html.match(/<footer class="site-footer"[^>]*>([\s\S]*?)<\/footer>/)?.[1];
+      assert.ok(footer);
+      const links = [...footer.matchAll(/href="([^"]*guide\/release-notes\/[^"]*)"/g)];
+      const base = new URL(locale + page, 'https://dev.ultikits.com/');
+      const prefix = page.startsWith('v6.5.0/') ? 'v6.5.0/' : '';
+      assert.deepEqual(links.map(([, href]) => new URL(href, base).href),
+        [`${base.origin}/${locale}${prefix}guide/release-notes/${version}.html`]);
+    });
+  }
 }

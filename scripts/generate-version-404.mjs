@@ -19,4 +19,8 @@ const script = `${start}
   })();
 </script>`;
 const clean = html.replace(/<script id="version-404-fallback">[\s\S]*?<\/script>/, '');
-writeFileSync(file, clean.replace('</head>', `${script}</head>`));
+// VitePress ships an empty app container for 404s. Keep both home links
+// available when the browser cannot execute the client-side router.
+const fallback = '<noscript id="lost-links"><main class="lost"><div>404</div><h1>Page not found / 找不到这个页面</h1><section><a href="/">Home</a><a href="/zh/">中文首页</a></section></main></noscript>';
+const page = clean.includes('id="lost-links"') ? clean : clean.replace('</body>', fallback + '</body>');
+writeFileSync(file, page.replace('</head>', `${script}</head>`));
