@@ -1,3 +1,4 @@
+// #region example
 package com.ultikits.docs.mine;
 
 import com.ultikits.ultitools.annotations.Placeholder;
@@ -12,10 +13,12 @@ public class CoinPlaceholders {
         this.board = board;
     }
 
+    // #region homepage
     @Placeholder("coins")
     long coins(OfflinePlayer player) {
         return board.coins(player.getUniqueId());
     }
+    // #endregion homepage
 
     @Placeholder("top_{rank}")
     String top(int rank) {
@@ -27,3 +30,4 @@ public class CoinPlaceholders {
         return board.title(player.getUniqueId());
     }
 }
+// #endregion example

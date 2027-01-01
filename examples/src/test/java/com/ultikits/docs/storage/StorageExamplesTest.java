@@ -6,10 +6,13 @@ import com.ultikits.docs.shared.PendingReward;
 import com.ultikits.docs.shared.RewardClaims;
 import com.ultikits.docs.shared.ServerMark;
 import com.ultikits.ultitools.entities.ModifyResult;
+import com.ultikits.ultitools.interfaces.DataOperator;
 import com.ultikits.ultitools.testkit.doubles.TestDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -120,6 +123,34 @@ class StorageExamplesTest {
 
         assertThrows(IllegalArgumentException.class, () -> transfers.transfer(alex, robin, -5));
         assertThrows(IllegalArgumentException.class, () -> transfers.transfer(alex, alex, 5));
+    }
+
+    @Test
+    void failureAfterBothWritesRollsBackBothBalances() throws Exception {
+        accounts(1000, 50);
+        var operator = database.operator(Account.class);
+        var failure = new IllegalStateException("Failure after credit");
+        // Forward every call to SQLite, then interrupt the transfer before it can commit.
+        @SuppressWarnings("unchecked")
+        var interrupted = (DataOperator<Account>) Proxy.newProxyInstance(
+                DataOperator.class.getClassLoader(), new Class<?>[]{DataOperator.class},
+                (proxy, method, args) -> {
+                    Object result;
+                    try {
+                        result = method.invoke(operator, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                    if (result == ModifyResult.WRITTEN && robin.toString().equals(args[0])) {
+                        assertEquals(List.of(400L, 650L), List.of(balance(alex), balance(robin)));
+                        throw failure;
+                    }
+                    return result;
+                });
+
+        var transfers = new TransferService(interrupted);
+        assertEquals(failure, assertThrows(IllegalStateException.class, () -> transfers.transfer(alex, robin, 600)));
+        assertEquals(List.of(1000L, 50L), List.of(balance(alex), balance(robin)));
     }
 
     @Test

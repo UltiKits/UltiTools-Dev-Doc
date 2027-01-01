@@ -141,7 +141,7 @@ tasks.test {
 
 下面的测试启动真正的 UltiTools 和你的模块，让一名玩家执行 `/welcome`，再检查收到的消息：
 
-<<< @/../examples/src/test/java/com/example/welcome/WelcomeCommandTest.java
+<<< @/../examples/src/test/java/com/example/welcome/WelcomeCommandTest.java#example
 
 `WelcomeModule` 是你的[模块主类](./ulti-tools-plugin)。把测试类放在 `src/test/java`，运行 `mvn test` 或 `gradle test`。
 
