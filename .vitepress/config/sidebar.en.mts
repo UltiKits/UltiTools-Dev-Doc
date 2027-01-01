@@ -34,7 +34,36 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Commands',
                 link: 'essentials/cmd-executor',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Command Arguments',
+                        link: 'essentials/command/arguments'
+                    },
+                    {
+                        text: 'Tab Completion',
+                        link: 'essentials/command/completion'
+                    },
+                    {
+                        text: 'Cooldowns, Locks and Confirmation',
+                        link: 'essentials/command/guards'
+                    },
+                    {
+                        text: 'Asynchronous Commands',
+                        link: 'essentials/command/async'
+                    },
+                    {
+                        text: 'Running Configured Commands',
+                        link: 'essentials/command/configured'
+                    },
+                    {
+                        text: 'Command Replies',
+                        link: 'essentials/command/replies'
+                    },
+                    {
+                        text: 'Command Registration',
+                        link: 'essentials/command/registration'
+                    }
+                ]
             },
             {
                 text: 'Event Listener',

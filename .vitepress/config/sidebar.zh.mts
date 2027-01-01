@@ -31,7 +31,36 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '命令',
                 link: 'essentials/cmd-executor',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '命令参数',
+                        link: 'essentials/command/arguments'
+                    },
+                    {
+                        text: 'Tab 补全',
+                        link: 'essentials/command/completion'
+                    },
+                    {
+                        text: '冷却、锁与确认',
+                        link: 'essentials/command/guards'
+                    },
+                    {
+                        text: '异步命令',
+                        link: 'essentials/command/async'
+                    },
+                    {
+                        text: '执行配置里的命令',
+                        link: 'essentials/command/configured'
+                    },
+                    {
+                        text: '命令的回复',
+                        link: 'essentials/command/replies'
+                    },
+                    {
+                        text: '命令注册',
+                        link: 'essentials/command/registration'
+                    }
+                ]
             },
             {
                 text: '事件监听器',

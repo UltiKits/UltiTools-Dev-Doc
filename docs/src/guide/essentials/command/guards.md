@@ -90,7 +90,7 @@ Add `@CmdConfirm` to a command that deletes or overwrites something:
 | Command blocks and other senders | Cannot confirm; the command is refused |
 
 - `seconds` is the time limit. The default is 30 seconds, and 1 to 43200 is allowed.
-- `message` is a key in your [language files](../messages), written as `<namespace>:<path>`. The text can use `<command>` for the command as it was entered. Without it, the framework asks "Run this command?".
+- `message` is a key in your [language files](../messages), written as `<namespace>:<path>`. The text can use `<command>` for the command as it was entered. Without it, the framework asks "Run `<command>`?".
 - All checks run once before the question and again after the answer. While the answer is pending, no lock is held and no cooldown starts.
 - People who use the same console share one pending command. A program that runs the same command again as the console also confirms it.
 - A handwritten [`BrigadierCommand`](./registration#brigadier) cannot use this annotation.
