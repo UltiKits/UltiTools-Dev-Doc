@@ -50,18 +50,19 @@ test('each search index contains only its own language and version', () => {
   }
 });
 
-for (const [locale, features, releases] of [
-  ['zh', ['数据存储', '定时任务', '依赖注入', '事务', '经济'], ['发布说明', '7.12.1', '7.12.1 数据存储']],
-  ['root', ['data storage', 'scheduled tasks', 'transactions', 'economy'], ['release notes', '7.12.1']]
+for (const [locale, features, upgrades, releases] of [
+  ['zh', ['数据存储', '定时任务', '依赖注入', '事务', '经济'], ['升级到 7'], ['发布说明', '7.12.1', '7.12.1 数据存储']],
+  ['root', ['data storage', 'scheduled tasks', 'transactions', 'economy'], ['upgrade to 7', 'migrate to 7', 'API 7'], ['release notes', '7.12.1']]
 ]) {
   const index = loadLocalSearchIndex(indexes.get(locale), miniSearch);
-  for (const query of [...features, ...releases]) {
+  for (const query of [...features, ...upgrades, ...releases]) {
     test(`${locale} search ranking for ${query}`, () => {
       const ids = index.search(query).slice(0, 3).map(hit => hit.id);
       assert.equal(ids.length, 3);
-      if (features.includes(query)) {
+      if (!releases.includes(query)) {
         assert.match(ids[0], /\/guide\//);
-        for (const id of ids) assert.doesNotMatch(id, /\/release-notes\/|#moved$/);
+        const limit = upgrades.includes(query) ? 1 : 3;
+        for (const id of ids.slice(0, limit)) assert.doesNotMatch(id, /\/release-notes\/|#moved$/);
       } else {
         assert.match(ids[0], /\/release-notes\//);
         if (query.includes('7.12.1')) assert.match(ids[0], /\/7\.12\.1\.html/);
