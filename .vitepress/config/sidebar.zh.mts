@@ -510,6 +510,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'server/modules'
             },
             {
+                text: '服务器状态与重载',
+                link: 'server/status'
+            },
+            {
                 text: '云端登录',
                 link: 'advanced/cloud-login'
             },

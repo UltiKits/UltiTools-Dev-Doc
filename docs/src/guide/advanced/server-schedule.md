@@ -73,14 +73,22 @@ Players see a reminder when the countdown starts, and at 10, 5, 3, 2 and 1 minut
 
 When the time is up, the switch and the script are checked again. If that check fails, or the result of the task cannot be saved, the server does not restart and players are told that the restart was cancelled.
 
-## Commands and Results {#commands}
+## Viewing Tasks and Results {#commands}
 
-These commands need operator permission. They also work in the console, and without a connection to the panel.
+As of v7.18.0, run `/ul schedule` in the game to open the list of tasks. It shows the next run and the last result of each task. Click a task for the details. `Disable all` [stops all tasks](#disable).
+
+![The Scheduled tasks page with five of seven tasks. Each row shows the next run or Disabled, and the last run. The Disable all button is at the bottom right](./server-schedule/tasks.webp)
+
+Tasks are created, changed and enabled only in the web panel. The page works without a connection to the panel, and with or without the [dialog resource pack](../server/ui-and-items#panel).
+
+These commands do the same as text. They also work in the console:
 
 | Command | What it does |
 |---|---|
 | `/ul schedule list` | Lists the next run and the last result of each task |
-| `/ul schedule disable all` | Disables all tasks and cancels all restart countdowns |
+| `/ul schedule disable all` | Disables all tasks and cancels all restart countdowns, without asking |
+
+Only operators can open the page, and only operators and the console can run the commands. There is no new permission.
 
 If the last result is `skipped` or `failed`, a reason follows:
 
@@ -97,9 +105,11 @@ If the last result is `skipped` or `failed`, a reason follows:
 
 ### Disabling Tasks {#disable}
 
-`/ul schedule disable all` works at once. If the reply says that the change was not saved, the tasks are enabled again after the next restart. Solve the problem with the disk first.
+`Disable all` on the page <Badge type="info" text="7.18+" /> asks first. None of the tasks runs until it is enabled again, and a countdown to a restart is cancelled. To undo this, enable the tasks one by one in the web panel. If someone changed a task in the meantime, nothing is disabled and the page shows the new list.
 
-Disabling or deleting one task in the panel also cancels its countdown. The exception is a task that was already disabled and was started by hand. Disabling it once more does not cancel the restart, but the command above does.
+`/ul schedule disable all` works at once. If the page or the reply says that the change was not saved, the tasks are enabled again after the next restart. Solve the problem with the disk first.
+
+Disabling or deleting one task in the panel also cancels its countdown. The exception is a task that was already disabled and was started by hand. Disabling it once more does not cancel the restart, but the command above does. While no task is enabled, the page has no `Disable all` button, so use the command then.
 
 ### Starting by Hand {#run-now}
 
@@ -117,7 +127,7 @@ Tasks are stored in `.ultikits/schedule.json` in the server root. Do not edit th
 
 1. Stop the server.
 2. Restore the file from a backup. Without a backup, move it away and create the tasks again later.
-3. Start the server and check with `/ul schedule list`.
+3. Start the server and check with `/ul schedule` in the game <Badge type="info" text="7.18+" /> or `/ul schedule list` in the console.
 
 ## Action Log {#log}
 

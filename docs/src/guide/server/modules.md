@@ -1,6 +1,6 @@
 # Install, Update and Troubleshoot Modules
 
-This page is for server owners. It covers installing, updating and uninstalling modules with `/upm`, and what to do when a module does not start. Operators and the console can run the commands.
+This page is for server owners. It covers installing, updating and uninstalling modules in the game or with commands, and what to do when a module does not start.
 
 ## First start {#first-start}
 
@@ -8,11 +8,40 @@ On its first start UltiTools downloads the libraries it needs, so the server mus
 
 If the download fails, the log may only say `Error resolving libraries`. Check the network. To use a mirror, set the environment variable `PAPER_DEFAULT_CENTRAL_REPOSITORY` to its address before starting the server.
 
-## Managing modules with /upm {#upm}
+## Managing modules in the game {#pages}
+
+As of v7.18.0, run `/upm` in the game to open the module market. Only operators can open it, as with every `/upm` command, and there is no new permission. It works with and without the [dialog resource pack](./ui-and-items#panel).
+
+![The Module market page with five of 13 modules. Each row shows what the module does, its downloads and the installed version. Search and the sort menu are at the top, Updates and Pending changes at the bottom](./modules/market.webp)
+
+| To do this | Click |
+|---|---|
+| Install a module | The module, then `Install <version>`. `Other versions` lets you choose an older one |
+| Find a module | `Search`, or the menu next to it to change the order |
+| Update modules | `Updates`, then `Update` next to a module. `Update all` asks first |
+| Uninstall a module | The installed module, then `Uninstall`, and confirm |
+| Take back a change | `Pending changes`, then `Undo` |
+
+Installs, updates and uninstalls take effect at the **next restart**. You can undo them until then. An uninstall deletes the JAR at the restart. The module's settings and stored data stay on the server.
+
+Take care with two of these changes. The [notes below the commands](#upm) have the details:
+
+- Installing an older version: if the newer one has converted data, stop the server after queueing the change and [restore the data](./data-storage#step-backups) before you start it again.
+- Uninstalling a module with custom enchantments: these enchantments are lost from items for good. Back up your worlds first.
+
+- `Updates` is called `Module updates` when there are none. It shows what the check at the last start found. A newer version of UltiTools is listed there too, but you [replace it by hand](#upgrade).
+- `Pending changes` also shows what the last start did with earlier changes. A change that failed, or that a stopped start left half done, has no `Undo` button. See [What happens at the restart](#restart).
+- The market has an `Uninstall` button only for modules that are running. Uninstall a module that did not start, or that is not on UltiCloud, with `/upm uninstall <module>`.
+- The notices about updates and changes that operators get when they join open these pages with a click.
+- If a download takes longer than about 10 seconds, the page closes. The download goes on, and the result appears in chat.
+
+## Managing modules with commands {#upm}
+
+Operators and the console can run these commands. As of v7.18.0, `/upm list` without a page opens the market for a player. To get the list in chat, use `/upm list 1`. `/upm help` shows all commands.
 
 | Command | What it does |
 |---|---|
-| `/upm list` | Lists the modules you can install |
+| `/upm list [page]` | Lists the modules you can install |
 | `/upm versions <identifier>` | Lists the versions of a module |
 | `/upm install <identifier> [version]` | Installs a module. Without a version, the newest one that works here |
 | `/upm check` | Shows which modules have an update |
@@ -35,7 +64,7 @@ When the server saves a chunk, these enchantments are lost from the items for go
 
 ### Names of modules {#upm-names}
 
-- `install` and `versions` take only the identifier. Run `/upm list` in the console: the install command under each module contains it.
+- `install` and `versions` take only the identifier. It is at the top of the module's page in the market <Badge type="info" text="7.18+" />. In the console, run `/upm list`: the install command under each module contains it.
 - `update`, `uninstall` and `revoke` take the identifier or the name shown by `/ul list`.
 
 The identifier is `identify-string` in the module's `plugin.yml`. It can differ from the name. Upper and lower case do not matter in either.
@@ -44,7 +73,7 @@ If several modules match in an update, uninstall or revoke, the command changes 
 
 ### What happens at the restart {#restart}
 
-At the restart UltiTools uninstalls first, then installs and updates, and only then loads modules. If a new version does not start, the old one is put back. If a newly installed module does not start, its JAR is removed. `/upm pending` shows the results, and the start-up log has the details.
+At the restart UltiTools uninstalls first, then installs and updates, and only then loads modules. If a new version does not start, the old one is put back. If a newly installed module does not start, its JAR is removed. The `Pending changes` page <Badge type="info" text="7.18+" /> and `/upm pending` show the results, and the start-up log has the details.
 
 As of v7.17.0, going back to the old version takes one more step if the update had already started to convert old data:
 
@@ -72,7 +101,7 @@ If the log says a change record cannot be read, also fix the permissions first, 
 
 1. Stop the server and back up `plugins/UltiTools/` and the database.
 2. Put in the new UltiTools JAR and delete the old one.
-3. Start the server and check with `/ul list` that every module started.
+3. Start the server and check with `/ul` in the game <Badge type="info" text="7.18+" />, or `/ul list` in the console, that every module started.
 
 Before upgrading, look at the versions you pass:
 
@@ -92,7 +121,9 @@ Coming from 6.x, every module has to be replaced. See [Migrating from UltiTools 
 
 ## A module did not start {#not-started}
 
-`/ul list` shows the modules and plugins that did not start, and why <Badge type="info" text="7.13+" />:
+As of v7.18.0, run `/ul` in the game. At the top of the [server status page](./status) are the modules and plugins that did not start. Click one to see why, and how to fix it.
+
+`/ul list` shows the same as text, also in the console <Badge type="info" text="7.13+" />:
 
 ```text
 HelloModule 1.0.0
@@ -118,7 +149,7 @@ Delete passwords and addresses from it. UltiTools hides some of them, but it doe
 
 If a script reads `/ul list`, read only the lines of the form `<name> <version>`. Other lines may change.
 
-After replacing a JAR, restart the server completely. Do not reload UltiTools with the server's `/reload` or a plugin manager. `/ul reload` only reads the configuration and messages again.
+After replacing a JAR, restart the server completely. Do not reload UltiTools with the server's `/reload` or a plugin manager. `/ul reload` and the [`Reload` buttons](./status#reload) <Badge type="info" text="7.18+" /> only read the configuration and messages again.
 
 ## Records of custom content {#custom-content}
 

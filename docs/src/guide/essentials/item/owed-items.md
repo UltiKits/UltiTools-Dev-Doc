@@ -50,7 +50,7 @@ Items that no player put into the container are stored as well, but nobody recei
 
 ## Crashes and several servers {#crashes}
 
-If the server crashes during a delivery, nobody knows whether the player has the items. The framework keeps the record as unclear and never delivers it again by itself. An administrator decides with the `/ul owed` commands.
+If the server crashes during a delivery, nobody knows whether the player has the items. The framework keeps the record as unclear and never delivers it again by itself. An operator decides on the page that `/ul owed` opens <Badge type="info" text="7.18+" />, or with the `/ul owed` commands. `Deliver again` can give the player the items twice, and `Write off` cannot be undone, so the operator should ask the player first. See [Items owed to players](../../server/ui-and-items#owed-items).
 
 In two cases items are lost or arrive in the wrong place, and the framework cannot notice it:
 

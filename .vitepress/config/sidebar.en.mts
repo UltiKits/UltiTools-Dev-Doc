@@ -513,6 +513,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/modules'
             },
             {
+                text: 'Server Status and Reloading',
+                link: 'server/status'
+            },
+            {
                 text: 'Cloud Login',
                 link: 'advanced/cloud-login'
             },

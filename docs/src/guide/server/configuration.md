@@ -65,7 +65,7 @@ As of v7.18.0, UltiTools also completes its own `plugins/UltiTools/config.yml`. 
 |---|---|---|
 | A reload says that a file cannot be read or a value is not allowed | All settings of this file keep their previous values | Correct it as described, then reload |
 | The file cannot be read at startup | The defaults are used, and your file is not overwritten | Correct the line named in the log, then reload |
-| A value is not allowed at startup, and the module did not start | The module has no commands, and the file is not changed | See the reason with `/ul list`, correct it, and restart the server. A reload does not help |
+| A value is not allowed at startup, and the module did not start | The module has no commands, and the file is not changed | See the reason with [`/ul`](./status) in the game <Badge type="info" text="7.18+" /> or `/ul list` in the console, correct it, and restart the server. A reload does not help |
 | A value is wrong and the default is used | The other settings work as usual | Correct it as the log says, then reload |
 | One item of a list is wrong | The item is skipped, and the others work as usual | The same |
 

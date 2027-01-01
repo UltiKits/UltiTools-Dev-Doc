@@ -67,7 +67,7 @@ The panel also receives the versions of Java, the operating system and the serve
 
 ## Installing and Updating Modules {#pending-changes}
 
-`/upm install`, `/upm update` and `/upm uninstall` wait for the next start. The panel can show changes that are still waiting and revoke them. On the server, use `/upm pending` and `/upm revoke <module>`.
+`/upm install`, `/upm update` and `/upm uninstall` wait for the next start. The panel can show changes that are still waiting and revoke them. On the server, use `/upm pending` and `/upm revoke <module>`. As of v7.18.0, operators can also use the [`Pending changes` page](./modules#pages) in the game.
 
 - `/ul reload` does not apply waiting changes.
 - A change that failed at the last start cannot be revoked from the panel, see [What happens at the restart](./modules#restart).
