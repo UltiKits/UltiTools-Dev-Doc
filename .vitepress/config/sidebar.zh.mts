@@ -183,7 +183,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '玩家缓存',
                 link: 'advanced/player-cache',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '玩家数据',
+                        link: 'advanced/player-data'
+                    },
+                    {
+                        text: '冷却',
+                        link: 'advanced/cooldowns'
+                    },
+                    {
+                        text: '玩家之间的请求',
+                        link: 'advanced/player-requests'
+                    }
+                ]
             },
             {
                 text: '背包保管',

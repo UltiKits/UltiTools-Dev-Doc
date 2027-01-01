@@ -9,6 +9,7 @@
 | [换列的类型](#change-type) | 不会 | 加一个新列，再搬数据 |
 | [改字段名或枚举名](#rename) | 不会 | 写上旧名字 |
 | [改 ID 的写法](#moving-to-chosen-ids) | 不会 | 搬数据 |
+| [很老的 SQLite 表里有没有 ID 的行](#rows-without-id) | 大部分会补上 | 看启动日志，处理剩下的行 |
 | 删掉一个字段 | SQLite 和 MySQL 保留旧列，JSON 在下次保存这一行时丢掉旧值 | 确认旧值真的不要了 |
 
 改表名等于换成一张新的空表。在 SQLite 和 MySQL 上，改列名等于加一个新的空列。旧数据都不会跟过来。
@@ -141,15 +142,78 @@ UltiTools 对每一行调用一次你的函数。第二个参数是同一行按�
 - JSON 里有读不出来的行时，升级会停下，先修好那个文件。
 - 升级以后不能只换回旧的 JAR，要连同升级前的数据一起恢复。7.16 和更早的 UltiTools 不会检查这一点。
 
+## 没有 ID 的旧行 {#rows-without-id}
+
+UltiTools 6.2.0 在 SQLite 上插入没有 ID 的对象时，会存下一行没有 ID 的数据。现在启动时会自动补上 ID。补不上的行留着不动，每次启动都会警告：
+
+```text
+3 row(s) of table 'wallets' still have no id and were left as they are: ...
+```
+
+只有实体重写了 `getId()`，由别的列算出 ID 时，才容易遇到。例如 ID 就是玩家的 UUID，而这名玩家已经有了另一行。没有 ID 的那一行读出来以后，`getId()` 返回的 ID 其实属于另一行。
+
+::: danger 不要用它的 getId() 去改或删
+`delById(id)`、`update(列名, 值, id)`、`modify(id, ...)`，还有用新对象调用 `update`，改的都是真正拥有这个 ID 的那一行，而且不会报错。
+:::
+
+直接用读出来的对象调用 `update`、`updateIf` 或 `updateAll`，或者用查询删除它，会抛出 `DataAccessException`，什么都不改。表里只要还有这样的行，`forEachBatch` 就会抛出异常，整张表都处理不了。
+
+处理办法：
+
+1. 停服，备份数据库文件。
+2. 用 SQLite 工具打开，列出这些行，再和同一名玩家的另一行比较：
+
+   ```sql
+   SELECT rowid, * FROM wallets WHERE id IS NULL;
+   ```
+
+3. 决定留哪些数据。多余的行按 `rowid` 删掉，条件里保留 `id IS NULL`，这样不会删错：
+
+   ```sql
+   DELETE FROM wallets WHERE rowid = 4 AND id IS NULL;
+   ```
+
+4. 要把两行合成一行，先改有 ID 的那一行，再删掉没有 ID 的。
+5. 启动，确认警告没有了。
+
+也可以在代码里用 `del(WhereCondition...)` 删除，条件要只符合那一行。先在备份上查一遍，确认只查到一行。
+
+MySQL 不接受没有 ID 的行，所以没有这个问题。
+
+## 从旧示例的 audit_log 表升级 {#audit-log-table}
+
+以前的文档里，两个示例实体用了同一个表名 `audit_log`。现在 `AuditEntry`（`action`、`details` 两列）用 `audit_entry`。你照抄过它，并且想用新的表名时，先停服并备份，再看旧表有哪些列：
+
+| 旧表里的列 | 做法 |
+|---|---|
+| 只有 `action` 和 `details` | `ALTER TABLE audit_log RENAME TO audit_entry` |
+| 只有 `message` 和 `timestamp` | 不用改，它属于另一个示例 |
+| 两组都有 | 把 `AuditEntry` 的行复制到新的 `audit_entry` 表，核对以后，再按 ID 从旧表删掉 |
+
+JSON 上，把属于 `AuditEntry` 的文件从 `audit_log/` 移到旁边的 `audit_entry/`。
+
 ## 一张表只用一个实体类 {#shared-tables}
 
-不要让两个实体类写同一个 `@Table` 名字。只有一种情况避不开：服务器运行时[替换你的模块](../../advanced/player-cache#player-data-replacement)，新旧两份代码会同时使用这张表。在 JSON 上：
+不要让两个实体类写同一个 `@Table` 名字。只有一种情况避不开：服务器运行时[替换你的模块](#replacing-running-module)，新旧两份代码会同时使用这张表。在 JSON 上：
 
 - 保存一行时，只写自己有的字段，对方独有的字段不变。两边都有的字段，以后写的为准。
 - 删掉再插入的行，不会带上对方独有的字段。
 - 重启后只剩新的实体类。它第一次保存某一行时，会去掉自己没有的字段。
 
 其他限制见[兼容性说明](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md)。
+
+### 运行中替换模块 {#replacing-running-module}
+
+`PluginManager#register` 可以在服务器运行时换上模块的新版本。新版本启动以后，旧版本才保存最后的数据，所以它可能盖掉新版本写进相同字段的值。
+
+::: danger 运行中替换模块时不要转换数据
+转换好的值可能变回旧值，或者少掉旧版本最后保存的内容。需要转换数据的更新，要停服以后再装。
+:::
+
+- 在 JSON 上，一方的事务没有结束时，另一方读写同一张表最多等 5 秒。超过就抛出 `DataAccessException`，数据没有保存。新版本启动时，不要让事务开很久。
+- 新版本启动失败时，它已经保存的数据会留下来，旧版本马上就能看到。
+
+用 `/upm` 安装的更新重启后才生效，外部插件要先断开旧的连接，都没有这个问题。
 
 ## 发布前检查 {#before-release}
 

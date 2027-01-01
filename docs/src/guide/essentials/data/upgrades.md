@@ -9,6 +9,7 @@ When a new version changes an entity class, the tables of server owners are stil
 | [Changing the type of a column](#change-type) | No | Add a new column and move the data |
 | [Renaming a field or an enum constant](#rename) | No | Write down the old name |
 | [Changing how IDs are built](#moving-to-chosen-ids) | No | Move the data |
+| [Rows without an ID in a very old SQLite table](#rows-without-id) | Mostly | Read the start-up log and handle the rows that are left |
 | Removing a field | SQLite and MySQL keep the old column. JSON drops the old value the next time it saves the row | Make sure that the old values are really not needed |
 
 A new table name means a new, empty table. On SQLite and MySQL, a new column name means a new, empty column. Old data does not follow in either case.
@@ -141,15 +142,78 @@ Tell server owners this before you release:
 - If JSON has a row that cannot be read, the upgrade stops. Repair that file first.
 - After the upgrade, going back to the old JAR alone does not work. Restore the data from before the upgrade too. UltiTools 7.16 and earlier do not check this.
 
+## Old Rows Without an ID {#rows-without-id}
+
+On SQLite, UltiTools 6.2.0 stored a row without an ID when you inserted an object that had none. Today such rows get an ID at start-up. Rows that cannot get one stay as they are, and every start logs a warning:
+
+```text
+3 row(s) of table 'wallets' still have no id and were left as they are: ...
+```
+
+This mostly happens when the entity overrides `getId()` and derives the ID from another column. For example, the ID is the UUID of the player, and that player already has another row. When you load the row without an ID, its `getId()` returns the ID of that other row.
+
+::: danger Do not change or delete by its getId()
+`delById(id)`, `update(column, value, id)`, `modify(id, ...)` and `update` with a new object all change the row that really has this ID, and there is no error.
+:::
+
+If you pass the loaded object to `update`, `updateIf` or `updateAll`, or delete it with a query, you get a `DataAccessException` and nothing changes. While the table has such a row, `forEachBatch` throws an exception and cannot go through the table at all.
+
+What to do:
+
+1. Stop the server and back up the database file.
+2. Open it with an SQLite tool, list these rows, and compare each with the other row of the same player:
+
+   ```sql
+   SELECT rowid, * FROM wallets WHERE id IS NULL;
+   ```
+
+3. Decide which data to keep. Delete a surplus row by its `rowid`, and keep `id IS NULL` in the condition so that you cannot delete a wrong row:
+
+   ```sql
+   DELETE FROM wallets WHERE rowid = 4 AND id IS NULL;
+   ```
+
+4. To merge two rows, first change the row that has the ID, then delete the one without.
+5. Start the server and check that the warning is gone.
+
+You can also delete the row in code with `del(WhereCondition...)`. The conditions must match only that row. Try them on the backup first and make sure that they find exactly one.
+
+MySQL does not accept rows without an ID, so it does not have this problem.
+
+## Upgrading the audit_log Table of an Old Example {#audit-log-table}
+
+Two example entities in earlier documentation used the same table name, `audit_log`. Now `AuditEntry`, with the columns `action` and `details`, uses `audit_entry`. If you copied it and want the new name, stop the server, back up, and look at the columns of the old table:
+
+| Columns in the old table | What to do |
+|---|---|
+| Only `action` and `details` | `ALTER TABLE audit_log RENAME TO audit_entry` |
+| Only `message` and `timestamp` | Nothing. The table belongs to the other example |
+| Both pairs | Copy the rows of `AuditEntry` to a new table `audit_entry`, check them, then delete them from the old table by ID |
+
+On JSON, move the files of `AuditEntry` from `audit_log/` to `audit_entry/` beside it.
+
 ## One Entity Class per Table {#shared-tables}
 
-Do not let two entity classes write to the same `@Table` name. One case cannot be avoided: when [your module is replaced while the server runs](../../advanced/player-cache#player-data-replacement), the old and the new code use the table at the same time. On JSON:
+Do not let two entity classes write to the same `@Table` name. One case cannot be avoided: when [your module is replaced while the server runs](#replacing-running-module), the old and the new code use the table at the same time. On JSON:
 
 - Saving a row writes only the fields that the class has. Fields that only the other class has stay as they are. For fields that both have, the later write counts.
 - A row that is deleted and inserted again does not get the fields of the other class back.
 - After a restart, only the new entity class is left. When it first saves a row, it removes the fields that it does not have.
 
 For other limits, see the [compatibility notes](https://github.com/UltiKits/UltiTools-Reborn/blob/main/COMPATIBILITY.md).
+
+### Replacing a Running Module {#replacing-running-module}
+
+`PluginManager#register` can put a new version of a module in place while the server runs. The old version saves its last data after the new one has started, so it can overwrite values that the new version stored in the same fields.
+
+::: danger Do not convert data while you replace a running module
+Converted values can change back to the old ones, or miss what the old version saved last. Install an update that converts data while the server is stopped.
+:::
+
+- On JSON, if one side has an open transaction, the other waits up to 5 seconds for each read or write of the same table. After that it throws `DataAccessException`, and the data is not stored. Do not keep a transaction open for long while the new version starts.
+- If the new version fails to start, the data it has already stored stays, and the old version sees it at once.
+
+Updates installed with `/upm` take effect at a restart, and an external plugin has to end its old connection first, so neither has this problem.
 
 ## Checks Before a Release {#before-release}
 
