@@ -34,7 +34,36 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Commands',
                 link: 'essentials/cmd-executor',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Command Arguments',
+                        link: 'essentials/command/arguments'
+                    },
+                    {
+                        text: 'Tab Completion',
+                        link: 'essentials/command/completion'
+                    },
+                    {
+                        text: 'Cooldowns, Locks and Confirmation',
+                        link: 'essentials/command/guards'
+                    },
+                    {
+                        text: 'Asynchronous Commands',
+                        link: 'essentials/command/async'
+                    },
+                    {
+                        text: 'Running Configured Commands',
+                        link: 'essentials/command/configured'
+                    },
+                    {
+                        text: 'Command Replies',
+                        link: 'essentials/command/replies'
+                    },
+                    {
+                        text: 'Command Registration',
+                        link: 'essentials/command/registration'
+                    }
+                ]
             },
             {
                 text: 'Event Listener',
@@ -46,6 +75,22 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 collapsed: true,
                 items: [
                     {
+                        text: 'Setting Types',
+                        link: 'essentials/config/types'
+                    },
+                    {
+                        text: 'Records',
+                        link: 'essentials/config/records'
+                    },
+                    {
+                        text: 'Changing Settings from Commands',
+                        link: 'essentials/config/saving'
+                    },
+                    {
+                        text: 'Reloading Configurations',
+                        link: 'essentials/config/reloading'
+                    },
+                    {
                         text: 'Validation',
                         link: 'advanced/config-validation'
                     },
@@ -56,6 +101,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Feature Switches and Optional Dependencies',
                         link: 'advanced/conditional-registration'
+                    },
+                    {
+                        text: 'Files Managed for the Server Owner',
+                        link: 'essentials/config/operator-files'
                     }
                 ]
             },
@@ -136,7 +185,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/ulti-tools-plugin'
             },
             {
-                text: 'Auto Register',
+                text: 'Auto Registration',
                 link: 'advanced/auto-register'
             },
             {
@@ -346,6 +395,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Running Data Storage',
                 link: 'server/data-storage'
+            },
+            {
+                text: 'Editing Configuration Files',
+                link: 'server/configuration'
             },
             {
                 text: 'Player Feature Settings',

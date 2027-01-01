@@ -1,0 +1,7 @@
+home:
+  limit_reached: "<red>你最多只能有 <max> 个家。"
+  not_found: "<red>你没有名叫 <home> 的家。"
+warp:
+  not_found: "没有名叫 <warp> 的传送点。"
+  delete:
+    confirm: "要删除这个传送点吗？<command>"
