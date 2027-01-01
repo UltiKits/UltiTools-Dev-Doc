@@ -292,7 +292,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '测试',
                 link: 'advanced/testing',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '进程内测试',
+                        link: 'advanced/testing-in-process'
+                    },
+                    {
+                        text: '真服务器测试',
+                        link: 'advanced/testing-real-server'
+                    },
+                    {
+                        text: '单元测试',
+                        link: 'advanced/testing-units'
+                    }
+                ]
             },
             {
                 text: 'UltiKits CLI',

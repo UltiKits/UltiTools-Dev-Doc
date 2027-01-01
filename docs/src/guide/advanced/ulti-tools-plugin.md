@@ -30,7 +30,7 @@ Override a method when you have work to do at that moment:
 
 ![The steps of a module from start to unload. After registerSelf succeeds, commands are registered and the module runs. At unload, commands and tasks stop first, then onUnregister is called, then the container closes. When registerSelf returns false or throws, the registrations are undone and onUnregister is not called.](./diagrams/module-lifecycle.svg)
 
-- You can leave out all three.
+- You can leave out all three. Without `registerSelf()`, the inherited one returns `true` and the module starts as usual.
 - You cannot override `reloadSelf()` and `unregisterSelf()`.
 - In `onUnregister()` your services and data operators still work. The [modules you depend on](./module-dependencies) are still loaded too.
 - After unload, a static field named `instance` is set to `null`.

@@ -1,0 +1,17 @@
+package com.example.greet;
+
+import com.ultikits.ultitools.api.UltiToolsAPI;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public class MyExternalPlugin extends JavaPlugin {
+    @Override
+    public void onEnable() {
+        UltiToolsAPI.connect(this);
+        // Commands, listeners and services are ready from here on.
+    }
+
+    @Override
+    public void onDisable() {
+        UltiToolsAPI.disconnect(this);
+    }
+}

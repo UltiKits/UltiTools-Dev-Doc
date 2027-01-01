@@ -295,7 +295,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Testing',
                 link: 'advanced/testing',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'In-Process Tests',
+                        link: 'advanced/testing-in-process'
+                    },
+                    {
+                        text: 'Real-Server Tests',
+                        link: 'advanced/testing-real-server'
+                    },
+                    {
+                        text: 'Unit Tests',
+                        link: 'advanced/testing-units'
+                    }
+                ]
             },
             {
                 text: 'UltiKits CLI',

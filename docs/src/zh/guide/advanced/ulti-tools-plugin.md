@@ -30,7 +30,7 @@ UltiTools 会扫描 `scanBasePackages` 里的包，创建服务，注册命令�
 
 ![模块从启动到卸载的步骤。registerSelf 成功后注册命令并运行，卸载时先停止命令和任务，再调用 onUnregister，最后关闭容器。registerSelf 返回 false 或抛出异常时，撤销已做的注册，不调用 onUnregister。](./diagrams/module-lifecycle.svg)
 
-- 这三个方法都可以不写。
+- 这三个方法都可以不写。不写 `registerSelf()` 时，它返回 `true`，模块照常启动。
 - `reloadSelf()` 和 `unregisterSelf()` 不能覆写。
 - 在 `onUnregister()` 里，你的服务和数据操作器还能用。你[依赖的模块](./module-dependencies)也还没有卸载。
 - 卸载以后，静态字段 `instance` 会变成 `null`。
