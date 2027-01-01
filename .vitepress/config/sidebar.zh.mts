@@ -111,7 +111,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '物品',
                 link: 'essentials/items',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '补发物品',
+                        link: 'essentials/item/owed-items'
+                    },
+                    {
+                        text: '存储物品',
+                        link: 'essentials/item/storage'
+                    },
+                    {
+                        text: '注册配方',
+                        link: 'essentials/item/recipes'
+                    }
+                ]
             },
             {
                 text: '异常处理',
@@ -232,10 +245,27 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '界面系统',
         items: [
             {
-                text: '界面',
+                text: '对话框与菜单',
                 link: 'advanced/ui-service',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '表单',
+                        link: 'advanced/ui/forms'
+                    },
+                    {
+                        text: '连续页面',
+                        link: 'advanced/ui/pages'
+                    },
+                    {
+                        text: '箱子界面',
+                        link: 'advanced/ui/chest'
+                    },
+                    {
+                        text: '存放真实物品',
+                        link: 'advanced/ui/containers'
+                    }
+                ]
             },
             {
                 text: '整页组件',
@@ -325,6 +355,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '数据存储运维',
                 link: 'server/data-storage'
+            },
+            {
+                text: '界面与物品运维',
+                link: 'server/ui-and-items'
             },
             {
                 text: '整页组件界面的服主设置',
