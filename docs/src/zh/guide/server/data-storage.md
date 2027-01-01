@@ -172,7 +172,16 @@ UltiTools 会自动保存 SQLite 和 JSON 数据的副本，放在 `plugins/Ulti
 
 ### 改表前的副本 {#step-backups}
 
-自 v7.17.0 起，更新要转换旧数据时，UltiTools 会先把 SQLite 或 JSON 的数据另存一份，放在 `plugins/UltiTools/step-backups/`。转换完成后，日志里 `Final data step backup` 那一行写明了目录。没有这一行，说明转换没有完成，目录看 `Saved data step backup` 那一行。
+自 v7.17.0 起，更新要转换旧数据时，UltiTools 会先把 SQLite 或 JSON 的数据另存一份，放在 `plugins/UltiTools/step-backups/`。之后新版本正常加载，就说明转换成功了。
+
+副本的目录写在日志里 `Saved data step backup` 那一行。后面还有 `Final data step backup` 时，目录已经改名，以这一行为准。自己更换 JAR 或更新外部插件时，转换成功后会有这一行。用 `/upm` 更新模块时，即使一切正常也没有这一行。
+
+磁盘剩余空间至少要有数据的两倍，否则不会转换，新版本也不加载。接下来怎么做，要看你是怎样更新的：
+
+- 自己更换 JAR，或者更新外部插件：腾出空间，然后重启。
+- 用 `/upm` 更新：旧版本会换回来。腾出空间后先重启，让旧版本加载，再重新执行更新，然后再重启一次。
+
+数据快照的 1 GB 上限对这份副本不适用，设置了 `snapshots.enabled: false` 也照样保存。
 
 这里没有 `RESTORE.txt`。要退回时，停服，装回旧版本，再按[恢复](#restore)换掉数据。SQLite 用 `data.db`，JSON 用 `data.zip` 里的内容。`manifest.json` 的 `source` 是数据原来的位置。
 

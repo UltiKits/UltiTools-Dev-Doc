@@ -29,7 +29,7 @@ When the server saves a chunk, these enchantments are lost from the items for go
 
 - Only the last change you asked for is kept for each module. If you update and then uninstall, the restart uninstalls.
 - To keep a module you meant to uninstall, use `/upm revoke <module>`, or `/upm install` with the version that is running.
-- `/upm update` never installs an older version. To go back, name the version: `/upm install <identifier> <version>`.
+- `/upm update` never installs an older version. To go back, name the version: `/upm install <identifier> <version>`. If the newer version has converted data, stop the server after that command and [restore the data](./data-storage#step-backups) before you start it again.
 - You can also uninstall a JAR you copied into the module directory yourself. It does not have to be loaded.
 - Over RCON, the results appear in the server console.
 
@@ -46,10 +46,10 @@ If several modules match in an update, uninstall or revoke, the command changes 
 
 At the restart UltiTools uninstalls first, then installs and updates, and only then loads modules. If a new version does not start, the old one is put back. If a newly installed module does not start, its JAR is removed. `/upm pending` shows the results, and the start-up log has the details.
 
-As of v7.17.0, going back to the old version takes one more step if the update had already converted old data:
+As of v7.17.0, going back to the old version takes one more step if the update had already started to convert old data:
 
 - Data in SQLite or JSON: the module stays off at first. Restart once more. UltiTools then restores the data from before the update and puts the old version back.
-- Data in MySQL: only the old JAR comes back, and it refuses to load with the converted data. Stop the server, restore the database from your own backup, and start again.
+- Data in MySQL: only the old JAR comes back. If it refuses to load at the next start, the data has been converted. Stop the server, restore the database from your own backup, and start again.
 
 **Let the server finish starting before you stop it.** If it is stopped halfway, the next start takes back installs and updates that were not confirmed yet.
 
