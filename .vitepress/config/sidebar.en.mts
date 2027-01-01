@@ -348,6 +348,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/data-storage'
             },
             {
+                text: 'Player Feature Settings',
+                link: 'server/player-features'
+            },
+            {
                 text: 'Component Page Settings',
                 link: 'advanced/layout-settings'
             }

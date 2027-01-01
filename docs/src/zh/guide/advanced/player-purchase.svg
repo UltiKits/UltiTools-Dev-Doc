@@ -23,7 +23,7 @@
   <text x="258" y="141.5" font-weight="600">WRITTEN</text>
   <text x="258" y="168.5">已扣除</text>
   <rect class="bad" x="346" y="112" width="204" height="72" rx="9"/>
-  <text x="448" y="141.5" font-weight="600">TimeoutException</text>
+  <text x="448" y="141.5">TimeoutException</text>
   <text x="448" y="168.5">不知道扣没扣</text>
   <path class="line" marker-end="url(#a)" d="M90 184v32"/>
   <path class="line" marker-end="url(#a)" d="M258 184v32"/>
