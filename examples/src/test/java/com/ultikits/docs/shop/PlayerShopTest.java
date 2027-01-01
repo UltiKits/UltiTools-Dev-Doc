@@ -5,7 +5,10 @@ import com.ultikits.ultitools.testkit.UltiToolsTest;
 import com.ultikits.ultitools.testkit.doubles.TestEconomy;
 import com.ultikits.ultitools.utils.PurchaseResult;
 import com.ultikits.ultitools.scheduling.Scheduler;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
+import com.ultikits.ultitools.scheduling.TaskContext;
 import java.util.concurrent.TimeUnit;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -70,6 +73,24 @@ class PlayerShopTest {
         assertEquals(player.getUniqueId().toString(), rows.getFirst().getPlayerId());
         assertEquals("DIAMOND", rows.getFirst().getItem());
         assertEquals(40, rows.getFirst().getPrice());
+    }
+
+    @Test
+    void rejectedReceiptDoesNotUndoDelivery(ServerMock server) {
+        TaskContext closed = (TaskContext) Proxy.newProxyInstance(TaskContext.class.getClassLoader(),
+                new Class<?>[]{TaskContext.class}, (proxy, method, args) -> {
+                    throw new RejectedExecutionException("owner unloading");
+                });
+        Scheduler unloading = (Scheduler) Proxy.newProxyInstance(Scheduler.class.getClassLoader(),
+                new Class<?>[]{Scheduler.class}, (proxy, method, args) ->
+                        method.getName().equals("serial") ? closed : method.invoke(scheduler, args));
+        var order = new PlayerShop(module, unloading, null, null)
+                .buy(player, Product.DIAMOND).toCompletableFuture();
+        server.getScheduler().performOneTick();
+        assertEquals(PurchaseResult.DELIVERED, order.join());
+        assertEquals(60, economy.balanceOf(player));
+        assertTrue(player.getInventory().contains(Material.DIAMOND));
+        assertTrue(receipts().isEmpty());
     }
 
     @Test
