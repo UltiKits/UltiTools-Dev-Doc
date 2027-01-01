@@ -64,7 +64,7 @@ long parsed = new BigDecimal("12.34").movePointRight(2).longValueExact();  // �
 
 ID 不能修改。要把一行复制成另一行，用新对象，或者用 `copyWithoutId()`。后者要求你的实体类实现 `Cloneable`。
 
-## 记录创建时间和操作人 {#audit}
+## 创建时间和操作人 {#audit}
 
 继承 `AuditableDataEntity<String>`，表里会多出四列：
 

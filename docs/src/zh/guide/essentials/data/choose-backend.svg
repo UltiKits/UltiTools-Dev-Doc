@@ -21,7 +21,7 @@
   <text class="soft" x="190" y="123" text-anchor="start">否</text>
   <rect class="blue" x="20" y="148" width="300" height="76" rx="9"/>
   <text x="170" y="179.5" font-weight="600">要直接打开文件看数据，</text>
-  <text x="170" y="206.5">而且数据不多？</text>
+  <text x="170" y="206.5" font-weight="600">而且数据不多？</text>
   <path class="line" marker-end="url(#a)" d="M320 186h66"/>
   <text class="soft" x="351" y="175">是</text>
   <rect class="good" x="392" y="151" width="148" height="70" rx="9"/>

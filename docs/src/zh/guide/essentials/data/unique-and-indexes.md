@@ -6,7 +6,7 @@
 
 这里，同一名玩家不能有两个同名的家，按世界查找会更快。注解里写的是列名。两个注解都还在试验阶段，以后可能有调整。
 
-## 防止重复的行 <Badge type="info" text="7.10+" /> {#unique}
+## 唯一约束 <Badge type="info" text="7.10+" /> {#unique}
 
 插入或更新会产生重复时，什么都不会写入，并抛出 `UniqueConstraintException`：
 
@@ -16,7 +16,7 @@
 
 需要几条规则时，把注解写几次。`e.columns()` 告诉你违反的是哪几列。在 SQLite 和 MySQL 上 ID 重复也会抛出这个异常，这时它返回 `[id]`。
 
-### 表里已经有重复的行 {#existing-rows}
+### 已有的重复行 {#existing-rows}
 
 给已经发布的实体加上 `@Unique` 时，服主的表里可能已经有重复的行。这时 UltiTools 不会打开这张表，也不会改动任何行。你的模块不会加载，外部插件的 `UltiToolsAPI.connect(this)` 会抛出异常。
 
@@ -41,7 +41,7 @@
 - 注解只对写了它的类有效，子类不会继承。
 - 删掉注解，数据库里的规则还在。不再需要时，要让服主删掉那个索引。
 
-## 让查询变快 <Badge type="info" text="7.8+" /> {#index}
+## 索引 <Badge type="info" text="7.8+" /> {#index}
 
 没有索引时，按 ID 以外的列查询要看完整张表。常用的 `eq` 条件所在的列，可以加上 `@Index`。
 

@@ -9,7 +9,8 @@ public class NotesPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         UltiToolsAPI.connect(this);
-        notes = new PlayerNoteStore(UltiToolsAPI.getDataOperator(this, PlayerNote.class));
+        notes = new PlayerNoteStore(
+                UltiToolsAPI.getDataOperator(this, PlayerNote.class));
     }
 
     @Override

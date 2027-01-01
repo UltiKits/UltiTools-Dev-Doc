@@ -15,10 +15,13 @@ public class AuditLog {
 
     // #region record
     public void record(UUID actor, String action, String details) {
-        AuditEntry entry = AuditEntry.builder().action(action).details(details).build();
+        AuditEntry entry = AuditEntry.builder()
+                .action(action)
+                .details(details)
+                .build();
         AuditableDataEntity.setCurrentUser(actor);
         try {
-            entries.insert(entry); // Also fills in created_at, updated_at, created_by and updated_by.
+            entries.insert(entry); // Also fills in the four audit columns.
         } finally {
             AuditableDataEntity.clearCurrentUser();
         }

@@ -30,7 +30,7 @@ public class AccountService {
     public Optional<Account> find(UUID playerId) {
         String id = playerId.toString();
         if (accounts.unreadableIds().contains(id)) {
-            throw new IllegalStateException("The account of " + id + " exists but could not be read");
+            throw new IllegalStateException("Could not read the account of " + id);
         }
         return accounts.findById(id);
     }
@@ -43,10 +43,10 @@ public class AccountService {
     // #endregion rename
 
     // #region pay
-    /** Takes the price if the player has enough. Hand out the item only after WRITTEN. */
+    /** Takes the price if the player has enough. Hand out the item after WRITTEN. */
     public ModifyResult pay(UUID playerId, long priceCents) {
         if (priceCents <= 0) {
-            throw new IllegalArgumentException("The price must be positive: " + priceCents);
+            throw new IllegalArgumentException("Not a price: " + priceCents);
         }
         return accounts.modify(playerId.toString(), account -> {
             if (account.getBalanceCents() < priceCents) {
@@ -59,12 +59,12 @@ public class AccountService {
     // #endregion pay
 
     // #region interest
-    /** Adds interest to every account and returns the IDs that were too busy to change. */
+    /** Adds interest to every account. Returns the IDs that were too busy. */
     public List<String> addInterest(int percent) {
         List<String> skipped = new ArrayList<>();
         accounts.forEachBatch(100, batch -> {
             for (Account read : batch) {
-                // The batch may be out of date, so calculate with the row that is stored now.
+                // The batch may be out of date. Calculate with the stored row.
                 ModifyResult result = accounts.modify(read.getId(), account -> {
                     long interest = account.getBalanceCents() * percent / 100;
                     account.setBalanceCents(account.getBalanceCents() + interest);

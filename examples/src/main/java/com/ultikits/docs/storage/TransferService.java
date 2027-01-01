@@ -16,7 +16,7 @@ public class TransferService {
     // #region transfer
     public Result transfer(UUID from, UUID to, long cents) {
         if (cents <= 0 || from.equals(to)) {
-            throw new IllegalArgumentException("Expected a positive amount and two players");
+            throw new IllegalArgumentException("Bad amount or the same player");
         }
         for (int attempt = 0; attempt < 3; attempt++) {
             try {

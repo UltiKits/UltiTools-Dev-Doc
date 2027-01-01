@@ -55,7 +55,7 @@ public class PlayerHomes {
     // #endregion count
 
     // #region search
-    /** Homes in one world whose name contains the text. The database does the comparing. */
+    /** Homes in one world whose name contains the text. */
     public List<PlayerHome> search(String world, String text) {
         return homes.getAll(
                 WhereCondition.eq("world", world),
@@ -66,7 +66,8 @@ public class PlayerHomes {
     // #region delete
     /** Deletes every home in a world, or none of them if something fails. */
     public int deleteWorld(String world) throws Exception {
-        return homes.transaction(() -> homes.query().where("world").eq(world).delete());
+        return homes.transaction(() ->
+                homes.query().where("world").eq(world).delete());
     }
     // #endregion delete
 }

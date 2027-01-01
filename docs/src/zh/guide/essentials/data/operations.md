@@ -21,7 +21,7 @@
 读和写之间，别的代码可能已经改过这一行，你的写入会把它的修改盖掉。余额和数量请用 [`modify`](#modify)。
 :::
 
-## 写入什么时候算保存好了 {#when-saved}
+## 写入的保存时间 {#when-saved}
 
 用 SQLite 或 MySQL 时，方法正常返回就已经提交。
 
@@ -157,6 +157,7 @@ if (accounts.updateCounted("player_name", "Steve", id) == 0) {
 写入时 MySQL 连接断开，`modify` 会抛出 `DataAccessException`，但这一行可能已经写进去了。先重新读取并核对，不要直接退款或重试。
 :::
 
+- 用 JSON 时，返回 `WRITTEN` 也只是改了内存，崩溃后钱会回来，玩家却可能已经拿到物品。要立刻存好，就把 `modify` 放进[事务](#when-saved)。
 - `modify` 在事务之外最多试 10 次，在事务里只试一次。
 - 它会比较这一行的所有列，不用你列条件。几台服务器共用一个 MySQL 数据库时同样有效。
 - MySQL 表里有 `FLOAT` 列时，它会直接抛出异常。请改用 `DOUBLE`。
