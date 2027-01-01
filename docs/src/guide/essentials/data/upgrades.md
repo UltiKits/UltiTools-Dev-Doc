@@ -137,6 +137,7 @@ UltiTools calls your function once for every row. The second argument is the sam
 These rules apply to every step:
 
 - JSON stores a value under the Java field name or `@SerializedName`, not under the `@Column` name. Keep the same stored name in all old classes and in the current class, and do not use it for another column.
+- If a target class does use another stored name, copy the value in the function. As of v7.18.0, this also works on JSON for rows that hold the initial value of the new field, such as 0. If a row holds another value and the new field keeps its initial one, the step stops and changes nothing. Values are compared as JSON, so the order of a set or an array counts.
 - A step adds the missing fields of the target class to every row, even if you return `false` for it. In such a row, they hold the initial value of the Java field on JSON, and are empty on SQLite and MySQL. If the column type has a `DEFAULT`, they hold that default there.
 - After you release a step, do not change `name` in `plugin.yml`, and do not turn a module into an external plugin or back. SQLite and JSON keep data by name, so the old data is not found under a new one. MySQL refuses to run the same step on the same table again under another name, and the module or plugin does not load.
 

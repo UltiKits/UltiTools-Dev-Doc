@@ -38,7 +38,7 @@ python3 UltiTools-Dev-Doc/scripts/symcheck.py MyModule-1.0.0.jar UltiTools-API-7
 
 第二个文件要用 `api-version` 对应的版本，不是你编译用的版本。它可以从 [Maven Central](https://central.sonatype.com/artifact/com.ultikits/UltiTools-API) 下载。
 
-退出码 `0` 只表示没有缺少的方法和类，不保证 JAR 能用。是 `1` 时会列出缺的内容，你要提高 `api-version`，或者不用它们。列出的是框架枚举的 `name()` 或 `ordinal()` 时，是误报，可以忽略。
+退出码 `0` 只表示没有缺少的方法和类，不保证 JAR 能用。是 `1` 时会列出缺的内容，你要提高 `api-version`，或者不用它们。
 
 ### 脚本查不出来的问题 {#annotations}
 

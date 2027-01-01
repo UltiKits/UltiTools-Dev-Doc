@@ -86,6 +86,7 @@ Before upgrading, look at the versions you pass:
 | 7.16.0 | If you host the panel resource pack yourself, update that copy too |
 | 7.17.0 | The first start adds missing `dialog-panel` and `item-names` settings to `config.yml`. To change one, edit the existing line and do not paste in a second section. See [Settings](./ui-and-items#settings) |
 | 7.17.0 | A module update may convert old data. SQLite and JSON data is [copied first](./data-storage#step-backups), so leave disk space for it. Back up MySQL yourself |
+| 7.18.0 | The first start adds every missing setting to `config.yml`. To change one, edit the existing line and do not paste in a second section. See [Restoring Defaults](./configuration#empty-values) |
 
 Coming from 6.x, every module has to be replaced. See [Migrating from UltiTools 6.x](../advanced/upgrading-to-7#before-upgrade).
 

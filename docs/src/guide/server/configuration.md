@@ -54,6 +54,11 @@ The world of a location is `world_key`, for example `minecraft:the_nether`. Chan
 - To restore a whole section, delete all keys in it, or the name of the section too. Do not write `teleport: {}` or `teleport: ~`, because the framework then adds nothing to it.
 - A file that you delete is created again at the next start. This includes files that come with a module, such as warps and kits. To turn one off, use the switch in the file.
 
+As of v7.18.0, UltiTools also completes its own `plugins/UltiTools/config.yml`. The first start after an update adds every missing setting with its default value and comment. Your own lines stay as they are, and nothing works differently.
+
+- To keep a section out of this file, leave only its name, for example `email:`. A section that you delete or comment out is added again at the next start.
+- A section written as `email: {}`, or with dots such as `mysql.host: db`, cannot be completed. While settings are missing from it, every start logs a warning. Your settings still apply. To stop the warning, write the settings indented below the name of the section.
+
 ## Changes That Do Not Take Effect {#not-applied}
 
 | What you see | Result | What to do |
@@ -80,6 +85,8 @@ Commands in the game and the panel change one setting and leave everything else 
 | One item of the list cannot be read | Correct it, or load the world it is in, then reload |
 | The write would lose or move a comment | Change this setting by hand |
 | Another program is using the file (Windows) | Close the editor or sync program and try again |
+
+As of v7.18.0, `ULTI-5012` in the log can mean that a module or plugin changed the named settings but could not save them, because the file could not be read or written the last time. Correct the file or its permissions, run `/ul reload`, and check these settings. If a change is missing, make it again.
 
 A comment is safest on its own line above the setting. When a list gets longer or shorter, comments beside its items can be lost.
 

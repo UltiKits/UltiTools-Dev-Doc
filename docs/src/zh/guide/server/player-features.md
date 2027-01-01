@@ -14,6 +14,8 @@ player-settings:
     module:MyMine/scoreboard: off
 ```
 
+自 v7.18.0 起，更新时会把这一节补进已有的 `config.yml`，`fixed:` 后面什么都没有。每个开关紧接在 `fixed:` 下面写一行，比 `fixed` 多缩进两格。
+
 | 设置 | 作用 |
 |---|---|
 | `enabled` | 写 `false` 就没有设置页。各开关按玩家以前的选择，没选过的按默认值 |

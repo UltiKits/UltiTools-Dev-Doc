@@ -123,8 +123,17 @@ config.saveOperatorMapEntry("warps", "home", "price");
 
 - It writes only settings that the program changed, and only while the setting in the file is still what was read. It never overwrites a setting that the server owner changed or deleted.
 - When it could not write a setting, it throws nothing and logs a warning with the code `ULTI-5021`. The new value stays in memory and is lost at the next restart.
-- When the file could not be read the last time, it writes nothing, throws nothing, and logs nothing. The same happens when the file could not be written at startup.
+- When the file could not be read the last time, or could not be written at startup, it writes nothing and throws nothing. As of v7.18.0, it logs a warning with the code `ULTI-5012` that names the file and the changed settings. The warning comes once for each new change, so saving on a timer does not fill the log.
+- As of v7.18.0, a file with YAML anchors also gets a warning for each new change, with the code `ULTI-5021`.
 - It does not add missing keys or change comments.
+
+After `ULTI-5012`, the change stays in memory until the next restart. Once the file is corrected and reloaded:
+
+- If the file could not be read at startup, the values in the file replace the changes.
+- If only a later reload failed, or the file could not be written at startup, the changes are kept, and the next `save()` writes them. If the server owner changed the same setting in the file, the value in the file wins.
+- A changed setting that is not in the file stays in memory, but `save()` does not write it.
+
+To tell the admin at once that nothing was saved, use [`changeAndSave`](#change-and-save) or a method that starts with `saveOperator`. They throw an exception.
 
 `module.saveConfig(path, type)` follows the same rules, with the path of the file. It throws an `IllegalStateException` when that file is not registered.
 

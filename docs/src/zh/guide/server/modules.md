@@ -86,6 +86,7 @@ UltiTools 第一次启动时要下载运行库，服务器要能访问 `maven-ce
 | 7.16.0 | 自己提供面板资源包下载的，要同时更新那份资源包 |
 | 7.17.0 | 启动时会把缺少的 `dialog-panel` 和 `item-names` 设置补进 `config.yml`。要改就改已有的行，不要再贴一节，见[界面设置](./ui-and-items#settings) |
 | 7.17.0 | 更新模块时可能要转换旧数据。SQLite 和 JSON 会先[另存一份](./data-storage#step-backups)，要留出磁盘空间。MySQL 要自己先备份 |
+| 7.18.0 | 第一次启动会把缺少的设置全部补进 `config.yml`。要改就改已有的行，不要再贴一节，见[恢复默认与留空](./configuration#empty-values) |
 
 从 6.x 升级要更换所有模块，见 [UltiTools 6.x 迁移](../advanced/upgrading-to-7#before-upgrade)。
 
