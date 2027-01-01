@@ -155,7 +155,16 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '消息与语言',
                 link: 'essentials/messages',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '服主书写的文字',
+                        link: 'essentials/message/config-text'
+                    },
+                    {
+                        text: '注解里的文字',
+                        link: 'essentials/message/annotation-text'
+                    }
+                ]
             },
             {
                 text: '通知',
@@ -406,6 +415,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '修改配置文件',
                 link: 'server/configuration'
+            },
+            {
+                text: '语言与文字',
+                link: 'server/language'
             },
             {
                 text: '玩家功能的服主设置',

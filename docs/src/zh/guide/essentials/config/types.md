@@ -77,7 +77,7 @@ rules:
 - '<gold>不要破坏别人的建筑'
 ```
 
-怎样传入 `{player}` 并发送，以及服主能用哪些颜色和标签，见[服主书写的文字](../messages#config-text)。
+怎样传入 `{player}` 并发送，以及服主能用哪些颜色和标签，见[服主书写的文字](../message/config-text)。
 
 - 提醒服主每段文字都用单引号括起来。文字里的单引号要写两个：`'It''s {player}'`。
 - 没有值的键（`join-message:`）是空文字，不是 `null`。

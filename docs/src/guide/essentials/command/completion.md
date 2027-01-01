@@ -70,7 +70,7 @@ public class WarpAdminCommand extends BaseCommandExecutor { /* … */ }
 
 `WarpSuggestions` must be a bean, for example with `@Component`. `@CmdSuggest` belongs on the class; on a method it has no effect. This works in modules only. In an external plugin, put the method in the command class or use a [parser](./arguments#custom-type-parsers).
 
-If the method is found in neither place, a module shows the text of `suggest` as a hint. It can also be a key in the [language files](../messages#module-annotation-text). An external plugin shows nothing. If you misspell a method name, that text is what you see.
+If the method is found in neither place, a module shows the text of `suggest` as a hint. It can also be a key in the [language files](../message/annotation-text). An external plugin shows nothing. If you misspell a method name, that text is what you see.
 
 ## One Method for All Arguments {#override}
 

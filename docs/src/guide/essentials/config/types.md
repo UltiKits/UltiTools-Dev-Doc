@@ -77,7 +77,7 @@ rules:
 - '<gold>No griefing'
 ```
 
-For how to pass `{player}` and send the text, and which colors and tags the server owner can use, see [Texts written by operators](../messages#config-text).
+For how to pass `{player}` and send the text, and which colors and tags the server owner can use, see [Texts written by operators](../message/config-text).
 
 - Tell server owners to put every text in single quotes. A single quote inside the text is written twice: `'It''s {player}'`.
 - A key without a value (`join-message:`) is an empty text, not `null`.

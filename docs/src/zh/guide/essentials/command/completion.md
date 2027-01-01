@@ -70,7 +70,7 @@ public class WarpAdminCommand extends BaseCommandExecutor { /* … */ }
 
 `WarpSuggestions` 要是一个 Bean，例如带 `@Component`。`@CmdSuggest` 只能写在类上，写在方法上没有效果。这个办法只适用于模块。外部插件请把方法写在命令类里，或用[解析器](./arguments#custom-type-parsers)。
 
-两处都找不到时，模块会把 `suggest` 的文字当作提示显示，它也可以是[语言文件](../messages#module-annotation-text)里的键。外部插件不显示。方法名写错时，你看到的就是这段文字。
+两处都找不到时，模块会把 `suggest` 的文字当作提示显示，它也可以是[语言文件](../message/annotation-text)里的键。外部插件不显示。方法名写错时，你看到的就是这段文字。
 
 ## 用一个方法处理全部参数 {#override}
 

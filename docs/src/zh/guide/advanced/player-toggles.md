@@ -16,7 +16,7 @@
 | `name` | 设置页上显示的文字，说明打开以后有什么效果 |
 | `byDefault` | 没选过的玩家用什么值。每次都会重新问，所以改了配置马上生效 |
 
-`toggle.scoreboard` 是你的[语言文件](../essentials/messages#语言文件)里的键，`MineConfig` 是你自己的[配置类](../essentials/config-file)。
+`toggle.scoreboard` 是你的[语言文件](../essentials/messages#files)里的键，`MineConfig` 是你自己的[配置类](../essentials/config-file)。
 
 ::: warning UltiTools 不会替你打开或关闭功能
 玩家改了选择，不会通知你的代码。每次执行或刷新时都要问 `isOn`。飞行这类一直有效的功能，也要定时检查，变成关以后自己取消。

@@ -158,7 +158,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Messages and Languages',
                 link: 'essentials/messages',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Text Written by the Server Owner',
+                        link: 'essentials/message/config-text'
+                    },
+                    {
+                        text: 'Text in Annotations',
+                        link: 'essentials/message/annotation-text'
+                    }
+                ]
             },
             {
                 text: 'Notifications',
@@ -409,6 +418,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Editing Configuration Files',
                 link: 'server/configuration'
+            },
+            {
+                text: 'Language and Text',
+                link: 'server/language'
             },
             {
                 text: 'Player Feature Settings',

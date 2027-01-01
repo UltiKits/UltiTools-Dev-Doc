@@ -5,3 +5,11 @@ warp:
   not_found: "没有名叫 <warp> 的传送点。"
   delete:
     confirm: "要删除这个传送点吗？<command>"
+mail:
+  received: "<green><player> 给你写了一封信：</green><text>"
+  line: "<gray><position>.</gray> <subject>"
+  footer: "<pages>"
+  loaded: "读取了 <count:'#,##0'> 封信。"
+  sent_at: "写于 <when:'yyyy年M月d日'>，<wait>后可以打开。"
+join:
+  welcome: "<green>欢迎，<player>！</green>"

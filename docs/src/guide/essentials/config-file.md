@@ -71,7 +71,7 @@ Change and reload a configuration only on the server thread.
 
 ## Comments {#comments}
 
-The text in `comment` is written to the file as it is. To follow the language of the server, write a key of the [language files](./messages#module-annotation-text) instead:
+The text in `comment` is written to the file as it is. To follow the language of the server, write a key of the [language files](./message/annotation-text) instead:
 
 ```java
 @ConfigEntry(path = "teleport.on-join",

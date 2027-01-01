@@ -71,7 +71,7 @@ location: null
 
 ## 注释 {#comments}
 
-`comment` 写什么，文件里就是什么。要跟着服务器的语言变化，写一个[语言文件](./messages#module-annotation-text)里的键：
+`comment` 写什么，文件里就是什么。要跟着服务器的语言变化，写一个[语言文件](./message/annotation-text)里的键：
 
 ```java
 @ConfigEntry(path = "teleport.on-join",

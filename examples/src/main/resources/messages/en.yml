@@ -5,3 +5,11 @@ warp:
   not_found: "There is no warp named <warp>."
   delete:
     confirm: "Delete this warp? <command>"
+mail:
+  received: "<green><player> sent you a letter:</green> <text>"
+  line: "<gray><position>.</gray> <subject>"
+  footer: "<pages>"
+  loaded: "Loaded <count:'#,##0'> letters."
+  sent_at: "Sent on <when:'d MMM yyyy'>, opens in <wait>."
+join:
+  welcome: "<green>Welcome, <player>!</green>"
