@@ -13,3 +13,9 @@ mail:
   sent_at: "Sent on <when:'d MMM yyyy'>, opens in <wait>."
 join:
   welcome: "<green>Welcome, <player>!</green>"
+market:
+  open:
+    title: "<gold>Market day"
+    subtitle: "Welcome, <player>"
+  sale: "Everything at half price"
+  closing: "The market closes soon"

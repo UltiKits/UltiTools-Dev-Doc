@@ -137,6 +137,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                     {
                         text: '多台服务器共用数据库',
                         link: 'essentials/data/shared-database'
+                    },
+                    {
+                        text: '数据库出错时',
+                        link: 'essentials/data/errors'
                     }
                 ]
             },
@@ -177,7 +181,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 items: []
             },
             {
-                text: '异常处理',
+                text: '异常与拒绝',
                 link: 'advanced/exception-handling'
             }
         ]
@@ -198,7 +202,12 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: 'IoC 容器',
                 link: 'advanced/ioc-container',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '容器细节',
+                        link: 'advanced/ioc/details'
+                    }
+                ]
             },
             {
                 text: '模块加载顺序',
@@ -443,6 +452,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '服务器定时任务',
                 link: 'advanced/server-schedule'
+            },
+            {
+                text: '常见问题',
+                link: 'server/common-problems'
             }
         ]
     },

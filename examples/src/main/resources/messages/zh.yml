@@ -13,3 +13,9 @@ mail:
   sent_at: "写于 <when:'yyyy年M月d日'>，<wait>后可以打开。"
 join:
   welcome: "<green>欢迎，<player>！</green>"
+market:
+  open:
+    title: "<gold>赶集日"
+    subtitle: "欢迎，<player>"
+  sale: "全场半价"
+  closing: "集市快要结束了"

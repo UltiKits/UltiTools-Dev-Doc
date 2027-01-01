@@ -84,7 +84,7 @@ A player has paid but leaves before the delivery. With `runOrElse`, exactly one 
 
 - If the first piece throws after it started, it counts as run, and the second one does not run.
 - The second piece can run on any thread, and even before `runOrElse` returns. Do not wait in it, and do not touch worlds.
-- During an unload the scheduler accepts no new tasks, so do all of the work directly in the second piece. To refund player data stored in the database, call [`PlayerData#change`](../player-cache#player-data-unload) <Badge type="info" text="7.11+" /> and do not wait for its result.
+- During an unload the scheduler accepts no new tasks, so do all of the work directly in the second piece. To refund player data stored in the database, call [`PlayerData#change`](../player-data#player-data-unload) <Badge type="info" text="7.11+" /> and do not wait for its result.
 - If the server crashes, neither runs.
 - New reasons may be added later, so give a `switch` a `default`.
 

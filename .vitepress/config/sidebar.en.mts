@@ -140,6 +140,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Several Servers, One Database',
                         link: 'essentials/data/shared-database'
+                    },
+                    {
+                        text: 'When the Database Fails',
+                        link: 'essentials/data/errors'
                     }
                 ]
             },
@@ -180,7 +184,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 items: []
             },
             {
-                text: 'Exception Handling',
+                text: 'Exceptions and Refusals',
                 link: 'advanced/exception-handling'
             }
         ]
@@ -201,7 +205,12 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'IoC Container',
                 link: 'advanced/ioc-container',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Container Details',
+                        link: 'advanced/ioc/details'
+                    }
+                ]
             },
             {
                 text: 'Module Load Ordering',
@@ -276,7 +285,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 ]
             },
             {
-                text: 'Player, Entity, and Chunk Selections',
+                text: 'Selecting Players, Entities and Chunks',
                 link: 'advanced/selections'
             },
             {
@@ -288,7 +297,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/module-eventbus'
             },
             {
-                text: 'Sharing Services',
+                text: 'Shared Services',
                 link: 'advanced/sharing-services'
             },
             {
@@ -446,6 +455,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Server Scheduled Tasks',
                 link: 'advanced/server-schedule'
+            },
+            {
+                text: 'Common Problems',
+                link: 'server/common-problems'
             }
         ]
     },

@@ -1,11 +1,10 @@
-package com.ultikits.docs.ioc;
+package com.ultikits.docs.market;
 
 import com.ultikits.ultitools.abstracts.UltiToolsPlugin;
 import com.ultikits.ultitools.annotations.UltiToolsModule;
 
-@UltiToolsModule(scanBasePackages = {"com.ultikits.docs.ioc"})
-public class MyPlugin extends UltiToolsPlugin {
-
+@UltiToolsModule
+public class MarketModule extends UltiToolsPlugin {
     @Override
     public boolean registerSelf() {
         return true;

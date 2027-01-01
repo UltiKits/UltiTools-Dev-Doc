@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="404" viewBox="0 0 560 404" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="402" rx="14"/>
+  <rect class="blue" x="20" y="18" width="300" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="170" y="49">Looking up Discount by type</text>
+  <path class="line" marker-end="url(#a)" d="M170 66V90"/>
+  <rect class="box" x="20" y="96" width="300" height="74" rx="9"/>
+  <text font-weight="600" font-size="18" x="170" y="126.5">This exact class, or an</text>
+  <text font-weight="600" font-size="18" x="170" y="153.5">instance bound to it?</text>
+  <path class="line" marker-end="url(#a)" d="M320 133H376"/>
+  <text font-size="17" x="347" y="125">yes</text>
+  <rect class="good" x="382" y="100" width="160" height="66" rx="9"/>
+  <text font-weight="600" font-size="17" x="462" y="126.5">Use it</text>
+  <text font-size="17" x="462" y="153.5">Ignores priority</text>
+  <path class="line" marker-end="url(#a)" d="M170 170V212"/>
+  <text text-anchor="end" font-size="17" x="158" y="197">no</text>
+  <rect class="box" x="20" y="218" width="300" height="54" rx="9"/>
+  <text font-weight="600" font-size="18" x="170" y="252">Beans that fit the type?</text>
+  <path class="line" marker-end="url(#a)" d="M320 245H376"/>
+  <text font-size="17" x="347" y="237">yes</text>
+  <rect class="box" x="382" y="218" width="160" height="54" rx="9"/>
+  <text font-weight="600" font-size="16" x="462" y="252">Compare priority</text>
+  <path class="line" marker-end="url(#a)" d="M422 272V330"/>
+  <text text-anchor="end" font-size="17" x="412" y="306">one</text>
+  <rect class="good" x="382" y="336" width="76" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="420" y="367">Use it</text>
+  <path class="line" marker-end="url(#a)" d="M502 272V330"/>
+  <text text-anchor="start" font-size="17" x="508" y="306">a tie</text>
+  <rect class="bad" x="466" y="336" width="76" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="504" y="367">Error</text>
+  <path class="line" marker-end="url(#a)" d="M170 272V330"/>
+  <text text-anchor="end" font-size="17" x="158" y="306">no</text>
+  <rect class="box" x="20" y="336" width="300" height="48" rx="9"/>
+  <text font-weight="600" font-size="16" x="170" y="367">Look in the framework container</text>
+</svg>

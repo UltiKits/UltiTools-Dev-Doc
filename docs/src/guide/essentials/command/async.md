@@ -47,7 +47,7 @@ Async command unload wait expired for <class>: <n> invocation(s);
 work continues in the background
 ```
 
-- When the server stops, the commands of all modules and their [ordered background tasks](../../advanced/scheduled-tasks#ordered-background-work) share these 10 seconds.
+- When the server stops, the commands of all modules and their [ordered background tasks](../../advanced/scheduling/scheduler#serial) share these 10 seconds.
 - During unloading, the main thread is waiting for your method. Do not wait for a main-thread task inside an asynchronous method: both would wait for each other until the time runs out.
 - After unloading, `scheduler` accepts no more tasks. Write data that must not be lost first, and do everything else afterwards.
 

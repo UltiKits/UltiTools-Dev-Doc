@@ -81,7 +81,7 @@ UltiTools 在玩家登录时就读取他的选择，最多让登录等 2 秒。�
 <<< @/../examples/src/main/java/com/ultikits/docs/toggles/HideBoard.java#choose
 
 - `choose` 不检查权限，也不管是谁调用的。要在你的命令里检查。
-- 结果多半在异步线程上返回。要用 Bukkit API，先换到[玩家所在的线程](./scheduled-tasks#调度器-api)。
+- 结果多半在异步线程上返回。要用 Bukkit API，先换到[玩家所在的线程](./scheduling/scheduler)。
 - 失败时，告诉玩家设置没有改。如果是保存途中断开了连接，也可能已经存下来了。
 
 ## 存储 {#storage}

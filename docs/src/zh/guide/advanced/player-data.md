@@ -62,7 +62,7 @@
 
 ## 扣了东西再给物品 {#purchase}
 
-玩家花点数买东西，扣除成功以后，玩家可能已经退出。这时要把点数还给他。用 [`runOrElse`](./scheduled-tasks#run-or-else) 给物品，它保证两个函数里恰好运行一个：
+玩家花点数买东西，扣除成功以后，玩家可能已经退出。这时要把点数还给他。用 [`runOrElse`](./scheduling/scheduler#run-or-else) 给物品，它保证两个函数里恰好运行一个：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/playerdata/PointShop.java#buy
 
@@ -103,4 +103,4 @@
 - 在卸载之前打开数据，例如在构造方法里。卸载开始以后，第一次对某个实体调用 `of` 会被拒绝。
 - 退还时用 `change`，不要用操作器的 `modify`。`change` 会排在这名玩家之前的修改后面，`modify` 不会，结果可能被盖掉。
 - 实体的 `onUpdate` 和 `onCreate` 里不要等待别的修改或服务器线程。在 SQLite 上，你的其他玩家数据都要跟着等，最长 30 秒。
-- 卸载开始后，[串行队列](./scheduled-tasks#有序后台任务)不再接受新任务。要在修改完成以后做的工作，写在同一个队列任务里。
+- 卸载开始后，[串行队列](./scheduling/scheduler#serial)不再接受新任务。要在修改完成以后做的工作，写在同一个队列任务里。

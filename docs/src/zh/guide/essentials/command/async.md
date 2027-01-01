@@ -47,7 +47,7 @@ Async command unload wait expired for <类名>: <n> invocation(s);
 work continues in the background
 ```
 
-- 停服时，所有模块的命令和[有序后台任务](../../advanced/scheduled-tasks#有序后台任务)共用这 10 秒。
+- 停服时，所有模块的命令和[有序后台任务](../../advanced/scheduling/scheduler#serial)共用这 10 秒。
 - 卸载期间主线程正在等你的方法。不要在异步方法里等待主线程上的任务做完，两边会一直互相等到超时。
 - 卸载之后，`scheduler` 不再接受任务。需要一定保存下来的数据，请在方法里先写入，再做别的。
 

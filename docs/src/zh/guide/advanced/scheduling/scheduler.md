@@ -84,7 +84,7 @@
 
 - 第一段开始以后抛出异常，也算执行过，不会再执行第二段。
 - 第二段可能在任何线程上执行，也可能在 `runOrElse` 返回之前执行。不要在里面等待，也不要访问世界。
-- 卸载时调度器不接受新任务，所以第二段要直接做完。给存在数据库里的玩家数据退款时，调用 [`PlayerData#change`](../player-cache#player-data-unload) <Badge type="info" text="7.11+" />，不要等它的结果。
+- 卸载时调度器不接受新任务，所以第二段要直接做完。给存在数据库里的玩家数据退款时，调用 [`PlayerData#change`](../player-data#player-data-unload) <Badge type="info" text="7.11+" />，不要等它的结果。
 - 服务器崩溃时，两段都不执行。
 - 以后可能增加新的原因，`switch` 里要写 `default`。
 
