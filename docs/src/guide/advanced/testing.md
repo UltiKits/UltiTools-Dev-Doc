@@ -141,7 +141,7 @@ A project created with the [CLI](./ultikits-cli) already has all of this.
 
 This test starts the real UltiTools and your module, lets a player run `/welcome` and checks the message:
 
-<<< @/../examples/src/test/java/com/example/welcome/WelcomeCommandTest.java
+<<< @/../examples/src/test/java/com/example/welcome/WelcomeCommandTest.java#example
 
 `WelcomeModule` is your [module main class](./ulti-tools-plugin). Put the test class in `src/test/java` and run `mvn test` or `gradle test`.
 

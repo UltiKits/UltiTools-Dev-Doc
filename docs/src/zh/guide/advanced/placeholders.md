@@ -6,7 +6,7 @@
 
 在带 `@Service` 这类注解的类里，给方法加上 `@Placeholder`：
 
-<<< @/../examples/src/main/java/com/ultikits/docs/mine/CoinPlaceholders.java
+<<< @/../examples/src/main/java/com/ultikits/docs/mine/CoinPlaceholders.java#example
 
 `CoinBoard` 是你自己的组件，把这些数据放在内存里。模块名是 `MyMine` 时，得到三个占位符：
 

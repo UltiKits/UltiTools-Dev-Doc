@@ -68,8 +68,48 @@ home:
   ui:
     title: Player interfaces
     href: ./guide/advanced/layout-pages
-    summary: Arrange controls in Java. Players who load the optional resource pack see this panel style. Others see vanilla dialogs.
+    summary: The framework’s panel pack provides the interface, and the example’s image pack adds the custom map. Without the panel pack, players see a vanilla dialog with the same information and choices.
     experimental: true
+  expedition:
+    title: Snow Expedition
+    summary: Players choose a camp on the map and adjust their supplies while checking the load. Selecting “Set out” takes them straight to the arrival screen. The example displays rewards without granting them.
+    code: Place your map with Node.image, then use Node.target to add a clickable marker at each camp’s coordinates.
+    source: Full expedition source
+    href: https://github.com/UltiKits/UltiTools-Dev-Doc/tree/2f9e9890630e0c93663d162624937cff0cbba140/examples/src/main/java/com/ultikits/docs/expedition
+    panels:
+    - [Route selection, "The map shows Pine Lake, Ice Pass and North Peak. North Peak is selected at 3,420 m."]
+    - [Preparation, "Bread, lanterns and honey bottles weigh 12 kg of the 20 kg limit"]
+    - [Arrival and rewards, "The party reaches North Peak after three camps. The reward panel shows 12 emeralds and 2 diamonds."]
+  examples: Code examples
+  cases:
+  - id: transfer
+    title: Transfer rollback
+    href: ./guide/essentials/data/operations#modify-in-transaction
+    summary: Transfer 600 cents from Alex to Robin in one transaction. The test throws an exception after both writes and before commit. Both balances return to their original values.
+    result: Balances after rollback (cents)
+    balances:
+    - [Alex, "1,000"]
+    - [Robin, "50"]
+  - id: toggle
+    width: 556
+    height: 194
+    title: Player toggle
+    href: ./guide/advanced/player-toggles
+    summary: Register a scoreboard toggle so players can view and change the “Show scoreboard” option in /settings.
+    result: The MyMine scoreboard option is checked
+  - id: coins
+    height: 198
+    width: 240
+    title: Scoreboard placeholder
+    href: ./guide/advanced/placeholders
+    summary: The MyMine module provides each player’s coin balance. Use %mymine_coins% on a scoreboard that supports PlaceholderAPI to display it.
+    result: The scoreboard shows 120 coins for Alex
+  - id: welcome
+    title: Command reply test
+    href: ./guide/advanced/testing
+    experimental: true
+    summary: Use the test kit to run /welcome as a player in JUnit. Check the text and color of the first message the player receives.
+    result: "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0"
   shop:
     title: Player shop
     alt: Shop with a balance of 120 coins and a diamond priced at 40 coins
@@ -100,6 +140,12 @@ import { inject } from 'vue'
 import { useData } from 'vitepress'
 import panel from './guide/advanced/layout/shop.webp'
 
+import map from './home/panel-en.webp'
+import gear from './home/gear-en.webp'
+import summit from './home/summit-en.webp'
+import toggle from './home/toggle-en.webp'
+import coins from './home/coins-en.webp'
+
 // The stable site may render the injected snapshot before its theme is updated.
 const DeveloperHome = inject('DeveloperHome', null)
 const { frontmatter } = useData()
@@ -113,7 +159,7 @@ const { frontmatter } = useData()
   </p>
 </main>
 
-<DeveloperHome v-else :panel="panel">
+<DeveloperHome v-else :panel="panel" :media="{ map, gear, summit, toggle, coins }">
 
 <template #default>
 
@@ -121,9 +167,33 @@ const { frontmatter } = useData()
 
 </template>
 
-<template #form>
+<template #camps>
 
-![Form with a note, a slider, a gift switch and a port selector](./guide/advanced/layout/form.webp)
+<<< @/../examples/src/main/java/com/ultikits/docs/expedition/ExpeditionPages.java#camps
+
+</template>
+
+<template #transfer>
+
+<<< @/../examples/src/main/java/com/ultikits/docs/storage/TransferService.java#homepage
+
+</template>
+
+<template #toggle>
+
+<<< @/../examples/src/main/java/com/ultikits/docs/toggles/BoardToggle.java#homepage
+
+</template>
+
+<template #coins>
+
+<<< @/../examples/src/main/java/com/ultikits/docs/mine/CoinPlaceholders.java#homepage
+
+</template>
+
+<template #welcome>
+
+<<< @/../examples/src/test/java/com/example/welcome/WelcomeCommandTest.java#homepage
 
 </template>
 
