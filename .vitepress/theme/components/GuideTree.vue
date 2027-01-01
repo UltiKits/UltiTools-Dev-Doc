@@ -2,15 +2,18 @@
 import { useData } from 'vitepress'
 import { VPLink } from 'vitepress/theme'
 import type { DefaultTheme } from 'vitepress/theme'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { hasActiveLink } from 'vitepress/dist/client/theme-default/support/sidebar.js'
 import ShellIcon from './ShellIcon.vue'
 
 const { page, lang } = useData()
 const props = defineProps<{ item: DefaultTheme.SidebarItem, icon?: string }>()
 const current = computed(() => props.item.link && hasActiveLink(page.value.relativePath, '', { link: props.item.link }, true))
-const expanded = ref(hasActiveLink(page.value.relativePath, '', props.item, true) ||
-  (props.icon === 'box' && page.value.relativePath.endsWith('/quick-start.md')))
+const expanded = ref(false)
+watch(() => page.value.relativePath, path => {
+  if (hasActiveLink(path, '', props.item, true) || (props.icon === 'box' && path.endsWith('/quick-start.md')))
+    expanded.value = true
+}, { immediate: true })
 </script>
 
 <template>

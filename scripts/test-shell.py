@@ -12,7 +12,7 @@ def check_position(page, anchor):
     page.wait_for_function("""id => {
         const target = document.getElementById(id)
         return target && !target.matches('.moved-anchor') && Math.abs(target.getBoundingClientRect().top -
-            parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) < 2
+            document.querySelector('.site-header').getBoundingClientRect().bottom - 24) < 2
     }""", arg=anchor, timeout=4000)
     assert page.evaluate("decodeURIComponent(location.hash)") == "#" + anchor
 
@@ -23,8 +23,7 @@ def check_reader(page):
     page.evaluate("scrollTo(0, Math.floor(document.body.scrollHeight * 0.4))")
     y = page.evaluate("scrollY")
     assert y > 1000, "the window must scroll the article"
-    page.wait_for_timeout(250)
-    assert page.locator(".toc a[aria-current]").is_visible()
+    page.locator(".toc a[aria-current]").wait_for()
     page.evaluate("""() => {
         const a = document.createElement('a')
         a.href = '/v6.5.0/guide/quick-start.html#create-a-module-metadata-file'
@@ -75,6 +74,50 @@ def check_fragments(page):
     check_position(page, "column.types")
 
 
+def check_header_focus(page):
+    page.goto(base + "/guide/advanced/ioc-container.html", wait_until="domcontentloaded")
+    page.wait_for_selector("#comment", state="attached")
+    page.locator(".shell-skip").focus()
+    page.evaluate("scrollTo(0, 3000)")
+    for _ in range(6):
+        page.keyboard.press("Tab")
+        assert page.locator(".site-header :focus").count() == 1
+        assert page.evaluate("scrollY") == 3000, page.evaluate("scrollY")
+
+
+def check_navigation(page, selector):
+    page.goto(base + "/guide/advanced/ioc-container.html", wait_until="domcontentloaded")
+    page.wait_for_selector("#comment", state="attached")
+    group = page.locator(".rail button").filter(has_text="Release Notes")
+    group.click()
+    link = page.locator(selector)
+    destination = link.evaluate("a => a.href")
+    link.press("Enter")
+    page.wait_for_url(destination)
+    page.wait_for_function('document.querySelector(".rail a[aria-current]")?.href === location.href')
+    page.locator(".rail a[aria-current]").wait_for()
+    page.keyboard.press("Tab")
+    assert page.locator(".shell-skip:focus").count() == 1, page.evaluate("document.activeElement.className")
+    assert group.get_attribute("aria-expanded") == "true"
+
+
+def check_narrow_article(page):
+    page.set_viewport_size({"width": 320, "height": 720})
+    for path in ("advanced/ioc-container", "essentials/data-storage"):
+        page.goto(base + "/guide/" + path + ".html", wait_until="domcontentloaded")
+        page.locator(".local-outline").wait_for()
+        assert page.locator(".trail > a").evaluate("""a => {
+            const range = document.createRange()
+            range.selectNodeContents(a)
+            return range.getClientRects().length === 1
+        }"""), path
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        page.evaluate("scrollTo(0, document.body.scrollHeight)")
+        assert page.evaluate("scrollY") > 1000
+        page.get_by_role("link", name="Back to top").click()
+        page.wait_for_function("scrollY === 0")
+
+
 def check_menu(page):
     page.set_viewport_size({"width": 320, "height": 720})
     for path in ("/", "/404.html", "/zh/v6.5.0/guide/quick-start.html", "/guide/quick-start.html"):
@@ -123,6 +166,10 @@ with sync_playwright() as playwright:
     page.on("console", lambda msg: errors.append(msg.text) if "hydration" in msg.text.lower() else None)
     check_reader(page)
     check_fragments(page)
+    check_header_focus(page)
+    check_navigation(page, '.rail a[href$="/auto-register.html"]')
+    check_navigation(page, ".pager-link.next")
+    check_narrow_article(page)
     check_menu(page)
     assert not errors, errors
     check_static_navigation(browser)

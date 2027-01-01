@@ -24,6 +24,7 @@ const zh = computed(() => lang.value.startsWith('zh'))
 const { currentLang } = useLangs()
 const router = useRouter()
 const route = useRoute()
+const pageStart = ref<HTMLElement>()
 const rail = ref<HTMLElement>()
 // Keep VitePress's version-aware sidebar, heading extraction and previous/next links.
 registerWatchers({ closeSidebar: closeMenus })
@@ -72,6 +73,8 @@ function followMovedAnchor(hash: string) {
   })
 }
 watch(() => [route.path, route.hash], () => followMovedAnchor(route.hash), { flush: 'post' })
+// Restart keyboard traversal before the skip link without disturbing history or fragments.
+watch(() => route.path, () => pageStart.value?.focus({ preventScroll: true }), { flush: 'post' })
 watch(page, showCurrentLink, { flush: 'post' })
 onMounted(() => {
   followMovedAnchor(route.hash)
@@ -88,6 +91,7 @@ onMounted(() => {
 
 <template>
   <div class="Layout" :class="frontmatter.pageClass">
+    <span ref="pageStart" tabindex="-1" />
     <a class="shell-skip" href="#VPContent">{{ zh ? '跳至正文' : 'Skip to content' }}</a>
     <VersionNoticeBar />
     <SiteHeader :zh="zh" :icons="icons" />
@@ -104,7 +108,7 @@ onMounted(() => {
     <main v-else-if="frontmatter.layout === 'page'" id="VPContent"><Content /></main>
     <div v-else class="reader VPDoc" :class="{ 'with-sidebar': hasSidebar }">
       <nav v-if="hasSidebar" ref="rail" class="rail guide-tree" :aria-label="zh ? '指南' : 'Guide'">
-        <GuideTree v-for="(item, index) in sidebar" :key="page.relativePath + item.text" :item="item" :icon="icons[index]" />
+        <GuideTree v-for="(item, index) in sidebar" :key="item.text" :item="item" :icon="icons[index]" />
       </nav>
       <main id="VPContent" class="content-container">
         <div class="trail">
@@ -114,6 +118,7 @@ onMounted(() => {
         </div>
         <Content class="vp-doc" :class="{ 'external-link-icon-enabled': theme.externalLinkIcon }" />
         <VPDocFooter />
+        <a class="to-start" href="#VPContent"><ShellIcon name="up" />{{ zh ? '回到顶部' : 'Back to top' }}</a>
       </main>
       <ArticleOutline :zh="zh" />
     </div>
