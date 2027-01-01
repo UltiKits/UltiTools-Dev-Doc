@@ -9,6 +9,36 @@ from playwright.sync_api import sync_playwright
 port = os.getenv("DOCS_PREVIEW_PORT", "4173")
 
 
+def check_home_examples(browser):
+    page = browser.new_page(java_script_enabled=False)
+    for locale in ("", "zh/"):
+        page.goto(f"http://localhost:{port}/{locale}")
+        shots = page.locator(".home .panels a")
+        assert shots.count() == 3
+        for link in shots.all():
+            assert link.evaluate("a => a.href === a.querySelector('img').src && a.innerText.trim()")
+        images = page.locator(".home img")
+        assert images.count() == 6
+        for image in images.all():
+            image.evaluate("img => img.decode()")
+            assert image.is_visible() and image.get_attribute("alt")
+        snippets = page.locator(".home pre code")
+        assert snippets.count() == 6
+        for snippet, token in zip(snippets.all(), (
+            "PlayerShop", "Node.target", "writeTransaction", "toggles.define",
+            "@Placeholder", "assertEquals",
+        )):
+            assert snippet.is_visible() and token in snippet.text_content(), token
+        video = page.locator(".home video")
+        assert video.count() == int(locale == "zh/")
+        if locale:
+            assert video.evaluate("""v => v.controls && v.defaultMuted && !v.autoplay &&
+                v.paused && v.preload === 'none' && v.poster && v.getAttribute('aria-label')""")
+            response = page.request.get(video.evaluate("v => v.src"))
+            assert response.ok and response.body()[4:8] == b"ftyp"
+    page.close()
+
+
 def check_table_scroll(browser):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     page.route("https://**", lambda route: route.abort())
@@ -226,6 +256,7 @@ def check_release_discussions(browser):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    check_home_examples(browser)
     check_table_scroll(browser)
     check_release_discussions(browser)
     failures = list(check_outline_tap(browser))

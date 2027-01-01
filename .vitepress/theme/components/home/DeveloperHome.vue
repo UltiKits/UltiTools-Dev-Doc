@@ -5,9 +5,11 @@ import Icon from './Icon.vue'
 import Symbols from './Symbols.vue'
 import '../../styles/tokens.css'
 
-defineProps({ panel: { type: String, required: true } })
+defineProps({ panel: { type: String, required: true }, media: Object })
 const { frontmatter } = useData()
 const home = computed(() => frontmatter.value.home)
+const trip = computed(() => home.value.expedition)
+const screens = ['map', 'gear', 'summit']
 const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
 </script>
 
@@ -114,46 +116,78 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
         </dl>
       </div>
     </section>
-    <section class="wrap guides">
-      <h2>{{ home.guides }}</h2>
-      <div class="catalogue">
-        <div class="entries">
-          <div
-            v-for="(entry, i) in home.entries"
-            :key="entry.href"
-            class="entry"
-          >
-            <Icon :name="icons[i]" />
-            <div>
-              <h3>
-                <a :href="entry.href"
-                  >{{ entry.title
-                  }}<small v-if="entry.experimental">{{
-                    home.experimental
-                  }}</small
-                  ><Icon name="go"
-                /></a>
-              </h3>
-              <p>{{ entry.summary }}</p>
+    <section v-if="trip" class="expedition">
+      <div class="wrap">
+        <header>
+          <h2>{{ trip.title }}</h2>
+          <code>/expedition</code>
+          <a class="more" :href="home.ui.href">
+            {{ home.ui.title }} <small>{{ home.experimental }}</small><Icon name="go" />
+          </a>
+        </header>
+        <p>{{ trip.summary }}</p>
+      </div>
+      <div class="panels">
+        <a v-for="([name, alt], i) in trip.panels" :key="name" :href="media[screens[i]]" target="_self">
+          <img :src="media[screens[i]]" :alt="alt" width="960" height="540" loading="lazy" />
+          <span><b>0{{ i + 1 }}</b>{{ name }}<Icon name="out" /></span>
+        </a>
+      </div>
+      <div class="wrap camp-code">
+        <div class="editor">
+          <div class="codebar">
+            <Icon name="file" />ExpeditionPages.java<span>Java</span>
+          </div>
+          <slot name="camps" />
+        </div>
+        <div>
+          <p>{{ trip.code }}</p>
+          <p>{{ home.ui.summary }}</p>
+          <div class="refs">
+            <a class="more" :href="trip.href">{{ trip.source }}<Icon name="out" /></a>
+            <a class="more" :href="home.more[1]">{{ home.more[0] }}<Icon name="go" /></a>
+          </div>
+        </div>
+        <video v-if="media.video" :src="media.video" :poster="media.map"
+          :aria-label="trip.video" width="960" height="540" controls muted
+          playsinline preload="none">{{ trip.video }}</video>
+      </div>
+    </section>
+    <section v-if="home.cases" class="wrap cases">
+      <h2>{{ home.examples }}</h2>
+      <div class="examples">
+        <article v-for="item in home.cases" :key="item.id">
+          <h3>
+            <a :href="item.href">{{ item.title }}<Icon name="go" /></a>
+            <small v-if="item.experimental">{{ home.experimental }}</small>
+          </h3>
+          <p>{{ item.summary }}</p>
+          <div class="sample editor">
+            <slot :name="item.id" />
+            <div class="result">
+              <img v-if="media[item.id]" :src="media[item.id]" :alt="item.result"
+                :width="item.width"
+                :height="item.height" loading="lazy" />
+              <div v-else-if="item.id === 'transfer'">
+                <strong>{{ item.result }}</strong>
+                <div v-for="[name, amount] in item.balances" :key="name">
+                  {{ name }} <b>{{ amount }}</b>
+                </div>
+              </div>
+              <div v-else><strong>JUnit</strong><code>{{ item.result }}</code></div>
             </div>
           </div>
-        </div>
-        <div class="ui">
-          <div>
-            <h3>
-              <a :href="home.ui.href"
-                >{{ home.ui.title }} <small>{{ home.experimental }}</small><Icon
-                  name="go"
-              /></a>
-            </h3>
-            <p>{{ home.ui.summary }}</p>
-            <a class="more" :href="home.more[1]"
-              >{{ home.more[0] }} <Icon name="go"
-            /></a>
-          </div>
-          <div class="gallery"><slot name="form" /></div>
-        </div>
+        </article>
       </div>
+    </section>
+    <section class="wrap guides">
+      <h2>{{ home.guides }}</h2>
+      <nav class="entries" :aria-label="home.guides">
+        <a v-for="(entry, i) in home.entries" :key="entry.href" :href="entry.href">
+          <Icon :name="icons[i]" />{{ entry.title }}
+          <small v-if="entry.experimental">{{ home.experimental }}</small>
+        </a>
+      </nav>
     </section>
     <section class="setup">
       <div class="wrap">

@@ -54,18 +54,32 @@ function renderHome(body, version, current, locale) {
   const { home } = yaml.safeLoad(md.split(/^---\r?$/m)[1]);
   const base = locale + (version === current ? '' : '/' + version);
   const link = (title, href) => `[${title}](${href.replace(/^\.\//, base + '/')})`;
-  const guides = [...home.entries, home.ui].map(({ title, href, summary, experimental }) =>
+  const guides = home.entries.map(({ title, href, summary, experimental }) =>
     `- ${link(title, href)}${experimental ? ' (' + home.experimental + ')' : ''} — ${summary}`);
   const sections = {
     default: ['# UltiTools', home.intro, ...home.actions.map(([label, href]) => link(label, href)),
       '## /shop · ' + home.shop.title, home.shop.overview, link(home.shop.source, home.shop.href)],
-    form: [...home.shop.details.map(([title, text, href]) => link(title, href) + ' — ' + text),
-      '## ' + home.guides, guides.join('\n')],
-    module: ['## ' + home.setup, home.dependencies, '### ' + home.ways[0]],
+    module: ['## ' + home.guides, guides.join('\n'), '## ' + home.setup, home.dependencies, '### ' + home.ways[0]],
     plugin: ['### ' + home.ways[1]],
   };
-  return body.replace(/^\\?<template #(default|form|module|plugin)>$/gm,
-    (_, name) => sections[name].join('\n\n'));
+  const details = home.shop.details.map(([title, text, href]) => link(title, href) + ' — ' + text);
+  const ui = link(home.ui.title, home.ui.href) + ' (' + home.experimental + ')';
+  const trip = home.expedition;
+  if (trip) {
+    sections.camps = [...details, '## /expedition · ' + trip.title, trip.summary,
+      ...trip.panels.map(([name, alt]) => '- ' + name + ' — ' + alt),
+      trip.code, home.ui.summary, ui, link(...home.more), link(trip.source, trip.href)];
+    for (const item of home.cases) {
+      const label = link(item.title, item.href) + (item.experimental ? ' (' + home.experimental + ')' : '');
+      sections[item.id] = ['### ' + label, item.summary, item.result,
+        ...(item.balances ?? []).map(([name, value]) => '- ' + name + ' ' + value)];
+    }
+    sections[home.cases[0].id].unshift('## ' + home.examples);
+  } else {
+    // A snapshot can still contain the previous homepage.
+    sections.form = [...details, ui, home.ui.summary];
+  }
+  return body.replace(/^\\?<template #(\w+)>$/gm, (_, name) => sections[name].join('\n\n'));
 }
 
 export function generate(dist, current, archived, versionPages) {
