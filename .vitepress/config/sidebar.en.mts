@@ -65,8 +65,32 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 collapsed: true,
                 items: [
                     {
+                        text: 'Entities and Columns',
+                        link: 'essentials/data/entities'
+                    },
+                    {
+                        text: 'Reading and Writing Rows',
+                        link: 'essentials/data/operations'
+                    },
+                    {
                         text: 'Conditions and Queries',
                         link: 'essentials/query-dsl'
+                    },
+                    {
+                        text: 'Unique Rows and Indexes',
+                        link: 'essentials/data/unique-and-indexes'
+                    },
+                    {
+                        text: 'Changing Tables',
+                        link: 'essentials/data/upgrades'
+                    },
+                    {
+                        text: 'Storage Backend Differences',
+                        link: 'essentials/data/backends'
+                    },
+                    {
+                        text: 'Several Servers, One Database',
+                        link: 'essentials/data/shared-database'
                     }
                 ]
             },
@@ -74,7 +98,12 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Transactions',
                 link: 'advanced/transactions',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Declarative Transactions',
+                        link: 'advanced/declarative-transactions'
+                    }
+                ]
             },
             {
                 text: 'Messages and Languages',
@@ -320,6 +349,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'For Server Owners',
         items: [
+            {
+                text: 'Running Data Storage',
+                link: 'server/data-storage'
+            },
             {
                 text: 'Component Page Settings',
                 link: 'advanced/layout-settings'

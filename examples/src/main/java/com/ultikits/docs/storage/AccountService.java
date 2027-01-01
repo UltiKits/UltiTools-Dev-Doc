@@ -30,7 +30,7 @@ public class AccountService {
     public Optional<Account> find(UUID playerId) {
         String id = playerId.toString();
         if (accounts.unreadableIds().contains(id)) {
-            throw new IllegalStateException("Could not read the account of " + id);
+            throw new IllegalStateException("Unreadable account: " + id);
         }
         return accounts.findById(id);
     }
@@ -43,7 +43,7 @@ public class AccountService {
     // #endregion rename
 
     // #region pay
-    /** Takes the price if the player has enough. Hand out the item after WRITTEN. */
+    /** Takes the price. Hand out the item only after WRITTEN. */
     public ModifyResult pay(UUID playerId, long priceCents) {
         if (priceCents <= 0) {
             throw new IllegalArgumentException("Not a price: " + priceCents);
@@ -67,7 +67,8 @@ public class AccountService {
                 // The batch may be out of date. Calculate with the stored row.
                 ModifyResult result = accounts.modify(read.getId(), account -> {
                     long interest = account.getBalanceCents() * percent / 100;
-                    account.setBalanceCents(account.getBalanceCents() + interest);
+                    account.setBalanceCents(
+                            account.getBalanceCents() + interest);
                     return interest != 0;
                 });
                 if (result == ModifyResult.CONTENDED) {

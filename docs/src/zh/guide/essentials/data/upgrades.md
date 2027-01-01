@@ -46,7 +46,8 @@ UltiTools 不会改已有列的类型，只改注解没有效果。加一个新�
 
 ```sql
 ALTER TABLE user_data ADD COLUMN balance_cents BIGINT;
-UPDATE user_data SET balance_cents = ROUND(balance * 100) WHERE balance_cents IS NULL;
+UPDATE user_data SET balance_cents = ROUND(balance * 100)
+  WHERE balance_cents IS NULL;
 ```
 
 1. 停服并备份。
@@ -83,7 +84,62 @@ SQLite 和 MySQL 按列名保存，只改 Java 字段名没有影响。JSON 按 
 
 ## 数据升级步骤 {#upgrade-steps}
 
-<!-- 7.17.0：接口定稿后写这一节。 -->
+自 v7.17.0 起，你可以把搬数据的代码写进新版本，UltiTools 会在启动时运行一次。SQLite、MySQL 和 JSON 都可以用，服主不用执行 SQL。这个接口还在试验阶段。
+
+先留下旧的实体类，只写转换要用的列，并标上 `@DataSteps.Previous`：
+
+```java
+@DataSteps.Previous
+@Table("my_module_accounts")
+public class OldAccount extends BaseDataEntity<String> {
+    @Column(value = "balance", type = "DOUBLE")
+    private double balance;
+    // get 和 set 方法
+}
+```
+
+再让模块的主类实现 `DataSteps`。外部插件写在调用 `UltiToolsAPI.connect(this)` 的 `JavaPlugin` 上，写法相同：
+
+```java
+@UltiToolsModule
+public class ShopModule extends UltiToolsPlugin implements DataSteps {
+    @Override
+    public void declare(Steps steps) {
+        steps.convert("balance-to-cents", OldAccount.class, Account.class,
+                (old, account) -> {
+                    long cents = Math.round(old.getBalance() * 100);
+                    account.setBalanceCents(cents);
+                    return true; // false 表示这一行不用改。
+                });
+    }
+}
+```
+
+UltiTools 对每一行调用一次你的函数。第二个参数是同一行按新实体读出来的样子，只需设置新列。
+
+- 步骤在数据表打开之前运行。你的其他代码看到的都是转换后的数据。
+- 每一步是一个事务。中途出错或崩溃，这一步全部撤销，模块不会加载。修好后重启，从这一步继续。
+- 每个步骤只成功运行一次，UltiTools 会记住它的名字。新安装没有旧表，直接记为完成。
+- 已经发布的步骤、名字和旧实体类要一直保留，只能在后面加新的。玩家可能从很旧的版本直接升级。
+- 函数里只改这一行。不要读写别的表，不要发消息，那些不会撤销。ID 也不能改。
+
+### 步骤的规则 {#upgrade-step-rules}
+
+| 情况 | 怎么写 |
+|---|---|
+| 换列的类型 | 用新的列名，不要沿用旧列名 |
+| 同一张表要转换第二次 | 上一步的目标类也标上 `@DataSteps.Previous`，再作为下一步的来源 |
+| 某一列是中间的版本才有的 | 在旧实体里用 `Integer` 这类可以为空的类型，并标上 `@DataSteps.OptionalColumn`。没有这一列时读到 `null`。不标的话，缺列会停止加载 |
+| 新实体要加 `@Unique` | 步骤的目标类不能有 `@Unique`。把它写在子类上，子类用同一个表名，平时用子类 |
+| 表里有数据，但可能一行都不用改 | 在 `convert(...)` 后面加 `.mayChangeNothing()`，否则算失败 |
+
+发布前告诉服主这几件事：
+
+- SQLite 和 JSON 在转换前会自动保存一份副本。MySQL 不会，要自己先备份。
+- 几台服务器共用 MySQL 时，先全部停下，再启动其中一台完成升级。表要用 InnoDB。
+- 有步骤要运行的更新必须重启，不能在运行中替换模块。
+- JSON 里有读不出来的行时，升级会停下，先修好那个文件。
+- 升级以后不能只换回旧的 JAR，要连同升级前的数据一起恢复。7.16 和更早的 UltiTools 不会检查这一点。
 
 ## 一张表只用一个实体类 {#shared-tables}
 
