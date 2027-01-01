@@ -7,7 +7,7 @@ If reading or writing data fails, a `DataAccessException` is thrown. It and its 
 | Exception or error code | Meaning | What to do |
 |---|---|---|
 | `UniqueConstraintException` <Badge type="info" text="7.10+" /> | A [duplicate value](./unique-and-indexes#unique). Nothing was written | Tell the player that it already exists |
-| `CommitOutcomeUnknownException` <Badge type="info" text="7.10+" /> | The connection broke during the commit, and [nobody knows whether it was stored](../../advanced/transactions#commit-outcome-unknown) | Do not simply repeat it or give money back |
+| `CommitOutcomeUnknownException` <Badge type="info" text="7.10+" /> | An error during the commit, mostly a broken connection, and [nobody knows whether it was stored](../../advanced/transactions#commit-outcome-unknown) | Do not simply repeat it or give money back |
 | `UnexpectedRollbackException`, `ULTI-3009` | An inner transaction failed, and the whole transaction was undone | Let the inner exception through, see [transactions inside transactions](../../advanced/declarative-transactions#propagation) |
 | `ULTI-3010` | The entity does not belong to your module or plugin, or an external plugin is [not connected yet](../data-storage#entity-registration) | Correct the code |
 | `ULTI-3006` | A transaction could not begin, run, commit or be undone | Look at its cause |

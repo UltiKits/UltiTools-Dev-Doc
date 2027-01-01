@@ -19,6 +19,8 @@ The same code mostly gives the same results on SQLite, MySQL, and JSON. This pag
 
 Comparing text and numbers also differs. See [Comparing Text and Numbers](../query-dsl#comparison).
 
+On SQLite and MySQL, when you first get an operator while another thread is getting the same one, it may throw a `DataAccessException` with `Retry later` in the message. Get it again a little later.
+
 ## SQLite {#sqlite}
 
 - Only one place can write at a time. While another one writes, a write waits up to 3 seconds and then throws an exception. Keep transactions short, and do not wait for the network or a player in one.
@@ -33,8 +35,6 @@ Comparing text and numbers also differs. See [Comparing Text and Numbers](../que
 - By default, text ignores case and accents, and also spaces at the end.
 - Every read and write goes over the network. Do not do it on the main thread.
 - If several servers share it, caches become out of date. See [Several Servers, One Database](./shared-database).
-
-When you first get an operator while another thread is opening the same database, it may throw a `DataAccessException` with `Retry later` in the message. Get it again a little later.
 
 ## JSON {#json}
 

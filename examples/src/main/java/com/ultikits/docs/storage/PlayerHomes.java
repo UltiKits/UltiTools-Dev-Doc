@@ -66,7 +66,7 @@ public class PlayerHomes {
     // #region delete
     /** Deletes every home in a world, or none of them if something fails. */
     public int deleteWorld(String world) throws Exception {
-        return homes.transaction(() ->
+        return homes.writeTransaction(() ->
                 homes.query().where("world").eq(world).delete());
     }
     // #endregion delete

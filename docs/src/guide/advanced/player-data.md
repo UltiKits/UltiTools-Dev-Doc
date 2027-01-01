@@ -53,7 +53,9 @@ A quit listener that needs the row must have a priority below `MONITOR`.
 - Only read and edit this row in the function. It does not run on the server thread, and it can run several times. Send messages and hand out items after the result is `WRITTEN`.
 - Changes of the same player run in the order of your calls. Waiting for another change of the same player inside the function blocks forever.
 - Do not wait for the result on the server thread. If another program has locked the SQLite file, it can take about 30 seconds.
-- If a change fails, or the result is `CONTENDED` (others kept changing the row), nothing was stored. UltiTools logs a warning and does not repeat the change.
+- If the result is `CONTENDED`, others kept changing the row, and nothing was stored.
+- If a change fails, it may have been stored. Do not refund automatically. See [Unknown Result](#player-data-unload-timeout).
+- In both cases, UltiTools logs a warning and does not repeat the change.
 - It does not join a [transaction](./transactions) that you have opened. When that transaction is rolled back, the change stays.
 
 ::: warning On JSON, a change does not reach the file at once
@@ -66,10 +68,11 @@ When a player buys something for points, they may have left by the time the poin
 
 <<< @/../examples/src/main/java/com/ultikits/docs/playerdata/PointShop.java#buy
 
-![Flow chart: take the points first. If nothing was taken, tell the player. If the points were taken, hand out the item with runOrElse: a player who is here gets the item, and if the player has left or the module is unloaded, change gives the points back. After a TimeoutException nobody knows whether the points were taken, so only log it and do not refund.](./player-purchase.svg)
+![Flow chart: take the points first. If nothing was taken, tell the player. If the points were taken, hand out the item with runOrElse: a player who is here gets the item, and if the player has left or the module is unloaded, change gives the points back. If the change fails, nobody knows whether the points were taken, so only log it and do not refund.](./player-purchase.svg)
 
 - Do not wait for the refund, for example with `join()`. It can run on the thread of the change before it. Then it waits until the unload runs out of time, and the refund is lost.
 - Do not use methods with `Async` in their name, such as `thenRunAsync`, for the steps after the payment. When the module unloads, they may not run, and nothing tells you.
+- The refund can also fail or not be stored, so the example logs the player and the points there too.
 - To hand out the item on the next join instead of refunding it, use [owed items](../essentials/items#owed-items).
 
 If the server crashes after the payment and before the hand-out, neither function runs.
@@ -84,13 +87,14 @@ A change is stored when you call `change`, so there is nothing to save when the 
 
 ### Unknown Result {#player-data-unload-timeout}
 
-If a change is being stored when the 10 seconds are over, its result can be a `TimeoutException`. Then nobody knows whether it was stored.
+After two failures, nobody knows whether the change was stored:
 
-::: danger Do not refund automatically after a TimeoutException
+- The connection to the database breaks during the write. You get a `DataAccessException`.
+- A change is still being stored when the 10 seconds of an unload or server stop are over. You get a `TimeoutException`. Code that handles it may run only after `@PreDestroy`.
+
+::: danger Do not refund automatically when a change fails
 The payment may never have been stored, and a refund would give points away. Log the player and the amount, and let an administrator check the row.
 :::
-
-The same applies when the connection to the database breaks during the write. Code that runs after such a failure may run only after `@PreDestroy`.
 
 ## Several Servers {#player-data-servers}
 

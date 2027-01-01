@@ -82,7 +82,7 @@ Server owners can [rename the command, switch the page off or fix a toggle](../s
 
 - `choose` checks neither the permission nor who calls it. Check both in your command.
 - The result mostly arrives on an async thread. Switch to the [thread of the player](./scheduling/scheduler) before you use the Bukkit API.
-- After a failure, tell the player that the setting was not changed. If the connection broke while saving, it may have been stored all the same.
+- After a failure, do not say that the setting was not changed. If the connection broke while saving, the choice may have been stored. Ask the player to look again later.
 
 ## Storage {#storage}
 

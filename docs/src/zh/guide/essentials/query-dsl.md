@@ -67,7 +67,7 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#page
 
-分页时一定要排序，否则每次的顺序可能不同，翻页会漏掉或重复。
+分页时一定要排序，否则每次的顺序可能不同，翻页会漏掉或重复。排序的列里有相同的值时，这些行之间也会这样。
 
 ## 终端操作 {#终端操作}
 
@@ -83,7 +83,7 @@
 
 - 没有排序时，`first()` 返回哪一行是不确定的。
 - 只有 `eq` 条件，又没有排序时，SQLite 和 MySQL 上的 `first()` 只读一行，`count()` 只让数据库计数，不会运行 `onLoad()`。
-- `exists()` 不看 `offset` 和 `limit`。
+- 条件全是 `eq` 或者没有条件时，`exists()` 不看 `offset` 和 `limit`。有别的条件时会看。
 
 ### 删除查到的行 {#delete-matches}
 

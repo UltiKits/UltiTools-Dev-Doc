@@ -7,7 +7,7 @@
 | 异常或错误码 | 意思 | 怎么做 |
 |---|---|---|
 | `UniqueConstraintException` <Badge type="info" text="7.10+" /> | 有[重复的值](./unique-and-indexes#unique)，没有写入 | 告诉玩家已经有了 |
-| `CommitOutcomeUnknownException` <Badge type="info" text="7.10+" /> | 提交时连接断开，[不知道有没有保存](../../advanced/transactions#commit-outcome-unknown) | 不要直接重做，也不要直接退款 |
+| `CommitOutcomeUnknownException` <Badge type="info" text="7.10+" /> | 提交时出错，多半是连接断开，[不知道有没有保存](../../advanced/transactions#commit-outcome-unknown) | 不要直接重做，也不要直接退款 |
 | `UnexpectedRollbackException`，`ULTI-3009` | 里面一层的事务失败过，整个事务已经撤销 | 让里面的异常传出来，见[事务里再调用事务](../../advanced/declarative-transactions#propagation) |
 | `ULTI-3010` | 这个实体不属于你的模块或插件，或外部插件[还没有连接好](../data-storage#entity-registration) | 修正代码 |
 | `ULTI-3006` | 事务无法开始、运行、提交或撤销 | 看它的原因 |
