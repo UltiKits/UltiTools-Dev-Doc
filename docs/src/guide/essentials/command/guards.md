@@ -2,7 +2,7 @@
 
 UltiTools can check several things before your command method runs. Add an annotation to the method, or throw a `Refusal`, to turn a call down and tell the sender why. Modules and external plugins can both use everything on this page.
 
-## Choosing a method {#choosing}
+## Choosing a Method {#choosing}
 
 | What you need | What to use |
 |---|---|
@@ -12,9 +12,9 @@ UltiTools can check several things before your command method runs. Add an annot
 | A reason for the sender when a condition is not met | [`Refusal`](#refusals) |
 | The same check for many commands | [A validator](#validators) |
 | A permission check, or a command for players only | [Permissions and senders](../cmd-executor#permissions) |
-| A reward that can be claimed once a day | [The database](../data-storage), not a cooldown |
+| A reward that can be claimed once a day | [The database](../data/operations#modify), not a cooldown |
 
-## Steps of a call {#order}
+## Steps of a Call {#order}
 
 ![Steps of one command call. The arguments are read, the sender and permission are checked, the lock is taken, the cooldown is checked, and the method runs. The lock is held from the moment it is taken until the method ends. The cooldown of a synchronous method starts when the method ends. The cooldown of an asynchronous method starts when the checks pass, and starts again when the method ends.](./command-call.svg)
 
@@ -33,12 +33,12 @@ The waiting time is in the [configuration](#cooldown-from-config). If operators 
 - The reply shows the remaining whole seconds plus one, so `@CmdCD(5)` can show 6 seconds.
 
 ::: warning A cooldown is lost when the player leaves
-Cooldowns are kept in memory only. After leaving and joining again, or after a server restart, the player can use the command at once. For daily rewards and kits, store the time of the last claim in the [database](../data-storage).
+Cooldowns are kept in memory only. After leaving and joining again, or after a server restart, the player can use the command at once. For daily rewards and kits, store the time of the last claim in the [database](../data/operations#conditional-update).
 :::
 
 The cooldown of an asynchronous method starts when the checks pass, and starts again when the method ends. If the method is slower than its cooldown, two calls can still overlap. Add [`@UsageLimit`](#lock) as well.
 
-### Reading the cooldown from the configuration {#cooldown-from-config}
+### Reading the Cooldown from the Configuration {#cooldown-from-config}
 
 Set `config` to the configuration class and `key` to the path of the `@ConfigEntry`, and leave out `value`. The default belongs in the configuration class:
 
@@ -51,7 +51,7 @@ Set `config` to the configuration class and `key` to the path of the `@ConfigEnt
 
 After a configuration reload, the new time applies to later cooldowns. Cooldowns that have already started do not change. If the new value is invalid, the old time stays in use and the reload result says so. Do not put `@Range` on this field: it makes the reload of the whole file fail.
 
-### Reading and clearing a cooldown {#cooldown-api}
+### Reading and Clearing a Cooldown {#cooldown-api}
 
 Call `getCooldownValidator()` in the command class:
 
@@ -60,7 +60,7 @@ Call `getCooldownValidator()` in the command class:
 
 `method` is the `java.lang.reflect.Method` that has the `@CmdMapping`. To limit something other than a command, use [`Cooldowns`](../../advanced/player-cache#cooldowns-outside-commands).
 
-## Execution locks {#lock}
+## Execution Locks {#lock}
 
 `@UsageLimit` makes sure that the same command does not run twice at the same time. It is mostly useful on asynchronous methods:
 
@@ -77,7 +77,7 @@ Call `getCooldownValidator()` in the command class:
 - The console, command blocks and the panel never hold a lock. With `ALL` they wait for a player's call by default. Add `ContainConsole = false` to let them through.
 - Calls do not queue. A call that cannot take the lock is refused at once.
 
-## Confirmation before running <Badge type="info" text="7.10+" /> {#confirmation}
+## Confirmation Before Running <Badge type="info" text="7.10+" /> {#confirmation}
 
 Add `@CmdConfirm` to a command that deletes or overwrites something:
 
@@ -103,7 +103,7 @@ Before the player answers, someone else may have changed the data, or the target
 UltiTools before 7.10.0 does not know this annotation. A module must declare `api-version: 71000` or higher. An external plugin must check the UltiTools version on the server and not register the command below 7.10.0.
 :::
 
-## Refusing with a reason <Badge type="info" text="7.13+" /> {#refusals}
+## Refusing with a Reason <Badge type="info" text="7.13+" /> {#refusals}
 
 A `Refusal` means "no, and this is why". The command method and the services it calls can throw it:
 
@@ -115,7 +115,7 @@ For one fixed sentence, write `Refusal.of(Text.plain("…"))`. Do not use it for
 
 A `Refusal` is answered only in `@CmdMapping` methods, handwritten `BrigadierCommand` trees and click actions of a screen. In a scheduled task or a listener it is an ordinary exception.
 
-### Refusing in asynchronous code {#refusals-async}
+### Refusing in Asynchronous Code {#refusals-async}
 
 A `Refusal` thrown in a `CompletableFuture` callback reaches the sender only if the command method calls `join()`:
 
@@ -143,7 +143,7 @@ The sender sees no message and the log shows nothing. Returning the `Completable
 - If one handwritten command redirects to another, a refusal thrown there gets no reply.
 - If an asynchronous method refuses after its module has been unloaded, the sender may see only the key of the message.
 
-## Writing a validator {#validators}
+## Writing a Validator {#validators}
 
 When many commands need the same check, write a `CommandValidator`. This one blocks commands in some worlds:
 
@@ -169,7 +169,7 @@ Validators with a smaller `getOrder()` run first. The default is `0`:
 
 `context` holds the sender, the command name and the arguments. Use `getParam("name")` to get an argument that has already been read, instead of parsing `getRawArgs()` again. With an [`OfflinePlayer` argument](./arguments#offline-players), your validator runs after the player has been found.
 
-### Holding a resource in a validator {#validator-resources}
+### Holding a Resource in a Validator {#validator-resources}
 
 If `validate` takes a place or a lock, override both methods below and give it back in both. After a call passes your validator, only one of them runs:
 
@@ -182,6 +182,6 @@ When a `Refusal` is thrown, part of the method may already have run. Do not assu
 
 To replace a built-in validator or override `executeCommand`, see [changing how a command runs](./registration#execute-command).
 
-## Exceptions thrown by a method {#failures}
+## Exceptions Thrown by a Method {#failures}
 
 When a command method throws anything other than a `Refusal`, the sender sees "Command execution failed", the console logs one `SEVERE` entry, the lock is released and the cooldown starts as usual. If the operator has turned on error reporting, the error is reported once.

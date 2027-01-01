@@ -2,7 +2,7 @@
 
 Command classes are normally registered for you. This page explains what to check when a command is missing, how to take command names from a configuration, and how to write a command without annotations.
 
-## Reading the error {#errors}
+## Reading the Error {#errors}
 
 When registration fails, the console shows three lines: what happened, how to fix it, and where to read more.
 
@@ -24,7 +24,7 @@ Where to read: META-INF/ultitools-docs/errors/ULTI-4013.md in the UltiTools-API 
 
 In an external plugin, "the module does not load" means that `UltiToolsAPI.connect(this)` fails.
 
-## Refused formats {#rejected-formats}
+## Refused Formats {#rejected-formats}
 
 The two formats in each row cannot be in the same command class:
 
@@ -46,7 +46,7 @@ These are refused on their own:
 
 A word in square brackets without an `@CmdParam` is just a fixed word and causes no error.
 
-## Name conflicts {#conflicts}
+## Name Conflicts {#conflicts}
 
 When two UltiTools commands use the same name, the one registered first keeps it:
 
@@ -61,7 +61,7 @@ When two UltiTools commands use the same name, the one registered first keeps it
 
 If your command has the same name as a vanilla command, yours replaces it and the console shows an `INFO` line. The vanilla command is still available with its prefix, such as `/minecraft:clear`.
 
-## Names from a configuration {#runtime-labels}
+## Names from a Configuration {#runtime-labels}
 
 An operator adds a menu to the configuration, and a command should open it. Use one fixed command with an argument, such as `/menu open <name>`:
 
@@ -69,7 +69,7 @@ An operator adds a menu to the configuration, and a command should open it. Use 
 
 `names()` reads the configuration on every call, so a new menu works and appears in completion right after a configuration reload.
 
-### One command for each name {#own-labels}
+### One Command for Each Name {#own-labels}
 
 If you need separate commands such as `/shop`, register a [handwritten command](#brigadier) for each name:
 
@@ -91,7 +91,7 @@ If an operator names a menu `stop`, `/stop` no longer stops the server until the
 
 This code is for modules only. An external plugin cannot add commands after it has connected. Use Paper's own `LifecycleEvents.COMMANDS` instead, which runs at start-up and on every `/minecraft:reload`.
 
-## Registration after start-up {#late}
+## Registration After Start-up {#late}
 
 Paper collects commands once, at start-up. A command that is added later, or whose format has changed, works only after `/minecraft:reload` or a restart. The console shows an `ULTI-4020` warning.
 
@@ -100,7 +100,7 @@ Paper collects commands once, at start-up. A command that is added later, or who
 - Restart the server after updating the JAR of a module. Bukkit's `/reload` and hot-reload plugins are not supported.
 - After a module is unloaded, its commands are hidden at once and cannot be run.
 
-## Manual registration {#manual}
+## Manual Registration {#manual}
 
 To decide yourself whether a command is registered, write `@CmdExecutor(alias = {"debug"}, manualRegister = true)` and register it in the module's `registerSelf()`:
 
@@ -110,7 +110,7 @@ getCommandManager().register(this, DebugCommand.class);
 
 If you forget to, an `INFO` line lists the class after start-up. Only modules can register commands manually; external plugins cannot.
 
-## Handwritten Brigadier commands {#brigadier}
+## Handwritten Brigadier Commands {#brigadier}
 
 For a command that annotations cannot express, such as one with a redirect or a Paper-specific argument, build the command tree yourself. Write a bean that implements `BrigadierCommand`, in a module or an external plugin:
 
@@ -123,7 +123,7 @@ The module creates this one itself, so it has no annotation. Add `@Component` to
 - You can throw a [`Refusal`](./guards#refusals).
 - If the tree redirects to another command, that command is not unloaded with your module.
 
-## Changing how a command runs {#execute-command}
+## Changing How a Command Runs {#execute-command}
 
 A [validator](./guards#validators) is enough in most cases. The two ways below need care with locks and cooldowns.
 

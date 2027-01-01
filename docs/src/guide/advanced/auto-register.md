@@ -10,7 +10,7 @@ Write `@UltiToolsModule` on the main class of a module, and the framework finds 
 Configuration classes are not registered either, but the module still loads. The log has a warning with the code `ULTI-6000`.
 :::
 
-`registerSelf()` runs after the components are registered. Return `false` if the module should not start. To tell the server owner why, throw an exception instead. Its text is shown in `/ul list`.
+When `registerSelf()` runs, services and configurations are ready, but commands and listeners are not registered yet. Return `false` if the module should not start. To tell the server owner why, throw an exception instead. Its text is shown in `/ul list`.
 
 ## What Is Registered {#what-is-registered}
 

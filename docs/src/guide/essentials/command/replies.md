@@ -2,7 +2,7 @@
 
 When a command does not run, UltiTools replies to the sender by itself. This page lists what it replies in which case, and how to change the texts.
 
-## After a mistake {#mistakes}
+## After a Mistake {#mistakes}
 
 | Case | Reply |
 |---|---|
@@ -19,13 +19,13 @@ When a command does not run, UltiTools replies to the sender by itself. This pag
 - The client does not always mark wrong input in red. Only the reply shows whether the command ran.
 - In the console and the panel, an extra space at the end can make a command fail. Remove it first.
 
-## Language of the replies {#language}
+## Language of the Replies {#language}
 
 Players see the texts in the language of their client. The console and the panel use the fallback language; see [messages and languages](../messages). Text that your method sends directly is not translated.
 
 Operators can change any text below in `plugins/UltiTools/messages/<locale>.yml`, written like a [language file](../messages), and then run `/ul reload`.
 
-## All replies {#message-keys}
+## All Replies {#message-keys}
 
 | Key | Default text |
 |---|---|

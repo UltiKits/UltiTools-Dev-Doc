@@ -2,7 +2,7 @@
 
 Write a class, annotate its methods, and you have a command. UltiTools reads the arguments, offers tab completion, checks permissions and explains mistakes to the sender. Modules and external plugins write commands in the same way.
 
-## First command {#first-command}
+## First Command {#first-command}
 
 This class provides `/home set <name>` and `/home go <name>`, with `/h` as an alias:
 
@@ -21,7 +21,7 @@ If the command does not appear, check these first:
 - Does the command class extend `BaseCommandExecutor`? If not, the console shows a `WARNING`.
 - Does the console show an error that starts with `[ULTI-4…]`? See [command registration](./command/registration).
 
-## Command format {#format}
+## Command Format {#format}
 
 | Format | Meaning |
 |---|---|
@@ -58,7 +58,7 @@ For an external plugin, the connection fails. See [refused formats](./command/re
 
 A parameter `@CmdSender Player` does not keep the console out: you receive `null` then. For a player-only command, write `@CmdTarget(CmdTarget.CmdTargetType.PLAYER)`.
 
-## Permissions and senders {#permissions}
+## Permissions and Senders {#permissions}
 
 ```java
 @CmdExecutor(alias = {"home"}, permission = "town.home")
@@ -72,7 +72,7 @@ public class HomeCommand extends BaseCommandExecutor {
 - `requireOp = true` requires the sender to have OP.
 - `@CmdTarget` on a method can only be stricter than the one on the class. If it is wider, or switches between players and the console, the class is not registered and the log shows `ULTI-4018`.
 
-### Permission defaults {#permission-defaults}
+### Permission Defaults {#permission-defaults}
 
 A permission that nobody declared is granted to OPs only. To let ordinary players use a command without any setup, declare a default. A module does so in its own `plugin.yml` <Badge type="info" text="7.10+" />:
 
@@ -94,7 +94,7 @@ An external plugin declares `permissions:` in its `plugin.yml` or `paper-plugin.
 Before 7.10.0, `permissions:` in a module had no effect. After the upgrade it does: `default: true` gives the permission to everyone, and `default: false` takes it away from OPs as well.
 :::
 
-### Numbers in permissions <Badge type="info" text="7.10+" /> {#permission-numbers}
+### Numbers in Permissions <Badge type="info" text="7.10+" /> {#permission-numbers}
 
 Operators can set a limit with a permission such as `home.max.5`:
 
@@ -108,7 +108,7 @@ This returns the largest number granted to the player, or your default if there 
 Once `home.max.1` is declared, every OP has it, so OPs get a limit of 1 instead of your default.
 :::
 
-### Which commands players can see {#visibility}
+### Which Commands Players Can See {#visibility}
 
 Without the permission on the class, the whole command is missing from completion and the server answers that it does not exist. Without the permission on a method, the subcommand is missing from completion, but typing it in full gets a reply that names the missing permission.
 
@@ -140,7 +140,7 @@ Commands of /home:
 
 A module must declare `api-version: 71000` or higher. On older UltiTools versions, asking for help fails if the class has no `handleHelp`.
 
-## Testing commands {#tests}
+## Testing Commands {#tests}
 
 The [test kit](../advanced/testing) runs commands without a server:
 
@@ -172,7 +172,7 @@ An external plugin uses `@UltiToolsTest(externalPlugins = TownPlugin.class)`. Ca
 
 A small mark beside a heading shows the version that introduced the feature. Your module's `api-version` must be at least that level: `71000` for `7.10+`, `71300` for `7.13+`. An external plugin needs that UltiTools version or a later one on the server.
 
-## Moved sections {#moved}
+## Where Old Links Went {#moved}
 
 The sections that used to be on this page are now on the pages above. An old link takes you to the new place. If it does not, look it up here.
 

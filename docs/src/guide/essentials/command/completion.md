@@ -2,7 +2,7 @@
 
 UltiTools completes fixed words, online players, items, worlds and enums by itself. This page shows how to offer suggestions of your own.
 
-## Choosing a method {#choosing}
+## Choosing a Method {#choosing}
 
 | Where the suggestions come from | What to use |
 |---|---|
@@ -16,7 +16,7 @@ UltiTools completes fixed words, online players, items, worlds and enums by itse
 Your code may run on the main thread on every key press. Do not query a database, read files or use the network in it.
 :::
 
-## Completion methods {#method}
+## Completion Methods {#method}
 
 Put the name of the method in `suggest`:
 
@@ -43,7 +43,7 @@ The method can have only the parameters below. `String` is the part being typed,
 
 Return a `List<String>`. With other parameters, the module does not load. The [panel](../../advanced/panel-integration#command-completion) also asks for suggestions <Badge type="info" text="7.11+" />; the sender is not a `Player` then.
 
-## Built-in suggestions {#built-in}
+## Built-in Suggestions {#built-in}
 
 | `suggest` | Suggestions |
 |---|---|
@@ -57,7 +57,7 @@ Use the three material keys and `@toggle` with a `String` argument. `Material` a
 
 To add a key of your own, call `TabCompletionManager.getInstance().register("@warps", completer)` in a `@PostConstruct` method of a bean. In `registerSelf()` it would be too late. If a key is misspelled or not registered, the module does not load and the log shows `ULTI-4007`.
 
-## Sharing completion methods {#shared}
+## Sharing Completion Methods {#shared}
 
 The framework looks for the method in the command class first, and then in the classes named by `@CmdSuggest`:
 
@@ -71,7 +71,7 @@ public class WarpAdminCommand extends BaseCommandExecutor { /* … */ }
 
 If the method is found in neither place, a module shows the text of `suggest` as a hint. It can also be a key in the [language files](../messages#module-annotation-text). An external plugin shows nothing. If you misspell a method name, that text is what you see.
 
-## One method for all arguments {#override}
+## One Method for All Arguments {#override}
 
 Arguments without `suggest` call the `suggest` method of the command class:
 
@@ -86,7 +86,7 @@ protected List<String> suggest(CommandSender sender, String label, String[] args
 - Return `null` to use the completion that comes with the type.
 - Return an empty list to offer nothing.
 
-## Values with spaces <Badge type="info" text="7.10+" /> {#values-that-contain-spaces}
+## Values with Spaces <Badge type="info" text="7.10+" /> {#values-that-contain-spaces}
 
 Return the plain text, such as `my home`. After the player accepts it, the input box shows `"my home"` and the method receives `my home`. Do not add the quotes yourself.
 
@@ -94,7 +94,7 @@ Return the plain text, such as `my home`. After the player accepts it, the input
 - Inside an open quote, your method is first called with the text without the quote, such as `my ho`. If nothing matches, it is called again with the text split at spaces.
 - Quotes are not added for `raw = true`, for `<text...>`, or for types other than `String`, enums, `World` and custom types.
 
-## When no suggestions appear {#troubleshooting}
+## When No Suggestions Appear {#troubleshooting}
 
 - Without the permission, neither the subcommand nor its arguments are completed. After a permission change, the player has to join again.
 - If two formats share the same argument in the same place and both set `suggest`, their suggestions are shown together.

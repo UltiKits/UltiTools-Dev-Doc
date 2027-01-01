@@ -2,7 +2,7 @@
 
 Many features let operators write commands in a configuration file, such as `give {player} diamond 3` after a vote. `ConfiguredCommands` fills in the placeholders, runs the commands and tells you which lines did not run. Modules and external plugins can both use it.
 
-## Running a list of commands {#run}
+## Running a List of Commands {#run}
 
 <<< @/../examples/src/main/java/com/ultikits/docs/town/VoteRewards.java#run
 
@@ -27,7 +27,7 @@ The check cannot exclude words that have a special meaning in some commands, suc
 
 Placeholders such as `%name%` are passed to the command unchanged. If you need them, replace them first and pass the result with `with(...)`.
 
-## Reading the result {#report}
+## Reading the Result {#report}
 
 `report.notRun()` lists the lines that did not run, each with `command()`, `reason()`, `message()` and `cause()`:
 

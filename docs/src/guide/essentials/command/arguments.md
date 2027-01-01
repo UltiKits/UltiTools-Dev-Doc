@@ -2,7 +2,7 @@
 
 UltiTools reads what the player types according to the Java type of each method parameter. If a value cannot be read, the sender is told what is wrong and your method does not run.
 
-## Choosing a type {#types}
+## Choosing a Type {#types}
 
 | What to read | Java type | What the player types |
 |---|---|---|
@@ -22,7 +22,7 @@ UltiTools reads what the player types according to the Java type of each method 
 
 A value with spaces needs double quotes, as in `/home set "my home"`. If a quote is not closed, the command does not run.
 
-## Remaining text {#rest}
+## Remaining Text {#rest}
 
 `<text...>` at the end of the format receives everything that follows, without quotes:
 
@@ -32,7 +32,7 @@ A value with spaces needs double quotes, as in `/home set "my home"`. If a quote
 - If nothing is typed, you receive an empty string or an empty array.
 - It cannot be followed by another argument. Use `<reason> silent` instead, and let the sender quote a reason that has spaces.
 
-## Arguments that can be left out <Badge type="info" text="7.10+" /> {#optional-last-parameter}
+## Arguments That Can Be Left Out <Badge type="info" text="7.10+" /> {#optional-last-parameter}
 
 Square brackets mean that the argument can be left out. You then receive `null`:
 
@@ -42,7 +42,7 @@ Square brackets mean that the argument can be left out. You then receive `null`:
 - The type cannot be a primitive such as `int`. Use `Integer`.
 - Do not add another format without the argument, such as both `heal` and `heal [player]`, or a fixed word in the same place, such as `heal all`. The input would be ambiguous, so the command is refused.
 
-## Offline players {#offline-players}
+## Offline Players {#offline-players}
 
 How an `OfflinePlayer` argument finds the player depends on whether the method is [asynchronous](./async):
 
@@ -60,7 +60,7 @@ When an asynchronous lookup meets an unknown name or a network error, the server
 - Each sender can look up one name at a time, and the whole server four. Above that, the sender is asked to try again later.
 - If the server does not authenticate players, the UUID is calculated from the name as typed. Different case gives a different UUID.
 
-### Finding players outside commands <Badge type="info" text="7.10+" /> {#finding-players}
+### Finding Players Outside Commands <Badge type="info" text="7.10+" /> {#finding-players}
 
 `Bukkit.getOfflinePlayer(name)` can make the main thread wait for the network. In services and listeners, use `PlayerLookup`, which can be injected:
 
@@ -92,7 +92,7 @@ By default a `World` argument reads a key such as `minecraft:the_nether`. With `
 
 Case does not matter, and a name with spaces needs quotes. Only loaded worlds are found. For a world that may not be loaded, use `String`.
 
-## Lengths of time <Badge type="info" text="7.10+" /> {#durations}
+## Lengths of Time <Badge type="info" text="7.10+" /> {#durations}
 
 <<< @/../examples/src/main/java/com/ultikits/docs/town/StaffCommand.java#duration
 
@@ -110,7 +110,7 @@ Players can type `hard` or `HARD`. Completion lists all names in lower case. Aft
 
 The constant names are what players type, so renaming one changes the command. To leave out some values or use other names, write a parser as described below.
 
-## Custom types {#custom-type-parsers}
+## Custom Types {#custom-type-parsers}
 
 To read a type of your own, write a `TypeParser` with `@Component` <Badge type="info" text="7.10+" />:
 
@@ -133,7 +133,7 @@ The command can then use the type directly:
 
 To share one parser among all modules and plugins, call `TypeParserRegistry.getInstance().register(…)` before the commands are registered, and unregister it when you stop. For the same type, your own `@Component` parser comes first.
 
-## Keeping quotes and backslashes {#raw}
+## Keeping Quotes and Backslashes {#raw}
 
 A `String` argument loses its outer quotes, and `\` is interpreted. To receive the word exactly as typed, add `raw = true`:
 
