@@ -38,7 +38,8 @@ for (const [locale, file, intro] of [['', 'index', 'A Java framework'], ['zh/', 
       assert.ok(md.includes(intro), path);
       assert.ok(md.includes('guide/essentials/cmd-executor'), path);
       assert.ok(!md.includes('<template #'), path);
-      for (const text of ['/expedition', 'Node.target', '1,000', '%mymine_coins%', '/settings',
+      for (const text of ['/expedition', 'Node.target', locale ? '海拔 3,420 米' : '3,420 m',
+        '1,000', '%mymine_coins%', '/settings',
         'Tests run: 1, Failures: 0', 'greetsThePlayer']) {
         assert.ok(md.includes(text), path + ' missing ' + text);
       }

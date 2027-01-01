@@ -68,7 +68,7 @@ home:
   ui:
     title: Player interfaces
     href: ./guide/advanced/layout-pages
-    summary: Players who load the resource pack see the custom map. Others see vanilla dialogs with the same information and choices.
+    summary: The framework’s panel pack provides the interface, and the example’s image pack adds the custom map. Without the panel pack, players see a vanilla dialog with the same information and choices.
     experimental: true
   expedition:
     title: Snow Expedition
@@ -79,7 +79,7 @@ home:
     panels:
     - [Route selection, "The map shows Pine Lake, Ice Pass and North Peak. North Peak is selected at 3,420 m."]
     - [Preparation, "Bread, lanterns and honey bottles weigh 12 kg of the 20 kg limit"]
-    - [Arrival and rewards, The party reaches North Peak after three camps. The reward panel shows 12 emeralds and 2 diamonds.]
+    - [Arrival and rewards, "The party reaches North Peak after three camps. The reward panel shows 12 emeralds and 2 diamonds."]
   examples: Code examples
   cases:
   - id: transfer

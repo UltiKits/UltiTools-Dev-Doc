@@ -15,6 +15,7 @@ def check_home_examples(browser):
         page.goto(f"http://localhost:{port}/{locale}")
         shots = page.locator(".home .panels a")
         assert shots.count() == 3
+        assert "3,420" in shots.first.locator("img").get_attribute("alt")
         for link in shots.all():
             assert link.evaluate("a => a.href === a.querySelector('img').src && a.innerText.trim()")
         images = page.locator(".home img")

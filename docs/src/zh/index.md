@@ -68,7 +68,7 @@ home:
   ui:
     title: 玩家界面组件
     href: ./guide/advanced/layout-pages
-    summary: 玩家加载资源包后可以看到自绘地图。未加载资源包的玩家会看到内容相同的原版对话框。
+    summary: 框架的面板包提供操作面板，示例的图片包在面板上显示自绘地图。未加载面板包时，玩家看到的原版对话框包含相同的信息和选项。
     experimental: true
   expedition:
     title: 雪山远征
@@ -78,9 +78,9 @@ home:
     video: 雪山远征实机录像 · 选择营地、调整物资和出发
     href: https://github.com/UltiKits/UltiTools-Dev-Doc/tree/2f9e9890630e0c93663d162624937cff0cbba140/examples/src/main/java/com/ultikits/docs/expedition
     panels:
-    - [路线选择, 松湖、冰隘和北峰三个营地中已选中北峰，海拔 3,420 米]
-    - [出发准备, 队伍携带面包、灯笼和蜂蜜瓶，负重 12 千克，上限 20 千克]
-    - [行程与奖励, 抵达北峰，经过三个营地，奖励栏显示 12 颗绿宝石和 2 颗钻石]
+    - [路线选择, "松湖、冰隘和北峰三个营地中已选中北峰，海拔 3,420 米"]
+    - [出发准备, "队伍携带面包、灯笼和蜂蜜瓶，负重 12 千克，上限 20 千克"]
+    - [行程与奖励, "抵达北峰，经过三个营地，奖励栏显示 12 颗绿宝石和 2 颗钻石"]
   examples: 开发示例
   cases:
   - id: transfer

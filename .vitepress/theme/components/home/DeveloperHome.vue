@@ -162,7 +162,7 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
             <small v-if="item.experimental">{{ home.experimental }}</small>
           </h3>
           <p>{{ item.summary }}</p>
-          <div class="sample editor">
+          <div class="sample editor" :class="item.id">
             <slot :name="item.id" />
             <div class="result">
               <img v-if="media[item.id]" :src="media[item.id]" :alt="item.result"
@@ -174,7 +174,10 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
                   {{ name }} <b>{{ amount }}</b>
                 </div>
               </div>
-              <div v-else><strong>JUnit</strong><code>{{ item.result }}</code></div>
+              <div v-else>
+                <strong>JUnit</strong>
+                <code><template v-for="(stat, i) in item.result.split(', ')" :key="stat">{{ i ? ', ' : '' }}<span>{{ stat }}</span></template></code>
+              </div>
             </div>
           </div>
         </article>

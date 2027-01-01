@@ -617,6 +617,12 @@ a:focus-visible {
   margin: auto;
   border-radius: 4px;
 }
+.toggle .result img {
+  width: min(100%, 380px);
+  max-width: 100%;
+  aspect-ratio: 5 / 1;
+  object-fit: cover;
+}
 .result strong {
   display: block;
   color: var(--link);
@@ -632,6 +638,9 @@ a:focus-visible {
 .result code {
   font: var(--sm)/1.6 var(--mono);
   text-wrap: balance;
+}
+.result code span {
+  white-space: nowrap;
 }
 .guides {
   border-top: 1px solid var(--thin);
@@ -708,13 +717,13 @@ a:focus-visible {
   .examples {
     gap: var(--xl) var(--section);
   }
-  .sample {
+  .sample:is(.transfer, .coins) {
     grid-template-columns: minmax(0, 1fr) 34%;
   }
   .sample :deep(pre) {
     font-size: 12.5px;
   }
-  .result {
+  .sample:is(.transfer, .coins) .result {
     border-top: 0;
     border-left: 1px solid var(--thin);
   }
