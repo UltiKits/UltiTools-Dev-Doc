@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 438" width="560" height="438" role="img" aria-label="容器结束后物品归谁" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+<style>
+.bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:1.5}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5}.good{fill:#dcfce7;stroke:#15803d;stroke-width:1.5}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.5}
+text{fill:#1e293b}.soft{fill:#475569}.line{stroke:#64748b;stroke-width:2;fill:none}.head{fill:#64748b}
+@media (prefers-color-scheme:dark){.bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}.good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}text{fill:#eef2f8}.soft{fill:#b8c4d6}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="bg" x="1" y="1" width="558" height="436" rx="14"/>
+<rect class="blue" x="18" y="18" width="524" height="44" rx="8"/>
+<text x="280" y="47">COMMIT：交给存储写入</text>
+<rect class="box" x="18" y="76" width="206" height="46" rx="8"/>
+<text x="121" y="106">written</text>
+<path class="line" d="M226 99H262" marker-end="url(#a)"/>
+<rect class="good" x="266" y="76" width="276" height="46" rx="8"/>
+<text x="404" y="106">物品已存好</text>
+<rect class="box" x="18" y="132" width="206" height="46" rx="8"/>
+<text x="121" y="162">refused</text>
+<path class="line" d="M226 155H262" marker-end="url(#a)"/>
+<rect class="good" x="266" y="132" width="276" height="46" rx="8"/>
+<text x="404" y="162">玩家放入的物品退还</text>
+<rect class="box" x="18" y="188" width="206" height="46" rx="8"/>
+<text x="121" y="218">unknown 或超时</text>
+<path class="line" d="M226 211H262" marker-end="url(#a)"/>
+<rect class="bad" x="266" y="188" width="276" height="46" rx="8"/>
+<text x="404" y="218">不退还，由你的存储负责</text>
+<rect class="blue" x="18" y="258" width="524" height="44" rx="8"/>
+<text x="280" y="287">RETURN_TO_CONTRIBUTORS：归还</text>
+<rect class="box" x="18" y="316" width="206" height="46" rx="8"/>
+<text x="121" y="346">有玩家放入</text>
+<path class="line" d="M226 339H262" marker-end="url(#a)"/>
+<rect class="good" x="266" y="316" width="276" height="46" rx="8"/>
+<text x="404" y="346">还给放入的玩家</text>
+<rect class="box" x="18" y="372" width="206" height="46" rx="8"/>
+<text x="121" y="402">没有玩家放入</text>
+<path class="line" d="M226 395H262" marker-end="url(#a)"/>
+<rect class="bad" x="266" y="372" width="276" height="46" rx="8"/>
+<text x="404" y="402">处理器收到全零 UUID</text>
+</svg>

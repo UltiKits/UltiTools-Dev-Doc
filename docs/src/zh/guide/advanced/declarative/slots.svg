@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="560" height="300" role="img" aria-label="没有写槽位的三个组件" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+<style>
+.bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:1.5}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:1.5}.good{fill:#dcfce7;stroke:#15803d;stroke-width:1.5}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.5}
+text{fill:#1e293b}.soft{fill:#475569}.line{stroke:#64748b;stroke-width:2;fill:none}.head{fill:#64748b}
+@media (prefers-color-scheme:dark){.bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}.good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}text{fill:#eef2f8}.soft{fill:#b8c4d6}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="bg" x="1" y="1" width="558" height="298" rx="14"/>
+<text x="280" y="38">放进 Container，都不写 slot</text>
+<rect class="bad" x="28" y="54" width="50" height="50" rx="8"/>
+<text x="53" y="86">C</text>
+<rect class="box" x="84" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="140" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="196" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="252" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="308" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="364" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="420" y="54" width="50" height="50" rx="8"/>
+<rect class="box" x="476" y="54" width="50" height="50" rx="8"/>
+<text x="280" y="130" class="soft" font-size="17">A、B、C 都在槽位 0，只剩下 C</text>
+<text x="280" y="182">放进 GridView</text>
+<rect class="good" x="28" y="198" width="50" height="50" rx="8"/>
+<text x="53" y="230">A</text>
+<rect class="good" x="84" y="198" width="50" height="50" rx="8"/>
+<text x="109" y="230">B</text>
+<rect class="good" x="140" y="198" width="50" height="50" rx="8"/>
+<text x="165" y="230">C</text>
+<rect class="box" x="196" y="198" width="50" height="50" rx="8"/>
+<rect class="box" x="252" y="198" width="50" height="50" rx="8"/>
+<rect class="box" x="308" y="198" width="50" height="50" rx="8"/>
+<rect class="box" x="364" y="198" width="50" height="50" rx="8"/>
+<rect class="box" x="420" y="198" width="50" height="50" rx="8"/>
+<rect class="box" x="476" y="198" width="50" height="50" rx="8"/>
+<text x="280" y="274" class="soft" font-size="17">从 startSlot 开始依次排开</text>
+</svg>

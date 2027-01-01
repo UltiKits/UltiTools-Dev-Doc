@@ -168,7 +168,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Items',
                 link: 'essentials/items',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Owed Items',
+                        link: 'essentials/item/owed-items'
+                    },
+                    {
+                        text: 'Storing Items',
+                        link: 'essentials/item/storage'
+                    },
+                    {
+                        text: 'Registering Recipes',
+                        link: 'essentials/item/recipes'
+                    }
+                ]
             },
             {
                 text: 'Exception Handling',
@@ -305,7 +318,24 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Dialogs and Menus',
                 link: 'advanced/ui-service',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Forms',
+                        link: 'advanced/ui/forms'
+                    },
+                    {
+                        text: 'A Series of Pages',
+                        link: 'advanced/ui/pages'
+                    },
+                    {
+                        text: 'Chest Screens',
+                        link: 'advanced/ui/chest'
+                    },
+                    {
+                        text: 'Storing Real Items',
+                        link: 'advanced/ui/containers'
+                    }
+                ]
             },
             {
                 text: 'Component Pages',
@@ -317,11 +347,11 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: 'Component Reference',
+                        text: 'Components',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: 'Form Pages',
+                        text: 'Form Layouts',
                         link: 'advanced/layout-forms'
                     },
                     {
@@ -331,16 +361,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Images and Animation',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: 'Parts and Limits',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
             {
                 text: 'Declarative GUI',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI Interface',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -405,8 +435,8 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/player-features'
             },
             {
-                text: 'Component Page Settings',
-                link: 'advanced/layout-settings'
+                text: 'UI and Items',
+                link: 'server/ui-and-items'
             }
         ]
     },

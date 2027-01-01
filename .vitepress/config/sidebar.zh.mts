@@ -165,7 +165,20 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '物品',
                 link: 'essentials/items',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '补发物品',
+                        link: 'essentials/item/owed-items'
+                    },
+                    {
+                        text: '存储物品',
+                        link: 'essentials/item/storage'
+                    },
+                    {
+                        text: '注册配方',
+                        link: 'essentials/item/recipes'
+                    }
+                ]
             },
             {
                 text: '异常处理',
@@ -299,10 +312,27 @@ const sidebarGuideZH: SidebarItemExt[] = [
         text: '界面系统',
         items: [
             {
-                text: '界面',
+                text: '对话框与菜单',
                 link: 'advanced/ui-service',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '表单',
+                        link: 'advanced/ui/forms'
+                    },
+                    {
+                        text: '连续页面',
+                        link: 'advanced/ui/pages'
+                    },
+                    {
+                        text: '箱子界面',
+                        link: 'advanced/ui/chest'
+                    },
+                    {
+                        text: '存放真实物品',
+                        link: 'advanced/ui/containers'
+                    }
+                ]
             },
             {
                 text: '整页组件',
@@ -314,30 +344,30 @@ const sidebarGuideZH: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: '组件参考',
+                        text: '组件',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: '表单页',
+                        text: '表单排版',
                         link: 'advanced/layout-forms'
                     },
                     {
-                        text: '组件自定义',
+                        text: '自定义组件',
                         link: 'advanced/layout-custom'
                     },
                     {
                         text: '图片与动画',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: '部件与限制',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
             {
-                text: '声明式 GUI',
+                text: '声明式界面',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI 界面',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -402,8 +432,8 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'server/player-features'
             },
             {
-                text: '整页组件界面的服主设置',
-                link: 'advanced/layout-settings'
+                text: '界面与物品运维',
+                link: 'server/ui-and-items'
             }
         ]
     },
