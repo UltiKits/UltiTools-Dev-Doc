@@ -113,7 +113,7 @@
 
 ## 单独的模块 {#module}
 
-给库加上 `plugin.yml` 和一个[模块主类](./ulti-tools-plugin)，`registerSelf()` 返回 `true` 就可以。使用者把依赖写成 `<scope>provided</scope>`，并在主类上声明：
+给库加上 `plugin.yml` 和一个[模块主类](./ulti-tools-plugin)，`registerSelf()` 返回 `true` 就可以。使用者把依赖写成 `<scope>provided</scope>`，并在主类上[声明依赖](./module-dependencies)：
 
 ```java
 @PluginDependency(depends = "WidgetsModule")
@@ -130,6 +130,8 @@
 | 库 | `depend: [UltiTools]` |
 | 使用它的模块 | `depend: [Widgets]` |
 | 使用它的外部插件 | `depend: [UltiTools, Widgets]` |
+
+外部插件用 `paper-plugin.yml` 时，把两个插件都写进 `dependencies.server`，格式见[外部插件](./external-plugin-api)。
 
 使用者的依赖同样写成 `<scope>provided</scope>`。组件不要依赖库的 `onEnable()` 先运行，模块可能更早用到它的类。
 

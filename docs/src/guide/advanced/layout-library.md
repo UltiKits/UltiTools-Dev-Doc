@@ -113,7 +113,7 @@ External plugins look in their own JAR first, so they have no conflict even with
 
 ## A separate module {#module}
 
-Add a `plugin.yml` and a [module main class](./ulti-tools-plugin) to the library. It is enough that `registerSelf()` returns `true`. Users give the dependency `<scope>provided</scope>` and declare it on their main class:
+Add a `plugin.yml` and a [module main class](./ulti-tools-plugin) to the library. It is enough that `registerSelf()` returns `true`. Users give the dependency `<scope>provided</scope>` and [declare it](./module-dependencies) on their main class:
 
 ```java
 @PluginDependency(depends = "WidgetsModule")
@@ -130,6 +130,8 @@ The library is an ordinary `JavaPlugin`, and does not need to call `UltiToolsAPI
 | The library | `depend: [UltiTools]` |
 | A module that uses it | `depend: [Widgets]` |
 | An external plugin that uses it | `depend: [UltiTools, Widgets]` |
+
+An external plugin with a `paper-plugin.yml` lists both plugins under `dependencies.server`. See [external plugins](./external-plugin-api) for the format.
 
 Users give this dependency `<scope>provided</scope>` as well. Components must not rely on the library's `onEnable()` having run, because a module can use its classes earlier.
 
