@@ -75,6 +75,14 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 collapsed: true,
                 items: [
                     {
+                        text: 'Setting Types',
+                        link: 'essentials/config/types'
+                    },
+                    {
+                        text: 'Changing Settings from Commands',
+                        link: 'essentials/config/saving'
+                    },
+                    {
                         text: 'Validation',
                         link: 'advanced/config-validation'
                     },

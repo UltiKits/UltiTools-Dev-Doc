@@ -72,6 +72,14 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 collapsed: true,
                 items: [
                     {
+                        text: '设置的类型',
+                        link: 'essentials/config/types'
+                    },
+                    {
+                        text: '用命令修改配置',
+                        link: 'essentials/config/saving'
+                    },
+                    {
                         text: '配置校验',
                         link: 'advanced/config-validation'
                     },
