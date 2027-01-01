@@ -34,14 +34,14 @@ If you already have a project, take these three steps.
 <dependency>
     <groupId>com.ultikits</groupId>
     <artifactId>UltiTools-API</artifactId>
-    <version>7.17.0</version>
+    <version>7.18.0</version>
     <scope>provided</scope>
 </dependency>
 ```
 
 ```kotlin [Gradle]
 dependencies {
-    compileOnly("com.ultikits:UltiTools-API:7.17.0")
+    compileOnly("com.ultikits:UltiTools-API:7.18.0")
 }
 ```
 

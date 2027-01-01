@@ -2,7 +2,7 @@
 
 从一个 7.x 升级到更新的 7.x，通常不用改代码，也不用重新构建。本页列出要当心的变化。有些不报错，却会影响数据、权限或者玩家的物品。有些会让旧的 JAR 在服主换上新版 UltiTools 以后加载失败或报错。
 
-找到你现在的版本，看它后面的每一行。每个版本的全部变化见[发布说明](../release-notes/7.17.0)。从 6.x 升级的，请看 [UltiTools 6.x 迁移](./upgrading-to-7)。
+找到你现在的版本，看它后面的每一行。每个版本的全部变化见[发布说明](../release-notes/7.18.0)。从 6.x 升级的，请看 [UltiTools 6.x 迁移](./upgrading-to-7)。
 
 ::: tip 用到新功能时
 模块要提高 [`api-version`](./module-versioning#按-api-级别选择版本)，外部插件要[自己检查版本](./external-plugin-api#version-check)。只是换上新的 UltiTools，这两样都不用动。
@@ -58,7 +58,7 @@
 | 7.12.2 | `ignoreCancelled = true` 的点击监听器，不再收到框架箱子界面外的空点击 | 需要这些点击就去掉它 |
 | 7.12.2 | 用代码保存设置时，如果会删掉文件里读不出来的条目，会抛出 `ConfigWriteRefusedException`，什么都不写 | 把 `getReason()` 显示给执行命令的人 |
 
-## 7.13.0 到 7.17.0 {#v7-13}
+## 7.13.0 到 7.18.0 {#v7-13}
 
 | 版本 | 检查什么 | 怎么做 |
 |---|---|---|
@@ -73,6 +73,7 @@
 | 7.16.0 | 传给对话框的一段文字超过 65,535 字节时，对话框不显示 | 拆成几段 |
 | 7.16.0 | 别人传来的选项列表可能是空的，这时退出按钮的序号是 `-1` | 先检查 `options().isEmpty()` |
 | 7.17.0 | 查询条件、`update` 的新值里直接传 `Player`、`OfflinePlayer` 或实体，会抛出 `DataAccessException`，报 `ULTI-3007`。以前在 SQLite 上会存成一段没用的文字，`ne(player)` 还会匹配到所有玩家的行 | 改传 `getUniqueId()`，并检查以前存进去的行 |
+| 7.18.0 | 对话框以 `UNSUPPORTED` 结束后，之前的界面一般还开着 | 要重新打开之前的界面时，先检查那个会话是不是还开着，见[对话框与菜单](./ui-service#unsupported) |
 
 ## 没有 default 的 switch {#recompile}
 

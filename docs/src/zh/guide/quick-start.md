@@ -12,7 +12,7 @@ footer: false
 
 - JDK 25，以及 Maven 或 Gradle。
 - 一台 Paper 26.3 服务器，从 [Paper 下载页](https://papermc.io/downloads/paper)下载。本指南用 [build 258](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) 验证。
-- UltiTools 7.17.0，从 [GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.17.0) 或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.17.0/UltiTools-API-7.17.0.jar) 下载，放进服务器的 `plugins/`。第一次启动要联网下载运行库。
+- UltiTools 7.18.0，从 [GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.18.0) 或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.18.0/UltiTools-API-7.18.0.jar) 下载，放进服务器的 `plugins/`。第一次启动要联网下载运行库。
 
 ## 项目创建
 
@@ -54,7 +54,7 @@ HelloModule/
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <ultitools.version>7.17.0</ultitools.version>
+    <ultitools.version>7.18.0</ultitools.version>
   </properties>
   <repositories>
     <repository>
@@ -127,7 +127,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.ultikits:UltiTools-API:7.17.0")
+    compileOnly("com.ultikits:UltiTools-API:7.18.0")
     compileOnly("io.papermc.paper:paper-api:26.3.build.258-stable")
 }
 
@@ -160,7 +160,7 @@ rootProject.name = "HelloModule"
 name: HelloModule
 version: '${project.version}'
 main: com.example.hellomodule.HelloModule
-api-version: 71700
+api-version: 71800
 ```
 
 | 字段 | 说明 |
@@ -168,7 +168,7 @@ api-version: 71700
 | `name` | 模块名 |
 | `version` | 模块的版本，构建时自动填入 |
 | `main` | 主类的全名 |
-| `api-version` | 支持的最低 UltiTools 版本，`71700` 就是 7.17.0。更旧的 UltiTools 会拒绝加载。它不是 Paper 的版本，写法见[模块版本规范](./advanced/module-versioning#按-api-级别选择版本) |
+| `api-version` | 支持的最低 UltiTools 版本，`71800` 就是 7.18.0。更旧的 UltiTools 会拒绝加载。它不是 Paper 的版本，写法见[模块版本规范](./advanced/module-versioning#按-api-级别选择版本) |
 
 ### 模块主类
 
@@ -223,7 +223,7 @@ gradle build
 ```text
 服务器/
 └── plugins/
-    ├── UltiTools-API-7.17.0.jar          ← UltiTools
+    ├── UltiTools-API-7.18.0.jar          ← UltiTools
     └── UltiTools/
         └── plugins/
             └── HelloModule-1.0.0.jar     ← 你的模块

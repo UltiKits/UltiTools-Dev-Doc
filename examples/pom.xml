@@ -20,9 +20,9 @@
     <properties>
         <!-- Must equal versionsConfig.current in .vitepress/config.mts
              and the latest <release> on Maven Central. Verified by CI. -->
-        <ultitools.version>7.17.0</ultitools.version>
+        <ultitools.version>7.18.0</ultitools.version>
         <!-- The newest test kit of the same X.Y line. Not every framework patch release has one. -->
-        <ultitools.testkit.version>7.17.0</ultitools.testkit.version>
+        <ultitools.testkit.version>7.18.0</ultitools.testkit.version>
         <maven.compiler.release>25</maven.compiler.release>
         <lombok.version>1.18.48</lombok.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
