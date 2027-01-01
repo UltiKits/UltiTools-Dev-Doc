@@ -30,7 +30,7 @@ const navZH = [
     {
         text: '发布说明',
         activeMatch: `/guide/release-notes/`,
-        link: '/zh/guide/release-notes/7.16.0',
+        link: '/zh/guide/release-notes/7.17.0',
         skipVersioning: true
     }
 ]

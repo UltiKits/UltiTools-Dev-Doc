@@ -12,7 +12,7 @@ When a new version changes an entity class, the tables of server owners are stil
 | [Rows without an ID in a very old SQLite table](#rows-without-id) | Mostly | Read the start-up log and handle the rows that are left |
 | Removing a field | SQLite and MySQL keep the old column. JSON drops the old value the next time it saves the row | Make sure that the old values are really not needed |
 
-A new table name means a new, empty table. On SQLite and MySQL, a new column name means a new, empty column. Old data does not follow in either case.
+A new table name means a new, empty table. On SQLite and MySQL, a new column name means a new column. Old data does not follow in either case.
 
 ## Adding a Column {#add-column}
 
@@ -133,6 +133,12 @@ UltiTools calls your function once for every row. The second argument is the sam
 | A column that only some versions in between have | In the old entity, use a type that can be empty, such as `Integer`, and mark it with `@DataSteps.OptionalColumn`. Without the column, you read `null`. Without the mark, a missing column stops loading |
 | The new entity gets `@Unique` | The target class of a step cannot have `@Unique`. Put it on a subclass with the same table name, and use the subclass everywhere else |
 | The table has rows, but perhaps none needs a change | Add `.mayChangeNothing()` after `convert(...)`. Otherwise it counts as a failure |
+
+These rules apply to every step:
+
+- JSON stores a value under the Java field name or `@SerializedName`, not under the `@Column` name. Keep the same stored name in all old classes and in the current class, and do not use it for another column.
+- A step adds the missing fields of the target class to every row, even if you return `false` for it. In such a row, they hold the initial value of the Java field on JSON, and are empty on SQLite and MySQL. If the column type has a `DEFAULT`, they hold that default there.
+- After you release a step, do not change `name` in `plugin.yml`, and do not turn a module into an external plugin or back. SQLite and JSON keep data by name, so the old data is not found under a new one. MySQL refuses to run the same step on the same table again under another name, and the module or plugin does not load.
 
 Tell server owners this before you release:
 
