@@ -309,10 +309,6 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Declarative GUI',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI Interface',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -371,10 +367,6 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'UI and Items',
                 link: 'server/ui-and-items'
-            },
-            {
-                text: 'Component Page Settings',
-                link: 'advanced/layout-settings'
             }
         ]
     },

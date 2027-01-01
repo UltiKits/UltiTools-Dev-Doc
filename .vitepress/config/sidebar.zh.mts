@@ -306,10 +306,6 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '声明式界面',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI 界面',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -368,10 +364,6 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '界面与物品运维',
                 link: 'server/ui-and-items'
-            },
-            {
-                text: '整页组件界面的服主设置',
-                link: 'advanced/layout-settings'
             }
         ]
     },
