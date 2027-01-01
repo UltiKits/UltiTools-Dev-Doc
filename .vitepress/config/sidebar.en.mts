@@ -364,6 +364,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'advanced/layout-custom'
                     },
                     {
+                        text: 'Publishing a Component Library',
+                        link: 'advanced/layout-library'
+                    },
+                    {
                         text: 'Images and Animation',
                         link: 'advanced/layout-images'
                     },
