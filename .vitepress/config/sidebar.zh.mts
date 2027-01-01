@@ -309,9 +309,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
             },
             {
                 text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli',
-                collapsed: true,
-                items: []
+                link: 'advanced/ultikits-cli'
             },
             {
                 text: 'UltiTools Maven 插件',
@@ -327,6 +325,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布',
         items: [
+            {
+                text: '发布模块',
+                link: 'advanced/publishing'
+            },
             {
                 text: '模块版本规范',
                 link: 'advanced/module-versioning',

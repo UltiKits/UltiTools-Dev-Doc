@@ -312,9 +312,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
             },
             {
                 text: 'UltiKits CLI',
-                link: 'advanced/ultikits-cli',
-                collapsed: true,
-                items: []
+                link: 'advanced/ultikits-cli'
             },
             {
                 text: 'UltiTools Maven Plugin',
@@ -330,6 +328,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Releasing',
         items: [
+            {
+                text: 'Publishing a Module',
+                link: 'advanced/publishing'
+            },
             {
                 text: 'Module Versioning',
                 link: 'advanced/module-versioning',

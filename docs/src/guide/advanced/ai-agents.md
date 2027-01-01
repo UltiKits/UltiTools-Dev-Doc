@@ -1,32 +1,51 @@
-# Project guidance for coding agents
+# Project guide for coding agents
 
-As of v7.1.0, module authors and developers using UltiTools from their own plugins can give a coding agent documentation for the framework version their project resolves. The documentation bundle, `AGENTS.md` and the [experimental test kit](./testing) are independent options. None requires adopting the scaffold or a particular testing workflow.
+A coding agent that writes from memory often uses the wrong version. Let it read the documentation of the version you depend on first. This works the same for modules and external plugins.
 
 ## Version-matched local documentation
 
-For 7.1.0 and later, the [CLI scaffold](./ultikits-cli#scaffold-tests) configures Maven plugin 2.1.0. Run `mvn initialize`, then read `target/ultitools-docs/VERSION` to check which framework version Maven resolved. The build generates this directory; keep your own project notes elsewhere.
+The UltiTools JAR contains its own documentation. In a project from the [CLI](./ultikits-cli), run:
 
-| Path relative to `target/ultitools-docs/` | What to read |
-| --- | --- |
-| `README.md`, `index.json`, `index.schema.json` | Bundle entry point, list of files present in this version, and index format |
-| `errors/`, `migration/` | Look up causes and fixes by error code, or read upgrade notes and the `migration/migrations.json` replacement table |
-| `testkit/` | The test kit's own index, errors and testing reference, when its dependency resolves and its JAR contains a bundle |
-| `guide/llms-full.txt` | The full English guide matching `VERSION`, when downloading is enabled and a download or cached copy is available |
+```bash
+mvn initialize
+```
 
-A hand-written Maven project that depends on `com.ultikits:UltiTools-API` 7.1.0 or later can invoke the same [docs and migration goals](./maven-plugin#docs-and-migration). An external plugin keeps its own `JavaPlugin`, declares the UltiTools dependency in its descriptor and calls `UltiToolsAPI.connect(this)` on enable. It does not need to become a module or use the module copy or upload goals. Without the Maven plugin, you can also read the bundle directly under `META-INF/ultitools-docs/` in these framework JARs. UltiTools-API 7.0.0 and earlier do not contain the bundle or the migration table.
+The documentation is then in `target/ultitools-docs/`. Open `VERSION` there first and check that it is the right one:
 
-As of v7.7.0, the main framework JAR and the sources JAR contain the same documentation bundle, including `index.json`. Use `migration/migrations.schema.json` from either JAR to validate the bundled `migration/migrations.json` offline.
+| Path | Content |
+|---|---|
+| `README.md`, `index.json` | Where to start, and the list of files |
+| `errors/` | Cause and fix for every error code |
+| `migration/` | What was removed, and what replaces it |
+| `testkit/` | Documentation and error codes of the test kit, if you depend on it |
+| `guide/llms-full.txt` | The full English text of this site for the same version, if the download worked |
+
+Every build creates this directory again, so do not keep your own files in it.
+
+- In a Maven project you wrote yourself, add the [documentation goal](./maven-plugin#docs-and-migration) first.
+- With Gradle, open the UltiTools-API JAR. The documentation is in `META-INF/ultitools-docs/`.
 
 ## The project AGENTS.md file
 
-For 7.1.0 and later, the [CLI templates](./ultikits-cli#scaffold-tests) for modules and external plugins write an `AGENTS.md` with commands to generate documentation, build with JDK 25 and run in-process tests. It explains how to opt into real-server tests after personally accepting the Mojang EULA. The test kit does not verify client-visible effects; authors choose whether to use it and what to test.
+The `AGENTS.md` from the CLI explains how to read the documentation, build and run the tests. Most coding agents read it on their own.
 
-`<!-- ultitools:managed:start -->` and `<!-- ultitools:managed:end -->` delimit text that a future CLI may refresh. They do not mean the build rewrites the file. Put project-specific notes outside the markers. You can edit or delete the file, or point your own project's instructions at the local bundle or online guide instead.
+Write your own rules outside `<!-- ultitools:managed:start -->` and `<!-- ultitools:managed:end -->`. The CLI may update what is between these marks later.
+
+::: warning Do not let an agent accept the EULA for you
+A real-server test runs only if you have agreed to the [Mojang EULA](https://aka.ms/MinecraftEULA) yourself. Write this setting yourself and do not leave it to an agent.
+:::
 
 ## Full guides by version
 
-Use `https://dev.ultikits.com/v<version>/llms-full.txt` for English; insert `/zh` before the version for Chinese. For example, the Chinese guide for release `7.0.0` is `https://dev.ultikits.com/zh/v7.0.0/llms-full.txt`; the English guide for release `7.1.0` is `https://dev.ultikits.com/v7.1.0/llms-full.txt`. The `llms.txt` index and `llms-full.txt` guide for each stable release remain available at their versioned addresses, even after its pages leave the site. For a snapshot version, keep the `-SNAPSHOT` suffix rather than substituting the site's unversioned full guide. The root `/llms.txt` lists the versions and languages with pages on the site.
+If the agent can use the network, give it one of these addresses with the version you depend on:
 
-## Migration diagnostics
+| Language | Address |
+|---|---|
+| English | `https://dev.ultikits.com/v7.16.0/llms-full.txt` |
+| Chinese | `https://dev.ultikits.com/zh/v7.16.0/llms-full.txt` |
 
-After updating a dependency or applying an agent's edits, run `mvn verify` if your POM binds `check-migration`. The CLI templates for 7.1.0 and later add this binding. Otherwise, [invoke the goal directly](./maven-plugin#docs-and-migration). `check-migration` scans main and test Java sources: a reference to a class or annotation listed as removed fails the build; one listed as deprecated only warns. The diagnostic identifies the file, line, replacement and local documentation. To turn off this check without disabling docs generation, pass `-Dultitools.migration.skip=true`.
+Write a snapshot version in full, for example `v7.16.1-SNAPSHOT`.
+
+## Check the agent's code {#migration-diagnostics}
+
+Run `mvn verify` after a change. A project from the CLI [checks the migration](./maven-plugin#docs-and-migration) at the same time: if the code uses a removed class or annotation, the build fails and names the line and the replacement.
