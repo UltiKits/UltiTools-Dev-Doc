@@ -36,7 +36,7 @@ public class PlayerHomes {
     // #endregion find
 
     // #region page
-    /** One page of the player's homes, highest level first. Pages start at 1. */
+    /** One page of homes, highest level first. Pages start at 1. */
     public List<PlayerHome> page(UUID playerId, int page, int size) {
         return homes.query()
                 .where("player_id").eq(playerId.toString())

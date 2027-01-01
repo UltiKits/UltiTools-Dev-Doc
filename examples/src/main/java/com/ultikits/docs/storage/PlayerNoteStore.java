@@ -23,7 +23,8 @@ public class PlayerNoteStore {
     }
 
     public List<PlayerNote> notesOf(UUID playerId) {
-        return notes.getAll(WhereCondition.eq("player_id", playerId.toString()));
+        return notes.getAll(
+                WhereCondition.eq("player_id", playerId.toString()));
     }
 
     public void edit(String noteId, String text) {
