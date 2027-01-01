@@ -88,15 +88,21 @@ const scrollToHash = (hash: string, behavior: ScrollBehavior = 'smooth') => {
 // place. Markdown: [Title](./new-page#new-id){#old-id .moved-anchor}
 // Opening the old URL follows that link. Without JavaScript the reader lands on
 // the link itself. The old URL is replaced, so Back does not return to it.
-const followMovedAnchor = (): boolean => {
-    const target = hashTarget(window.location.hash)
+//
+// Callers pass the hash that was asked for. location.hash may already be another
+// one, because the outline below writes the current heading into it.
+const followMovedAnchor = (hash: string): boolean => {
+    const target = hashTarget(hash)
     if (!target?.matches('a.moved-anchor')) return false
-    router.go((target as HTMLAnchorElement).href, { replace: true })
+    // One frame later: VitePress scrolls to the old heading in the next frame,
+    // which would undo a jump to a place on the same page.
+    const { href } = target as HTMLAnchorElement
+    requestAnimationFrame(() => router.go(href, { replace: true }))
     return true
 }
 
-const handleHashChange = () => {
-    if (followMovedAnchor()) return
+const handleHashChange = (e: HashChangeEvent) => {
+    if (followMovedAnchor(new URL(e.newURL).hash)) return
     if (window.location.hash) {
         scrollToHash(window.location.hash)
     }
@@ -159,9 +165,8 @@ const updateActiveOutline = () => {
             }
             foundActive = true
             // keep the URL hash in step without scrolling; history.state is kept
-            // because VitePress ignores popstate events whose state is null.
-            // While the next page loads, the URL is already its URL: leave it alone.
-            if (window.location.pathname === route.path && !sameHash(window.location.hash, active)) {
+            // because VitePress ignores popstate events whose state is null
+            if (!sameHash(window.location.hash, active)) {
                 history.replaceState(history.state, '', active)
             }
         } else {
@@ -259,7 +264,7 @@ const onPopState = (e: PopStateEvent) => {
 // on a link navigation, the saved position on Back/Forward, otherwise the top.
 const placeContainer = () => {
     bindScrollListener()
-    if (followMovedAnchor()) return
+    if (followMovedAnchor(route.hash)) return
     const container = getContainer()
     const restore = poppedPath === route.path ? poppedScroll : undefined
     poppedPath = null
@@ -294,7 +299,7 @@ onMounted(() => {
     window.addEventListener('popstate', onPopState)
     window.addEventListener('click', handleSameHashClick, { capture: true })
     bindScrollListener()
-    if (followMovedAnchor()) return
+    if (followMovedAnchor(window.location.hash)) return
     if (window.location.hash) scrollToHash(window.location.hash, 'auto')
     nextTick(updateActiveOutline)
 })

@@ -39,13 +39,13 @@ import {
   readdirSync,
   readFileSync,
   writeFileSync,
-  existsSync,
   lstatSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { compareVersions } from './version-compare.mjs';
 import { curlRetryArgs, importFrameworkBundle } from './import-framework-bundle.mjs';
+import { missingSnippetFiles } from './snippet-references.mjs';
 
 // ALPHA_REPO / ALPHA_REF exist solely to let a fault-injection run point this
 // script at a ref/repo that cannot resolve, so D-44's fail-closed posture and
@@ -441,18 +441,7 @@ if (residual.length > 0) {
 // real file. VitePress will not skip a missing one — it throws an uncaught
 // ENOENT before it ever gets to check existsSync (Pitfall 2), so this check
 // cannot be deferred to the build.
-const snippetRefPattern = new RegExp(
-  `<<<\\s+${NEW_SNIPPET_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\S+)`,
-  'g'
-);
-const missing = [];
-for (const file of mdFiles) {
-  const content = readFileSync(file, 'utf-8');
-  for (const match of content.matchAll(snippetRefPattern)) {
-    const relPath = path.join('examples-snapshot', match[1]);
-    if (!existsSync(relPath)) missing.push(`${file} -> ${relPath}`);
-  }
-}
+const missing = missingSnippetFiles(mdFiles, 'examples-snapshot');
 if (missing.length > 0) {
   fail(`rewritten snippet reference(s) do not exist on disk:\n${missing.join('\n')}`);
 }
