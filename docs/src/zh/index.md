@@ -1,87 +1,145 @@
 ---
 layout: home
-
-hero:
-  name: "UltiTools API"
-  text: "<span id=\"typing\">基于模块的</span><br>Paper 插件框架"
-  tagline: 简单，易用，快速，高兼容<br>愉悦的开发体验让你专注于创新之中
+gitChangelog: false
+markdownStyles: false
+home:
+  intro: 用于开发 Paper 插件的 Java 框架
   actions:
-    - theme: brand
-      text: 快速上手
-      link: /zh/guide/quick-start
-    - theme: alt
-      text: Javadoc 文档
-      link: /api/
-      target: _self
-    - theme: alt
-      text: GitHub 仓库
-      link: https://github.com/UltiKits/UltiTools-Reborn
-  image:
-    src: /nnneon.svg
-    alt: UltiTools
-
-features:
-  - title: 多包和一
-    icon: 📦
-    details: UltiTools API 在运行时提供常用库（自带或由 Paper 下载），模块以 <code>provided</code> 作用域使用即可，不必增大自身 JAR。
-  - title: 注解驱动
-    icon: 🚀
-    details: UltiTools API 提供了高级的注解系统，您可以像开发 Spring Boot 应用一样开发 Minecraft 插件。
-  - title: 配套 Maven 插件
-    icon: 🧩
-    details: UltiTools 还提供了一个maven插件，可以自动将编译后的插件放入目录和上传模块至UltiCloud，提升您开发插件的生活质量。
+  - - 编写模块
+    - ./guide/quick-start
+  - - 接入已有插件
+    - ./guide/advanced/external-plugin-api
+  guides: 开发指南
+  entries:
+  - title: 命令
+    href: ./guide/essentials/cmd-executor
+    summary: 用注解声明参数、权限和冷却时间。
+  - title: 数据存储
+    href: ./guide/essentials/data-storage
+    summary: 支持 SQLite、MySQL 和 JSON。用事务一起提交或撤销多次写入。
+  - title: 多语言消息
+    href: ./guide/essentials/messages
+    summary: 按玩家的客户端语言发送消息。
+  - title: 配置
+    href: ./guide/essentials/config-file
+    summary: 根据 Java 字段生成 YAML 文件并检查配置值。
+  - title: 定时任务
+    href: ./guide/advanced/scheduled-tasks
+    summary: 让方法执行一次，或按固定间隔重复执行。
+  - title: 依赖注入
+    href: ./guide/advanced/ioc-container
+    summary: 将服务注入命令和事件监听器。
+  - title: 测试包
+    href: ./guide/advanced/testing
+    summary: 在 JUnit 中执行命令并检查回复，无需启动服务器。
+    experimental: true
+  more:
+  - 组件参考
+  - ./guide/advanced/layout-components
+  platform: Paper 26.3 · Java 25
+  setup: 快速开始
+  dependencies: 在服务器上安装 UltiTools。编译时引入 UltiTools-API 和 Paper API，打包时排除这两个依赖。
+  footer:
+  - - 参考文档
+    - - - Javadoc
+        - /api/
+      - - 发布说明
+        - ./guide/release-notes/7.16.0
+      - - 错误码参考
+        - ./guide/reference/errors
+      - - 从 6.x 升级
+        - ./guide/advanced/upgrading-to-7
+      - - 7.x 升级指南
+        - ./guide/advanced/upgrading-within-7
+  - - 社区
+    - - - GitHub
+        - https://github.com/UltiKits/UltiTools-Reborn
+      - - Discord
+        - https://discord.gg/rXCSNSc
+      - - QQ 群
+        - https://qm.qq.com/q/i5GeDH6a7C
+  - - 服主
+    - - - 用户文档
+        - https://doc.ultikits.com/
+  ways:
+  - UltiTools 模块
+  - 已有 Paper 插件
+  experimental: 实验性
+  ui:
+    title: 玩家界面组件
+    href: ./guide/advanced/layout-pages
+    summary: 用 Java 排列组件。加载可选资源包的玩家会看到图中的面板，其他玩家看到原版对话框。
+    experimental: true
+  shop:
+    title: 玩家商店
+    alt: 商店中玩家余额为 120 金币，一颗钻石售价 40 金币
+    summary: 玩家输入 /shop 打开商店。图中玩家有 120 金币，花 40 金币购买一颗钻石后，余额为 80 金币。
+    source: 商店完整源码
+    details:
+    - - 命令
+      - 只有玩家能执行这条命令。
+      - ./guide/essentials/cmd-executor
+    - - 界面
+      - 加载可选资源包的玩家看到商店面板，其他玩家看到原版对话框。该接口仍为实验性接口。
+      - ./guide/advanced/layout-pages
+    - - 购买与退款
+      - 商店先扣款，再发放物品。如果背包已满，商店会请求退款。
+      - ./guide/advanced/economy#purchase
+    - - 购买记录
+      - 发货成功后，后台任务保存玩家 ID、物品和价格。
+      - ./guide/essentials/data-storage
+    - - 多语言
+      - 商品名称和购买结果按玩家的客户端语言显示。
+      - ./guide/essentials/messages
+    href: https://github.com/UltiKits/UltiTools-Dev-Doc/blob/f9033032426c234495a0759cc62cf79c178962ac/examples/src/main/java/com/ultikits/docs/shop/PlayerShop.java
 ---
 
-<style>
-:root {
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: -webkit-linear-gradient(120deg, #bd34fe 30%, #41d1ff);
-
-  --vp-home-hero-image-background-image: linear-gradient(180deg,  rgba(71,202,255,0.4) 50%, rgba(189,52,254,0.4) 50%);
-  --vp-home-hero-image-filter: blur(44px);
-}
-
-@media (min-width: 640px) {
-  :root {
-    --vp-home-hero-image-filter: blur(56px);
-  }
-}
-
-@media (min-width: 960px) {
-  :root {
-    --vp-home-hero-image-filter: blur(68px);
-  }
-}
-
-.VPContent.is-home {
-    padding-top: calc(var(--vp-nav-height) + 64px);
-}
-</style>
-
 <script setup>
-import {onMounted} from 'vue';
-import Typewriter from 'typewriter-effect/dist/core';
+import { inject } from 'vue'
+import { useData } from 'vitepress'
+import panel from './guide/advanced/layout/shop.webp'
 
-onMounted(() => {
-  let typing = document.getElementById('typing');
-
-  let typewriter = new Typewriter(typing, {
-    loop: true,
-    delay: 75,
-  });
-
-  typewriter
-    .typeString('基于模块的')
-    .pauseFor(2000)
-    .deleteChars(5)
-    .typeString('注解驱动的')
-    .pauseFor(2000)
-    .deleteChars(5)
-    .typeString('云端支持的')
-    .pauseFor(2000)
-    .deleteChars(5)
-    .typeString('上手迅速的')
-    .pauseFor(2000)
-    .start();
-})
+// The stable site may render the injected snapshot before its theme is updated.
+const DeveloperHome = inject('DeveloperHome', null)
+const { frontmatter } = useData()
 </script>
+
+<main v-if="!DeveloperHome" style="padding: 8rem 2rem">
+  <h1>UltiTools</h1>
+  <p>{{ frontmatter.home.intro }}</p>
+  <p v-for="[label, href] in frontmatter.home.actions" :key="href">
+    <a :href="href">{{ label }} →</a>
+  </p>
+</main>
+
+<DeveloperHome v-else :panel="panel">
+
+<template #default>
+
+<<< @/../examples/src/main/java/com/ultikits/docs/shop/PlayerShop.java#shop
+
+</template>
+
+<template #form>
+
+![含备注、滑块、礼物开关和港口选择的表单](./guide/advanced/layout/form.webp)
+
+</template>
+
+<template #module>
+
+1. 安装 UltiKits CLI，运行 `ultikits create` 生成工程。
+1. 主类继承 `UltiToolsPlugin`，并加上 `@UltiToolsModule`。
+1. 将打包好的 JAR 放入 `plugins/UltiTools/plugins/`，重启服务器。
+
+</template>
+
+<template #plugin>
+
+1. 保留 `JavaPlugin`，在 `plugin.yml` 中加入 `depend: [UltiTools]`。
+1. 在 `onEnable()` 中调用 `UltiToolsAPI.connect(this)`，在 `onDisable()` 中调用 `UltiToolsAPI.disconnect(this)`。
+1. 将打包好的 JAR 放入 `plugins/`，重启服务器。
+
+</template>
+
+</DeveloperHome>

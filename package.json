@@ -33,7 +33,6 @@
     "vitepress-plugin-llms": "1.15.0"
   },
   "dependencies": {
-    "typewriter-effect": "^3.3.0",
     "viewerjs": "^1.15.2",
     "vitepress-plugin-back-to-top": "^1.0.1",
     "vitepress-plugin-comment-with-giscus": "^1.1.12",
