@@ -90,15 +90,15 @@ The third argument is the purpose: `PRIMARY` (main action), `SUCCESS`, `WARNING`
 
 The last argument turns the new value into an action:
 
-| Control | How to write it | What it looks like |
-|---|---|---|
-| Tabs | `Controls.tabs(names, 0, i -> ...)` | ![The Oak tab is selected, Pine is to its right](./layout/tabs.webp) |
-| Pagination | `Controls.pages(1, 5, page -> ...)` | ![Page 3 of 7](./layout/pages.webp) |
-| Stepper | `Controls.stepper(label, 2, 1, 5, n -> ...)` | ![An amount of 3 between minus and plus](./layout/stepper.webp) |
-| Quantity bar | `Controls.quantityBar(label, 2, 1, 5, n -> ...)` | ![A quantity of 3 out of 7](./layout/quantity.webp) |
-| Switch | `Controls.toggle(label, true, on -> ...)` | ![The Gift switch is on](./layout/toggle.webp) |
-| Checkbox | `Controls.checkbox(label, false, on -> ...)` | ![A check mark in the box next to Gift](./layout/checkbox.webp) |
-| Radio buttons | `Controls.radio(names, 1, i -> ...)` | ![The dot in the ring next to Oak shows that it is selected](./layout/radio.webp) |
+| Control | Code and look |
+|---|---|
+| Tabs | `Controls.tabs(names, 0, i -> ...)`<br>![The Oak tab is selected, Pine is to its right](./layout/tabs.webp) |
+| Pagination | `Controls.pages(1, 5, page -> ...)`<br>![Page 3 of 7](./layout/pages.webp) |
+| Stepper | `Controls.stepper(label, 2, 1, 5, n -> ...)`<br>![An amount of 3 between minus and plus](./layout/stepper.webp) |
+| Quantity bar | `Controls.quantityBar(label, 2, 1, 5, n -> ...)`<br>![A quantity of 3 out of 7](./layout/quantity.webp) |
+| Switch | `Controls.toggle(label, true, on -> ...)`<br>![The Gift switch is on](./layout/toggle.webp) |
+| Checkbox | `Controls.checkbox(label, false, on -> ...)`<br>![A check mark in the box next to Gift](./layout/checkbox.webp) |
+| Radio buttons | `Controls.radio(names, 1, i -> ...)`<br>![The dot in the ring next to Oak shows that it is selected](./layout/radio.webp) |
 
 - The three numbers of a stepper and a quantity bar are the current value, the minimum and the maximum.
 - Tabs and radio buttons count from 0, and -1 means that nothing is selected. Pagination counts from 1.
@@ -197,9 +197,11 @@ Each entry needs its own ID. The second argument of `TreeList.of` is the number 
 
 <<< @/../examples/src/main/java/com/ultikits/docs/layout/Components.java#charts
 
-| Line chart | Pie chart | Ring chart |
-|---|---|---|
-| ![A line through three points that rises and then falls](./layout/line.webp) | ![A pie chart that is one quarter blue and the rest green](./layout/pie.webp) | ![A ring chart that is one quarter blue and the rest green](./layout/ring.webp) |
+| Chart | Look |
+|---|---|
+| Line chart | ![A line through three points that rises and then falls](./layout/line.webp){style="min-width:150px"} |
+| Pie chart | ![A pie chart that is one quarter blue and the rest green](./layout/pie.webp){style="min-width:150px"} |
+| Ring chart | ![A ring chart that is one quarter blue and the rest green](./layout/ring.webp){style="min-width:150px"} |
 
 With more than 30 points in a line chart, or more than 16 entries in a pie or ring chart, the values are listed instead. Combine the data first.
 

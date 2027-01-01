@@ -90,15 +90,15 @@
 
 最后一个参数把新的值变成动作：
 
-| 控件 | 写法 | 样子 |
-|---|---|---|
-| 选项卡 | `Controls.tabs(names, 0, i -> ...)` | ![橡木选项卡已选中，右侧为松木](./layout/tabs.webp) |
-| 分页 | `Controls.pages(1, 5, page -> ...)` | ![第 3 页，共 7 页](./layout/pages.webp) |
-| 步进器 | `Controls.stepper(label, 2, 1, 5, n -> ...)` | ![减号和加号之间的数量为 3](./layout/stepper.webp) |
-| 数量条 | `Controls.quantityBar(label, 2, 1, 5, n -> ...)` | ![数量 3，上限 7](./layout/quantity.webp) |
-| 开关 | `Controls.toggle(label, true, on -> ...)` | ![礼物开启](./layout/toggle.webp) |
-| 复选框 | `Controls.checkbox(label, false, on -> ...)` | ![礼物旁的圆角方框中显示对勾](./layout/checkbox.webp) |
-| 单选 | `Controls.radio(names, 1, i -> ...)` | ![橡木旁的圆环内有圆点，表示已选中](./layout/radio.webp) |
+| 控件 | 写法和样子 |
+|---|---|
+| 选项卡 | `Controls.tabs(names, 0, i -> ...)`<br>![橡木选项卡已选中，右侧为松木](./layout/tabs.webp) |
+| 分页 | `Controls.pages(1, 5, page -> ...)`<br>![第 3 页，共 7 页](./layout/pages.webp) |
+| 步进器 | `Controls.stepper(label, 2, 1, 5, n -> ...)`<br>![减号和加号之间的数量为 3](./layout/stepper.webp) |
+| 数量条 | `Controls.quantityBar(label, 2, 1, 5, n -> ...)`<br>![数量 3，上限 7](./layout/quantity.webp) |
+| 开关 | `Controls.toggle(label, true, on -> ...)`<br>![礼物开启](./layout/toggle.webp) |
+| 复选框 | `Controls.checkbox(label, false, on -> ...)`<br>![礼物旁的圆角方框中显示对勾](./layout/checkbox.webp) |
+| 单选 | `Controls.radio(names, 1, i -> ...)`<br>![橡木旁的圆环内有圆点，表示已选中](./layout/radio.webp) |
 
 - 步进器和数量条的三个数字是当前值、最小值和最大值。
 - 选项卡和单选从 0 开始数，写 -1 表示都没有选中。分页从 1 开始数。
@@ -197,9 +197,11 @@
 
 <<< @/../examples/src/main/java/com/ultikits/docs/layout/Components.java#charts
 
-| 折线图 | 饼图 | 环图 |
-|---|---|---|
-| ![三个点连成的折线先上升再回落](./layout/line.webp) | ![饼图中蓝色占四分之一，其余为绿色](./layout/pie.webp) | ![环图中蓝色占四分之一，其余为绿色](./layout/ring.webp) |
+| 图表 | 样子 |
+|---|---|
+| 折线图 | ![三个点连成的折线先上升再回落](./layout/line.webp){style="min-width:150px"} |
+| 饼图 | ![饼图中蓝色占四分之一，其余为绿色](./layout/pie.webp){style="min-width:150px"} |
+| 环图 | ![环图中蓝色占四分之一，其余为绿色](./layout/ring.webp){style="min-width:150px"} |
 
 折线图超过 30 个点，饼图和环图超过 16 项时，改为列出数值。请先合并数据。
 
