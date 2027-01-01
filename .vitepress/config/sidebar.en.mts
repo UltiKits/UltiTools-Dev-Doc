@@ -303,7 +303,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Migrating from UltiTools 6.x',
                 link: 'advanced/upgrading-to-7',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Old and New APIs',
+                        link: 'advanced/upgrading-to-7-api'
+                    },
+                    {
+                        text: 'Upgrading Within 7.x',
+                        link: 'advanced/upgrading-within-7'
+                    }
+                ]
             }
         ]
     },

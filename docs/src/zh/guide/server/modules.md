@@ -60,6 +60,25 @@ UltiTools 第一次启动时要下载运行库，服务器要能访问 `maven-ce
 
 日志提示无法读取某个变更的记录时，也先恢复读取权限，用 `/upm pending` 核对后再重试。
 
+## 更换 UltiTools {#upgrade}
+
+1. 停服，备份 `plugins/UltiTools/` 和数据库。
+2. 换上新的 UltiTools JAR，旧的删掉。
+3. 启动，用 `/ul list` 看有没有模块没起来。
+
+升级前看一下你跨过的版本：
+
+| 新版本 | 要做的事 |
+|---|---|
+| 7.10.0 | 设置了 MySQL 却连不上时，UltiTools 不会启动。先确认能连上 |
+| 7.10.1 | UltiTools 用 SSL 发邮件的，`email.smtp.host` 要写邮件服务器证书上的域名 |
+| 7.13.1 | 邮件服务器用自签名证书的，要先导入 Java，见 [7.13.1 发布说明](../release-notes/7.13.1#可能需要你调整的地方) |
+| 7.14.0 | 开始自动保存数据副本，大约要占数据大小 5 倍的磁盘空间。见[数据快照](./data-storage#data-snapshots) |
+| 7.15.0 | 玩家进服时可能多一次下载资源包的询问。别的插件可能因此踢出玩家，不需要就在 `config.yml` 里写 `dialog-panel: {mode: "off"}`，见[界面设置](../advanced/layout-settings) |
+| 7.16.0 | 自己提供面板资源包下载的，要同时更新那份资源包 |
+
+从 6.x 升级要更换所有模块，见 [UltiTools 6.x 迁移](../advanced/upgrading-to-7#before-upgrade)。
+
 ## 模块没有启动 {#not-started}
 
 用 `/ul list` 查看没有启动的模块和插件，以及原因 <Badge type="info" text="7.13+" />：

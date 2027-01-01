@@ -324,7 +324,16 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: 'UltiTools 6.x 迁移',
                 link: 'advanced/upgrading-to-7',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '旧新 API 对照',
+                        link: 'advanced/upgrading-to-7-api'
+                    },
+                    {
+                        text: '7.x 内升级',
+                        link: 'advanced/upgrading-within-7'
+                    }
+                ]
             }
         ]
     },

@@ -60,6 +60,25 @@ Make `.ultikits/upm-transactions/` writable again and check with `/upm pending` 
 
 If the log says a change record cannot be read, also fix the permissions first, check with `/upm pending`, and then try again.
 
+## Replacing UltiTools {#upgrade}
+
+1. Stop the server and back up `plugins/UltiTools/` and the database.
+2. Put in the new UltiTools JAR and delete the old one.
+3. Start the server and check with `/ul list` that every module started.
+
+Before upgrading, look at the versions you pass:
+
+| New version | What to do |
+|---|---|
+| 7.10.0 | If MySQL is set but cannot be reached, UltiTools does not start. Make sure it can |
+| 7.10.1 | If UltiTools sends mail over SSL, `email.smtp.host` must be the host name in the mail server's certificate |
+| 7.13.1 | If the mail server has a self-signed certificate, import it into Java first. See the [7.13.1 release notes](../release-notes/7.13.1#what-you-may-need-to-change) |
+| 7.14.0 | Copies of the data are now kept automatically. They need about 5 times the size of the data on disk |
+| 7.15.0 | Players may be asked once more to download a resource pack when they join. Another plugin may kick them because of it. To turn it off, write `dialog-panel: {mode: "off"}` in `config.yml`. See [Component page settings](../advanced/layout-settings) |
+| 7.16.0 | If you host the panel resource pack yourself, update that copy too |
+
+Coming from 6.x, every module has to be replaced. See [Migrating from UltiTools 6.x](../advanced/upgrading-to-7#before-upgrade).
+
 ## A module did not start {#not-started}
 
 `/ul list` shows the modules and plugins that did not start, and why <Badge type="info" text="7.13+" />:
