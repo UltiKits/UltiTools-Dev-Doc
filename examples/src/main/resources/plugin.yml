@@ -1,0 +1,5 @@
+# Describes NotesModule for the tests. This project is never published.
+name: NotesModule
+version: 1.0.0
+main: com.ultikits.docs.storage.NotesModule
+api-version: 71600
