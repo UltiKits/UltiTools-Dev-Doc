@@ -51,6 +51,6 @@ The page cannot link or unlink the server. Run `/ulticloud login` or `/ulticloud
 
 If something changed after you opened the page, for example a module was unloaded, a click does nothing and the page says so. Click `Refresh` and try again.
 
-On all in-game administration pages, a button that changes something does nothing in the first second after its page appears, so that a double click does not press it too. This applies to installing, updating, undoing, reloading, reconnecting and every confirmation. Wait a moment and click again. Buttons that only change the page, such as `Back`, work at once.
+On all in-game administration pages, a button that changes something does nothing in the first second after its page appears, so that a double click does not press it too. This applies to installing, updating, undoing, reloading, reconnecting and every confirmation. Wait a moment and click again. Buttons that only change the page, such as `Back`, do not have this one-second wait.
 
 If an action takes longer than about 10 seconds, the page closes. The action goes on, and the result appears in chat.
