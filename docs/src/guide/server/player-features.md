@@ -14,6 +14,8 @@ player-settings:
     module:MyMine/scoreboard: off
 ```
 
+As of v7.18.0, an update adds this section to an existing `config.yml`, with nothing after `fixed:`. Write one line for each toggle directly below `fixed:`, two spaces deeper than `fixed`.
+
 | Setting | What it does |
 |---|---|
 | `enabled` | `false` removes the page. Toggles then follow earlier choices, and otherwise their defaults |

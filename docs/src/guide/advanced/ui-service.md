@@ -103,13 +103,21 @@ You can call `session.close()` from any thread, and more than once.
 | `TIMED_OUT` | The time limit was reached |
 | `CLOSED_BY_CODE` | You called `session.close()` |
 | `OWNER_UNLOADED` | The module was unloaded or the external plugin was disconnected |
-| `UNSUPPORTED` | It cannot be shown to this player, for example because a slider has very large numbers or a text is too long. [The previous screen may be gone](#unsupported) |
+| `UNSUPPORTED` | It cannot be shown to this player, for example because a slider has very large numbers or a text is too long. [The previous screen usually stays open](#unsupported) |
 
 A chest screen does not always close when the player changes world, and a teleport does not close it. Whatever the reason, a screen with containers saves and returns items in the same way. See [who owns the items at the end](./ui/containers#end).
 
 ### The previous screen after a failure {#unsupported}
 
-When a slider has very large numbers, the previous screen stays open. When a text is too long or a form check throws an exception, the previous screen has already ended, and so has a container that only it was showing. To keep a chest screen, ask with [`ask`](./ui/chest#ask). It stays in all of these cases.
+When a slider has very large numbers, the previous screen stays open. As of v7.18.0, it also stays open when a text in the new dialog is too long or cannot be rendered. The same applies to the first view of a `UiPage`, but with such a text the page ends with `INTERRUPTED` instead of `UNSUPPORTED`.
+
+In these cases, the previous screen has already ended, and so has a container that only it was showing:
+
+- A form check throws an exception, because the form is already on screen by then.
+- Sending the finished dialog fails.
+- The player still had to answer a resource pack prompt. The previous screen ends, the dialog waits for the answer, and only then turns out to be unusable.
+
+To keep a chest screen, ask with [`ask`](./ui/chest#ask). It stays in all of these cases.
 
 ### What interrupted it {#close-cause}
 
