@@ -1,12 +1,22 @@
 <script setup>
 import { computed } from 'vue'
 import { useData } from 'vitepress'
+import { activeVersion } from '../versioning'
+import { CURRENT_VERSION, KNOWN_VERSIONS, VERSION_PAGES } from '../../../config/version-pages.generated.mjs'
 import Icon from './Icon.vue'
 import Symbols from './Symbols.vue'
 import '../../styles/tokens.css'
 
 defineProps({ panel: { type: String, required: true } })
-const { frontmatter } = useData()
+const { frontmatter, page } = useData()
+const releaseNotes = computed(() => {
+  const version = activeVersion(page.value.relativePath, KNOWN_VERSIONS, CURRENT_VERSION)
+  const release = version.slice(1).replace(/-SNAPSHOT$/, '')
+  // Early snapshots may not have release notes yet.
+  const path = 'guide/release-notes/' + release
+  const target = VERSION_PAGES[version].includes(path) ? path : 'guide/release-notes/' + CURRENT_VERSION.slice(1)
+  return './' + target + '.html'
+})
 const home = computed(() => frontmatter.value.home)
 const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
 </script>
@@ -96,6 +106,7 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
       <div class="after">
         <div>
           <h2><code>/shop</code> · {{ home.shop.title }}</h2>
+          <p>{{ home.shop.overview }}</p>
           <a class="more" :href="home.shop.href"
             >{{ home.shop.source }} <Icon name="out"
           /></a>
@@ -179,7 +190,7 @@ const icons = ['cmd', 'db', 'lang', 'settings', 'clock', 'inject', 'test']
           <a
             v-for="[label, href] in links"
             :key="href"
-            :href="href"
+            :href="href === './guide/release-notes/' ? releaseNotes : href"
             :target="href === '/api/' ? '_self' : undefined"
             >{{ label }}<Icon v-if="href.startsWith('https:')" name="out"
           /></a>

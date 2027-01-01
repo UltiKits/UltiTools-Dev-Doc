@@ -44,7 +44,7 @@ home:
     - - - Javadoc
         - /api/
       - - 发布说明
-        - ./guide/release-notes/7.16.0
+        - ./guide/release-notes/
       - - 错误码参考
         - ./guide/reference/errors
       - - 从 6.x 升级
@@ -75,23 +75,24 @@ home:
     alt: 商店中玩家余额为 120 金币，一颗钻石售价 40 金币
     summary: 玩家输入 /shop 打开商店。图中玩家有 120 金币，花 40 金币购买一颗钻石后，余额为 80 金币。
     source: 商店完整源码
+    overview: 玩家在同一个界面中选择商品、查看购买结果和更新后的余额。每次购买成功后，商店都会单独记录这笔交易。
     details:
     - - 命令
-      - 只有玩家能执行这条命令。
+      - UltiTools 根据注解注册 /shop。控制台执行时，框架会拒绝命令并提示只有玩家可以使用。
       - ./guide/essentials/cmd-executor
     - - 界面
-      - 加载可选资源包的玩家看到商店面板，其他玩家看到原版对话框。该接口仍为实验性接口。
+      - 界面组件根据玩家是否加载可选资源包，显示商店面板或原版对话框。该接口仍为实验性接口。
       - ./guide/advanced/layout-pages
     - - 购买与退款
-      - 商店先扣款，再发放物品。如果背包已满，商店会请求退款。
+      - EconomyUtils.purchase 先扣款再调用发货方法。背包已满时，框架按商店设置请求退款。
       - ./guide/advanced/economy#purchase
     - - 购买记录
-      - 发货成功后，后台任务保存玩家 ID、物品和价格。
+      - 发货成功后，调度器按顺序在后台写入玩家 ID、商品和价格。
       - ./guide/essentials/data-storage
     - - 多语言
-      - 商品名称和购买结果按玩家的客户端语言显示。
+      - 消息服务按玩家的客户端语言显示商品名称和购买结果。
       - ./guide/essentials/messages
-    href: https://github.com/UltiKits/UltiTools-Dev-Doc/blob/f9033032426c234495a0759cc62cf79c178962ac/examples/src/main/java/com/ultikits/docs/shop/PlayerShop.java
+    href: https://github.com/UltiKits/UltiTools-Dev-Doc/blob/33f1fef97ff5edc568406e06fbad83964f0cfea6/examples/src/main/java/com/ultikits/docs/shop/PlayerShop.java
 ---
 
 <script setup>

@@ -30,3 +30,19 @@ test('sitemap entries and alternates omit redirected i18n stubs', () => {
     assert.ok(!xml.includes(`${base}essentials/i18n`));
   }
 });
+
+for (const [locale, file, intro] of [['', 'index', 'A Java framework'], ['zh/', 'zh', '用于开发 Paper']]) {
+  test(`home Markdown and full bundle include guides without Vue slots (${file})`, () => {
+    for (const path of [`${file}.md`, `${locale}v${CURRENT_VERSION}/llms-full.txt`]) {
+      const md = readFileSync(`.vitepress/dist/${path}`, 'utf8');
+      assert.ok(md.includes(intro), path);
+      assert.ok(md.includes('guide/essentials/cmd-executor'), path);
+      assert.ok(!md.includes('<template #module>'), path);
+    }
+  });
+
+  test(`home release link follows the site version (${file})`, () => {
+    const html = readFileSync(`.vitepress/dist/${locale}index.html`, 'utf8');
+    assert.ok(html.includes(`href="./guide/release-notes/${CURRENT_VERSION}.html"`));
+  });
+}
