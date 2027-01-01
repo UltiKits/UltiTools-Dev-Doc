@@ -105,7 +105,7 @@ If the last result is `skipped` or `failed`, a reason follows:
 
 ### Disabling Tasks {#disable}
 
-`Disable all` on the page asks first. None of the tasks runs until it is enabled again, and a countdown to a restart is cancelled. To undo this, enable the tasks one by one in the web panel. If someone changed a task in the meantime, nothing is disabled and the page shows the new list.
+`Disable all` on the page <Badge type="info" text="7.18+" /> asks first. None of the tasks runs until it is enabled again, and a countdown to a restart is cancelled. To undo this, enable the tasks one by one in the web panel. If someone changed a task in the meantime, nothing is disabled and the page shows the new list.
 
 `/ul schedule disable all` works at once. If the page or the reply says that the change was not saved, the tasks are enabled again after the next restart. Solve the problem with the disk first.
 
@@ -127,7 +127,7 @@ Tasks are stored in `.ultikits/schedule.json` in the server root. Do not edit th
 
 1. Stop the server.
 2. Restore the file from a backup. Without a backup, move it away and create the tasks again later.
-3. Start the server and check with `/ul schedule` in the game or `/ul schedule list` in the console.
+3. Start the server and check with `/ul schedule` in the game <Badge type="info" text="7.18+" /> or `/ul schedule list` in the console.
 
 ## Action Log {#log}
 

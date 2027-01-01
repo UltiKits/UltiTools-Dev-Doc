@@ -34,7 +34,7 @@ A reload reads configuration and messages again, for example after you [edited a
 - To reload one module or connected plugin, click it, then `Reload`.
 - To reload UltiTools, all modules and all connected plugins, click `Reload all` and confirm. The server pauses until all of them have reloaded.
 
-The result appears on the page. If it says `Partly reloaded` or `Reload failed`, correct the cause and click `Reload again`. The commands `/ul reload` and `/ul reload <name>` do the same.
+The result appears on the page. After a reload of one module or plugin, it can say `Partly reloaded` or `Reload failed`. Correct the cause and click `Reload again`. After `Reload all`, read the text for anything that failed. That page has no `Reload again` button. The commands `/ul reload` and `/ul reload <name>` do the same.
 
 ## UltiCloud {#ulticloud}
 
