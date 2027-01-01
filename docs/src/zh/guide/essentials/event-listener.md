@@ -1,74 +1,68 @@
 # 事件监听器
 
-本页介绍自 v7.0.0 起的行为。6.x 用法见 [v6.5.0 归档指南](/zh/v6.5.0/guide/essentials/event-listener.html)。
+本页说明怎样监听 Bukkit 事件，例如玩家加入或破坏方块。模块之间互相通知用[模块事件总线](../advanced/module-eventbus)。
 
-UltiTools 模块可以用 `@EventListener` 监听 Paper/Bukkit 事件，也可以用 `@ModuleEventHandler` 订阅 UltiTools 模块事件。两者的注册和派发相互独立。
+## 创建监听器 {#basic-usage}
 
-## 创建监听器
+<<< @/../examples/src/main/java/com/ultikits/docs/market/JoinListener.java
 
-直接调用 Bukkit 的 `registerEvents` 后再让框架扫描注册同一对象，即使传入的插件是 UltiTools，处理方法也会执行两次，且没有重复注册警告。
+框架在启动时创建并注册它，卸载时移除。外部插件[连接](../advanced/external-plugin-api)之后也一样。监听器是 [Bean](../advanced/ioc-container)，需要别的服务时写在构造器里。
 
-实现 `org.bukkit.event.Listener`。在类上标注 `com.ultikits.ultitools.annotations.EventListener`，在处理方法上标注 Bukkit 的 `@EventHandler`。处理方法的签名和优先级见 [Paper 的事件监听指南](https://docs.papermc.io/paper/dev/event-listeners)。
+事件和方法的写法是 Paper 的，见 [Paper 的说明](https://docs.papermc.io/paper/dev/event-listeners)。
+
+::: danger 不要再自己调用 Bukkit 的 registerEvents
+框架已经注册过了。再注册一次，方法会运行两次，例如奖励发两遍，而且没有警告。
+:::
+
+类没有实现 `Listener` 时收不到事件，日志里有警告。
+
+要让服主开关一个监听器，用 [`@EnabledBy`](../advanced/conditional-registration#enabled-by)。
+
+## 线程 {#threads}
+
+多数事件在服务器线程上。名字以 `Async` 开头的，例如 `AsyncChatEvent`，可能在别的线程上，在那里不能操作玩家和世界，要交给 [`Scheduler`](../advanced/scheduling/scheduler)：
 
 ```java
-@EventListener
-public class JoinListener implements Listener {
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        event.getPlayer().sendMessage(Component.text("Welcome!"));
-    }
+@EventHandler
+public void onChat(AsyncChatEvent event) {
+    Player player = event.getPlayer();
+    scheduler.entity(player).run(() -> player.giveExp(1));
 }
 ```
 
-Bukkit 在派发事件的线程上调用处理方法。UltiTools 不切换线程：玩家加入事件在 Paper 主线程上处理，但异步派发的事件不在主线程上处理。异步处理方法如果需要访问玩家、世界或服务器状态，请把工作提交到对应的[调度上下文](../advanced/scheduled-tasks#调度器-api)。延后执行的任务无法改变已经派发完毕的事件结果。
+要取消或修改事件，必须在方法返回之前做。交给 `Scheduler` 的代码运行时已经太晚了。
 
-## 监听器注册
+## 自己决定什么时候注册 {#manual-registration}
 
-自 v7.14.1 起，扫描到带 `@EventListener` 注解、有 Bukkit 处理方法却未实现 `Listener` 的类时会记录警告。仅用 `@EventListener` 标记组件不会触发警告。框架跳过对同一生效实例的重复注册，每个对象警告一次。请去掉 `registerSelf()` 中多余的注册，或设置 `manualRegister = true` 后自行注册一次。重新注册前，请调用 `getListenerManager().unregister(listener)` 为所有宿主注销该实例。如果你曾为抵消重复调用而将奖励减半，请恢复原来的数额。
-
-将监听器放进扫描范围。开启监听器自动注册后（见[自动注册](../advanced/auto-register)），UltiTools 从模块容器中查找带注解的 `Listener` Bean，在 `registerSelf()` 成功后向 Bukkit 注册。`manualRegister` 默认为 `false`。设置 `@EventListener(manualRegister = true)` 可跳过该 Bean 的自动注册，再在模块的 `registerSelf()` 中调用 `getListenerManager().register(this, JoinListener.class)`。该类仍须是 Bean，因为 `register` 从模块容器中获取它。
-
-使用接收类的重载；7.0 不再提供接收监听器对象或包名的旧重载。模块卸载时，UltiTools 注销它为该模块跟踪的 Bukkit 监听器。直接通过 Bukkit 注册的监听器需要自行清理。
-
-自 v7.7.4 起，若 `registerSelf()` 返回 `false` 或抛出异常，UltiTools 也会移除通过 `getListenerManager().register(this, JoinListener.class)` 为该模块实例注册的监听器。如果你直接启动了临时监听器，请在启动失败时自行调用它的 `unregister()`。只有成功激活的模块才会执行 `onUnregister()`。
-
-独立的 Paper 插件可以通过 [`UltiToolsAPI.connect(this)`](../advanced/external-plugin-api) 注册发现的监听器 Bean。下面的示例演示在已有的 `UltiToolsPlugin` 连接器中手动注册；该连接器构造器接收七个参数，其中包括 `resourceFolderPath`。
-
-编译 `UltiToolsConnector` 示例前，请先[配置 Lombok](../quick-start#lombok)。
-
-<<< @/../examples/src/main/java/com/ultikits/docs/listener/UltiToolsConnector.java
-
-## 临时事件监听
-
-`com.ultikits.ultitools.interfaces.TempListener` 直接向 Bukkit 注册。过滤器和处理方法都在事件派发线程上运行。处理方法返回 `true` 时注销监听器，返回 `false` 时继续监听。返回值不会取消事件。
-
-自 v7.7.4 起，临时监听器会先检查事件类型，再调用过滤器或处理方法。例如，`BlockBreakEvent` 和 `BlockExpEvent` 共用一张 Bukkit `HandlerList`，监听 `BlockBreakEvent` 时会忽略普通的 `BlockExpEvent`。调用 `unregister()` 或在处理方法中返回 `true`，都只会从注册时使用的那张表中注销监听器。模块和独立插件都适用。
-
-### 临时监听器构建器
-
-用 `TempListener.common(EventClass.class)` 创建构建器。`priority(...)` 默认为 `NORMAL`；`filter(...)` 先于处理方法执行，只有返回 `true` 才通过。用 `eventHandler(...).build()` 构建监听器，再调用 `register()` 注册，以便保留可手动注销的句柄：
+写 `@EventListener(manualRegister = true)`，框架就不会自动注册。模块在需要时注册：
 
 ```java
-TempListener listener = TempListener.common(PlayerInteractEvent.class)
-    .filter(event -> event.getPlayer().equals(targetPlayer) && event.getClickedBlock() != null)
-    .eventHandler(event -> {
-        event.getPlayer().sendMessage(Component.text("Block selected."));
-        return true;
-    })
-    .build();
-listener.register();
+getListenerManager().register(this, JoinListener.class);
 ```
 
-保留句柄，在操作结束时调用 `unregister()`；卸载时若它仍在监听，在 `onUnregister()` 中注销。模块的 `ListenerManager` 不跟踪由这个构建器创建的临时监听器。`listen(handler)` 一次完成构建和注册，但不返回句柄。
+这样注册的在卸载时也会移除。同一个监听器注册两次只算一次，日志里有警告。不要用 Bukkit 的 `registerEvents`，那样要自己移除。
 
-### 传统临时监听器（SimpleTempListener）
+## 临时监听 {#temporary-listener}
 
-使用构建器或 `new SimpleTempListener<>(eventClass, priority, handler, filter)`。无参、两参和三参构造器已在 v6.4.0 移除。对指定玩家进行监听时，用玩家过滤器替代已移除的 `PlayerTempListener` 和 `TempListener.player(...)`。
+等玩家点一个方块这类事，用 `TempListener`：
 
-## 模块事件总线 {#module-event-bus}
+<<< @/../examples/src/main/java/com/ultikits/docs/market/StallPicker.java#pick
 
-外部插件也会在 `UltiToolsAPI.connect(this)` 期间注册 `@ModuleEventHandler` 方法，并可通过 `UltiToolsAPI.getEventBus()` 发布事件。以下是模块的生命周期。在托管 Bean 上用 `@ModuleEventHandler` 处理 `ModuleEvent`。`registerSelf()` 成功后，UltiTools 将这些方法注册到共享的 `EventBus`。卸载时会移除归属于该模块实例的订阅，包括在容器刷新或 `registerSelf()` 期间由加载线程建立的编程式订阅。对于之后建立且没有指定所属模块的订阅，请保留返回的 `Subscription` 并自行调用 `unsubscribe()`。见[模块事件总线](../advanced/module-eventbus)。
+- 处理方法返回 `true` 表示不再听，返回 `false` 表示继续听。它不会取消事件，要取消就调用 `event.setCancelled(true)`。
+- `filter` 返回 `true` 的事件才会交给处理方法。两者都在事件所在的线程上运行。
+- 默认优先级是 `NORMAL`，用 `priority(...)` 修改。
 
-`EventBus.publish(event)` 在发布者的线程上同步调用处理方法，该线程不一定是主线程。自 v7.8.0 起，`publishAsync(event)` 最多使用 4 个工作线程。已有 256 个事件排队时，主线程继续排队，其他线程在调用时直接执行处理方法。`publishAsync` 仍会拒绝 `Cancellable` 事件并抛出 `IllegalArgumentException`。
+::: warning 框架不会替你移除临时监听
+玩家可能一直不点。请像上面那样保存它，在玩家离开时和 `@PreDestroy` 里调用 `unregister()`。模块启动失败时，`@PreDestroy` 也会运行。
+:::
 
-对于到达已注册响应器的模块请求，面板桥接层会发布 `PanelMessageEvent`。事件处理方法在 Paper 主线程上运行，响应器本身仍在工作线程上运行。这是该发布者的行为，不是事件总线的一般规则。自 v7.12.1 起，[空服暂停期间](../advanced/panel-integration#paused-server)也会送达该事件，此时处理方法交给 `scheduler.global()` 的工作要等服务器恢复运行。见[框架调度的工作](../advanced/scheduled-tasks#框架调度的工作)。
+`listen(handler)` 一步完成创建和注册，但不返回对象，以后无法移除。只在处理方法一定会返回 `true` 时用它。
+
+## 旧链接去哪了 {#moved}
+
+打开旧链接时，可以在这里找到原来的内容。
+
+| 现在的页面 | 原来的标题 |
+|---|---|
+| 本页 | [创建监听器](#basic-usage){#创建监听器 .moved-anchor}、[监听器注册](#manual-registration){#监听器注册 .moved-anchor}、[临时事件监听](#temporary-listener){#临时事件监听 .moved-anchor}、[临时监听器构建器](#temporary-listener){#临时监听器构建器 .moved-anchor}、[传统临时监听器（SimpleTempListener）](#temporary-listener){#传统临时监听器-simpletemplistener .moved-anchor} |
+| 模块事件总线 | [模块事件总线](../advanced/module-eventbus){#module-event-bus .moved-anchor} |

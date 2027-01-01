@@ -16,7 +16,7 @@ Register the toggle once, and ask `isOn` each time you act:
 | `name` | The text on the settings page. Say what happens when the toggle is on |
 | `byDefault` | The value for players who never chose. It is asked each time, so a changed configuration applies at once |
 
-`toggle.scoreboard` is a key in your [language files](../essentials/messages#language-files), and `MineConfig` is a [configuration class](../essentials/config-file) of your own.
+`toggle.scoreboard` is a key in your [language files](../essentials/messages#files), and `MineConfig` is a [configuration class](../essentials/config-file) of your own.
 
 ::: warning UltiTools does not switch your feature on or off
 Your code is not told when a player changes a choice. Ask `isOn` each time you act or refresh. For a lasting effect such as flying, check regularly and remove it yourself once the answer is off.
@@ -81,7 +81,7 @@ Server owners can [rename the command, switch the page off or fix a toggle](../s
 <<< @/../examples/src/main/java/com/ultikits/docs/toggles/HideBoard.java#choose
 
 - `choose` checks neither the permission nor who calls it. Check both in your command.
-- The result mostly arrives on an async thread. Switch to the [thread of the player](./scheduled-tasks#scheduler-api) before you use the Bukkit API.
+- The result mostly arrives on an async thread. Switch to the [thread of the player](./scheduling/scheduler) before you use the Bukkit API.
 - After a failure, do not say that the setting was not changed. If the connection broke while saving, the choice may have been stored. Ask the player to look again later.
 
 ## Storage {#storage}

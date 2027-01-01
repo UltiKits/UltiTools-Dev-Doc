@@ -33,9 +33,9 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | 7.8.0 | Searching a `String` column with a number may match other rows than before | Look at the rows with `getAll` before you delete or change them |
 | 7.8.0 | MySQL reports an error after 30 seconds without an answer, but the write may have succeeded | Check first, then retry |
 | 7.8.0 | SQLite may lose the last few writes in a power failure | If that is not acceptable, set `sqlite.synchronous` to `FULL` |
-| 7.9.0 | If two `@Bean` methods have the same primary name, the module does not start and an external plugin does not connect. The error is `ULTI-2004` | Rename or remove one. See [factory methods](./ioc-container#factory-method-beans) |
+| 7.9.0 | If two `@Bean` methods have the same primary name, the module does not start and an external plugin does not connect. The error is `ULTI-2004` | Rename or remove one. See [factory methods](./ioc-container#factories) |
 | 7.9.0 | Characters written to a MySQL `latin1` table earlier may be damaged | Back up, then [correct them by hand](../release-notes/7.9.0#characters-stored-in-latin1-tables-on-mysql) |
-| 7.9.0 | If a sensitive command is registered too late, its parameters are written to a log on disk | Register [sensitive commands](./panel-integration#sensitive-commands) at start-up |
+| 7.9.0 | If a sensitive command is registered too late, its parameters are written to a log on disk | Register [sensitive commands](./panel/sensitive-commands) at start-up |
 | 7.10.0 | API levels are made differently. `getPluginVersion() >= 800` is also true on 7.10.0 | Write `80000` to compare with 8.0.0 |
 | 7.10.0 | `permissions:` in a module's `plugin.yml` now works. `default: true` gives the permission to every player | Check every entry |
 | 7.10.0 | Enum values in the wrong case, such as `both`, now take effect | Look for enum warnings in the log before upgrading |
@@ -50,7 +50,7 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 
 | Version | What to check | What to do |
 |---|---|---|
-| 7.11.0, 7.12.0 | On a server linked to UltiCloud, the switches `file-read`, `file-write`, `commands` and `monitoring` allow more, for example downloading and uploading files | The owner checks `ultipanel.capabilities`. See [Panel integration](./panel-integration#capabilities-7-11) |
+| 7.11.0, 7.12.0 | On a server linked to UltiCloud, the switches `file-read`, `file-write`, `commands` and `monitoring` allow more, for example downloading and uploading files | The owner checks `ultipanel.capabilities`. See [panel permissions and logs](../server/panel-access#switches) |
 | 7.11.0 | Giving something back with `DataOperator#modify` during unload may overwrite a change the player just made | Use [`PlayerData#change`](./player-data#player-data-unload) |
 | 7.11.0, 7.12.0 | The framework now uses more panel message names. Registering a responder under one of them fails with `ULTI-7003` | Compare with the lists of [7.11.0](../release-notes/7.11.0#reserved-panel-message-names) and [7.12.0](../release-notes/7.12.0#reserved-panel-message-names), and rename yours |
 | 7.12.0 | A module does not load if its `plugin.yml` refers to large YAML anchors so often that it holds more than 100,000 values when written out | Write these values only once |

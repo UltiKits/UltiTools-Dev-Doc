@@ -16,7 +16,7 @@
 | `name` | 设置页上显示的文字，说明打开以后有什么效果 |
 | `byDefault` | 没选过的玩家用什么值。每次都会重新问，所以改了配置马上生效 |
 
-`toggle.scoreboard` 是你的[语言文件](../essentials/messages#语言文件)里的键，`MineConfig` 是你自己的[配置类](../essentials/config-file)。
+`toggle.scoreboard` 是你的[语言文件](../essentials/messages#files)里的键，`MineConfig` 是你自己的[配置类](../essentials/config-file)。
 
 ::: warning UltiTools 不会替你打开或关闭功能
 玩家改了选择，不会通知你的代码。每次执行或刷新时都要问 `isOn`。飞行这类一直有效的功能，也要定时检查，变成关以后自己取消。
@@ -81,7 +81,7 @@ UltiTools 在玩家登录时就读取他的选择，最多让登录等 2 秒。�
 <<< @/../examples/src/main/java/com/ultikits/docs/toggles/HideBoard.java#choose
 
 - `choose` 不检查权限，也不管是谁调用的。要在你的命令里检查。
-- 结果多半在异步线程上返回。要用 Bukkit API，先换到[玩家所在的线程](./scheduled-tasks#调度器-api)。
+- 结果多半在异步线程上返回。要用 Bukkit API，先换到[玩家所在的线程](./scheduling/scheduler)。
 - 失败时，不要说设置没有改。保存途中断开了连接，选择可能已经存下来了。请玩家稍后再看一次。
 
 ## 存储 {#storage}

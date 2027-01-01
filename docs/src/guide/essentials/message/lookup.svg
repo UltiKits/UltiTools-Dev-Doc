@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" viewBox="0 0 560 560" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="558" rx="14"/>
+  <rect class="blue" x="40" y="18" width="300" height="46" rx="9"/>
+  <text font-weight="600" font-size="18" x="190" y="48">Send mail.received</text>
+  <path class="line" marker-end="url(#a)" d="M190 64V84"/>
+  <rect class="box" x="40" y="90" width="300" height="70" rx="9"/>
+  <text font-weight="600" font-size="17" x="190" y="118.5">Language of the player</text>
+  <text font-size="17" x="190" y="145.5">first zh_CN, then zh</text>
+  <path class="line" d="M340 125H372"/>
+  <path class="line" marker-end="url(#a)" d="M190 160V194"/>
+  <text text-anchor="start" font-size="16" x="202" y="182">missing</text>
+  <rect class="box" x="40" y="200" width="300" height="70" rx="9"/>
+  <text font-weight="600" font-size="17" x="190" y="228.5">Fallback language</text>
+  <text font-size="17" x="190" y="255.5">set by the server owner</text>
+  <path class="line" d="M340 235H372"/>
+  <path class="line" marker-end="url(#a)" d="M190 270V304"/>
+  <text text-anchor="start" font-size="16" x="202" y="292">missing</text>
+  <rect class="box" x="40" y="310" width="300" height="70" rx="9"/>
+  <text font-weight="600" font-size="17" x="190" y="338.5">Source language</text>
+  <text font-size="17" x="190" y="365.5">source-language in plugin.yml</text>
+  <path class="line" d="M340 345H372"/>
+  <path class="line" marker-end="url(#a)" d="M190 380V414"/>
+  <text text-anchor="start" font-size="16" x="202" y="402">missing</text>
+  <rect class="bad" x="40" y="420" width="300" height="70" rx="9"/>
+  <text font-weight="600" font-size="17" x="190" y="448.5">The key is shown</text>
+  <text font-size="17" x="190" y="475.5">and a warning is logged</text>
+  <path class="line" d="M372 125V345"/>
+  <path class="line" marker-end="url(#a)" d="M372 235H396"/>
+  <rect class="good" x="402" y="190" width="142" height="90" rx="9"/>
+  <text font-weight="600" font-size="17" x="473" y="215">Found</text>
+  <text font-size="17" x="473" y="242">the text</text>
+  <text font-size="17" x="473" y="269">is shown</text>
+  <text font-size="17" x="280" y="532">In each step, text changed by the server owner comes first</text>
+</svg>

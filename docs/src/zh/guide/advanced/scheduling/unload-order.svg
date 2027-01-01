@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="470" viewBox="0 0 560 470" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="468" rx="14"/>
+  <rect class="box" x="90" y="18" width="380" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="280" y="49">serial 不再接受新任务</text>
+  <path class="line" marker-end="url(#a)" d="M280 66V86"/>
+  <rect class="good" x="90" y="92" width="380" height="76" rx="9"/>
+  <text font-weight="600" font-size="17" x="280" y="123.5">做完 serial 里的任务</text>
+  <text font-size="17" x="280" y="150.5">最多十秒，和异步命令共用</text>
+  <path class="line" marker-end="url(#a)" d="M280 168V188"/>
+  <rect class="box" x="90" y="194" width="380" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="280" y="225">取消其他任务</text>
+  <path class="line" marker-end="url(#a)" d="M280 242V262"/>
+  <rect class="blue" x="90" y="268" width="380" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="280" y="299">onUnregister()</text>
+  <path class="line" marker-end="url(#a)" d="M280 316V336"/>
+  <rect class="blue" x="90" y="342" width="380" height="48" rx="9"/>
+  <text font-weight="600" font-size="18" x="280" y="373">@PreDestroy</text>
+  <text font-weight="600" font-size="18" x="280" y="432">调度器已经关闭，直接保存</text>
+</svg>

@@ -58,7 +58,7 @@
 - `getRemainingCooldown(playerId, this, method.toString())` 返回剩余时间。
 - `clearCooldown(playerId, this, method.toString())` 清除这条命令的冷却。
 
-`method` 是带 `@CmdMapping` 的那个 `java.lang.reflect.Method`。命令以外的代码也要限制频率时，用 [`Cooldowns`](../../advanced/player-cache#cooldowns-outside-commands)。
+`method` 是带 `@CmdMapping` 的那个 `java.lang.reflect.Method`。命令以外的代码也要限制频率时，用 [`Cooldowns`](../../advanced/cooldowns)。
 
 ## 执行锁 {#lock}
 

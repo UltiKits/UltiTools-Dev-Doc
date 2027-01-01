@@ -58,7 +58,7 @@ Call `getCooldownValidator()` in the command class:
 - `getRemainingCooldown(playerId, this, method.toString())` returns the remaining time.
 - `clearCooldown(playerId, this, method.toString())` clears the cooldown of that command.
 
-`method` is the `java.lang.reflect.Method` that has the `@CmdMapping`. To limit something other than a command, use [`Cooldowns`](../../advanced/player-cache#cooldowns-outside-commands).
+`method` is the `java.lang.reflect.Method` that has the `@CmdMapping`. To limit something other than a command, use [`Cooldowns`](../../advanced/cooldowns).
 
 ## Execution Locks {#lock}
 

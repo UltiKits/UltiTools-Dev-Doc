@@ -200,7 +200,7 @@ player.sendMessage(Component.text("Delete this home? ").append(yes));
 - 再加一个「取消」按钮时，两个按钮互相独立。玩家可以先后点两个，两个动作都会执行，需要你自己防止。
 - 模块卸载或插件断开后，旧的按钮仍然可以点击，直到 Paper 让它过期，默认约 12 小时。
 
-命令需要确认时，用 [`@CmdConfirm`](../essentials/cmd-executor) 更简单。
+命令需要确认时，用 [`@CmdConfirm`](../essentials/command/guards#confirmation) 更简单。
 
 ## 排错 {#troubleshooting}
 

@@ -1,60 +1,59 @@
-# 玩家、实体与区块选择
+# 玩家、实体与区块选择 <Badge type="info" text="7.6+" />
 
-::: info 自 v7.6.0 起（实验性）
-选择 API 可能在 7.x 的任意次版本中变更或移除。升级前请查阅兼容性说明。
+用一行代码找出附近的玩家、实体或区块：
+
+<<< @/../examples/src/main/java/com/ultikits/docs/market/Crier.java#near
+
+这段代码向 10 格内有权限的玩家发消息，最多 5 人，近的优先。
+
+模块和外部插件都能用，外部插件不用先连接框架。这组 API 还在试验阶段，以后的 7.x 版本可能有调整。
+
+## 可以查什么 {#queries}
+
+| 查询 | 结果 | 顺序 |
+|---|---|---|
+| `Players.online()` | 在线玩家 | 名字 |
+| `Players.withPermission(node)` | 有某个权限的在线玩家 | 名字 |
+| `Players.visibleTo(viewer)` <Badge type="info" text="7.10+" /> | `viewer` 能看到的在线玩家，包括自己。看不到隐身的玩家。`viewer` 离线时没有结果，控制台能看到所有人 | 名字 |
+| `Players.near(location, radius)` | 附近的在线玩家 | 从近到远 |
+| `Entities.near(location, radius)` | 附近已加载的实体，包括玩家 | 从近到远 |
+| `Entities.type(type)` | 某种类型的已加载实体 | UUID |
+| `Entities.inWorld(world)` | 某个世界里已加载的实体 | UUID |
+| `Chunks.inRadius(location, radius)` | 周围一个正方形里已加载的区块，半径以区块计算 | 从近到远 |
+
+距离按球形计算，包括高度。半径是 0 时只找正好在这个位置的玩家和实体，或这个位置所在的区块。查询不会加载区块。
+
+`withPermission` 查的是全服的玩家。只要附近的人时，像上面那样用 `near` 加 `filter`。
+
+::: warning 先写 filter，再写 limit
+反过来写，会先取前 5 人，再去掉没有权限的，结果可能更少。
 :::
 
-选择 API 用于查询 Bukkit 对象，也可筛选、限制数量或捕获查询结果。模块作者和外部 `JavaPlugin` 开发者都使用 `com.ultikits.ultitools.selection` 中的同一套类。[外部插件](./external-plugin-api)需要声明对 UltiTools 的依赖，但仅使用选择 API 时不需要调用 `UltiToolsAPI.connect(this)`。这些查询不依赖容器或已注册的连接。
+`filter` 里的条件可能被多次调用，顺序也不固定。不要在里面修改数据。
 
-## 查询入口
+## 线程 {#threads}
 
-| 查询 | 结果 |
-| --- | --- |
-| `Players.online()` | `Bukkit.getOnlinePlayers()` 当前返回的玩家，按名称（不区分大小写）及 UUID 排序。 |
-| `Players.near(location, radius)` | 同一世界内三维半径范围中的在线玩家，按距离及 UUID 排序。 |
-| `Players.visibleTo(viewer)` | 自 v7.10.0 起，返回观看者能看到的在线玩家，顺序与 `online()` 相同。观看者是玩家时，结果包含其本人，不包含对其隐藏的玩家（例如被隐身插件隐藏）。控制台和其他发送者能看到所有人。观看者离线时结果为空。 |
-| `Entities.near(location, radius)` | 同一世界内三维半径范围中的已加载实体，包含玩家，按距离及 UUID 排序。 |
-| `Entities.type(type)` / `Entities.inWorld(world)` | 指定类型或指定世界中的已加载实体，按 UUID 排序。 |
-| `Chunks.inRadius(location, radius)` | 包含该位置的区块周围方形范围内的已加载区块，按距离平方、X、Z 排序。查询不会加载区块。 |
+只能在服务器线程上查询，否则抛出 `IllegalStateException`。
 
-半径为零时，玩家和实体必须与查询位置完全重合，区块查询则只匹配包含该位置的区块。实时选择每次执行取结果的操作时都会重新查询，`filter` 和 `limit` 在求值时按调用顺序应用。例如，只取前五个匹配项时，应先筛选再限制数量。
+结果里是真正的玩家和实体对象，在后台线程上不能使用它们。先取出需要的数据，再交给后台：
 
-自 v7.7.0 起，`Entities.near` 也会纳入恰好位于半径边界、碰撞箱为一个点的实体。查询仍按实体位置判断是否在半径内，结果顺序不变。
+<<< @/../examples/src/main/java/com/ultikits/docs/market/Crier.java#background
 
-自 v7.8.0 起，未设上限的 `Players` 和 `Entities` 实时查询可以先筛选再排序。`exists()` 找到匹配项就返回，`count()` 无需排序。`first()` 扫描一遍，找到匹配项后只对能排在它前面的候选项判断条件。条件的调用顺序可能改变，次数可能增减，请保持条件无副作用。`forEach` 仍按结果顺序逐项判断，匹配就立即执行动作。`limit(n)` 也按结果顺序判断，该阶段接收 n 个匹配项后就停止。
+## 保存结果 {#results}
 
-## 线程归属与快照
+| 写法 | 得到什么 |
+|---|---|
+| 把 `Players.near(…)` 存进变量 | 每次使用都重新查询 |
+| `…snapshot()`、`…toList()` | 这一刻的结果，以后不变 |
+| `…first()` | 排在最前的一个，可能没有，用 `toOptional()` 或 `orElse(…)` 取出 |
+| `Players.of(uuid)`、`Entities.of(uuid)` | 以后每次使用时再查找这一个。玩家离开后就没有了 |
 
-执行实时查询或通过句柄访问解析出的对象时，必须在拥有所查询世界和实体的线程上调用；在 Paper 上，该线程就是服务器线程。UltiTools 目前不声明支持 Folia。将来若声明支持 Folia，只放宽实现，不改变这条线程归属契约。
+保存下来的结果里，玩家可能已经离开，实体可能已经消失。
 
-在该线程上调用 `snapshot()` 可以捕获当前结果集合，调用 `first()` 则最多捕获一个结果。可以用 `toOptional()` 或 `orElse(fallback)` 处理 `first()` 的空结果，后备值可以是 `null`。与快照或单项选择不同，`Players.of(uuid)` 或 `Entities.of(uuid)` 返回的句柄会在每次访问时重新解析当前对象。
+## 旧链接去哪了 {#moved}
 
-快照和单项选择可以从其他线程读取，但其中仍然是实时 Bukkit 对象的引用。这并不使对象、访问对象的筛选条件或回调具备线程安全性。如果后台工作需要对象状态，请先在拥有对象的线程上捕获普通数据。
+打开旧链接时，可以在这里找到原来的内容。
 
-## 示例
-
-两个方法都应在服务器线程调用。第一个方法向附近拥有 `vip` 权限的玩家发消息。第二个方法在传入的执行器上报告已捕获的数量，不在该线程访问玩家对象。
-
-```java
-import java.util.concurrent.Executor;
-import java.util.logging.Logger;
-
-import org.bukkit.Location;
-import org.bukkit.entity.Player;
-
-import com.ultikits.ultitools.selection.Players;
-import com.ultikits.ultitools.selection.SnapshotSelection;
-
-public final class SelectionExamples {
-    public static void greetNearbyVips(Location anchor) {
-        Players.near(anchor, 10)
-                .filter(player -> player.hasPermission("vip"))
-                .forEach(player -> player.sendMessage("Hello!"));
-    }
-
-    public static void reportNearbyCount(Location anchor, Executor executor, Logger logger) {
-        SnapshotSelection<Player> nearby = Players.near(anchor, 10).snapshot();
-        executor.execute(() -> logger.info("Nearby players at capture: " + nearby.count()));
-    }
-}
-```
+| 现在的页面 | 原来的标题 |
+|---|---|
+| 本页 | [查询入口](#queries){#查询入口 .moved-anchor}、[线程归属与快照](#threads){#线程归属与快照 .moved-anchor}、[示例](#queries){#示例 .moved-anchor} |

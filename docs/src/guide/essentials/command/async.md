@@ -47,7 +47,7 @@ Async command unload wait expired for <class>: <n> invocation(s);
 work continues in the background
 ```
 
-- When the server stops, the commands of all modules and their [ordered background tasks](../../advanced/scheduled-tasks#ordered-background-work) share these 10 seconds.
+- When the server stops, the commands of all modules and their [ordered background tasks](../../advanced/scheduling/scheduler#serial) share these 10 seconds.
 - During unloading, the main thread is waiting for your method. Do not wait for a main-thread task inside an asynchronous method: both would wait for each other until the time runs out.
 - After unloading, `scheduler` accepts no more tasks. Write data that must not be lost first, and do everything else afterwards.
 
@@ -55,4 +55,4 @@ work continues in the background
 
 - A method without these annotations runs on the main thread at once. A command sent from another thread returns to the main thread first.
 - If a click in a screen runs a command that opens or closes a screen, run the command one tick later.
-- When a command comes from the [panel](../../advanced/panel-integration#remote-command-results), only replies sent before the method returns are shown as its result. Replies of an asynchronous method appear in the console log.
+- When a command comes from the [panel](../../advanced/panel/reference#command-output), only replies sent before the method returns are shown as its result. Replies of an asynchronous method appear in the console log.

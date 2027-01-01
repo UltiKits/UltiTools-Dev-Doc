@@ -31,7 +31,7 @@
 
 物品无法转换成文本时，`give` 直接抛出 `IllegalArgumentException`，也没有存下来。
 
-原因可能包在 `CompletionException` 里，示例用 `getCause()` 取出。回调在框架的线程上运行，不要在里面等待。要操作服务器，用 [`scheduler.global()`](../../advanced/scheduled-tasks#调度器-api)。
+原因可能包在 `CompletionException` 里，示例用 `getCause()` 取出。回调在框架的线程上运行，不要在里面等待。要操作服务器，用 [`scheduler.global()`](../../advanced/scheduling/scheduler)。
 
 `deliver(player)` 只发放你自己的模块或插件欠的物品。
 
