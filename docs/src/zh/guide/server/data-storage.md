@@ -170,6 +170,12 @@ UltiTools 会自动保存 SQLite 和 JSON 数据的副本，放在 `plugins/Ulti
 
 想长期留下某一份，给它的目录改个名字。不想要快照，设置 `snapshots.enabled: false`，再执行 `/ul reload`。已有的副本会留着。
 
+### 改表前的副本 {#step-backups}
+
+自 v7.17.0 起，更新要转换旧数据时，UltiTools 会先把 SQLite 或 JSON 的数据另存一份，放在 `plugins/UltiTools/step-backups/`。转换完成后，日志里 `Final data step backup` 那一行写明了目录。没有这一行，说明转换没有完成，目录看 `Saved data step backup` 那一行。
+
+这里没有 `RESTORE.txt`。要退回时，停服，装回旧版本，再按[恢复](#restore)换掉数据。SQLite 用 `data.db`，JSON 用 `data.zip` 里的内容。`manifest.json` 的 `source` 是数据原来的位置。
+
 ### 快照的限制 {#snapshot-limits}
 
 - 它和数据在同一块磁盘上，不能代替你自己的备份。

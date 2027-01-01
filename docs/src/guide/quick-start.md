@@ -192,9 +192,9 @@ Text goes into language files, one per language. UltiTools picks the language of
 
 ::: code-group
 
-<<< @/../examples/src/main/resources/messages/en.yml [messages/en.yml]
+<<< @/../examples/src/main/resources/messages/en.yml#hello [messages/en.yml]
 
-<<< @/../examples/src/main/resources/messages/zh.yml [messages/zh.yml]
+<<< @/../examples/src/main/resources/messages/zh.yml#hello [messages/zh.yml]
 
 :::
 

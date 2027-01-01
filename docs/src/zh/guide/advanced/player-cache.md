@@ -37,6 +37,8 @@ UltiTools 只负责删除，不会替你放入数据，也不会保存。字段�
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/HomeService.java#cache
 
+外部插件把构造方法的参数类型换成 `JavaPlugin`，用 `UltiToolsAPI.getDataOperator(plugin, PlayerHome.class)` 取得操作器，其余相同。
+
 修改时直接写数据库，再删掉缓存，下次读取就是新的。不要反过来，把缓存里的内容写回数据库。
 
 第一次调用 `of` 会读数据库，所以要[放到异步线程上](../essentials/data/operations#when-saved)。
@@ -48,6 +50,8 @@ UltiTools 只负责删除，不会替你放入数据，也不会保存。字段�
 有的数据平时只在内存里，退出时才需要存下来，例如这次玩了多久。设置 `saveBeforeRemove = true`，并实现 `PlayerCacheSaver`：
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlaySessionService.java
+
+外部插件同样把 `plugin` 字段换成 `JavaPlugin`，用 `UltiToolsAPI.getDataOperator` 取得操作器。
 
 ::: danger 停服和卸载时不会调用 savePlayerData
 要像例子那样再写一个 `@PreDestroy` 方法，保存还在内存里的数据。否则每次停服，在线玩家的这部分数据都会丢失。

@@ -37,6 +37,8 @@ If a player has several rows, such as all their homes, you can cache the whole l
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/HomeService.java#cache
 
+In an external plugin, change the type of the constructor parameter to `JavaPlugin` and get the operator with `UltiToolsAPI.getDataOperator(plugin, PlayerHome.class)`. Everything else is the same.
+
 A change goes straight to the database, and the cached list is removed, so the next read is fresh. Do not do it the other way round by writing the cached content back to the database.
 
 The first call of `of` reads the database, so [make it on an asynchronous thread](../essentials/data/operations#when-saved).
@@ -48,6 +50,8 @@ If several servers share one database, this cache does not notice changes by oth
 Some data lives in memory and has to be stored only when the player quits, such as how long this visit lasted. Set `saveBeforeRemove = true` and implement `PlayerCacheSaver`:
 
 <<< @/../examples/src/main/java/com/ultikits/docs/cache/PlaySessionService.java
+
+In an external plugin, change the `plugin` field to `JavaPlugin` here too, and get the operator with `UltiToolsAPI.getDataOperator`.
 
 ::: danger Server stop and unload do not call savePlayerData
 Add a `@PreDestroy` method as in the example, which stores what is still in memory. Otherwise every server stop loses this data of all players who are online.

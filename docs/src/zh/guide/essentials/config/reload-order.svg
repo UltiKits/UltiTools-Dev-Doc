@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="520" viewBox="0 0 560 520" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="558" height="518" rx="14"/>
+  <text font-weight="600" x="152" y="40">重载的顺序</text>
+  <text font-weight="600" x="429" y="40">有一个配置文件失败时</text>
+  <rect class="box" x="20" y="62" width="264" height="50" rx="9"/>
+  <text font-weight="600" font-size="19" x="152" y="94">重读配置文件</text>
+  <path class="line" marker-end="url(#a)" d="M152 118v11"/>
+  <path class="line" d="M290 87h22" stroke-dasharray="3 5" opacity=".6"/>
+  <rect class="bad" x="318" y="62" width="222" height="50" rx="9"/>
+  <text font-size="19" x="429" y="94">停在这个文件</text>
+  <rect class="box" x="20" y="137" width="264" height="50" rx="9"/>
+  <text font-weight="600" font-size="19" x="152" y="169">更新绑定的时间和开关</text>
+  <path class="line" marker-end="url(#a)" d="M152 193v11"/>
+  <path class="line" d="M290 162h22" stroke-dasharray="3 5" opacity=".6"/>
+  <rect class="bad" x="318" y="137" width="222" height="50" rx="9"/>
+  <text font-size="19" x="429" y="169">不做</text>
+  <rect class="box" x="20" y="212" width="264" height="50" rx="9"/>
+  <text font-weight="600" font-size="19" x="152" y="244">重读语言文件</text>
+  <path class="line" marker-end="url(#a)" d="M152 268v11"/>
+  <path class="line" d="M290 237h22" stroke-dasharray="3 5" opacity=".6"/>
+  <rect class="bad" x="318" y="212" width="222" height="50" rx="9"/>
+  <text font-size="19" x="429" y="244">不做</text>
+  <rect class="box" x="20" y="287" width="264" height="50" rx="9"/>
+  <text font-weight="600" font-size="19" x="152" y="319">@OnConfigChange</text>
+  <path class="line" marker-end="url(#a)" d="M152 343v11"/>
+  <path class="line" d="M290 312h22" stroke-dasharray="3 5" opacity=".6"/>
+  <rect class="good" x="318" y="287" width="222" height="50" rx="9"/>
+  <text font-size="19" x="429" y="319">只对已读好的文件</text>
+  <rect class="box" x="20" y="362" width="264" height="50" rx="9"/>
+  <text font-weight="600" font-size="19" x="152" y="394">@OnReload</text>
+  <path class="line" marker-end="url(#a)" d="M152 418v11"/>
+  <path class="line" d="M290 387h22" stroke-dasharray="3 5" opacity=".6"/>
+  <rect class="bad" x="318" y="362" width="222" height="50" rx="9"/>
+  <text font-size="19" x="429" y="394">不做</text>
+  <rect class="box" x="20" y="437" width="264" height="50" rx="9"/>
+  <text font-weight="600" font-size="19" x="152" y="469">主类的 onReload</text>
+  <path class="line" d="M290 462h22" stroke-dasharray="3 5" opacity=".6"/>
+  <rect class="bad" x="318" y="437" width="222" height="50" rx="9"/>
+  <text font-size="19" x="429" y="469">不做</text>
+</svg>

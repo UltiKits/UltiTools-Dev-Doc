@@ -136,10 +136,11 @@ UltiTools calls your function once for every row. The second argument is the sam
 
 Tell server owners this before you release:
 
-- On SQLite and JSON, a copy is saved automatically before the conversion. On MySQL it is not, so they have to back up first.
+- On SQLite and JSON, [a copy](../../server/data-storage#step-backups) is saved automatically before the conversion. On MySQL it is not, so they have to back up first.
 - If several servers share MySQL, stop all of them, and then start one to do the upgrade. The tables must use InnoDB.
 - An update with steps to run needs a restart. The module cannot be replaced while the server runs.
 - If JSON has a row that cannot be read, the upgrade stops. Repair that file first.
+- If an SQLite table has [old rows without an ID](#rows-without-id), the upgrade stops too, because the steps check the table before the IDs are added. Start once with the old version of the module, deal with the rows that are left, and then update.
 - After the upgrade, going back to the old JAR alone does not work. Restore the data from before the upgrade too. UltiTools 7.16 and earlier do not check this.
 
 ## Old Rows Without an ID {#rows-without-id}

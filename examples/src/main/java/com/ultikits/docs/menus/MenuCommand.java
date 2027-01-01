@@ -21,7 +21,9 @@ public class MenuCommand extends BaseCommandExecutor {
 
     @CmdTarget(CmdTarget.CmdTargetType.PLAYER)
     @CmdMapping(format = "open <name>")
-    public void open(@CmdSender Player player, @CmdParam(value = "name", suggest = "names") String name) {
+    public void open(@CmdSender Player player,
+                     @CmdParam(value = "name", suggest = "names")
+                     String name) {
         if (!menus.names().contains(name)) {
             player.sendMessage("There is no menu named " + name);
             return;

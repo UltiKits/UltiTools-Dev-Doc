@@ -34,7 +34,36 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Commands',
                 link: 'essentials/cmd-executor',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Command Arguments',
+                        link: 'essentials/command/arguments'
+                    },
+                    {
+                        text: 'Tab Completion',
+                        link: 'essentials/command/completion'
+                    },
+                    {
+                        text: 'Cooldowns, Locks and Confirmation',
+                        link: 'essentials/command/guards'
+                    },
+                    {
+                        text: 'Asynchronous Commands',
+                        link: 'essentials/command/async'
+                    },
+                    {
+                        text: 'Running Configured Commands',
+                        link: 'essentials/command/configured'
+                    },
+                    {
+                        text: 'Command Replies',
+                        link: 'essentials/command/replies'
+                    },
+                    {
+                        text: 'Command Registration',
+                        link: 'essentials/command/registration'
+                    }
+                ]
             },
             {
                 text: 'Event Listener',
@@ -46,6 +75,22 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 collapsed: true,
                 items: [
                     {
+                        text: 'Setting Types',
+                        link: 'essentials/config/types'
+                    },
+                    {
+                        text: 'Records',
+                        link: 'essentials/config/records'
+                    },
+                    {
+                        text: 'Changing Settings from Commands',
+                        link: 'essentials/config/saving'
+                    },
+                    {
+                        text: 'Reloading Configurations',
+                        link: 'essentials/config/reloading'
+                    },
+                    {
                         text: 'Validation',
                         link: 'advanced/config-validation'
                     },
@@ -56,6 +101,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Feature Switches and Optional Dependencies',
                         link: 'advanced/conditional-registration'
+                    },
+                    {
+                        text: 'Files Managed for the Server Owner',
+                        link: 'essentials/config/operator-files'
                     }
                 ]
             },
@@ -119,7 +168,20 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Items',
                 link: 'essentials/items',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Owed Items',
+                        link: 'essentials/item/owed-items'
+                    },
+                    {
+                        text: 'Storing Items',
+                        link: 'essentials/item/storage'
+                    },
+                    {
+                        text: 'Registering Recipes',
+                        link: 'essentials/item/recipes'
+                    }
+                ]
             },
             {
                 text: 'Exception Handling',
@@ -136,7 +198,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/ulti-tools-plugin'
             },
             {
-                text: 'Auto Register',
+                text: 'Auto Registration',
                 link: 'advanced/auto-register'
             },
             {
@@ -261,7 +323,24 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'Dialogs and Menus',
                 link: 'advanced/ui-service',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'Forms',
+                        link: 'advanced/ui/forms'
+                    },
+                    {
+                        text: 'A Series of Pages',
+                        link: 'advanced/ui/pages'
+                    },
+                    {
+                        text: 'Chest Screens',
+                        link: 'advanced/ui/chest'
+                    },
+                    {
+                        text: 'Storing Real Items',
+                        link: 'advanced/ui/containers'
+                    }
+                ]
             },
             {
                 text: 'Component Pages',
@@ -273,11 +352,11 @@ const sidebarGuideEN: SidebarItemExt[] = [
                         link: 'advanced/layout-guide'
                     },
                     {
-                        text: 'Component Reference',
+                        text: 'Components',
                         link: 'advanced/layout-components'
                     },
                     {
-                        text: 'Form Pages',
+                        text: 'Form Layouts',
                         link: 'advanced/layout-forms'
                     },
                     {
@@ -287,16 +366,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                     {
                         text: 'Images and Animation',
                         link: 'advanced/layout-images'
+                    },
+                    {
+                        text: 'Parts and Limits',
+                        link: 'advanced/layout-parts'
                     }
                 ]
             },
             {
                 text: 'Declarative GUI',
                 link: 'advanced/declarative-gui'
-            },
-            {
-                text: 'GUI Interface',
-                link: 'advanced/gui'
             }
         ]
     },
@@ -382,12 +461,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'server/data-storage'
             },
             {
+                text: 'Editing Configuration Files',
+                link: 'server/configuration'
+            },
+            {
                 text: 'Player Feature Settings',
                 link: 'server/player-features'
             },
             {
-                text: 'Component Page Settings',
-                link: 'advanced/layout-settings'
+                text: 'UI and Items',
+                link: 'server/ui-and-items'
             },
             {
                 text: 'Install, Update and Troubleshoot Modules',

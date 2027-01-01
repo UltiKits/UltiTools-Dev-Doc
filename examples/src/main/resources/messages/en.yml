@@ -1,2 +1,11 @@
+# #region hello
 command:
   hello: '<green>Hello from HelloModule!</green>'
+# #endregion hello
+home:
+  limit_reached: "<red>You can have at most <max> homes."
+  not_found: "<red>You have no home named <home>."
+warp:
+  not_found: "There is no warp named <warp>."
+  delete:
+    confirm: "Delete this warp? <command>"

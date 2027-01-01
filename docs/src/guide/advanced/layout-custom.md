@@ -1,220 +1,121 @@
-# Custom components
+# Custom Components
 
-Use the [first page imports](./layout-pages). These APIs are available since 7.15.0 and may change. Modules and standalone Paper plugins use the same experimental API once they have a `UiService`. The following examples customize a music switch one part at a time.
+When the [ready-made components](./layout-components) do not fit, try these in order. The first ones are simpler:
 
-## Parts and styles
+| What you want to change | What to use |
+|---|---|
+| Colours, sizes, round corners | [`style`](#parts-and-styles) |
+| The look of a whole page or of all components of a kind | A [theme](#theme) |
+| What a part shows | [`render`](#content-and-arrangement) |
+| Where the parts are | [`layout` and `items`](#arrange) |
+| None of these is enough | [Your own component](#a-star-rating-from-scratch) |
 
-A switch has a track, a thumb and a label. The default track measures 20 × 10. The 8 × 8 thumb has a one-pixel margin and moves to the right when on.
+## Colours and styles {#parts-and-styles}
 
-![TRACK, THUMB and LABEL on an enabled switch with a four-pixel gap before the label](./layout/parts.webp)
+Each component has several parts, and each part has a name. A switch, for example, has a track, a thumb and a label:
 
-Pass a theme to the layout to give every switch on the page a square thumb. Set the track color of just the music switch according to its state.
+![A switch that is on, with its TRACK, THUMB and LABEL. The label is 4 pixels from the track](./layout/parts.webp)
 
-~~~java
-var theme = Theme.LIGHT.toBuilder()
-    .style(TogglePart.THUMB, (s, state) -> s.radius(0)).build();
-var music = Controls.toggle(plain("Music"), true, on -> on)
-    .style(TogglePart.TRACK, (s, state) ->
-        s.radius(0).fill(state.on() ? 0xbb3247 : 0x64748b));
-var page = Layout.<Boolean>builder(plain("Audio")).theme(theme).root(music).build();
-~~~
+Change one part with `style`. The `state` tells you what it is like right now:
 
-![Music enabled with a red track](./layout/part-color.webp)
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#style
 
-The framework applies the component defaults, then the theme, then the instance's `style`. Each change returns a new component. At a given level the last callback of each kind for a part wins. Measurement and drawing can invoke callbacks repeatedly. Update state in `UiPage.on`. Plain dialogs use the component's text version.
+![Music is on, and the track is red](./layout/part-color.webp)
 
-`Style.Builder` accepts `textColor`, `fontSize`, `bold`, dimensions and their limits, padding and margins per side, border color and width, individual corner radii and shadow offsets. Use `0xRRGGBB` for `fill`. The bands in `horizontalGradient` and `verticalGradient` can increase [page size](./layout-settings) on large surfaces.
+- Write colours as `0xRRGGBB`.
+- The default style of the component comes first, then the theme, and last the `style` of the component itself.
+- If you call `style` twice for the same part, only the last one counts.
+- These functions are called many times, so do not change data in them.
 
-Use `Theme.Builder.render` to replace a part on every matching component that uses this theme. This example shows On or Off after the original switch label. An instance renderer takes precedence over the theme renderer.
+See [parts](./layout-parts#parts) for all names.
 
-~~~java
-var theme = Theme.LIGHT.toBuilder()
-    .render(TogglePart.LABEL, c -> Node.row(3, c.content(),
-        Node.text(plain(c.state().on() ? "On" : "Off"))))
-    .build();
-var page = Layout.<Boolean>builder(plain("Audio")).theme(theme)
-    .root(Controls.toggle(plain("Music"), true, next -> next)).build();
-~~~
+### Marks in front of options {#selection-marks}
 
-Add actions on the component instance. Supply the complete text version with `plain` so players without the pack can reach them. The framework warns once per affected part if this alternative is missing.
+The dot and the ring of a radio button have separate colours. `textColor` is the dot, and `border` is the ring:
 
-~~~java
-var port = SelectCard.of(plain("Port"), "open")
-    .render(SelectCardPart.TRAILING, c -> Controls.button(plain("Map"), "map"))
-    .plain(scope -> Node.column(2, Controls.button(plain("Port"), "open"),
-        Controls.button(plain("Map"), "map")));
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#marks
 
-![Harbor on a gradient card with a blue outline and shadow](./layout/style.webp)
+The marks of checkboxes, tree lists and `Accordion` work the same way. See [colours of marks](./layout-parts#marks) for the rules.
 
-## Selection marks {#selection-marks}
+## Themes {#theme}
 
-To make both the dot and ring of a radio button red, set `textColor` and `border` together.
+`theme(Theme.LIGHT)` and `theme(Theme.DARK)` choose the light or the dark look. Component pages, `Choice`, `Confirm`, `Notice` and `Form` all accept a theme. Without one, this order decides:
 
-~~~java
-var colors = Controls.radio(List.of(plain("Oak"), plain("Pine")), 0, i -> i)
-    .style(RadioPart.MARK, (s, state) -> s.textColor(0xff0000).border(0xff0000));
-~~~
+![The first theme that applies is used: the author's theme, the previous component page of the session, the server's setting, and the default](./layout/theme-order.webp)
 
-On `CheckboxPart.MARK`, `RadioPart.MARK`, `TreeListPart.SELECTION`, `TreeListPart.EXPANDER` and `AccordionPart.MARKER`, `textColor` changes only the check, dot, bar or arrow. Use `border` for the outline and `fill` for the background. Clear `textColor` to restore the state default. A checked box uses the theme’s `surface` color for its check.
+When you change a fill, change the text colour as well, and look at the page in both themes. Plain dialogs always have the vanilla colours.
 
-Radio, tree and accordion marks inherit custom text colors from `RadioPart.BODY`, `TreeListPart.ROW` and `AccordionPart.HEADER`, respectively. With the default parent text color, marks use the theme’s accent color when enabled and muted color when disabled. Changing the text color of `LABEL` alone leaves the mark unchanged. The panel pack alone draws marks in pixels.
+### Using the server's colours {#server-theme}
 
-Marks are centered inside the area left by `padding`. Where space permits, set `textAlign` to `START` or `END` to move the symbol horizontally. Use `render` to replace the graphic and `layout` to move the part. Default graphics reject `bold` and `fontSize`. Apply them to the label instead.
+<Badge type="info" text="7.16+" /> `Theme.serverOr(Theme.DARK)` uses the colours that the server owner wrote in the [settings](../server/ui-and-items#colors). If there are none, the theme in the brackets is used.
 
-## Dialog themes {#window-theme}
+### Style of dialogs {#window-theme}
 
-`Choice`, `Confirm` and `Notice` share the same theme parts. This choice dialog sets the title, plate, buttons and exit button separately. The exit button applies the regular button style before `LEAVE`.
+You can also style a `Choice`, `Confirm` or `Notice`:
 
-~~~java
-var theme = Theme.DARK.toBuilder()
-    .style(LayoutPart.TITLE, (s, st) -> s.textColor(0xffdf85))
-    .style(LayoutPart.PLATE, (s, st) -> s.fill(0x192537))
-    .style(ButtonPart.BODY, (s, st) -> s.fill(0x245691).textColor(0xffffff))
-    .style(LayoutPart.LEAVE, (s, st) -> s.fill(0x374151).textColor(0xffffff))
-    .build();
-ui.show(player, Choice.<String>builder(plain("Delivery")).theme(theme)
-    .option("collect", plain("Collect")).option("store", plain("Store")).build());
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#window
 
-The plate supports only `style`. Fill and border colors cover the entire plate. Corner radii, shadows and custom border widths apply only to the title band. Vanilla handles scrolling, columns and clicks. Without the pack, the framework skips theme callbacks. If replacement content cannot be measured or fitted, or a callback fails, the framework uses a native dialog.
+![An order dialog with Pay and Later one above the other, and Back at the bottom](./layout/window-choice.webp)
 
-Notice, confirmation and choice dialogs have square title bands by default. With the controls pack, custom rounded title bands have smooth edges at GUI scales 1 through 4.
+The plate, `LayoutPart.PLATE`, supports only `style`. Players without the resource pack do not see these styles.
 
-The same theme applies to `Choice`, `Confirm` and `Notice`, shown in that order.
+## Replacing the content {#content-and-arrangement}
 
-![Harbor order review with Charge above Later and Return in the footer](./layout/window-choice.webp)
+`render` decides what a part shows. `part.content()` is the original content, and you can add something next to it:
 
-![Harbor order review with Charge and No side by side](./layout/window-confirm.webp)
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#render
 
-![Harbor order review with a single Charge button](./layout/window-notice.webp)
+You can also replace it completely. The original style then no longer applies, and you have to set the size and the colours:
 
-## Content and arrangement
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#replace
 
-The same `render` rule applies to components, page titles and buttons, and to `Choice`, `Confirm` and `Notice`. The node from `ctx.content()` already has the part’s style. Return it directly or wrap it in a container to preserve that style. Returning a new node replaces the entire part. The framework does not reapply the part’s style. Even a fully replaced exit button retains a default background and border.
+![The switch is on, with a text next to it that says that sound is on](./layout/part-content.webp)
 
-Here the thumb becomes a dark blue square only when the switch is on. The switch already reserves the thumb margin, so the replacement must fit inside 8 × 8 pixels.
+::: warning New buttons need a text version
+Players without the resource pack do not see buttons that you add with `render`. Give a text version with `plain` that contains every action.
+:::
 
-~~~java
-var music = Controls.toggle(plain("Music"), true, on -> on)
-    .render(TogglePart.THUMB, c -> c.state().on()
-        ? Node.box(Style.builder().width(8).height(8).fill(0x12294b).build(),
-            Node.space(0, 0))
-        : c.content());
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#plain
 
-![Enabled switch with a caption indicating the sound is on](./layout/part-content.webp)
+### Changing positions {#arrange}
 
-Use `layout` within one item. Ask `get` only for parts present in that item and keep its outer styling with `wrapBody`. Use `items` for the group. Here the radio mark follows the label and each option has its own row.
+`layout` arranges the parts of one option, and `items` arranges all options. This example puts the ring of a radio button after the text and each option on its own line:
 
-~~~java
-var ports = Controls.radio(List.of(plain("Lake"), plain("Bay")), 0, i -> i)
-    .layout(c -> c.wrapBody(Node.row(2, c.get(RadioPart.LABEL), c.get(RadioPart.MARK))))
-    .items((scope, options) -> Node.column(4, options));
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#arrange
 
-![Music label above the enabled switch](./layout/part-layout.webp)
+`wrapBody` keeps the original style of the outer part.
 
-In a [row or column](./layout-guide), both `fill` and `flexible` share remaining space by weight. `fill` reserves its entire share. `flexible` takes the measured size of its child. The 100-pixel row below leaves 86 after the right square and gap. With 24 pixels of content, the square starts at x = 90 or x = 28.
+## Writing your own component {#a-star-rating-from-scratch}
 
-![fill reserves 86 pixels and flexible takes 24](./layout/flex.webp)
+Implement `UiComponent`. `build` returns what to show, and `buildPlain` returns what to show without the resource pack. This example has five stars that can be clicked:
 
-~~~java
-Node<String> bar = Shape.rectangle().width(24).height(10).fill(0x2165bf).build();
-Node<String> mark = Shape.rectangle().size(10).fill(0xe08336).build();
-var rows = Node.box(Style.builder().width(100).build(),
-    Node.column(6, Node.row(4, Node.fill(bar), mark),
-                   Node.row(4, Node.flexible(bar), mark)));
-~~~
+![Three gold stars and two grey ones, with the panel visible between the points](./layout/rating.webp)
 
-## A star rating from scratch
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Stars.java#stars
 
-![Three gold stars and two gray stars with the panel visible around each point](./layout/rating.webp)
+- `Node.target(name, action, content)` makes the content clickable. The name is also read to players who use the narrator.
+- `scope.width()` is the largest width you can use. Five stars need 151 pixels, and you get an error if they do not fit.
+- To be as wide as the parent, use `Style.builder().width(scope.defaultWidth())`. In a row it is 0, which means that the content decides the width.
+- `scope.theme()` is the current theme. With its colours, your component fits both the light and the dark look.
 
-Built-in components use the same public node APIs. Implement `UiComponent<Integer>` and draw five stars in `build`. Each star has its own `Target`. Clicking the third sends 3 to the page. Plain dialogs use `buildPlain` for five numbered buttons. Put this code in a method that receives `ui` and `player`.
+If you want others to change only the colours and content of your component, you can use the `PartComponent` builder. See its Javadoc.
 
-Use `PixelArt.TRANSPARENT` outside the star so the same mask works on any background. Each target still covers the entire square, including its transparent corners.
+## Shapes {#shape-and-animation-sizes}
 
-~~~java
-record Stars(int score) implements UiComponent<Integer> {
-    public Node<Integer> build(BuildScope scope) {
-        var stars = new ArrayList<Node<Integer>>();
-        String[] mask = {"000010000", "000111000", "000111000", "111111111",
-            "011111110", "001111100", "001101100", "011000110", "010000010"};
-        for (int i = 1; i <= 5; i++) {
-            int ink = i <= score ? 0xeab443 : 0x9faec3;
-            int[][] pixels = new int[9][9];
-            for (int y = 0; y < 9; y++) {
-                for (int x = 0; x < 9; x++) {
-                    pixels[y][x] = mask[y].charAt(x) == '1' ? ink : PixelArt.TRANSPARENT;
-                }
-            }
-            var name = plain(i + "/5");
-            stars.add(Node.target(name, i, new PixelArt<>(pixels, 3, name)).hint(name).key("star" + i));
-        }
-        return Node.column(6, Node.row(4, stars), Node.text(plain(score + " / 5")));
-    }
-    public Node<Integer> buildPlain(BuildScope scope) {
-        var choices = new ArrayList<Node<Integer>>();
-        for (int i = 1; i <= 5; i++) choices.add(Controls.button(plain(i + " / 5"), i));
-        return Node.column(2, choices);
-    }
-}
-UiPage.of(3).<Integer>view(score -> Layout.<Integer>builder(plain("Rating"))
-    .root(new Stars(score)).build())
-    .on((score, choice) -> UiPage.next(choice)).show(ui, player);
-~~~
+<<< @/../examples/src/main/java/com/ultikits/docs/layout/Custom.java#shapes
 
-`BuildScope` supplies the theme and available width. Five 27 × 27 stars with four gaps of 4 need 151 pixels. Reduce the cell size from 3 to 2 in narrow columns.
+![A red circle, a blue and a green ring and a rectangle with round corners](./layout/shape.webp)
 
-Use `Style.builder().width(scope.defaultWidth())` in a custom component to follow the parent layout. In a row, the default width of zero sizes the component to its content. `scope.width()` gives the available upper bound.
+- The angles of rings and sectors start at the top and go clockwise.
+- Edges are smooth only with the controls pack. Without it, they are drawn in pixels, and a very thin arc can disappear.
+- Plain dialogs show no shapes. Explain them in words in `buildPlain`.
 
-## A blue square switch
+See [sizes of shapes](./layout-parts#shapes) for the allowed ranges.
 
-![Blue Beacon checked](./layout/square.webp)
+## Where old links lead {#moved}
 
-For one action, wrap a square in a `Target`. Keep a Boolean page state and pass the new value back to the view.
+When you follow an old link, the page moves you to the new place by itself. If it does not, use this table:
 
-~~~java
-record Square(boolean on) implements UiComponent<Boolean> {
-    public Node<Boolean> build(BuildScope scope) {
-        Node<Boolean> tile = Node.box(Style.builder().width(18).height(18)
-            .border(0x2158b2).borderWidth(2).fill(on ? 0x2158b2 : 0xe5efff).build(),
-            Node.align(Alignment.CENTER, Alignment.CENTER,
-                on ? Shape.check().size(12).color(0xffffff).build() : Node.space(1, 1)));
-        return Node.target(plain(on ? "Beacon +" : "Beacon -"), !on,
-            Node.row(6, tile, Node.text(plain("Beacon")))).key(on ? "beacon-off" : "beacon-on");
-    }
-    public Node<Boolean> buildPlain(BuildScope scope) {
-        return Controls.button(plain(on ? "Turn off" : "Turn on"), !on);
-    }
-}
-UiPage.of(true).<Boolean>view(on -> Layout.<Boolean>builder(plain("Square"))
-    .root(new Square(on)).build()).on((on, next) -> UiPage.next(next)).show(ui, player);
-~~~
-
-To let callers rearrange parts with `layout`, declare `arrangeable()` on the `PartComponent` builder and call `arrange` in `packed`. Calling `layout` without that declaration fails. Use `target(title, action, child)` to make a child clickable. For several targets, use `target(title, action, child, suffix, repeatLabel)`. A `null` repeat label disables automatic keys. Otherwise the default prefix is `component.label`. An explicit key replaces the prefix. With a prefix and a nonempty suffix, the framework appends `.suffix`. You can also create pixel art with `PixelArt.of(rows, side, alternative)`.
-
-## Shape and animation sizes
-
-![Red disk, blue and green rings and a rounded rectangle](./layout/shape.webp)
-
-Sizes are in pixels. Place these nodes in a container with enough room.
-
-~~~java
-Node<String> shapes = Node.row(4,
-    Shape.circle().size(20).fill(0x2165bf).build(),
-    Shape.ring().size(24).innerDiameter(16).start(270).sweep(180).build(),
-    Shape.sector().size(24).start(0).sweep(90).build(),
-    Shape.polyline().width(32).height(20).point(1, 18).point(30, 2).lineWidth(2).build(),
-    Shape.spinner().size(16).build(),
-    Shape.shimmer().width(60).height(12).build());
-~~~
-
-- Rectangles and polylines are 1 to 288 wide and 1 to 162 high. Use at least two integer points inside the canvas. Strokes are 1 to 162 wide and clip at the edges. Checks and arrows measure 4 to 162 per side. Arrows rotate in 90-degree steps.
-- Circles, rings and sectors have diameters of 1 to 162. Only rings accept an inner diameter, from 0 to the outer diameter minus 1. Angles run clockwise from the top. Rings and sectors start at 0 to 359 degrees and sweep through 1 to 360 degrees.
-- Spinners measure 8 to 162 per side. Shimmers are 8 to 288 wide and 8 to 162 high. Smooth edges and scaled animations need the [shader pack](./layout-settings). With only the panel pack, curves use pixel rendering and thin arcs can disappear. The requested space remains reserved around a centered 8 × 8 spinner or a centered strip of whole 8 × 8 shimmer tiles. Describe graphics in `buildPlain` for plain dialogs.
-
-![Enlarged orange spinner and blue shimmer bar](./layout/scaled.webp)
-
-[Part reference](./layout-components) · [Forms](./layout-forms)
+| Old section | Where it is now |
+|---|---|
+| A blue square switch | [Writing your own component](#a-star-rating-from-scratch){#a-blue-square-switch .moved-anchor} |
