@@ -59,6 +59,25 @@ The example delivers with [`OwedItems`](./item/owed-items), so nothing is lost i
 
 If `ItemSpec.builder(Key)` names an item that does not exist, the `IllegalArgumentException` comes only from `render`. The same applies to component values beyond Paper's limits, such as too many lore lines. If the item comes from a server owner's config, render it once when you read the config.
 
+## Showing item names {#item-names}
+
+As of v7.17.0, `ItemNames` gives you Minecraft's own item names in the player's language. Modules and external plugins use it the same way. The API is still experimental.
+
+```java
+// On a component page, inside the build method. Action is the page's action type
+Node.<Action>text(ItemNames.of(item, scope)).overflow(Node.Overflow.ELLIPSIS)
+
+// Elsewhere, for example in the text of a dialog
+Component name = ItemNames.of(item, player);
+```
+
+- If a player or plugin has named the item, that name keeps its text, colors and bold. Italics and other formatting are dropped. If the name contains a character the panel fonts cannot draw, such as Arabic, the whole page becomes a plain dialog.
+- Enchanted books, music discs, goat horns, banner patterns and smithing templates only have their general name, such as "Enchanted Book". Names changed by a client resource pack are not followed.
+- If the server owner set a fixed `language`, item names use it.
+- The first time a language is needed, the server [downloads its names](../server/ui-and-items#item-names) in the background, and the method does not wait. Names are English until then, if the download fails, or if the server owner turned it off. An open page does not change. Open it again to see the translated names.
+- Languages that the panel fonts mostly cannot draw, such as Arabic and Thai, always use English.
+- Translated names can be longer than English ones. Leave room, or use an ellipsis as above.
+
 ## Pages {#pages}
 
 | Page | Question it answers |

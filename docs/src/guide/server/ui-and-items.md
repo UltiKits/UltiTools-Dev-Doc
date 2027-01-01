@@ -13,7 +13,9 @@ After the server has shown its first dialog or component page, players are asked
 
 ### Settings {#settings}
 
-The settings are in `plugins/UltiTools/config.yml`. A server that was upgraded may have no `dialog-panel` section. Add it to the end of the file. Then run `/ul reload` and ask players to join again.
+The settings are in `plugins/UltiTools/config.yml`. After a change, run `/ul reload` and ask players to join again.
+
+As of v7.17.0, UltiTools adds missing `dialog-panel` settings with their default values to an existing file at startup. Your lines stay as they are. Edit the file in place and do not paste in a second section. For example, to set [colors](#colors), replace the line `colors: {}`. In earlier versions, add a missing section to the end of the file yourself.
 
 ```yaml
 dialog-panel:
@@ -34,6 +36,8 @@ dialog-panel:
 | `animations` | `false` turns off fades and loading animations. Do not quote it |
 
 Quote `"off"`. An invalid mode logs a warning and turns that pack off. Players can see the mirror address, so never put a password in it. The mirror must serve the original ZIP file.
+
+If you wrote the section on one line, such as `dialog-panel: {mode: "off"}`, or with dotted keys, such as `dialog-panel.mode: "off"`, UltiTools adds nothing and logs a warning at each start. Your settings still apply. To stop the warning, use indented lines as above.
 
 ### Download sources {#sources}
 
@@ -146,6 +150,22 @@ dialog-panel:
 
 With at least one valid entry, component pages without colors of their own turn dark and use your colors. With none, they are light. If two keys map to the same page color, the one higher in the table wins. Colors chosen by a plugin are not affected.
 
+## Language of item names {#item-names}
+
+As of v7.17.0, plugins can show Minecraft's item names in each player's language. The first time a language is needed, the server downloads it once from `piston-meta.mojang.com` and `resources.download.minecraft.net` and keeps it in `plugins/UltiTools/item-names`. The language file is about 0.6 MB, plus about 1 MB of file lists. If no plugin uses this, nothing is downloaded.
+
+You have nothing to do. Names are English until the download is complete. This setting is added to `config.yml` at startup:
+
+```yaml
+item-names:
+  enabled: true
+```
+
+- To prevent the download, change it to `false` and run `/ul reload`. Item names then stay English.
+- If a download fails, the log has one warning, and the server tries again after 10 minutes at the earliest.
+- If the server cannot reach Mojang, put Minecraft's language file into `plugins/UltiTools/item-names/custom` under a lower-case name such as `zh_cn.json` and run `/ul reload`.
+- A new Minecraft version downloads languages again. Older files are not deleted.
+
 ## Items owed to players {#owed-items}
 
 If a player is offline or has no room, a plugin can store items and hand them over at the next join or respawn. This needs no action from you. If the server crashes during a delivery, nobody knows whether the player has the items, and you have to decide:
@@ -169,7 +189,7 @@ The commands require an operator. The last two first show the record and a comma
 |---|---|
 | `A manual (plugin-induced) save has been detected …` | A plugin saved player data before adding a crafting recipe. You can ignore it |
 | `The server has not responded for 10 seconds!` while a module is unloaded or a plugin disconnects | The server is waiting for the plugin to save items from a screen. It has not crashed. Check the database of that plugin |
-| `Unsupported panel layout for …` | A plugin's text does not fit into the panel, so the plain look is used. The plugin's author has to change it |
+| `Unsupported panel layout for …` | A plugin's text does not fit into the panel or has too much hover text, so the plain look is used. The plugin's author has to change it |
 | `Something other than UltiTools changed … of a chest screen` | Another plugin sorted or moved items in a menu. The screen was restored. Check the items of the player named in the log, and make that plugin skip these screens |
 
 If a crafter stops working after a plugin changed its recipes, run `/minecraft:reload`.

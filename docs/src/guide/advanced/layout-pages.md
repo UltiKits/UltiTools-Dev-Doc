@@ -81,7 +81,7 @@ For actions such as a purchase, you still need an order number to charge only on
 - The server gets no value while a slider is being dragged, so nothing else can follow it. For that, use `Controls.quantityBar`.
 - When a slider has a wide range and a small step, players may not be able to reach some values. At a width of 110 pixels and a range of 0 to 100, a step of 1 works. For finer values, use an input.
 - Italic, underlined and struck-through text cannot be drawn. The whole page then becomes a plain dialog.
-- Text that the client translates itself, such as the translation key of an item, can appear as the raw key. Translate it on the server in the player's language first.
+- Text that the client translates itself, such as the translation key of an item, can appear as the raw key. Translate it on the server in the player's language first. As of v7.17.0, [`ItemNames`](../essentials/items#item-names) does this for item names.
 - Keep button texts short. A button of a plain dialog has only one line, and a long text scrolls.
 - When a page with a form is drawn again, the last characters that the player is typing can be lost.
 

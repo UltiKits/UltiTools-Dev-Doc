@@ -81,6 +81,8 @@ Most players see the vanilla dialog, which has no icons and no colours. Say in t
 
 - The server owner can turn the panel off or change its colours. See [UI and items for server owners](../server/ui-and-items).
 - Keep titles short. A title that does not fit is shown in the vanilla style, and a warning is logged.
+- The text of a `Confirm` or `Notice` can have a very long hover text, up to 65,535 bytes in one piece. As of v7.17.0, neighbouring text on a line that shares the same hover, click or insertion content sends that content once. Earlier versions repeat it for every colour, and many colours with a long hover text can disconnect the player.
+- As of v7.17.0, if such text with hover or click content exceeds 1 MiB on any page, the whole dialog uses the vanilla style, and the player can answer as usual. The log names your plugin and the reason. Shorten the hover text to get the panel back.
 - If your plugin sends its own resource pack, use `player.addResourcePack(...)`. `setResourcePack` removes the packs the player already has.
 - If your plugin serves web pages or files on the game port, send `Connection: close` in the response. Otherwise downloading the resource pack can fail.
 
