@@ -46,7 +46,7 @@ ultikits create
 
 ```bash
 ultikits create --name MyModule --package-name com.example.mymodule \
-  --description "Example module" --author "Example Team" --api-version 7.17.0
+  --description "Example module" --author "Example Team" --api-version 7.18.0
 ```
 
 ::: tip 离线时写明版本

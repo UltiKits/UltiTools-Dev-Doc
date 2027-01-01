@@ -74,7 +74,7 @@ dialog-panel:
 
 ## 合并到自己的资源包 {#merged}
 
-1. 解压与 UltiTools 版本对应的面板包。7.17.0 用 [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.17.0/ultitools-dialog-panel-3.zip)。
+1. 解压与 UltiTools 版本对应的面板包。7.18.0 用 [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip)。
 2. 把整个 `assets/ultitools` 目录复制进去，替换旧的，保留授权文件。
 3. 更新下载地址和摘要，设 `mode: "merged"`。
 

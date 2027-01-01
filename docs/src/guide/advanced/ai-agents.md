@@ -41,10 +41,10 @@ If the agent can use the network, give it one of these addresses with the versio
 
 | Language | Address |
 |---|---|
-| English | `https://dev.ultikits.com/v7.17.0/llms-full.txt` |
-| Chinese | `https://dev.ultikits.com/zh/v7.17.0/llms-full.txt` |
+| English | `https://dev.ultikits.com/v7.18.0/llms-full.txt` |
+| Chinese | `https://dev.ultikits.com/zh/v7.18.0/llms-full.txt` |
 
-Write a snapshot version in full, for example `v7.17.1-SNAPSHOT`.
+Write a snapshot version in full, for example `v7.18.1-SNAPSHOT`.
 
 ## Check the agent's code {#migration-diagnostics}
 

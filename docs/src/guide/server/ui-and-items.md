@@ -74,7 +74,7 @@ If the server requires its own resource pack, UltiTools does not offer another d
 
 ## Merging into your own pack {#merged}
 
-1. Unpack the panel pack that matches your UltiTools version. For 7.17.0 that is [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.17.0/ultitools-dialog-panel-3.zip).
+1. Unpack the panel pack that matches your UltiTools version. For 7.18.0 that is [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip).
 2. Copy the whole `assets/ultitools` directory into your pack, replace the old one and keep the license file.
 3. Update the download address and the hash, and set `mode: "merged"`.
 

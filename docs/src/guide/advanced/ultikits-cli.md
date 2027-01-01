@@ -46,7 +46,7 @@ Every question has an option that answers it. With all five options there are no
 
 ```bash
 ultikits create --name MyModule --package-name com.example.mymodule \
-  --description "Example module" --author "Example Team" --api-version 7.17.0
+  --description "Example module" --author "Example Team" --api-version 7.18.0
 ```
 
 ::: tip Name the version when you are offline

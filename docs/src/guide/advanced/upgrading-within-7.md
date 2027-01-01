@@ -2,7 +2,7 @@
 
 Moving from one 7.x version to a newer one usually needs no code change and no new build. This page lists the changes to be careful with. Some give no error, but they affect data, permissions or players' items. Others make an old JAR fail to load or throw an error once the server owner installs the newer UltiTools.
 
-Find your current version and read every row after it. The [release notes](../release-notes/7.17.0) list everything that changed in each version. If you come from 6.x, see [Migrating from UltiTools 6.x](./upgrading-to-7).
+Find your current version and read every row after it. The [release notes](../release-notes/7.18.0) list everything that changed in each version. If you come from 6.x, see [Migrating from UltiTools 6.x](./upgrading-to-7).
 
 ::: tip When you use a new feature
 Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a module, and [check the version yourself](./external-plugin-api#version-check) in an external plugin. Neither is needed if you only install a newer UltiTools.
@@ -58,7 +58,7 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | 7.12.2 | A click listener with `ignoreCancelled = true` no longer gets empty clicks outside a chest screen of the framework | Remove it if you need these clicks |
 | 7.12.2 | Saving a setting from code throws `ConfigWriteRefusedException` and writes nothing if it would delete an entry that could not be read | Show `getReason()` to whoever ran the command |
 
-## 7.13.0 to 7.17.0 {#v7-13}
+## 7.13.0 to 7.18.0 {#v7-13}
 
 | Version | What to check | What to do |
 |---|---|---|
@@ -73,6 +73,7 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | 7.16.0 | A dialog is not shown if one text in it is longer than 65,535 bytes | Split the text |
 | 7.16.0 | A list of options from another caller may be empty, and then the index of the exit button is `-1` | Check `options().isEmpty()` first |
 | 7.17.0 | Passing a `Player`, an `OfflinePlayer` or an entity as a query condition or as the new value in `update` throws `DataAccessException` with `ULTI-3007`. Before, SQLite stored it as useless text, and `ne(player)` matched the rows of every player | Pass `getUniqueId()`, and check the rows stored before |
+| 7.18.0 | After a dialog ends with `UNSUPPORTED`, the previous screen usually stays open | Before you open the previous screen again, check whether that session is still open. See [Dialogs and Menus](./ui-service#unsupported) |
 
 ## A switch without default {#recompile}
 

@@ -4,7 +4,7 @@ footer: false
 
 # 简介
 
-UltiTools 是一个 Paper 插件。它替你处理命令、配置、数据、消息和界面，你只写自己的功能。本指南适用于 UltiTools-API 7.17。
+UltiTools 是一个 Paper 插件。它替你处理命令、配置、数据、消息和界面，你只写自己的功能。本指南适用于 UltiTools-API 7.18。
 
 ## 什么是 UltiTools？
 
