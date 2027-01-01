@@ -46,7 +46,7 @@ How `writeTransaction` differs from a plain `transaction` depends on the storage
 
 ## Batches {#batch-operations}
 
-Use `insertAll` to insert many rows. It is a transaction of its own: if one row fails, none is stored.
+Use `insertAll` to insert many rows. It is a transaction of its own: if one row fails, none is stored. An error during the commit [leaves that open](#commit-outcome-unknown).
 
 <<< @/../examples/src/main/java/com/ultikits/docs/transactions/FriendList.java#import
 
@@ -58,7 +58,7 @@ On JSON, an ID that already exists is not a failure. That row stays as it was, t
 
 ## When a Commit Fails <Badge type="info" text="7.10+" /> {#commit-outcome-unknown}
 
-The MySQL connection can break during the commit. Then nobody knows whether the database stored the writes. The framework throws `CommitOutcomeUnknownException`, which means "unknown", not "not stored". If you simply do the work again, the player may be paid twice. If you refund right away, you may refund too much.
+The MySQL connection can break during the commit. Then nobody knows whether the database stored the writes. The framework throws `CommitOutcomeUnknownException`, which means "unknown", not "not stored". It is also thrown when a commit on SQLite fails. If you simply do the work again, the player may be paid twice. If you refund right away, you may refund too much.
 
 Make the work safe to repeat. Choose an ID before you start, and store a row with that ID in the same transaction. A second attempt finds the row and does nothing.
 

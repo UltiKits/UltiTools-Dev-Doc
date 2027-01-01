@@ -6,10 +6,12 @@ import com.ultikits.ultitools.playerdata.PlayerData;
 import com.ultikits.ultitools.playerdata.PlayerDataService;
 import com.ultikits.ultitools.scheduling.Scheduler;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.UUID;
+import java.util.logging.Level;
 
 @Service
 public class PointShop {
@@ -30,7 +32,12 @@ public class PointShop {
             }
             row.setPoints(row.getPoints() - price);
             return true;
-        }).thenAccept(result -> {
+        }).whenComplete((result, failure) -> {
+            if (failure != null) { // The points may be gone or not: no refund.
+                Bukkit.getLogger().log(Level.WARNING,
+                        "Check points of " + id + ", price " + price, failure);
+                return;
+            }
             boolean paid = result == ModifyResult.WRITTEN;
             scheduler.entity(player).runOrElse(
                     () -> finish(player, item, paid),
@@ -54,6 +61,11 @@ public class PointShop {
         profiles.change(id, row -> {
             row.setPoints(row.getPoints() + price);
             return true;
+        }).whenComplete((result, failure) -> {
+            if (result != ModifyResult.WRITTEN) {
+                Bukkit.getLogger().log(Level.WARNING,
+                        "Check refund of " + id + ", price " + price, failure);
+            }
         });
     }
     // #endregion buy

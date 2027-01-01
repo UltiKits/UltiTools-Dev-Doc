@@ -67,7 +67,7 @@ The value of a condition cannot be `null`, `NaN`, or infinity. These throw an ex
 
 <<< @/../examples/src/main/java/com/ultikits/docs/storage/PlayerHomes.java#page
 
-Always sort when you page. Otherwise the order can change between calls, and pages miss or repeat rows.
+Always sort when you page. Otherwise the order can change between calls, and pages miss or repeat rows. The same can happen among rows with equal values in the sorted column.
 
 ## Terminal Operations {#terminal-operations}
 
@@ -83,7 +83,7 @@ A query runs only when you call one of these at the end:
 
 - Without sorting, it is not defined which row `first()` returns.
 - With only `eq` conditions and no sorting, `first()` reads one row on SQLite and MySQL, and `count()` only lets the database count. It does not run `onLoad()`.
-- `exists()` ignores `offset` and `limit`.
+- With only `eq` conditions or none, `exists()` ignores `offset` and `limit`. With any other condition, it applies them.
 
 ### Deleting What a Query Finds {#delete-matches}
 
