@@ -153,7 +153,12 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 text: '外部插件',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: '外部插件参考',
+                        link: 'advanced/external-plugin-reference'
+                    }
+                ]
             }
         ]
     },

@@ -132,7 +132,12 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 text: 'External Plugins',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
-                items: []
+                items: [
+                    {
+                        text: 'External Plugin Reference',
+                        link: 'advanced/external-plugin-reference'
+                    }
+                ]
             }
         ]
     },
