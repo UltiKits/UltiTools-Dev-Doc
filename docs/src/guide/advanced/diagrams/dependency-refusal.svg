@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="336" viewBox="0 0 620 336" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+  <style>
+    .bg{fill:#f6f8fb;stroke:#d5dce6}.box{fill:#fff;stroke:#7c8ba1;stroke-width:2}.blue{fill:#dbeafe;stroke:#2563eb;stroke-width:2}
+    .good{fill:#dcfce7;stroke:#15803d;stroke-width:2}.bad{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}
+    text{fill:#1e293b}.soft{fill:#475569}.tg{fill:#166534}.tb{fill:#991b1b}.line{stroke:#64748b;stroke-width:2.5;fill:none}.head{fill:#64748b}
+    @media (prefers-color-scheme:dark){
+      .bg{fill:#1b2230;stroke:#364154}.box{fill:#273246;stroke:#8fa0b8}.blue{fill:#1e3a5f;stroke:#60a5fa}
+      .good{fill:#14402a;stroke:#4ade80}.bad{fill:#4c1d1d;stroke:#f87171}
+      text{fill:#eef2f8}.soft{fill:#b8c4d6}.tg{fill:#86efac}.tb{fill:#fca5a5}.line{stroke:#a3b1c6}.head{fill:#a3b1c6}
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0l10 5-10 5z"/></marker></defs>
+  <rect class="bg" x="1" y="1" width="618" height="334" rx="14"/>
+  <rect class="bad" x="30" y="24" width="240" height="71" rx="9"/>
+  <text x="150" y="52.9" font-weight="600">C</text>
+  <text x="150" y="79.9">not installed</text>
+  <path class="line" marker-end="url(#a)" d="M150 126v-24"/>
+  <text class="soft" x="232" y="122">depends</text>
+  <rect class="bad" x="30" y="132" width="240" height="71" rx="9"/>
+  <text x="150" y="160.9" font-weight="600">B</text>
+  <text x="150" y="187.9">does not load</text>
+  <path class="line" marker-end="url(#a)" d="M150 234v-24"/>
+  <text class="soft" x="232" y="230">depends</text>
+  <rect class="bad" x="30" y="240" width="240" height="71" rx="9"/>
+  <text x="150" y="268.9" font-weight="600">A</text>
+  <text x="150" y="295.9">does not load</text>
+  <path class="line" marker-end="url(#a)" d="M344 167h-68" stroke-dasharray="5 6"/>
+  <text class="soft" x="310" y="152">soft</text>
+  <rect class="good" x="350" y="132" width="240" height="71" rx="9"/>
+  <text x="470" y="160.9" font-weight="600">D</text>
+  <text x="470" y="187.9">loads</text>
+</svg>

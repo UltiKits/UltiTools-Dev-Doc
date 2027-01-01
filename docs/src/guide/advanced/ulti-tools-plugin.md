@@ -1,115 +1,69 @@
-::: warning 🚧 This page is under construction
-The full class reference for `UltiToolsPlugin` is on the [Javadoc](/api/) page.
+# The module main class
+
+A module's main class extends `UltiToolsPlugin` and carries `@UltiToolsModule`. The shortest one is an empty class:
+
+```java
+@UltiToolsModule(scanBasePackages = "com.example.arena")
+public class ArenaModule extends UltiToolsPlugin {
+}
+```
+
+UltiTools scans the packages in `scanBasePackages`, creates your services, and registers your commands and listeners.
+
+- `plugin.yml` must have a `name:`, and `main:` must be the full name of this class.
+- You do not need a constructor.
+- The class is not a Bukkit `Plugin`. When a Bukkit method asks for a `Plugin`, inject one. You get UltiTools.
+
+This page is about modules only. An external plugin extends Bukkit's `JavaPlugin`; see [External plugin API](./external-plugin-api).
+
+## Start, reload and unload {#method-summary}
+
+Override a method when you have work to do at that moment:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/modules/ArenaModule.java
+
+| Method | When it runs | Use it to |
+|---|---|---|
+| `registerSelf()` | Your services exist and are injected; commands are not registered yet | Read files, open connections, or refuse to start |
+| `onReload()` | After `/ul reload` has read the configuration and messages again | Clear what you calculated from the old configuration |
+| `onUnregister()` | At unload or shutdown, after commands, UI and scheduled tasks have stopped | Close the connections and threads you opened |
+
+![The steps of a module from start to unload. After registerSelf succeeds, commands are registered and the module runs. At unload, commands and tasks stop first, then onUnregister is called, then the container closes. When registerSelf returns false or throws, the registrations are undone and onUnregister is not called.](./diagrams/module-lifecycle.svg)
+
+- You can leave out all three.
+- You cannot override `reloadSelf()` and `unregisterSelf()`.
+- In `onUnregister()` your services and data operators still work. The [modules you depend on](./module-dependencies) are still loaded too.
+- After unload, a static field named `instance` is set to `null`.
+- If only part of a reload worked, override `onReload(ReloadReport report)` instead and call `report.partial("name")` for each part that did not. The server owner sees it.
+
+## Refusing to start {#refuse-to-start}
+
+When something your module needs is missing, throw an exception from `registerSelf()` and say what the server owner has to do:
+
+<<< @/../examples/src/main/java/com/ultikits/docs/modules/ArenaMaps.java#load
+
+The server owner sees this sentence in `/ul list`. Returning `false` also refuses to start, but then the server owner only learns that `registerSelf()` returned false. [Write errors a server owner can act on](./startup-phases#did-not-start) says how to word it.
+
+::: warning onUnregister() is not called after a failed start
+UltiTools undoes the commands and listeners you registered, but it does not know what else you opened. Close your own connections and threads before you throw or return `false`.
 :::
 
-::: tip 🐌 This page updates less often than the Javadoc
-See the [Javadoc](/api/) for the current API surface.
-:::
+## What the main class offers {#methods}
 
-# `UltiToolsPlugin` Class
+| To do this | Use | More |
+|---|---|---|
+| Read configuration | `getConfig(Class)`, or inject the configuration class | [Configuration files](../essentials/config-file) |
+| Store data | `getDataOperator(EntityClass)` | [Data storage](../essentials/data-storage) |
+| Send messages | Inject `Messages` | [Messages and languages](../essentials/messages) |
+| Look up or register beans by hand | `getBeanRegistry()` | [IoC container](./ioc-container) |
+| Write your own reload command <Badge type="info" text="7.10+" /> | `reloadAndReply(sender)` | Reloads this module and tells the sender the result |
+| Write to the log | `getLogger()` | Lines carry the module name |
 
-Package: `com.ultikits.ultitools.abstracts`
+The [Javadoc](/api/) lists every method.
 
-- java.lang.Object
-  - com.ultikits.ultitools.abstracts.UltiToolsPlugin
+## Where old links went {#moved}
 
-Base class for an UltiTools module and its entry point. It provides the methods and fields used to load and run a module.
-
-> Author: wisdomme
->
-> Since: 6.0.0
-> 
-> Version: 1.0.0
-
-Implemented interfaces: `IPlugin`, `Configurable`
-
-public abstract class **UltiToolsPlugin** extends java.lang.Object implements IPlugin, Configurable
-
-## Constructor Summary
-
-As of v6.3.0, the six-parameter constructor is removed. Use the no-argument constructor for a standard module, or pass `resourceFolderPath` explicitly to the seven-parameter connector constructor. `reloadSelf()` and `unregisterSelf()` are `final`; put custom work in `onReload()` and `onUnregister()`.
-
-:::tabs
-== Constructors
-`protected UltiToolsPlugin()`<br>`public UltiToolsPlugin(String pluginName, String version, List<String> authors, List<String> loadAfter, int minUltiToolsVersion, String mainClass, String resourceFolderPath)`
-:::
-
-## Method Summary
-
-As of v7.3.0, `UltiToolsPlugin` provides a default implementation of the existing `registerSelf()` hook that returns `true`. A module with no custom startup work can omit the override. Override it when the module needs to acquire resources, perform manual registration, or refuse startup by returning `false` or throwing an exception. An external `JavaPlugin` connected through `UltiToolsAPI.connect(this)` does not use this hook.
-
-A module that uses APIs introduced in v7.3.0 or relies on this default implementation must declare `api-version: 730` in its module `plugin.yml`. UltiTools v7.0–v7.2 rejects that API level at the module compatibility check. Avoid calling the new methods from a constructor or field initializer: on those versions the call can fail with `NoSuchMethodError` before the check.
-
-As of v7.7.4, if `registerSelf()` returns `false` or throws, UltiTools removes the commands, aliases and Bukkit listeners you registered for this instance through `getCommandManager()` and `getListenerManager()`. The module never activated, so its `onUnregister()` hook will not run. Release any resources you manage yourself before returning `false` or propagating the exception.
-
-If your module cannot start, throw an exception with a clear sentence instead of returning `false`. As of v7.13.0, [`/ul list`](./startup-phases#did-not-start) shows that sentence to the server owner. For `false`, it can only say that `registerSelf()` returned `false`. Do not put passwords in the text.
-
-The tables below list only part of the public API. The class also has `getConfigs(Class)`, `reloadWithReport()`, `isNewerVersionThan(...)`, the protected hooks `onUnregister()`, `onReload()` and `onReload(ReloadReport)`, and getters such as `getPluginName()` and `getVersion()`. See the [Javadoc](/api/) for the full list.
-
-As of v7.6.0, modules use `getBeanRegistry()` for [manual bean registration and lookup](/guide/advanced/ioc-container).
-
-::: tip Messages as of v7.0.0
-A module renders text through the injected `Messages` service. See [Messages and Languages](/guide/essentials/messages).
-:::
-
-:::tabs
-== All Methods
-
-| Modifier and Type                               | Method and Description                                                      |
-|-------------------------------------------------|-----------------------------------------------------------------------------|
-| `static CommandManager `                        | getCommandManager\()                                                        |
-| `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.Class\<T> configType)                                  |
-| `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.String path, java.lang.Class\<T> configType)           |
-| `static ConfigManager `                         | getConfigManager\()                                                         |
-| `final <T extends BaseDataEntity<String>> DataOperator<T>` | getDataOperator\(java.lang.Class\<T> dataClazz)                             |
-| `static ListenerManager`                        | getListenerManager\()                                                       |
-| `static PluginManager`                          | getPluginManager\()                                                         |
-| `<T extends AbstractConfigEntity> void`         | saveConfig\(java.lang.String path, java.lang.Class\<T> configType) throws java.io.IOException |
-
-== Static Methods
-
-| Modifier and Type                               | Method and Description                                                      |
-|-------------------------------------------------|-----------------------------------------------------------------------------|
-| `static CommandManager `                        | getCommandManager\()                                                        |
-| `static ConfigManager `                         | getConfigManager\()                                                         |
-| `static ListenerManager`                        | getListenerManager\()                                                       |
-| `static PluginManager`                          | getPluginManager\()                                                         |
-
-== Instance Methods
-
-| Modifier and Type                               | Method and Description                                                      |
-|-------------------------------------------------|-----------------------------------------------------------------------------|
-| `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.Class\<T> configType)                                  |
-| `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.String path, java.lang.Class\<T> configType)           |
-| `final <T extends BaseDataEntity<String>> DataOperator<T>` | getDataOperator\(java.lang.Class\<T> dataClazz)                             |
-| `<T extends AbstractConfigEntity> void`         | saveConfig\(java.lang.String path, java.lang.Class\<T> configType) throws java.io.IOException |
-
-== Concrete Methods
-
-| Modifier and Type                               | Method and Description                                                      |
-|-------------------------------------------------|-----------------------------------------------------------------------------|
-| `static CommandManager `                        | getCommandManager\()                                                        |
-| `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.Class\<T> configType)                                  |
-| `<T extends AbstractConfigEntity> T`            | getConfig\(java.lang.String path, java.lang.Class\<T> configType)           |
-| `static ConfigManager `                         | getConfigManager\()                                                         |
-| `final <T extends BaseDataEntity<String>> DataOperator<T>` | getDataOperator\(java.lang.Class\<T> dataClazz)                             |
-| `static ListenerManager`                        | getListenerManager\()                                                       |
-| `static PluginManager`                          | getPluginManager\()                                                         |
-| `<T extends AbstractConfigEntity> void`         | saveConfig\(java.lang.String path, java.lang.Class\<T> configType) throws java.io.IOException |
-
-:::
-
-### Methods Inherited from Classes
-::: info java.lang.Object
-equals, getClass, hashCode, notify, notifyAll, toString, wait, wait, wait
-:::
-
-### Methods Inherited from Interfaces
-::: info com.ultikits.ultitools.interfaces.Configurable
-getAllConfigs
-:::
-
-## Constructor Details
-::: info UltiToolsPlugin
-`protected UltiToolsPlugin()`<br>`public UltiToolsPlugin(String pluginName, String version, List<String> authors, List<String> loadAfter, int minUltiToolsVersion, String mainClass, String resourceFolderPath)`
-:::
+| Old heading | Now at |
+|---|---|
+| Constructor summary, constructor details | [Writing a main class](#the-module-main-class){#constructor-summary .moved-anchor}. It only needs a [constructor without parameters](#the-module-main-class){#constructor-details .moved-anchor} |
+| Methods inherited from classes and interfaces | [What the main class offers](#methods){#methods-inherited-from-classes .moved-anchor} and the [Javadoc](/api/){#methods-inherited-from-interfaces .moved-anchor} |
