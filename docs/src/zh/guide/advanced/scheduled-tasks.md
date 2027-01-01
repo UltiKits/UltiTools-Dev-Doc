@@ -109,7 +109,7 @@
 | 写了 `unit`，却没有 `periodKey` 或 `delayKey` | 删掉 `unit`，固定数字的单位总是 tick |
 | 写了 `unit`，而设置都是 `Duration` | 删掉 `unit`，`Duration` 自带单位 |
 | 固定的 `delay` 是负数，或旁边有键时固定的数字超过 2,147,483,640 tick | 改小，或改成不小于 0 的数 |
-| 用了 `enabledKey` 或 `unit`，`api-version` 却低于 `71000` | 声明 `71000` |
+| 模块用了 `enabledKey` 或 `unit`，`api-version` 却低于 `71000` | 声明 `71000` |
 
 ::: warning overlap 没有这项检查
 `api-version` 太低时，模块可能装到 7.10 之前的框架上。那时 `overlap` 被忽略，任务会重叠，而且没有提示。

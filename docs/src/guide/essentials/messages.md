@@ -57,7 +57,7 @@ If a click or hover tag is wrong, only that tag is shown as typed, and the log h
 - The receiver can be a player, a group of players or the whole server. Each one gets the version in their language.
 - A path is looked up only in your own language files. For a key from elsewhere, write `Text.of(MessageKey.of("namespace", "path"))`. The namespace is the module name in lower case, and `ultitools` for the framework.
 - You can call these methods from any thread. A missing file or key does not throw. The key is shown instead.
-- Methods marked 7.3+ need `api-version: 730`, and those marked 7.10+ need `71000`.
+- For methods marked 7.3+, a module declares `api-version: 730`, and for those marked 7.10+ `71000`. An external plugin keeps its own `api-version`, but the server needs UltiTools 7.3.0 or 7.10.0, or a later version.
 
 Writing to the log:
 

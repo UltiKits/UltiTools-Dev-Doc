@@ -38,6 +38,7 @@
 打开时，`ultipanel.commands.blocklist` 里的命令仍然不能执行。默认有 `op`、`deop`、`stop`、`restart`、`reload`、`ban-ip`、`pardon-ip`、`whitelist`、`save-off`、`save-all`、`execute`、`return` 和 `function`。改完要重启服务器，`/ul reload` 不会更新它。
 
 - 大小写和 `插件名:` 前缀不影响，命令的别名也会检查。
+- 有些原版命令有几个名称，互相不算别名，例如 `tp` 和 `teleport`。要禁止这样的命令，把每个名称都写进名单。
 - 格式写错时，启动日志里有一条警告，改用默认的名单。写成 `[]` 表示不禁止任何命令。
 - `/ulticloud login` 和 `/ulticloud logout` 始终不能从面板执行。
 

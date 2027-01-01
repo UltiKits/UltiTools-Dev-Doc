@@ -28,8 +28,8 @@ UltiTools.getInstance().getSensitiveCommandRegistry().register("privateaction", 
 | 位置 | 显示的内容 |
 |---|---|
 | 服务器控制台和 `latest.log` 里 `issued server command` 那一行 <Badge type="info" text="7.10+" /> | `Steve issued server command: /privateaction ***`。服主可以[关闭](../../server/panel-access#redaction) |
-| 发往面板的日志 | 命令名后面的文字都变成 `***` |
-| 从面板执行这条命令时的记录 | 同上 |
+| 发往面板的日志 | 写成 `/命令 …` 时，命令名后面的文字都变成 `***`。你自己写的日志不要包含参数 |
+| 从面板执行这条命令时的记录 | 命令名后面的文字都变成 `***` |
 | 从面板执行这条命令时的输出 <Badge type="info" text="7.12+" /> | 输出中出现的每个参数变成 `***` |
 
 从面板执行的敏感命令抛出异常时，日志和面板上只有异常的类型，没有消息。需要更多信息来排查时，自己写日志，并且不要包含参数。

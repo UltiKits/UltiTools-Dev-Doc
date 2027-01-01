@@ -1,18 +1,18 @@
 # Text in Annotations
 
-Comments of settings, descriptions of commands and completion hints can also come from [language files](../messages) and follow the language of the server. They are for the server owner or exist only once for everybody, so they use the [fallback language](../messages#language) and not that of each player. This page applies only to modules.
+Comments of settings, descriptions of commands and completion hints can also come from [language files](../messages) and follow the language of the server. They are for the server owner or exist only once for everybody, so they use the [fallback language](../messages#language) and not that of each player.
 
 ## Naming a Key {#keys}
 
-| Place | How to write it |
-|---|---|
-| Comment of a setting | `@ConfigEntry(comment = "{config.interval}")` |
-| Description of a command class | `@CmdExecutor(description = "command.mail")` |
-| Completion hint | `@CmdParam(value = "text", suggest = "hint.text")`, if there is no completion method with that name |
+| Place | How to write it | External plugin |
+|---|---|---|
+| Comment of a setting | `@ConfigEntry(comment = "{config.interval}")` | Works |
+| Description of a command class | `@CmdExecutor(description = "command.mail")` | Not looked up, shown as written |
+| Completion hint | `@CmdParam(value = "text", suggest = "hint.text")`, if there is no completion method with that name | Not shown |
 
 A path consists of lower-case letters, digits, `_` and `-`, with `.` between levels, and has at most 128 characters.
 
-- The fallback language is tried first, then the source language of the module. Text changed by the server owner comes first. Colours are removed.
+- The fallback language is tried first, then the source language of the module or plugin. Text changed by the server owner comes first. Colours are removed.
 - If nothing is found, a comment shows the original `{…}`, and there is a warning. A description or hint shows what you wrote.
 - A description of one lower-case word may happen to match a key. Write a full sentence if you want the text itself.
 

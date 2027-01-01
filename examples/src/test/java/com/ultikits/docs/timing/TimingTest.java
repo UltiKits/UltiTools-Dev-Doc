@@ -6,6 +6,8 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
@@ -83,6 +85,22 @@ class TimingTest {
         arena.deliver(player, 5);
         server.getScheduler().performTicks(2);
         assertEquals(5, store.coins(player.getUniqueId()));
+    }
+
+    @Test
+    void dropsTheItemWhenTheInventoryIsFull(ServerMock server) {
+        PlayerMock player = server.addPlayer();
+        // MockBukkit also puts items into the armor slots and the off hand, so fill those too.
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Material.STONE, 64));
+        }
+        arena.deliver(player, 5);
+        server.getScheduler().performTicks(2);
+        assertFalse(player.getInventory().contains(Material.BREAD));
+        List<Material> dropped = player.getWorld().getEntitiesByClass(Item.class).stream()
+                .map(item -> item.getItemStack().getType()).toList();
+        assertEquals(List.of(Material.BREAD), dropped);
+        assertEquals(0, store.coins(player.getUniqueId()));
     }
 
     @Test

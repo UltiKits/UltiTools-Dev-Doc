@@ -77,11 +77,11 @@ Check the parameters as well. Keys can be missing, types can be wrong, and playe
 
 ## Three-Second Limit {#deadline}
 
-![A panel request: the clock starts when the request arrives at the server. It first waits for a worker thread, then your responder runs, then the framework waits until the future completes, and then it replies to the panel. There are only 3 seconds from the arrival until the future completes. If it is not done by then, the panel receives a timeout. Your code is not interrupted, and its later result is dropped.](./panel/request-deadline.svg)
+![A panel request: the clock starts when the request arrives at the server. It first waits for a worker thread, then your responder runs, then the framework waits until the future completes, and then it replies to the panel. There are only 3 seconds from the arrival until the future completes. If it is not done by then, the panel receives a timeout. Code that has started still finishes, but its result is dropped. A request that is still waiting never runs.](./panel/request-deadline.svg)
 
 - All responders share 4 worker threads. At most 64 requests wait, and further ones fail at once. Do not wait for a long time inside a responder.
 - For work that takes more than a few seconds, answer "started" and let the panel ask for the result later.
-- After a timeout your code still finishes. An action that changes data has to cope with the panel sending it again.
+- After a timeout, code that has started still finishes, and a request that is still waiting never runs. An action that changes data has to cope with the panel sending it again.
 - While the server is paused because nobody is online, work in `scheduler.global()` waits until a player joins, so the request times out.
 
 ## External Plugins {#external-plugins}

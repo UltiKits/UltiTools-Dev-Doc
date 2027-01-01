@@ -28,8 +28,8 @@ An external plugin does this in `onEnable()`. You can also inject `SensitiveComm
 | Where | What it shows |
 |---|---|
 | The `issued server command` line in the server console and `latest.log` <Badge type="info" text="7.10+" /> | `Steve issued server command: /privateaction ***`. Server owners can [turn it off](../../server/panel-access#redaction) |
-| The log sent to the panel | Everything after the command name becomes `***` |
-| The records of a command run from the panel | The same |
+| The log sent to the panel | If it is written as `/command …`, everything after the command name becomes `***`. Leave the arguments out of your own log lines |
+| The records of a command run from the panel | Everything after the command name becomes `***` |
 | The output of a command run from the panel <Badge type="info" text="7.12+" /> | Every argument that appears in the output becomes `***` |
 
 When a sensitive command run from the panel throws an exception, the log and the panel show only the type of the exception, without its message. If you need more to find the problem, log it yourself without the arguments.

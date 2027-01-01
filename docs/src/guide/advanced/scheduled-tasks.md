@@ -109,7 +109,7 @@ In these cases the module does not load, or the external plugin cannot connect. 
 | `unit` without `periodKey` or `delayKey` | Delete `unit`. Plain numbers are always in ticks |
 | `unit` while every time is a `Duration` | Delete `unit`. A `Duration` has its own unit |
 | A plain `delay` is negative, or a plain number beside a key is above 2,147,483,640 ticks | Use a smaller number that is not negative |
-| `enabledKey` or `unit` with an `api-version` below `71000` | Declare `71000` |
+| A module uses `enabledKey` or `unit` with an `api-version` below `71000` | Declare `71000` |
 
 ::: warning There is no such check for overlap
 With a lower `api-version`, the module may run on a framework older than 7.10. That version ignores `overlap`, so runs overlap without any notice.

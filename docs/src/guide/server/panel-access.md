@@ -38,6 +38,7 @@ If you do not fully trust everyone who can use the panel, leave `commands` off.
 When it is on, the commands in `ultipanel.commands.blocklist` still cannot be run. The default list is `op`, `deop`, `stop`, `restart`, `reload`, `ban-ip`, `pardon-ip`, `whitelist`, `save-off`, `save-all`, `execute`, `return` and `function`. Restart the server after changing it. `/ul reload` does not update it.
 
 - Upper and lower case and a `plugin:` prefix make no difference, and aliases of a command are checked too.
+- Some vanilla commands have several names that do not count as aliases of each other, such as `tp` and `teleport`. To block such a command, put every name on the list.
 - If the list is malformed, the startup log has a warning and the default list is used. `[]` means that no command is blocked.
 - `/ulticloud login` and `/ulticloud logout` can never be run from the panel.
 

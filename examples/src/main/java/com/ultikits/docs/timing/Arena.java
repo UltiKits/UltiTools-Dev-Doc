@@ -57,10 +57,15 @@ public class Arena {
     /** The player has already paid. */
     public void deliver(Player player, int price) {
         UUID id = player.getUniqueId();
-        scheduler.entity(player).runOrElse(
-                () -> player.getInventory().addItem(
-                        new ItemStack(Material.BREAD)),
+        scheduler.entity(player).runOrElse(() -> giveBread(player),
                 reason -> store.addCoins(id, price));
+    }
+
+    /** Whatever does not fit is dropped at the player's feet. */
+    private static void giveBread(Player player) {
+        player.getInventory().addItem(new ItemStack(Material.BREAD))
+                .values().forEach(rest -> player.getWorld()
+                        .dropItem(player.getLocation(), rest));
     }
     // #endregion deliver
 
