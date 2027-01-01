@@ -1,13 +1,16 @@
 # GUI Interface
 
-UltiTools-API 7.x builds its screen APIs on Paper dialogs and chest inventories. [UI: Intents and Sessions](/guide/advanced/ui-service) owns display, click dispatch and session outcomes; [Declarative GUI](/guide/advanced/declarative-gui) describes a chest screen as an immutable widget tree. A module that still uses a 6.x chest page should start with [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7#chest-and-confirmation).
+The screen topics are now on these pages:
+
+| What you want to do | Where to read |
+|---|---|
+| Show a confirmation, a choice or a notice | [Dialogs and menus](./ui-service) |
+| Build icon menus and paged lists | [Chest screens](./ui/chest) |
+| Let players put in and take out items | [Storing real items](./ui/containers) |
+| Build chest screens from reusable parts | [Declarative GUI](./declarative-gui) |
+| Arrange a full page yourself | [Component pages](./layout-pages) |
+| Move 6.x screens to 7.x | [Migrating from UltiTools 6.x](./upgrading-to-7#chest-and-confirmation) |
 
 ## Colors
 
-The `com.ultikits.ultitools.entities.Colors` enum selects glass pane colors for buttons and decorations. The framework's built-in GUI glass colors and button materials are unchanged.
-
-```java
-ItemStack glass = new ItemStack(Colors.CYAN.getGlassPaneMaterial());
-```
-
-Use `Colors#getGlassPaneMaterial()` to get a Bukkit `Material`, or use a concrete constant such as `Material.CYAN_STAINED_GLASS_PANE` directly.
+The `Colors` enum (`com.ultikits.ultitools.entities.Colors`) has 16 colours. `Colors.CYAN.getGlassPaneMaterial()` returns the matching glass pane, which is `Material.CYAN_STAINED_GLASS_PANE`. See [widgets](./declarative-gui#widgets) for the names.
