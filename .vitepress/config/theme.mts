@@ -44,7 +44,20 @@ const themeConfig: DefaultTheme.Config = {
     search: {
         provider: 'local',
         options: {
-            locales: searchLocales
+            locales: searchLocales,
+            miniSearch: {
+                searchOptions: {
+                    // VitePress serializes this callback into the site metadata.
+                    boostDocument(id: string, term: string) {
+                        if (id.endsWith('#moved')) return 0.2;
+                        const release = id.match(/\/release-notes\/([\d.]+)\.html/);
+                        if (!release) return 1;
+                        // VitePress splits dotted versions into numeric terms.
+                        if (release[1].split('.').includes(term)) return 4;
+                        return ['发布', '说明', 'release', 'notes'].includes(term) ? 1 : 0.2;
+                    }
+                }
+            }
         }
     }
 }
