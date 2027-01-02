@@ -20,7 +20,7 @@ The client draws in lines that are 9 high. Player heads and 8-pixel icons line u
 
 ![16-pixel item icons on a light and a dark panel](./layout/items-716.webp)
 
-Some items have no small icon and get another picture instead. The log then shows `Using substitute sprite`. Use `icon16` for them. Plain dialogs show no icons, so say what matters in words.
+Some items have no small icon and get another picture instead. The log then shows `Using substitute sprite`. Use `icon16` for them. The 28 items that are new in Minecraft 26.4 have no 16-pixel icon either. On servers before 1.21.9, item icons and heads are left out. Plain dialogs show no icons, so say what matters in words.
 
 ## Automatic layout {#automatic-layout}
 

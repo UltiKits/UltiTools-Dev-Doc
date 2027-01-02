@@ -12,6 +12,25 @@ On its first start UltiTools downloads the libraries it needs, so the server mus
 
 If the download fails, the log may only say `Error resolving libraries`. Check the network. To use a mirror, set the environment variable `PAPER_DEFAULT_CENTRAL_REPOSITORY` to its address before starting the server.
 
+## Where the JAR goes {#folders}
+
+To install a module by hand, stop the server, put the JAR into one of these directories and start the server:
+
+| Directory | Which modules | `/upm` |
+|---|---|---|
+| `plugins/UltiTools/plugins/`, the module directory | All | Installs, updates and uninstalls them |
+| `plugins/` <Badge type="info" text="7.19+" /> | Only modules whose author says so | Does not change the file, and tells you its name |
+
+Settings, data and commands are the same in both, so you can move the JAR while the server is stopped. `/ul list` shows a module from `plugins/` with its file, for example `Shop 1.0.0 (plugins folder: Shop-1.0.0.jar)`.
+
+- To update or uninstall a module in `plugins/`, stop the server and replace or delete the file yourself.
+- If a module is in both directories, the one in the module directory runs, whatever the versions. The log and `/ul list` name both files. Keep only one of them. If the one in the module directory does not start, the other one runs.
+- Modules that need each other have to be in the same directory. Otherwise one of them does not start, and the message says what to do.
+
+::: warning Restart the server after disabling a plugin
+Paper closes the JAR of a disabled plugin. If you enable it again without a restart, functions that were not used before can fail. This applies to every plugin in `plugins/`, also when a plugin manager reloads it.
+:::
+
 ## Managing modules in the game {#pages}
 
 As of v7.18.0, run `/upm` in the game to open the module market. Only operators can open it, as with every `/upm` command, and there is no new permission. It works with and without the [dialog resource pack](./ui-and-items#panel).
@@ -35,6 +54,7 @@ Take care with two of these changes. The [notes below the commands](#upm) have t
 
 - `Updates` is called `Module updates` when there are none. It shows what the check at the last start found. A newer version of UltiTools is listed there too, but you [replace it by hand](#upgrade).
 - `Pending changes` also shows what the last start did with earlier changes. A change that failed, or that a stopped start left half done, has no `Undo` button. See [What happens at the restart](#restart).
+- As of v7.19.0, the button for a newer version of a running module says `Update to <version>`, and the market shows installed modules under the same name as `/ul list`.
 - The market has an `Uninstall` button only for modules that are running. Uninstall a module that did not start, or that is not on UltiCloud, with `/upm uninstall <module>`.
 - The notices about updates and changes that operators get when they join open these pages with a click.
 - If a download takes longer than about 10 seconds, the page closes. The download goes on, and the result appears in chat.
@@ -120,6 +140,7 @@ Before upgrading, look at the versions you pass:
 | 7.17.0 | The first start adds missing `dialog-panel` and `item-names` settings to `config.yml`. To change one, edit the existing line and do not paste in a second section. See [Settings](./ui-and-items#settings) |
 | 7.17.0 | A module update may convert old data. SQLite and JSON data is [copied first](./data-storage#step-backups), so leave disk space for it. Back up MySQL yourself |
 | 7.18.0 | The first start adds every missing setting to `config.yml`. To change one, edit the existing line and do not paste in a second section. See [Restoring Defaults](./configuration#empty-values) |
+| 7.19.0 | If you set `controls-url` or merged the controls pack into your own pack, [replace that copy](./ui-and-items#merged-controls) |
 
 Coming from 6.x, every module has to be replaced. See [Migrating from UltiTools 6.x](../advanced/upgrading-to-7#before-upgrade).
 
@@ -140,7 +161,7 @@ Did not start (1):
 
 | What you see | Usual reason |
 |---|---|
-| You replaced the JAR and nothing changed | The old JAR is still in the module directory. The log has `ULTI-6021`. Keep only one |
+| You replaced the JAR and nothing changed | The old JAR is still in the module directory. The log has `ULTI-6021`. Keep only one. As of v7.19.0, it also appears when the module is in [both directories](#folders) |
 | `ULTI-6020` | The module needs a newer UltiTools. Upgrade UltiTools or use an older version of the module |
 | `ULTI-6011` | The module does not fit this version of UltiTools. Use the version made for it |
 | `ULTI-6003` | A plugin or module it needs is missing |

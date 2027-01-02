@@ -2,7 +2,7 @@
 
 `Form` 在一个对话框里收集几项内容，玩家一次提交。模块和[外部插件](../external-plugin-api)的用法相同，`UiService` 怎样取得见[获取服务](../ui-service#obtaining-the-service)。
 
-提交后还要等数据库、再告诉玩家成功与否时，把表单放进[连续页面](./pages#async)。要自己排版表单，见[表单排版](../layout-forms)。
+提交后还要等数据库、再告诉玩家成功与否时，把表单放进[连续页面](./pages#async)。要自己排版表单，见[表单排版](../layout-forms)。[较长的表单](../layout-forms#long-forms)在 26.4 客户端上样子不同。
 
 ## 收集并检查内容 {#form}
 

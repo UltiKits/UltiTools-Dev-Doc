@@ -26,6 +26,27 @@
 
 `mvn test` 不运行它们，`mvn verify` 才运行。JAR 不在默认位置时，用系统属性 `ultitools.test.moduleJar` 写明路径。
 
+## 选择服务器版本 <Badge type="info" text="7.19+" /> {#server-version}
+
+不设置时，测试在 UltiTools 支持的最新 Paper 上运行。用两个系统属性可以换一种服务器和它的 Java，同一批测试就能在几个版本上运行：
+
+```bash
+mvn verify -Dultitools.test.paperServer=1.21.8 -Dultitools.test.paperJava=/path/to/jdk-21
+```
+
+| `ultitools.test.paperServer` | 服务器 |
+|---|---|
+| `1.21.8` | UltiTools 为这个 Minecraft 版本支持的 Paper build |
+| `26.3-258` | 指定的 Paper build，UltiTools 不支持的版本也可以 |
+| `https://host/server.jar#sha256=<64 位十六进制>` | 任何基于 Paper 的服务端，例如某个 Purpur build |
+| `servers/paper.jar` | 你电脑上的 JAR。相对路径从项目目录算起 |
+
+`ultitools.test.paperJava` 是 Java 的安装目录，也就是里面有 `bin/java` 的那个目录。Minecraft 1.21 的服务器用 Java 21，Minecraft 26 的服务器需要 Java 25。不写时，服务器用运行测试的那个 Java。
+
+- 测试本身总是需要 JDK 25。项目要按[你要测的最旧的 Java](./minecraft-versions#build) 编译。
+- 第一次用某个服务器时会下载它，并保存下来给以后用，见[网络](#network)。
+- 这两个属性都是实验性的。写的值用不了时，测试以 `ULTI-TEST-SERVER-002` 失败，这时还没有下载任何东西。
+
 ## 接受 Mojang EULA {#eula}
 
 没有同意 EULA 时，真服务器测试会全部跳过。
@@ -56,6 +77,7 @@
 
 - `console` 的返回值不包括广播，也不包括之后才出现的异步输出。
 - 记录异常时，把异常对象交给日志记录器，不要自己打印堆栈。这样 `assertNoErrors()` 才能正确识别。
+- 自 v7.19.0 起，`assertNoErrors()` 会忽略旧版 Paper 每次启动都打印的三行 EULA 提示。
 - 已知无害的错误可以放行：`@UltiToolsServerTest(allowedErrors = "错误第一行里的一段文字")`。
 - 每次运行的文件都在 `target/ultitools-server/<类名>/`，日志是其中的 `console.log`。
 
@@ -168,6 +190,8 @@ dependencies: {server: {UltiTools: {load: BEFORE, required: true, join-classpath
 | `ultitools.test.skipServerTests` | 跳过全部真服务器测试 | `false` |
 | `ultitools.test.requireServerTests` | 没同意 EULA 时失败，不跳过 | `false` |
 | `ultitools.test.moduleJar` | 要测的 JAR | 构建产物 |
+| `ultitools.test.paperServer` <Badge type="info" text="7.19+" /> | [在哪个服务器上测](#server-version) | 支持的最新 Paper |
+| `ultitools.test.paperJava` <Badge type="info" text="7.19+" /> | 运行服务器的 Java 安装目录 | 运行测试的 Java |
 | `ultitools.test.paperJvmArgs` | 服务器的 JVM 参数，用空格分开，例如 `-Xmx1g` | 无 |
 | `ultitools.test.paperCacheDirectory` | Paper 下载后放在哪里 | `~/.cache/ultitools-testkit/paper` |
 | `ultitools.test.probeTimeoutSeconds` | 每次查询等服务器多久 | 10 秒 |
@@ -184,6 +208,7 @@ dependencies: {server: {UltiTools: {load: BEFORE, required: true, join-classpath
 | 什么时候 | 主机 |
 |---|---|
 | 第一次准备 Paper | `fill.papermc.io`、`fill-data.papermc.io`、`piston-data.mojang.com` |
+| 用 URL 指定服务器，第一次运行 | 那个 URL 的主机 |
 | 每次运行 | `maven-central.storage-download.googleapis.com` |
 
 连不上 Mojang 的服务时，日志里会多一条获取公钥的错误。确认日志里确实是这一条，再放行它：

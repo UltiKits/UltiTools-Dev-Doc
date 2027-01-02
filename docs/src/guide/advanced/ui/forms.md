@@ -2,7 +2,7 @@
 
 A `Form` collects several values in one dialog, and the player submits them together. It works the same way in modules and in [external plugins](../external-plugin-api). See [obtaining the service](../ui-service#obtaining-the-service) for `UiService`.
 
-If you have to wait for a database after the submit and then tell the player how it went, put the form in [a series of pages](./pages#async). To arrange the form yourself, see [form layouts](../layout-forms).
+If you have to wait for a database after the submit and then tell the player how it went, put the form in [a series of pages](./pages#async). To arrange the form yourself, see [form layouts](../layout-forms). [Long forms](../layout-forms#long-forms) look different on Java 26.4 clients.
 
 ## Collecting and checking values {#form}
 

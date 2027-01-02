@@ -107,6 +107,8 @@ softdepend: [PlaceholderAPI]
 
 ## 换 JAR 要重启 {#已知限制}
 
+有早期钩子的模块只能从模块目录运行，不能放进 [`plugins/`](./modules-in-plugins#limits)。
+
 更换模块的 JAR 以后，必须完整重启服务器。`/ul reload` 只重读配置和消息。不要用 `/reload` 或插件管理器重载 UltiTools，它禁用后不能再启用。
 
 模块目录里有同一个模块的两个 JAR 时，只有文件名靠前的那个会运行钩子，见[同一模块的两个副本](./module-versioning#同一模块的两个副本)。{#重复副本与顺序}

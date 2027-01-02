@@ -4,7 +4,7 @@ description: "What Hangar, Modrinth and MineBBS accept, what to prepare before y
 
 # Publish on Plugin Sites
 
-This page is for authors of [external plugins](./external-plugin-api), whose JAR goes into `plugins/`. To offer a module in the `/upm` market, see [Publish a module](./publishing).
+This page is for authors of [external plugins](./external-plugin-api), whose JAR goes into `plugins/`. As of v7.19.0, it also applies to modules that [work in `plugins/`](./modules-in-plugins). Do not upload other modules to these sites, because Paper cannot load them from there. To offer a module in the `/upm` market, see [Publish a module](./publishing).
 
 We read the rules of the sites on 2 January 2027. They can change, so open the links below before you upload.
 
@@ -30,6 +30,8 @@ Without UltiTools your plugin does not start. Say so in three places:
 1. In the descriptor inside the JAR, with [`depend` or `dependencies.server`](./external-plugin-api#_2-dependencies-in-plugin-descriptors).
 2. In the dependency settings of the site. Modrinth wants every dependency in the `Dependencies` section of each version. Hangar accepts a project on Hangar or a link to another site.
 3. At the top of the description, with the lowest UltiTools version that works and a link to the [downloads](https://github.com/UltiKits/UltiTools-Reborn/releases). Paper checks only that UltiTools is there, not its version.
+
+For a module, also write in the description that UltiTools 7.19.0 or newer is needed to run it from `plugins/`, and that `/upm` does not update it there.
 
 With the [publishing plugin of Hangar](https://docs.papermc.io/misc/hangar-publishing/) for Gradle, write the dependency like this, inside `register(Platforms.PAPER)`:
 

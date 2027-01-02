@@ -13,7 +13,7 @@ description: "在已有的 Paper 插件里使用 UltiTools：保留 JavaPlugin�
 | | 模块 | 外部插件 |
 |---|---|---|
 | 主类 | 继承 `UltiToolsPlugin` | 继承 `JavaPlugin` |
-| 安装 | 放进 UltiTools 的模块目录，可以用 `/upm` 安装和更新 | 放进 `plugins/` |
+| 安装 | 放进 UltiTools 的模块目录，可以用 `/upm` 安装和更新。自 v7.19.0 起，也可以放进 [`plugins/`](./modules-in-plugins) | 放进 `plugins/` |
 | 启动和停止 | `registerSelf()`、`onReload()` | `onEnable()`、`onDisable()` |
 | 检查 UltiTools 的版本 | 自动，按 `api-version` | 要[自己检查](#version-check) |
 | 加自定义附魔、标签、数据包 | 用[早期钩子](./startup-phases) | 用 Paper 的 `bootstrapper` |
@@ -80,7 +80,7 @@ dependencies:
 ```
 
 - 漏掉 `load: BEFORE`，你的插件可能先启动，`connect` 就会失败。
-- 这里的 `api-version` 是 Paper 的版本，不是 UltiTools 的 API 级别。
+- 这里的 `api-version` 是 Paper 的版本，不是 UltiTools 的 API 级别。写你支持的最旧版本，见[一个 JAR 支持多个 Minecraft 版本](./minecraft-versions)。
 - 两种文件都有时，Paper 只读 `paper-plugin.yml`。
 - 没有 UltiTools 也想运行，见[可选的依赖](./external-plugin-reference#optional)。
 

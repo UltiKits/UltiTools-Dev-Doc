@@ -238,6 +238,14 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/older-servers'
             },
             {
+                text: 'One JAR for Several Minecraft Versions',
+                link: 'advanced/minecraft-versions'
+            },
+            {
+                text: 'Modules in the plugins Directory',
+                link: 'advanced/modules-in-plugins'
+            },
+            {
                 text: 'External Plugins',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
@@ -616,6 +624,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.19.0 (Draft)',
+                link: 'release-notes/7.19.0'
+            },
             {
                 text: '7.18.0',
                 link: 'release-notes/7.18.0'

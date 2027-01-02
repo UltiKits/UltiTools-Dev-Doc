@@ -103,6 +103,7 @@ The last argument turns the new value into an action:
 - The three numbers of a stepper and a quantity bar are the current value, the minimum and the maximum.
 - Tabs and radio buttons count from 0, and -1 means that nothing is selected. Pagination counts from 1.
 - The selected option, and steps beyond the limits, cannot be clicked.
+- As of v7.19.0, players without the resource pack do not see a page step that leads nowhere, such as "Previous" on the first page. It stays if the page bar has a hint of its own.
 
 ## Choosing and menus {#cards-menus-and-hints}
 

@@ -13,7 +13,7 @@ There is a complete example in the [example repository](https://github.com/UltiK
 | | Module | External plugin |
 |---|---|---|
 | Main class | Extends `UltiToolsPlugin` | Extends `JavaPlugin` |
-| Installing | Goes into the module directory of UltiTools. `/upm` can install and update it | Goes into `plugins/` |
+| Installing | Goes into the module directory of UltiTools. `/upm` can install and update it. As of v7.19.0, it can also go into [`plugins/`](./modules-in-plugins) | Goes into `plugins/` |
 | Start and stop | `registerSelf()`, `onReload()` | `onEnable()`, `onDisable()` |
 | Checking the UltiTools version | Automatic, from `api-version` | [Check it yourself](#version-check) |
 | Custom enchantments, tags, data packs | With the [early hook](./startup-phases) | With Paper's `bootstrapper` |
@@ -80,7 +80,7 @@ dependencies:
 ```
 
 - Without `load: BEFORE` your plugin may start first, and then `connect` fails.
-- `api-version` here is the Paper version, not the API level of UltiTools.
+- `api-version` here is the Paper version, not the API level of UltiTools. Write the oldest version you support. See [One JAR for Several Minecraft Versions](./minecraft-versions).
 - If the JAR has both files, Paper reads only `paper-plugin.yml`.
 - To run without UltiTools too, see [Optional dependency](./external-plugin-reference#optional).
 

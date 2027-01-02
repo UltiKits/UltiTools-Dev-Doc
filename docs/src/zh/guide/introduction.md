@@ -23,7 +23,7 @@ UltiTools 是一个 Paper 插件。它替你处理命令、配置、数据、消
 
 ## 运行环境
 
-- 服务器：Paper 26.3（build 258）和 Java 25。更早的 Paper 和 Spigot 都不支持。
+- 服务器：自 v7.19.0 起，Paper 1.21.8 到 1.21.11 用 Java 21 或更新，Paper 26.1.2 到 26.3 用 Java 25。UltiTools 7.0 到 7.18 只能用 Paper 26.3。见[支持的服务端和客户端](/zh/guide/advanced/older-servers)。
 - 开发：JDK 25，以及 Maven 或 Gradle。
 
 ## 模块 API
@@ -41,7 +41,7 @@ UltiTools 是一个 Paper 插件。它替你处理命令、配置、数据、消
 
 ## 6.x 文档
 
-服务器低于 Paper 26.3 时，请留在 UltiTools 6.x，看[归档的 6.5.0 指南](/zh/v6.5.0/guide/introduction.html)。要把 6.x 的模块升上来，看 [UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。
+服务器低于 Paper 1.21.8 时，请留在 UltiTools 6.x，看[归档的 6.5.0 指南](/zh/v6.5.0/guide/introduction.html)。要把 6.x 的模块升上来，看 [UltiTools 6.x 迁移](/zh/guide/advanced/upgrading-to-7)。
 
 ## 鸣谢列表
 

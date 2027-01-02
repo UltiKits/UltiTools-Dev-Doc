@@ -6,7 +6,7 @@
 
 ## 开始之前 {#scope}
 
-- 目标环境是 Paper 26.3（build 258）和 Java 25。
+- 目标环境是 Paper 26.3（build 258）和 Java 25。自 v7.19.0 起，[从 Paper 1.21.8 开始的其他版本](./older-servers#servers)也可以。
 - 从 6.0 到 6.4 开始搬的，还要做 [6.3.0](../release-notes/6.3.0)、[6.4.0](../release-notes/6.4.0) 和 [6.5.0](../release-notes/6.5.0) 发布说明里的改动。
 - 不能直接降回 6.x。要回去，只能恢复升级前的备份。
 
@@ -21,7 +21,7 @@
 
 ## 构建设置 {#build-target}
 
-- 用 Java 25 编译。
+- 用 Java 25 编译。还要支持 1.21 的服务器时，用[支持多个版本的构建设置](./minecraft-versions#build)。
 - 依赖改成 `com.ultikits:UltiTools-API` 7.x 和 `io.papermc.paper:paper-api:26.3.build.258-stable`，都用 `provided`（Gradle 用 `compileOnly`）。
 - 模块的 `plugin.yml` 里必须写整数的 `api-version`：
 
@@ -195,7 +195,7 @@ TextDisplay display = world.spawn(location, TextDisplay.class, d -> {
 
 1. 先用备份的副本在测试服上做一遍：执行命令，打开界面，读取旧的物品和数据，看启动日志和 `/ul list`。
 2. 正式服停服，替换 `plugins/UltiTools/plugins/` 里的模块 JAR 和 UltiTools 自己的 JAR。每个模块只留一份。
-3. 换成 Paper 26.3 和 Java 25 启动，等启动完成。首次启动[需要联网](../server/modules#first-start)。
+3. 换成[受支持的 Paper 版本](./older-servers#servers)和对应的 Java 启动，等启动完成。首次启动[需要联网](../server/modules#first-start)。
 
 出了问题，只换回旧 JAR 是不够的，因为 7.x 已经改写了数据。要把整个备份一起恢复。
 

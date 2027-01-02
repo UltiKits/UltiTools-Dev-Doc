@@ -107,6 +107,8 @@ It sometimes works without the declaration, because all modules share one class 
 
 ## A new JAR needs a restart {#known-limitations}
 
+A module with a hook runs only from the module directory, not from [`plugins/`](./modules-in-plugins#limits).
+
 After you replace a module JAR, restart the whole server. `/ul reload` reads only configuration and messages again. Do not reload UltiTools with `/reload` or a plugin manager. Once disabled, it cannot be enabled again.
 
 When the modules folder holds two JARs of the same module, only the one whose file name sorts first runs its hook; see [Two copies of one module](./module-versioning#two-copies-of-one-module). {#duplicate-copies-and-order}

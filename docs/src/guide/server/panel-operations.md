@@ -29,7 +29,7 @@ The ban works now, but was not written to `banned-players.json` and is lost afte
 
 ## World Settings <Badge type="info" text="7.11+" /> {#worlds}
 
-The panel can change game rules, difficulty, PvP, time and weather.
+The panel can change game rules, difficulty, PvP, time and weather. On Paper before 1.21.11, game rules have names such as `keepInventory`.
 
 - If you change several at once, each is done separately. One that is refused does not affect the others.
 - Worlds without time or weather, such as the Nether, do not have those settings. Hardcore worlds accept only the difficulty `hard`.

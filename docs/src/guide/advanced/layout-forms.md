@@ -60,6 +60,25 @@ With a title, a form holds about 12 single-line inputs or 17 toggles. If it does
 
 In a window of the default size, the submit button is visible without scrolling when the form has up to three fields.
 
+## Long forms on Java 26.4 clients {#long-forms}
+
+As of v7.19.0, a form that is clearly too long for the smallest game window looks different for players on a 26.4 or 26.4.1 client, whatever the size of their window. Examples are forms with four text fields or five switches. These clients do not draw the parts of a form that have left the scroll area. Your colours, fonts and controls stay, and so do the answers:
+
+| Part | What is different |
+|---|---|
+| Plate | 324 pixels wide, from the top to the bottom of the window. Your own fill and border colour still apply. Radius, shadow, gradient and border width have no effect |
+| Title | At the top of the window, a little left of the middle. Its usual place in the form stays empty |
+| Sliders | Always 264 pixels wide, with the value on the track |
+| Text fields | 2 pixels narrower, or 4 if the width is 106. The corner radius is at most 7. When the label has scrolled away, the field shows the plate colour inside its border |
+| Buttons | Without your own look, the submit button has a black border. The exit button is 20 pixels high |
+
+A long form keeps the input fields and buttons of the game, with a panel behind them, in these cases:
+
+- The page uses `Layout.Appearance.FULL`, a background image or `contentFill(false)`.
+- The drawn form would exceed the [page size](./layout-parts#page-size).
+
+You do not need to change any code. Short forms look the same on 26.3 and 26.4. If a form has to look like a card everywhere, split it into [several pages](./ui/pages).
+
 ## When a check fails {#submission-and-retries}
 
 The first error is shown in the header. The entered values stay, and the fields and buttons do not move:

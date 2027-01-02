@@ -58,7 +58,7 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | 7.12.2 | A click listener with `ignoreCancelled = true` no longer gets empty clicks outside a chest screen of the framework | Remove it if you need these clicks |
 | 7.12.2 | Saving a setting from code throws `ConfigWriteRefusedException` and writes nothing if it would delete an entry that could not be read | Show `getReason()` to whoever ran the command |
 
-## 7.13.0 to 7.18.0 {#v7-13}
+## 7.13.0 to 7.19.0 {#v7-13}
 
 | Version | What to check | What to do |
 |---|---|---|
@@ -74,6 +74,7 @@ Raise [`api-version`](./module-versioning#version-selection-by-api-level) in a m
 | 7.16.0 | A list of options from another caller may be empty, and then the index of the exit button is `-1` | Check `options().isEmpty()` first |
 | 7.17.0 | Passing a `Player`, an `OfflinePlayer` or an entity as a query condition or as the new value in `update` throws `DataAccessException` with `ULTI-3007`. Before, SQLite stored it as useless text, and `ne(player)` matched the rows of every player | Pass `getUniqueId()`, and check the rows stored before |
 | 7.18.0 | After a dialog ends with `UNSUPPORTED`, the previous screen usually stays open | Before you open the previous screen again, check whether that session is still open. See [Dialogs and Menus](./ui-service#unsupported) |
+| 7.19.0 | On JSON, if a field returns to an earlier name or two fields exchange their names, the upgrade function gets the initial value, and the step stops if the function leaves another value behind | Copy every such value in the function. See [data upgrades](../essentials/data/upgrades#upgrade-step-rules) |
 
 ## A switch without default {#recompile}
 

@@ -23,7 +23,7 @@ description: "不打开 Minecraft 客户端就能测试模块或 Paper 插件：
 
 ## 项目依赖
 
-使用 JDK 25。把下面的内容合并到你的构建文件：
+写测试和运行测试都用 JDK 25，不管测的是哪个服务端。只有真服务器测试里的服务器可以[用别的 Java](./testing-real-server#server-version) <Badge type="info" text="7.19+" />。把下面的内容合并到你的构建文件：
 
 ::: code-group
 
@@ -135,7 +135,7 @@ tasks.test {
 :::
 
 - 测试包和 UltiTools-API 的前两段版本号必须相同，例如都是 7.18。不同时，测试直接失败。最后一段可以不同，没有同号的测试包就用这条版本线上最新的。
-- Paper API 要自己声明，测试包不会带上它。
+- Paper API 要自己声明，测试包不会带上它。按更旧的版本编译时，要[给测试换上最新版](./testing-in-process#older-paper-api)。
 - 如果你还直接依赖 MockBukkit，把测试包写在它前面。
 - Maven 请固定 Surefire 的版本。很旧的 Surefire 不运行 JUnit 5 以后的测试，构建却显示成功。`failIfNoTests` 让「一个测试都没运行」变成失败。
 

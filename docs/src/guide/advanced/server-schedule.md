@@ -60,7 +60,7 @@ Times use the time zone of the server. An interval starts when the task is enabl
 If one of these fails, the whole task does not run:
 
 - With commands: `commands` is on, and no command is on the blocklist.
-- With a restart: `power-actions` is on, and the script named by `settings.restart-script` in `spigot.yml` exists.
+- With a restart: `power-actions` is on, and the script named by `settings.restart-script` in `spigot.yml` exists. On Paper 26.4, the setting is `watchdog.restart-script` in `config/paper-global.yml`.
 - With "only when empty": no player is online.
 
 The framework checks only that the script exists, not that it starts the server. Before you schedule a restart, run `/restart` yourself once and make sure the server comes back.

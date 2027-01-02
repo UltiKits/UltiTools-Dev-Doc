@@ -235,6 +235,14 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/older-servers'
             },
             {
+                text: '一个 JAR 支持多个 Minecraft 版本',
+                link: 'advanced/minecraft-versions'
+            },
+            {
+                text: '放进 plugins 目录的模块',
+                link: 'advanced/modules-in-plugins'
+            },
+            {
                 text: '外部插件',
                 link: 'advanced/external-plugin-api',
                 collapsed: true,
@@ -599,6 +607,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布说明',
         items: [
+            {
+                text: '7.19.0 (Draft)',
+                link: 'release-notes/7.19.0'
+            },
             {
                 text: '7.18.0',
                 link: 'release-notes/7.18.0'

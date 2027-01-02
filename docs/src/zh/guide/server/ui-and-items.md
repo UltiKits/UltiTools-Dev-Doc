@@ -6,7 +6,7 @@
 
 UltiTools 可以把插件的对话框画成带底板和按钮的面板。它需要一个资源包，只对 Java 版 26.3 的玩家有效，自 v7.19.0 起也包括 26.4 和 26.4.1。装了 ViaVersion 时，看玩家自己的客户端版本。下面的玩家看到的是普通对话框，功能相同：
 
-- 使用基岩版或其他版本的玩家。
+- 使用基岩版或其他版本的玩家。所以服务器是更旧的 Minecraft 版本时，使用同版本客户端的玩家看到的是普通对话框。
 - 拒绝下载，或下载失败的玩家。UltiTools 不会因此踢人。
 
 服务器第一次显示对话框或整页界面以后，玩家下次进服会收到下载询问。单独显示的表单不算，所以只用表单的服务器（例如只有登录插件）不会询问。在线的玩家要重新进服。
@@ -67,14 +67,14 @@ dialog-panel:
 遇到下面的情况，请设 `mode: "off"`：
 
 - 服务器资源包替换了默认字体。
-- 代理把旧客户端伪装成 26.3。
+- 代理把旧客户端伪装成 26.3 或更新的版本。
 - 别的插件看到玩家拒绝任何资源包就踢人。也可以把两个包都合进自己的资源包，`mode` 和 `controls` 都设为 `"merged"`。
 
 全服强制使用资源包时，UltiTools 不再追加下载询问，请用 `"merged"` 或 `"off"`。
 
 ## 合并到自己的资源包 {#merged}
 
-1. 解压与 UltiTools 版本对应的面板包。7.18.0 用 [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip)。
+1. 解压与 UltiTools 版本对应的面板包。7.18.0 和 7.19.0 用 [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip)。
 2. 把整个 `assets/ultitools` 目录复制进去，替换旧的，保留授权文件。
 3. 更新下载地址和摘要，设 `mode: "merged"`。
 

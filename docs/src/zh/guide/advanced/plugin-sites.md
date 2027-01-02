@@ -4,7 +4,7 @@ description: "Hangar、Modrinth 和 MineBBS 各接受什么样的插件，上传
 
 # 在插件站上架
 
-本页写给[外部插件](./external-plugin-api)的作者，也就是 JAR 放在 `plugins/` 里的插件。要让模块出现在 `/upm` 市场里，见[发布模块](./publishing)。
+本页写给[外部插件](./external-plugin-api)的作者，也就是 JAR 放在 `plugins/` 里的插件。自 v7.19.0 起，也适用于[能放进 `plugins/`](./modules-in-plugins) 的模块。其他模块不要传到这些站点，因为 Paper 不能从那里加载它们。要让模块出现在 `/upm` 市场里，见[发布模块](./publishing)。
 
 各站的规则核对于 2027 年 1 月 2 日。规则会变，上传前请打开下面的链接再看一遍。
 
@@ -30,6 +30,8 @@ description: "Hangar、Modrinth 和 MineBBS 各接受什么样的插件，上传
 1. JAR 里的描述文件，写 [`depend` 或 `dependencies.server`](./external-plugin-api#_2-插件描述文件中的依赖)。
 2. 站点的依赖设置。Modrinth 要求把所有依赖写进每个版本的 `Dependencies`。Hangar 可以选 Hangar 上的项目，也可以填别处的链接。
 3. 介绍的开头，写上最低需要哪个 UltiTools 版本，并附[下载地址](https://github.com/UltiKits/UltiTools-Reborn/releases)。Paper 只检查有没有 UltiTools，不检查版本。
+
+上架的是模块时，介绍里还要写明：放进 `plugins/` 需要 UltiTools 7.19.0 或更新，而且 `/upm` 不会更新放在那里的文件。
 
 用 Hangar 的 [Gradle 发布插件](https://docs.papermc.io/misc/hangar-publishing/)时，在 `register(Platforms.PAPER)` 里这样写依赖：
 

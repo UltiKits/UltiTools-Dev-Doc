@@ -76,6 +76,11 @@ Arguments become `***` only for commands that a plugin or module registered as s
 
 Once linked, the server also keeps recent performance readings, logs and joins in `.ultikits/history`, even without a connection to the panel. Turning a switch off stops the matching records. For how long they are kept, see the [7.9.0 release notes](../release-notes/7.9.0).
 
+As of v7.19.0, these records stay if UltiCloud rejects the credential, for example after `Revoke and re-pair` in the panel. The server only stops recording, and goes on with them when it is linked to the same server again, also after a restart.
+
+- `/ulticloud logout` deletes the records, and a link to another server removes the old ones.
+- If you revoked the credential and do not want to link the server again, run `/ulticloud logout`. It answers that the server is not linked, and deletes the records all the same. Until then, entries older than seven days can stay.
+
 ## Hiding Passwords in the Server Log <Badge type="info" text="7.10+" /> {#redaction}
 
 Registered sensitive commands also appear as `***` in the server's own console and in `latest.log`. If you need the original text there, set this and run `/ul reload`:

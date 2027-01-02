@@ -6,7 +6,7 @@ If you are already on 7.x and only move to a newer 7.x, see [Upgrading within 7.
 
 ## Before you start {#scope}
 
-- The target is Paper 26.3 (build 258) with Java 25.
+- The target is Paper 26.3 (build 258) with Java 25. As of v7.19.0, [other versions from Paper 1.21.8](./older-servers#servers) work too.
 - If you start from 6.0 to 6.4, also make the changes in the release notes of [6.3.0](../release-notes/6.3.0), [6.4.0](../release-notes/6.4.0) and [6.5.0](../release-notes/6.5.0).
 - You cannot go back to 6.x in place. The only way back is the backup from before the upgrade.
 
@@ -21,7 +21,7 @@ If you are already on 7.x and only move to a newer 7.x, see [Upgrading within 7.
 
 ## Build settings {#build-target}
 
-- Compile with Java 25.
+- Compile with Java 25. To support servers on 1.21 too, use [the build settings for several versions](./minecraft-versions#build).
 - Depend on `com.ultikits:UltiTools-API` 7.x and `io.papermc.paper:paper-api:26.3.build.258-stable`, both with `provided` (`compileOnly` in Gradle).
 - A module must have a whole number as `api-version` in `plugin.yml`:
 
@@ -195,7 +195,7 @@ The framework's [7.1 compatibility notes](https://github.com/UltiKits/UltiTools-
 
 1. Do it on a test server first, with a copy of the backup. Run commands, open screens, read old items and data, and look at the start-up log and `/ul list`.
 2. Stop the real server and replace the module JARs in `plugins/UltiTools/plugins/` and the JAR of UltiTools itself. Keep only one copy of each module.
-3. Start with Paper 26.3 and Java 25 and wait until the start is complete. The first start [needs a network connection](../server/modules#first-start).
+3. Start with a [supported Paper version](./older-servers#servers) and its Java, and wait until the start is complete. The first start [needs a network connection](../server/modules#first-start).
 
 If something goes wrong, putting the old JARs back is not enough, because 7.x has already changed data. Restore the whole backup.
 

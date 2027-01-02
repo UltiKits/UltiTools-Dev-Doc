@@ -10,7 +10,7 @@ This page is for server owners. It covers the resource packs of dialog panels, w
 
 UltiTools can draw a plugin's dialogs as panels with a background and styled buttons. This needs a resource pack and works only for players on Java 26.3 and, as of v7.19.0, Java 26.4 and 26.4.1. With ViaVersion, the version of the player's own client counts. These players see plain dialogs with the same functions:
 
-- Players on Bedrock or on other versions.
+- Players on Bedrock or on other versions. Servers on an older Minecraft version therefore show plain dialogs to players with the matching client.
 - Players who decline the download or whose download fails. UltiTools does not kick them.
 
 After the server has shown its first dialog or component page, players are asked about the download the next time they join. A form shown on its own does not count, so a server that only uses forms, for example in a login plugin, does not ask. Players who are online have to join again.
@@ -71,14 +71,14 @@ Downloads from the game port use plain HTTP. The requests contain the player's n
 Set `mode: "off"` in these cases:
 
 - The server's resource pack replaces the default font.
-- A proxy presents older clients as 26.3.
+- A proxy presents older clients as 26.3 or newer.
 - Another plugin kicks players who decline any resource pack. Alternatively, merge both packs into your own and set `mode` and `controls` to `"merged"`.
 
 If the server requires its own resource pack, UltiTools does not offer another download. Use `"merged"` or `"off"`.
 
 ## Merging into your own pack {#merged}
 
-1. Unpack the panel pack that matches your UltiTools version. For 7.18.0 that is [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip).
+1. Unpack the panel pack that matches your UltiTools version. For 7.18.0 and 7.19.0 that is [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip).
 2. Copy the whole `assets/ultitools` directory into your pack, replace the old one and keep the license file.
 3. Update the download address and the hash, and set `mode: "merged"`.
 

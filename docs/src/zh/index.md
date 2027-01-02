@@ -38,7 +38,7 @@ home:
   more:
   - 组件参考
   - ./guide/advanced/layout-components
-  platform: Paper 26.3 · Java 25
+  platform: Paper 1.21.8 – 26.3
   setup: 快速开始
   dependencies: 在服务器上安装 UltiTools。编译时引入 UltiTools-API 和 Paper API，打包时排除这两个依赖。
   footer:

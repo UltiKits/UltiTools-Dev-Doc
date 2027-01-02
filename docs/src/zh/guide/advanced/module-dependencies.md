@@ -54,6 +54,10 @@ softdepend: [PlaceholderAPI]
 
 `softdepend:` 里的插件可以没有，用之前先检查它在不在。哪些类可以用，见[其他插件的类](./startup-phases#其他插件的类)。{#服务器插件类的可见性}
 
+## 放进 plugins/ 的模块 <Badge type="info" text="7.19+" /> {#plugins-directory}
+
+[也能放进 `plugins/`](./modules-in-plugins) 的模块保留这些声明。放在那里时，还要在 `paper-plugin.yml` 里写上它用到的插件和模块，互相需要的模块要放在同一个目录里，见[用到的其他模块和插件](./modules-in-plugins#dependencies)。
+
 ## 名字重复 {#重复的-plugin-yml-名称}
 
 给模块起一个不会和别人重复的名字。名字重复时，别人的依赖可能连到错误的模块上：

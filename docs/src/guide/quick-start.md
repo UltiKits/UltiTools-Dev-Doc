@@ -12,7 +12,7 @@ Are you writing an ordinary Paper plugin and not a module? Start with the [Exter
 ## Prerequisites
 
 - JDK 25, and Maven or Gradle.
-- A Paper 26.3 server from the [Paper download page](https://papermc.io/downloads/paper). This guide was checked with [build 258](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258).
+- A Paper 26.3 server from the [Paper download page](https://papermc.io/downloads/paper). This guide was checked with [build 258](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258). As of v7.19.0, the module also runs on Paper 26.1.2 and 26.2. For 1.21, see [One JAR for Several Minecraft Versions](./advanced/minecraft-versions).
 - UltiTools 7.18.0 from [GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.18.0) or [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.18.0/UltiTools-API-7.18.0.jar), placed in the server's `plugins/`. The first start downloads libraries, so it needs network access.
 
 ## Project Setup
