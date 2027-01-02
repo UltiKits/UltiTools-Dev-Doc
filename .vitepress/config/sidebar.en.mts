@@ -234,7 +234,7 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: 'Older Servers',
+                text: 'Supported Servers and Clients',
                 link: 'advanced/older-servers'
             },
             {
@@ -455,6 +455,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
             {
                 text: 'Publishing a Module',
                 link: 'advanced/publishing'
+            },
+            {
+                text: 'Publishing on Plugin Sites',
+                link: 'advanced/plugin-sites'
             },
             {
                 text: 'Module Versioning',

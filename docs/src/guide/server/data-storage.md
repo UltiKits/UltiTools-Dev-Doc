@@ -185,6 +185,8 @@ The 1 GB limit of data snapshots does not apply to this copy, and it is saved ev
 
 There is no `RESTORE.txt` here. To go back, stop the server, install the old version, and replace the data as in [Restore](#restore). Use `data.db` for SQLite, or the contents of `data.zip` for JSON. `source` in `manifest.json` is the original place of the data.
 
+If there are several copies, take the one whose `done` in `manifest.json` is the number of steps in the old version. Ask the author for this number. Replace the whole data directory or file, not single rows.
+
 ### Limits of Snapshots {#snapshot-limits}
 
 - They are on the same disk as the data and do not replace your own backups.

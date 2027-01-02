@@ -231,7 +231,7 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: '旧版服务器',
+                text: '支持的服务端和客户端',
                 link: 'advanced/older-servers'
             },
             {
@@ -452,6 +452,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
             {
                 text: '发布模块',
                 link: 'advanced/publishing'
+            },
+            {
+                text: '在插件站上架',
+                link: 'advanced/plugin-sites'
             },
             {
                 text: '模块版本规范',

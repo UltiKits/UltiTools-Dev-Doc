@@ -185,6 +185,8 @@ UltiTools 会自动保存 SQLite 和 JSON 数据的副本，放在 `plugins/Ulti
 
 这里没有 `RESTORE.txt`。要退回时，停服，装回旧版本，再按[恢复](#restore)换掉数据。SQLite 用 `data.db`，JSON 用 `data.zip` 里的内容。`manifest.json` 的 `source` 是数据原来的位置。
 
+有好几份副本时，选 `manifest.json` 里 `done` 等于旧版本步骤数的那一份。这个数字问模块或插件的作者。要整个替换数据目录或文件，不要只换其中几行。
+
 ### 快照的限制 {#snapshot-limits}
 
 - 它和数据在同一块磁盘上，不能代替你自己的备份。

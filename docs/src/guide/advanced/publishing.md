@@ -1,6 +1,6 @@
 # Publish a module
 
-This page is for module authors. Publish your JAR to [UltiCloud](https://panel.ultikits.com/) with the [`ultikits` command](./ultikits-cli), and server owners can install it with `/upm`. UltiCloud accepts modules only. Publish an external plugin on another plugin site.
+This page is for module authors. Publish your JAR to [UltiCloud](https://panel.ultikits.com/) with the [`ultikits` command](./ultikits-cli), and server owners can install it with `/upm`. UltiCloud accepts modules only. To publish an external plugin, see [Publish on Plugin Sites](./plugin-sites).
 
 [Install the CLI and log in](./ultikits-cli#authentication) first.
 
