@@ -59,6 +59,11 @@ test('an archived page names itself and carries its version', () => {
     .map((url) => `https://dev.ultikits.com/${url}`));
 });
 
+test('a description that is written for the current version is cut to make room for the version', () => {
+  const { description } = meta('v6.5.0/guide/quick-start.md', 'archive/v6.5.0/guide/quick-start.md', { description: 'word '.repeat(32).trim() });
+  assert.ok(description.length <= 160 && /^UltiTools 6\.5\.0 docs: word .*word…$/.test(description), description);
+});
+
 test('snapshots and redirected pages have no address, and existing head tags stay', () => {
   const head = [['meta', { name: 'robots', content: 'noindex' }]];
   for (const relativePath of ['v9.0.0-SNAPSHOT/guide/quick-start.md', 'guide/essentials/i18n.md']) {

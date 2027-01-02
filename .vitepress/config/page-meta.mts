@@ -166,8 +166,10 @@ export function pageMeta({ relativePath, filePath, frontmatter, title }: PageDat
 
     const prefix = version ? docs(version.slice(1)) : ''
     const source = readFileSync(path.join(DOCS, filePath), 'utf8')
-    const description = prefix + (frontmatter.description
-        || describe(source, language, max - textWidth(prefix, language)))
+    const room = max - textWidth(prefix, language)
+    const own: string = frontmatter.description || describe(source, language, room)
+    // A description written for the current version can be too long once the version is in front of it.
+    const description = version ? prefix + shorten(own, language, room) : own
 
     // An archived page has the same heading as the current one.
     const name = title || siteTitles[language]
