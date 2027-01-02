@@ -75,6 +75,9 @@ jobs:
           node --test scripts/test-page-length.mjs
           node scripts/check-page-length.mjs
 
+      - name: Test page descriptions and the page metadata check
+        run: node --test scripts/test-page-metadata.mjs
+
       - name: Test page dates in shallow and complete clones
         run: node --test scripts/test-page-dates.mjs
 
@@ -135,6 +138,9 @@ jobs:
         run: |
           python3 scripts/check-rendered-anchors.py
           node --test scripts/test-error-outline.mjs
+
+      - name: Check titles, descriptions, canonical addresses and sharing tags
+        run: node scripts/check-page-metadata.mjs
 
       - name: Test the built rescue worker lifecycle
         run: RESCUE_WORKER_PATH=.vitepress/dist/sw.js node --test scripts/test-rescue-worker.mjs
@@ -582,6 +588,9 @@ jobs:
 
       - name: Check rendered page anchors including SNAPSHOT
         run: python3 scripts/check-rendered-anchors.py
+
+      - name: Check page metadata including SNAPSHOT
+        run: node scripts/check-page-metadata.mjs
 
       - name: Assert SNAPSHOT artifact exists with zero residual snippet references
         if: steps.alpha-injection.outputs.injected == 'true'

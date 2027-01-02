@@ -1,3 +1,7 @@
+---
+description: "Take a player's inventory and experience for a minigame or arena, and give them back unchanged, even after a quit, a crash or an unload."
+---
+
 # Player Holds <Badge type="info" text="7.14+" />
 
 When a minigame or an arena starts, it has to take the inventory and the experience of a player, and give them back unchanged at the end. `PlayerHolds` does this. The things also come back if the player quits, the server crashes or the module is unloaded, and you write no code for saving and restoring.

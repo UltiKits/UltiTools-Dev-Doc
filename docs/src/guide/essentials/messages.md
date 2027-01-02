@@ -1,3 +1,7 @@
+---
+description: "Send players text in the language of their Minecraft client. Keep it in language files, where the server owner can change the wording."
+---
+
 # Messages and Language
 
 Text for players belongs in language files, not in code. Every player sees the version for the language of their Minecraft client, and the server owner can change the text. This works in modules and external plugins.

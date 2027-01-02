@@ -1,3 +1,7 @@
+---
+description: "代码没改，升级 UltiTools 后却报 NoSuchMethodError：说明原因、修复方法，以及怎样在发布前发现这类错误。"
+---
+
 # 二进制兼容 {#binary-compatibility}
 
 你的代码一行没改，服主升级 UltiTools 以后，它也可能报 `NoSuchMethodError`。本页说明这类错误怎么修，以及怎样在发布前查出来。模块和外部插件都适用。

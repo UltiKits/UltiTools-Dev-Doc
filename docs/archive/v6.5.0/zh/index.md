@@ -1,4 +1,5 @@
 ---
+description: "用于开发 Paper 插件和模块的 Java 框架，提供注解、依赖注入和 Maven 插件。"
 layout: home
 gitChangelog: false
 

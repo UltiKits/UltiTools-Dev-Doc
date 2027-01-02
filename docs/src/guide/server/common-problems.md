@@ -1,3 +1,7 @@
+---
+description: "For server owners: what some UltiTools log messages and symptoms mean, for example when economy features do not work, and how to fix them."
+---
+
 # Common Problems
 
 This page is for server owners. It explains the causes of some log messages and symptoms.

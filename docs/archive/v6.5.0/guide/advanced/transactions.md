@@ -1,3 +1,7 @@
+---
+description: "Run a group of data operations in one transaction, so that they all succeed or all roll back on failure."
+---
+
 # Transactions
 
 ::: info Atomicity guarantee since v6.3.0

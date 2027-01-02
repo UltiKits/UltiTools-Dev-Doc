@@ -1,4 +1,5 @@
 ---
+description: "一步步写出第一个 UltiTools 模块：创建工程、构建 JAR、装到 Paper 服务器上，再运行它的命令。"
 footer: false
 ---
 

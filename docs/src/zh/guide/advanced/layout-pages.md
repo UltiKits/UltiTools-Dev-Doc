@@ -1,3 +1,7 @@
+---
+description: "用 Layout 在 Minecraft 对话框里排出自己的整页界面：摆放文字、按钮和图片，并在点击后更新页面。"
+---
+
 # 整页组件界面
 
 <Badge type="info" text="7.15+" /> `Layout` 让你自己排版整个对话框，把文字、按钮和图片放在一起。模块和[外部插件](./external-plugin-api)的用法相同。

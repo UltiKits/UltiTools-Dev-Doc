@@ -1,4 +1,5 @@
 ---
+description: "Java framework for Paper plugins and modules, with annotations, dependency injection and a Maven plugin."
 layout: home
 gitChangelog: false
 

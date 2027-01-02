@@ -1,3 +1,7 @@
+---
+description: "For server owners: where the configuration files of UltiTools modules and plugins are, how to edit and reload them, and what to do about errors."
+---
+
 # Editing Configuration Files
 
 This page is for server owners. It explains where the configuration files of modules and plugins are, how to edit them, and what to do when something goes wrong. For the meaning of a setting, see the documentation of that module or plugin.

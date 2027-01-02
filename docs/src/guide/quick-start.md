@@ -1,4 +1,5 @@
 ---
+description: "Write your first UltiTools module step by step: create the project, build the JAR, install it on a Paper server and run its command."
 footer: false
 ---
 

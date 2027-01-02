@@ -1,3 +1,7 @@
+---
+description: "Why a plugin throws NoSuchMethodError after an UltiTools upgrade although its code did not change, how to fix it, and how to find it before a release."
+---
+
 # Binary Compatibility {#binary-compatibility}
 
 You changed nothing in your code, and after a server owner upgrades UltiTools it can still throw `NoSuchMethodError`. This page explains how to fix errors like this and how to find them before a release. It applies to modules and external plugins.

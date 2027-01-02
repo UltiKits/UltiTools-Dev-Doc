@@ -1,3 +1,7 @@
+---
+description: "用同一份代码把插件数据存进 SQLite、MySQL 或 JSON：写一个实体类，再用 DataOperator 增删改查。"
+---
+
 # 数据存储
 
 模块和外部插件都可以把数据交给 UltiTools 保存。写一个实体类，它的每个对象就是表里的一行，再用 `DataOperator` 增删改查。数据存进 SQLite、MySQL 还是 JSON 由服主决定，你的代码不用改。

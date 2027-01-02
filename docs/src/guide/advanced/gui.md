@@ -1,3 +1,7 @@
+---
+description: "Find the right page for a player interface: dialogs, chest screens, slots for real items, declarative screens or full component pages."
+---
+
 # GUI Interface
 
 The screen topics are now on these pages:

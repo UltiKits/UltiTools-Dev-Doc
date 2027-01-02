@@ -1,3 +1,7 @@
+---
+description: "Write a converter when the text in a configuration file does not match the Java object, for example when one line 10,64,-20 stands for a position."
+---
+
 # Config Converters
 
 The framework already knows the [common types](../essentials/config/types) and [records](../essentials/config/records). You need your own converter only when the text in the file does not match the Java object, for example when the file has one line `10,64,-20` and your code needs a position object. Modules and external plugins can both use converters.

@@ -1,3 +1,7 @@
+---
+description: "For server owners: change the settings page that players open with /settings, and give back an inventory that a minigame kept."
+---
+
 # Player Feature Settings <Badge type="info" text="7.14+" />
 
 This page is for server owners. It shows how to change the settings page for players, and what to do if an inventory that a minigame keeps for a player causes trouble.

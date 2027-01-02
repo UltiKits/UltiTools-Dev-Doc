@@ -12,14 +12,11 @@ import { themeConfig } from "./config/theme.mjs";
 import { snapshotVersion } from "./config/sidebar-snapshot.generated.mjs";
 import { labelArchiveLocales } from "./config/locale.archive-labels.mjs";
 import { dropVersionRoutes } from "./config/version-routes.mjs";
-import { readFileSync } from 'node:fs'
+import { SNAPSHOT_SEGMENT, pageMeta, sitemapItems } from "./config/page-meta.mjs";
 import { fileURLToPath } from 'node:url'
 
 const locales = { ...localeZH, ...localeEN }
 
-// Any alpha snapshot label (v<X.Y.Z>-SNAPSHOT). The live label itself is derived
-// at injection time (scripts/inject-alpha.mjs) and exported as snapshotVersion.
-const SNAPSHOT_SEGMENT = /(^|\/)v\d+\.\d+\.\d+-SNAPSHOT\//;
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export default withPwa(
@@ -48,14 +45,18 @@ export default withPwa(
         // PWA 2 从站点配置读取 outDir；绝对路径避免相对 srcDir 再解析一层 docs/。
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         lastUpdated: true,
-        async transformPageData({ relativePath, filePath, frontmatter }: PageData) {
+        async transformPageData(pageData: PageData) {
+            const { relativePath, filePath, frontmatter } = pageData;
             if (/(^|\/)guide\/reference\/errors\.md$/.test(relativePath)) {
                 frontmatter.outline ??= [2, 2];
             }
             if (!SNAPSHOT_SEGMENT.test(relativePath)) frontmatter.authors ??= [siteContributor];
             // Replaces the date VitePress found: that one is the author date, and
             // in a shallow clone it is the date of the deployed commit.
-            return { lastUpdated: (await pageHistory.pageCommit(`docs/${filePath}`))?.time };
+            return {
+                lastUpdated: (await pageHistory.pageCommit(`docs/${filePath}`))?.time,
+                ...pageMeta(pageData, { en: localeEN.root.title, zh: localeZH.zh.title }),
+            };
         },
         // /api/ is proxied at request time by the Cloudflare Pages Function
         // (functions/api/[[path]].js) and is never a VitePress-rendered page —
@@ -114,68 +115,14 @@ export default withPwa(
         ],
         head: [['link', { rel: 'icon', href: '/favicon.ico' }]],
         // The alpha snapshot is unreleased content injected at build time
-        // (scripts/inject-alpha.mjs) — it may change tomorrow, and a reader
-        // landing on it from a search result has no way to tell that (D-48,
-        // 03-CONTEXT.md), the same direction as Phase 1's D-05 (`/api/*`
-        // gets X-Robots-Tag: noindex). vitepress's generateSitemap does
-        // `items = await sitemap?.transformItems?.(items) || items` right
-        // before writing the stream (node_modules/vitepress/dist/node/
-        // chunk-D3CUZ4fa.js, 1.6.4) — item.url is already a full path segment
-        // like 'zh/v6.2.4/guide/introduction'. The Chinese archive is served at
-        // /{locale}/{version}/..., so the filter has to match the version
-        // segment wherever it sits rather than only at the start.
-        // This is a new exception, not a continuation of existing behaviour:
-        // the six already-released archived versions get neither canonical
-        // nor noindex today and are 85% of this sitemap — that's a
-        // site-wide SEO decision out of this Phase's scope (03-CONTEXT.md
-        // Deferred Ideas), not extended here.
-        //
-        // Filtering item.url alone is not enough: generateSitemap groups
-        // every page sharing the same path across all versions/locales and,
-        // when a page has 2+ such siblings, stamps each item with
-        // `links: pages2` — the *entire* sibling group, rendered as
-        // <xhtml:link rel="alternate"> tags (real-build finding: v6.2.0's
-        // own api/ulti-tools-plugin.html item carried an alternate link to
-        // v6.3.0-SNAPSHOT/api/ulti-tools-plugin.html even after item.url
-        // filtering removed SNAPSHOT's own top-level item). Each surviving
-        // item's links array needs the same prefix filter, or SNAPSHOT keeps
-        // leaking in through every other version's alternate-language tags.
-        //
-        // The prefix test has to be locale-aware. Chinese archived pages used to
-        // be emitted as `v6.3.0-SNAPSHOT/zh/...`, which a `startsWith('v6.3.0-SNAPSHOT/')`
-        // test catches. They are now emitted as `zh/v6.3.0-SNAPSHOT/...`, which it
-        // does not: a locale-blind test let 28 Chinese SNAPSHOT <loc> entries into
-        // the sitemap (337 -> 365), publishing unreleased content that the filter
-        // exists to keep unindexed. Matching the version segment wherever it sits
-        // covers both shapes and any locale added later.
+        // (scripts/inject-alpha.mjs). It may change tomorrow, and a reader
+        // landing on it from a search result cannot tell, so it stays out of
+        // the sitemap. VitePress also groups the same page of every version and
+        // language as alternates of each other; sitemapItems replaces those
+        // groups with one English and one Chinese page of the same version.
         sitemap: {
             hostname: 'https://dev.ultikits.com',
-            transformItems: (items) => {
-                const redirects = readFileSync(new URL('../docs/public/_redirects', import.meta.url), 'utf8');
-                const permanent = new Set(redirects.split(/\r?\n/).map(line => line.trim().split(/\s+/))
-                    .filter(([source, , status]) => source.startsWith('/') && status === '301')
-                    .map(([source]) => source));
-
-                // Pages serves foo.html with a 308 to /foo, so list the extensionless
-                // URL a crawler lands on. Done here rather than with cleanUrls, which
-                // would rewrite every internal link on the site as well.
-                const canonical = (url: string) => url.replace(/\.html$/, '');
-
-                const include = (url: string) => !SNAPSHOT_SEGMENT.test(url)
-                    && !permanent.has(new URL(canonical(url), 'https://dev.ultikits.com').pathname);
-
-                return items
-                    .filter((item) => include(item.url))
-                    .map((item) => item.links
-                        ? { ...item, links: item.links.filter((link) => include(link.url)) }
-                        : item
-                    )
-                    .map((item) => ({
-                        ...item,
-                        url: canonical(item.url),
-                        ...(item.links && { links: item.links.map((link) => ({ ...link, url: canonical(link.url) })) }),
-                    }));
-            },
+            transformItems: sitemapItems,
         },
         locales,
         markdown: markdownConfig,

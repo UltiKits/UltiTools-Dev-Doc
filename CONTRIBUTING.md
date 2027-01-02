@@ -162,6 +162,12 @@ npm run dev
 
 页脚的时间取页面文件最近一次提交的提交时间，等于 `git log -1 --format=%cI -- <文件>`。Cloudflare Pages 使用浅克隆，`npm run build` 会先运行 `scripts/restore-git-history.mjs` 补全历史；补全失败时构建继续，页面不显示时间。GitHub Actions 的浅克隆不补全，其构建产物不含时间。SNAPSHOT 页面，以及正文从框架 JAR 引入的错误码参考和 7.x 迁移指南，也不显示时间。
 
+### 标题、描述和分享卡片
+
+`.vitepress/config/page-meta.mts` 为每一页生成描述、规范网址、中英互指和分享标签。描述取 frontmatter 里的 `description`；没有时取正文开头的一到两句，跳过表格、列表、提示框和代码。开头的句子说不清这一页讲什么时，手写一句 `description`，英文约 70 到 160 个字符，中文约 40 到 80 个字。归档页的标题和描述自动带上版本号。
+
+`scripts/check-page-metadata.mjs` 检查构建产物：标题和描述不为空、不重复、长度合适，规范网址在站点地图里，中英两页互指，分享图存在。分享图的源文件是 `scripts/social-card.html`。
+
 ### 机器易读文档
 
 两种构建都在 `.vitepress/dist/` 为站上保留页面的版本生成单页 Markdown、中英文 `llms.txt` 索引和 `llms-full.txt` 全文。英文地址为 `/<版本>/llms.txt` 和 `/<版本>/llms-full.txt`，中文在前面加 `/zh`。例如 `v7.7.0` 的中文全文地址是 `/zh/v7.7.0/llms-full.txt`；注入构建才生成 `/v7.7.1-SNAPSHOT/llms-full.txt` 这类地址。索引中的单页链接使用站点实际路由，当前版的单页链接不带版本号。

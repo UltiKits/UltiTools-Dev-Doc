@@ -1,3 +1,7 @@
+---
+description: "在已有的 Paper 插件里使用 UltiTools：保留 JavaPlugin，调用 UltiToolsAPI.connect(this)，就能用它的命令、数据存储和界面。"
+---
+
 # 外部插件
 
 你已经有自己的 Paper 插件，想用 UltiTools 的依赖注入、命令、数据存储和界面，就照本页做。你的主类还是普通的 `JavaPlugin`，JAR 还是放进 `plugins/`。

@@ -1,3 +1,7 @@
+---
+description: "Insert, find, update and delete rows with a DataOperator, and change a value safely in a transaction. With an account balance as the example."
+---
+
 # Reading and Writing Rows
 
 The examples on this page use `Account` from [Entities and Columns](./entities): one row per player, with the player's UUID as the ID and the balance in cents. `accounts` is its `DataOperator<Account>`.

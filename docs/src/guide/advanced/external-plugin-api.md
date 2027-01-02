@@ -1,3 +1,7 @@
+---
+description: "Use UltiTools in a Paper plugin you already have. Keep your JavaPlugin, call UltiToolsAPI.connect(this), and add commands, data storage and screens."
+---
+
 # External Plugins
 
 Follow this page if you already have a Paper plugin and want to use the dependency injection, commands, data storage and screens of UltiTools in it. Your main class stays an ordinary `JavaPlugin`, and the JAR still goes into `plugins/`.

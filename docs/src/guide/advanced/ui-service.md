@@ -1,3 +1,7 @@
+---
+description: "Show confirmations, choices and notices to players in Minecraft dialogs with UiService, and react to the answer. For modules and external plugins."
+---
+
 # Dialogs and Menus {#ui-intents-and-sessions}
 
 `UiService` shows a screen to a player and tells you how the player answered. You describe what to show, and the framework opens it, handles the clicks and closes it. It works the same way in modules and in [external plugins](./external-plugin-api).

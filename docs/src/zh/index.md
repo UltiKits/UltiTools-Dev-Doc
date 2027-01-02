@@ -1,4 +1,5 @@
 ---
+description: "UltiTools 是用于开发 Paper 插件的 Java 框架，提供命令、配置、数据存储、多语言消息、玩家界面和测试。"
 layout: home
 gitChangelog: false
 markdownStyles: false

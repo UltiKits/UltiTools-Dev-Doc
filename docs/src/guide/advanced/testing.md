@@ -1,3 +1,7 @@
+---
+description: "Test a module or Paper plugin without a Minecraft client. Choose between unit, in-process and real-server tests, and write the first one."
+---
+
 # Testing
 
 The test kit `com.ultikits:ultitools-testkit` runs your code without a Minecraft client. It works for modules and external plugins. It is optional and still experimental, so its API may change.

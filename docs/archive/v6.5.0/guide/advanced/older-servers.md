@@ -1,3 +1,7 @@
+---
+description: "Which Paper versions below 1.21 are supported, and how modules are adapted to them while loading."
+---
+
 # Supporting servers below 1.21
 
 ::: info As of v6.4.0

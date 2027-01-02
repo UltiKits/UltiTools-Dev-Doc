@@ -1,3 +1,7 @@
+---
+description: "Add crafting recipes with RecipeService. UltiTools removes them when the module unloads and adds them again after /minecraft:reload."
+---
+
 # Registering Recipes
 
 <Badge type="info" text="7.10+" /> Add crafting recipes with `RecipeService`. The framework removes them when the module unloads or the external plugin disconnects, and adds them again after the server owner runs `/minecraft:reload`.

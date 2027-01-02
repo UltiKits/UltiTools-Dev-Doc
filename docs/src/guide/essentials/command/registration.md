@@ -1,3 +1,7 @@
+---
+description: "What to check when a command is missing, how to take command names from a configuration, and how to write a command without annotations."
+---
+
 # Command Registration
 
 Command classes are normally registered for you. This page explains what to check when a command is missing, how to take command names from a configuration, and how to write a command without annotations.

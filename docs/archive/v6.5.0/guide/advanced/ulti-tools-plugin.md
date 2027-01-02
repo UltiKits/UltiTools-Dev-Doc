@@ -1,3 +1,7 @@
+---
+description: "The UltiToolsPlugin class, which every module main class extends, with its constructors, methods and fields."
+---
+
 ::: warning 🚧 This page is under construction
 The full class reference for `UltiToolsPlugin` is on the [Javadoc](/api/) page.
 :::

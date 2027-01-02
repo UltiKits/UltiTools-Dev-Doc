@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  The source of docs/public/social-en.png and social-zh.png, the images shown
+  when someone shares a page. Make them again with any Chromium, from the
+  repository root, once with ?en and once with ?zh:
+
+  chromium - -headless - -hide-scrollbars - -window-size=1200,630 \
+    - -screenshot=docs/public/social-en.png "file://$PWD/scripts/social-card.html?en"
+
+  (Write each "- -" as two hyphens. HTML comments cannot contain them.)
+-->
+<meta charset="utf-8">
+<style>
+  /* Colors and fonts from .vitepress/theme/styles/tokens.css. */
+  body { margin: 0; width: 1200px; height: 630px; position: relative; overflow: hidden; background: #eff5ff;
+    color: #132444; font-family: "Liberation Sans", Arial, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif }
+  .hill { position: absolute; inset: auto 0 0; width: 1200px; height: 330px }
+  .brand { position: absolute; left: 84px; top: 92px; display: flex; align-items: center; gap: 30px;
+    font-size: 104px; font-weight: 700; letter-spacing: -.035em }
+  .brand svg { width: 132px }
+  p { position: absolute; left: 88px; top: 226px; margin: 0; font-size: 44px; color: #273c59 }
+</style>
+<img class="hill" src="../docs/public/home/day.svg" alt="">
+<div class="brand">
+  <svg viewBox="18 31.85 223 153.65"><path d="M18 185.5V183.63L82.73 31.85L125.84 132.89L127.23 133.52L126.1 134.33L104.23 185.5Z" fill="#617ce6"/><path d="M126.84 133.52L127.88 132.78L172.75 31.85L241 185.5H150.38L127.58 134.31Z" fill="#5f7ce8"/></svg>
+  UltiTools
+</div>
+<p></p>
+<script>
+  const zh = location.search === '?zh'
+  document.documentElement.lang = zh ? 'zh-CN' : 'en'
+  document.querySelector('p').textContent = zh ? '用于开发 Paper 插件的 Java 框架' : 'A Java framework for Paper plugins'
+</script>

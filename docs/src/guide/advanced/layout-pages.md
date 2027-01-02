@@ -1,3 +1,7 @@
+---
+description: "Build your own full-page interface in a Minecraft dialog with Layout: arrange text, buttons and images, and update the page after a click."
+---
+
 # Component Pages
 
 <Badge type="info" text="7.15+" /> With a `Layout`, you arrange the whole dialog yourself and put text, buttons and images together. It works the same way in modules and in [external plugins](./external-plugin-api).

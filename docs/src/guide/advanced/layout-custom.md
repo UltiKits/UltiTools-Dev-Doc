@@ -1,3 +1,7 @@
+---
+description: "Change the style, theme, content or arrangement of a ready-made page component, or write a component of your own from scratch."
+---
+
 # Custom Components
 
 When the [ready-made components](./layout-components) do not fit, try these in order. The first ones are simpler:
