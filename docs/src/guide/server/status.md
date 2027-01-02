@@ -23,6 +23,8 @@ The list starts with the problems. Click a row for the full reason and how to fi
 | `Not applied` | An install, update or uninstall did not work at the last start |
 | `Running` | The module is loaded, or the plugin is connected |
 
+As of v7.19.0, players without the dialog resource pack see `Not started` instead of `Did not start`, and `Failed` instead of `Not connected`.
+
 Fix the cause, then restart the server. A reload does not start a module. Click an entry marked `Not applied`, then `Pending changes`, to see the changes that are still waiting and [undo them](./modules#pages). See [A module did not start](./modules#not-started) for common causes.
 
 `Module market` opens the page for [installing and updating modules](./modules#pages).
