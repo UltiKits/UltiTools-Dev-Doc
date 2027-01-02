@@ -82,7 +82,8 @@ for (const file of globSync('**/*.html', { cwd: dist }).sort()) {
   if (description && (size < min || size > max)) {
     report(file, `the description is ${size} wide, not ${min} to ${max}: write a "description" in the frontmatter`);
   }
-  for (const key of ['og:type', 'og:site_name', 'og:title', 'twitter:card']) single(key);
+  for (const key of ['og:type', 'og:site_name', 'twitter:card']) single(key);
+  if (!pages.get(url).title.startsWith(single('og:title'))) report(file, 'og:title is not the title of the page');
   if (single('og:description') !== description) report(file, 'og:description differs from the description');
   if (single('og:locale') !== (language === 'zh' ? 'zh_CN' : 'en_US')) report(file, 'og:locale is not the language of the page');
 
@@ -92,15 +93,17 @@ for (const file of globSync('**/*.html', { cwd: dist }).sort()) {
   if (image && !images.get(image)) report(file, `the image ${image} does not exist`);
   else if (image && images.get(image).join() !== [single('og:image:width'), single('og:image:height')].join()) {
     report(file, `the image ${image} is not a PNG of the stated size`);
-  }
+  } else if (image && image !== `${ORIGIN}social-${language}.png`) report(file, `the image ${image} is not the one for ${language}`);
 
+  const noindex = metas.some(({ name, content }) => name === 'robots' && /noindex/.test(content));
   if (listed) {
+    if (noindex) report(file, 'noindex hides this page from search results');
     if (canonicals.join() !== url) report(file, `expected one canonical address ${url}, found ${canonicals.join(', ') || 'none'}`);
     if (single('og:url') !== url) report(file, `og:url is not ${url}`);
     if (!sitemap.has(url)) report(file, `${url} is not in the sitemap`);
   } else {
     if (canonicals.length || alternates.length || sitemap.has(url)) report(file, 'a page that is not for search engines has a canonical address, language links or a sitemap entry');
-    if (snapshot && !metas.some(({ name, content }) => name === 'robots' && content === 'noindex')) report(file, 'a snapshot page has no noindex');
+    if (snapshot && !noindex) report(file, 'a snapshot page has no noindex');
   }
 }
 

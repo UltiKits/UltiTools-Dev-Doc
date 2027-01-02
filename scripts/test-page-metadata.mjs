@@ -89,7 +89,7 @@ function check(t, change = () => {}) {
     return `<head><title>${url}</title><meta name="description" content="${description}">`
       + Object.entries({
         'og:type': 'article', 'og:site_name': 'Docs', 'og:title': url, 'og:description': description, 'og:locale': zh ? 'zh_CN' : 'en_US',
-        'og:image': `${origin}social.png`, 'og:image:width': 1200, 'og:image:height': 630, 'og:url': origin + url,
+        'og:image': `${origin}social-${zh ? 'zh' : 'en'}.png`, 'og:image:width': 1200, 'og:image:height': 630, 'og:url': origin + url,
       }).map(([property, content]) => `<meta property="${property}" content="${content}">`).join('')
       + `<meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${origin}${url}">${alternates('link')}</head>`;
   };
@@ -97,7 +97,9 @@ function check(t, change = () => {}) {
   files['zh/a.html'] = page('zh/a', true);
   files['sitemap.xml'] = `<urlset>${['a', 'zh/a'].map((url) => `<url><loc>${origin}${url}</loc>${alternates('xhtml:link')}</url>`).join('')}</urlset>`;
   change(files);
-  copyFileSync(fileURLToPath(new URL('../docs/public/social-en.png', import.meta.url)), path.join(dist, 'social.png'));
+  for (const name of ['social-en.png', 'social-zh.png']) {
+    copyFileSync(fileURLToPath(new URL(`../docs/public/${name}`, import.meta.url)), path.join(dist, name));
+  }
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dist, name)), { recursive: true });
     writeFileSync(path.join(dist, name), text);
@@ -109,7 +111,7 @@ function check(t, change = () => {}) {
 test('the check accepts a correct build', (t) => {
   const { status, stdout } = check(t);
   assert.equal(status, 0, stdout);
-  assert.match(stdout, /2 pages, 2 sitemap entries, 1 images, 0 problems/);
+  assert.match(stdout, /2 pages, 2 sitemap entries, 2 images, 0 problems/);
 });
 
 const replace = (file, from, to) => (files) => {
@@ -124,7 +126,10 @@ for (const [name, change, message] of [
   ['a page that is missing from the sitemap', replace('sitemap.xml', '<loc>https://dev.ultikits.com/a<', '<loc>https://dev.ultikits.com/c<'), /a\.html: https:\/\/dev\.ultikits\.com\/a is not in the sitemap/],
   ['a one-way language link', replace('zh/a.html', 'hreflang="en" href="https://dev.ultikits.com/a"', 'hreflang="en" href="https://dev.ultikits.com/b"'), /zh\/a\.html: language links in the page/],
   ['a wrong language link in the sitemap', replace('sitemap.xml', 'hreflang="zh" href="https://dev.ultikits.com/zh/a"', 'hreflang="zh" href="https://dev.ultikits.com/zh/b"'), /a\.html: language links in the sitemap/],
-  ['a missing image', replace('a.html', 'social.png', 'missing.png'), /a\.html: the image .*missing\.png does not exist/],
+  ['a missing image', replace('a.html', 'social-en.png', 'missing.png'), /a\.html: the image .*missing\.png does not exist/],
+  ['the image of the other language', replace('zh/a.html', 'social-zh.png', 'social-en.png'), /zh\/a\.html: the image .*social-en\.png is not the one for zh/],
+  ['a noindex on an ordinary page', replace('a.html', '</head>', '<meta name="robots" content="noindex"></head>'), /a\.html: noindex hides this page/],
+  ['a sharing title of another page', replace('a.html', 'property="og:title" content="a"', 'property="og:title" content="b"'), /a\.html: og:title is not the title/],
   ['a canonical address on a redirected page', (files) => { files['_redirects'] = '/a /b 301\n'; }, /a\.html: a page that is not for search engines/],
 ]) {
   test(`the check reports ${name}`, (t) => {
