@@ -140,6 +140,51 @@ Choose the write first: `insert()`, `update()`, `delete()` or `commit()`. Then c
 - One call makes one write fail. If it is still unused when the test ends, the test fails, because the write you wanted to test never happened.
 - Only writes through a `DataOperator` can fail. Reads and JSON storage cannot.
 
+## Compiling against an older Paper API <Badge type="info" text="7.19+" /> {#older-paper-api}
+
+The simulated server is always the newest supported Minecraft version. If you [compile against an older Paper API](./minecraft-versions), such as 1.21.8, the test fails with `ULTI-TEST-INPROC-003` and the cause `IncompatiblePaperVersionException`, or with a missing Paper class or field. Keep compiling against the old version and give only the tests the newest one:
+
+::: code-group
+
+```xml [pom.xml]
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-surefire-plugin</artifactId>
+  <version>3.6.1</version>
+  <configuration>
+    <failIfNoTests>true</failIfNoTests>
+    <classpathDependencyExcludes>
+      <classpathDependencyExclude>io.papermc.paper:paper-api</classpathDependencyExclude>
+      <classpathDependencyExclude>net.kyori:*</classpathDependencyExclude>
+    </classpathDependencyExcludes>
+    <additionalClasspathDependencies>
+      <additionalClasspathDependency>
+        <groupId>io.papermc.paper</groupId>
+        <artifactId>paper-api</artifactId>
+        <version>26.3.build.258-stable</version>
+      </additionalClasspathDependency>
+    </additionalClasspathDependencies>
+  </configuration>
+</plugin>
+```
+
+```kotlin [build.gradle.kts]
+dependencies {
+    compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    testImplementation("io.papermc.paper:paper-api:26.3.build.258-stable")
+}
+
+tasks.compileJava {
+    options.release = 21
+}
+```
+
+:::
+
+- Maven needs Surefire 3.2 or newer. Older versions ignore the second list and run without Paper.
+- In Gradle, keep `setResourcesDir` from the [dependencies](./testing#dependencies).
+- These tests show that your code works on the newest version, not on the old one. Test the old one on [a server of that version](./testing-real-server#server-version).
+
 ## Differences from a real server {#differences}
 
 A passing in-process test does not prove that the packaged JAR loads on Paper. Run a [real-server test](./testing-real-server) before a release. These things differ too:

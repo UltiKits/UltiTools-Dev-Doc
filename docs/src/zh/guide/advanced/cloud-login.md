@@ -31,6 +31,7 @@
 执行 `/ulticloud logout`。它让凭据失效，再从服务器上删除。
 
 - 提示凭据可能仍然有效时，在面板的服务器设置里吊销凭据。
+- 它还会删除 `.ultikits/history` 里的[服务器记录](../server/panel-access#logs)。想留着这些记录，就用面板上的重新配对码再绑定一次 <Badge type="info" text="7.19+" />。
 - 提示本地删除失败时，查看服务器日志，再执行一次。
 
 ## 连接状态 {#status}
@@ -55,6 +56,8 @@
 ::: warning 提示重启来加载已保存的凭据时，不要执行 logout
 `/ulticloud logout` 会让磁盘上那份还能用的凭据也失效。
 :::
+
+**在面板吊销了凭据，`/ulticloud login <code>` 却说服务器已经绑定。** 之前有另一台机器用同一份凭据接管了连接，所以这台服务器不知道凭据已被吊销。先执行 `/ulticloud reconnect` 或重启服务器，再登录一次。执行 `/ulticloud logout` 会删除它的记录。
 
 ## 给开发者 {#developers}
 

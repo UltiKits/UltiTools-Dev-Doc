@@ -58,7 +58,7 @@
 | 7.12.2 | `ignoreCancelled = true` 的点击监听器，不再收到框架箱子界面外的空点击 | 需要这些点击就去掉它 |
 | 7.12.2 | 用代码保存设置时，如果会删掉文件里读不出来的条目，会抛出 `ConfigWriteRefusedException`，什么都不写 | 把 `getReason()` 显示给执行命令的人 |
 
-## 7.13.0 到 7.18.0 {#v7-13}
+## 7.13.0 到 7.19.0 {#v7-13}
 
 | 版本 | 检查什么 | 怎么做 |
 |---|---|---|
@@ -74,6 +74,7 @@
 | 7.16.0 | 别人传来的选项列表可能是空的，这时退出按钮的序号是 `-1` | 先检查 `options().isEmpty()` |
 | 7.17.0 | 查询条件、`update` 的新值里直接传 `Player`、`OfflinePlayer` 或实体，会抛出 `DataAccessException`，报 `ULTI-3007`。以前在 SQLite 上会存成一段没用的文字，`ne(player)` 还会匹配到所有玩家的行 | 改传 `getUniqueId()`，并检查以前存进去的行 |
 | 7.18.0 | 对话框以 `UNSUPPORTED` 结束后，之前的界面一般还开着 | 要重新打开之前的界面时，先检查那个会话是不是还开着，见[对话框与菜单](./ui-service#unsupported) |
+| 7.19.0 | 使用 JSON 时，字段改回以前的名字，或两个字段互换名字，升级函数里读到的是初始值。函数留下别的值时，步骤会停下 | 在函数里复制每一个这样的值，见[数据升级](../essentials/data/upgrades#upgrade-step-rules) |
 
 ## 没有 default 的 switch {#recompile}
 

@@ -234,8 +234,16 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: 'Older Servers',
+                text: 'Supported Servers and Clients',
                 link: 'advanced/older-servers'
+            },
+            {
+                text: 'One JAR for Several Minecraft Versions',
+                link: 'advanced/minecraft-versions'
+            },
+            {
+                text: 'Modules in the plugins Directory',
+                link: 'advanced/modules-in-plugins'
             },
             {
                 text: 'External Plugins',
@@ -457,6 +465,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
                 link: 'advanced/publishing'
             },
             {
+                text: 'Publishing on Plugin Sites',
+                link: 'advanced/plugin-sites'
+            },
+            {
                 text: 'Module Versioning',
                 link: 'advanced/module-versioning',
                 collapsed: true,
@@ -612,6 +624,10 @@ const sidebarGuideEN: SidebarItemExt[] = [
         base: '/guide/',
         text: 'Release Notes',
         items: [
+            {
+                text: '7.19.0 (Draft)',
+                link: 'release-notes/7.19.0'
+            },
             {
                 text: '7.18.0',
                 link: 'release-notes/7.18.0'

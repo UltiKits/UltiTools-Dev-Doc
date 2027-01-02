@@ -111,7 +111,7 @@ Paper 在启动时收集一次命令。之后新增的命令，或格式有变�
 getCommandManager().register(this, DebugCommand.class);
 ```
 
-忘了注册时，启动完成后控制台会有一行 `INFO` 列出它。只有模块能手动注册，外部插件不能。
+忘了注册时，启动完成后控制台会有一行 `INFO` 列出它。自 v7.19.0 起，你的模块已经用别的办法注册了同名的命令时，例如用 Brigadier，就不再列出它。这里的名称指第一个 `alias`。只有模块能手动注册，外部插件不能。
 
 ## 手写 Brigadier 命令 {#brigadier}
 

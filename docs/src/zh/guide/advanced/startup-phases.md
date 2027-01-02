@@ -78,7 +78,7 @@ bootstrapper: com.example.mymodule.FrostBootstrap
 
 ## 让服主看懂你的错误 {#did-not-start}
 
-模块或外部插件没能启动时，服主会用 `/ul list` 查看原因。那里只显示你的异常文字的第一行，最多 400 个字符。所以第一行就要写明缺了什么、该怎么做：
+模块或外部插件没能启动时，服主会用 `/ul list` 查看原因。那里只显示你的异常文字的第一行，最多 1,000 个字符（v7.19.0 以前是 400 个）。所以第一行就要写明缺了什么、该怎么做：
 
 ```java
 throw new IllegalStateException(
@@ -106,6 +106,8 @@ softdepend: [PlaceholderAPI]
 ```
 
 ## 换 JAR 要重启 {#已知限制}
+
+有早期钩子的模块只能从模块目录运行，不能放进 [`plugins/`](./modules-in-plugins#limits)。
 
 更换模块的 JAR 以后，必须完整重启服务器。`/ul reload` 只重读配置和消息。不要用 `/reload` 或插件管理器重载 UltiTools，它禁用后不能再启用。
 

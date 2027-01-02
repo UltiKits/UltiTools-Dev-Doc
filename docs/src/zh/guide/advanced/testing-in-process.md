@@ -140,6 +140,51 @@ int count = new TestTime(server).advanceUntil(visits.count(), Duration.ofSeconds
 - 一次调用只失败一次。到测试结束还没用上，测试会失败，说明你要测的那次写入根本没发生。
 - 只有通过 `DataOperator` 的写入会失败，读取和 JSON 存储不会。
 
+## 按更旧的 Paper API 编译 <Badge type="info" text="7.19+" /> {#older-paper-api}
+
+模拟的服务器总是支持的最新 Minecraft 版本。你[按更旧的 Paper API 编译](./minecraft-versions)时，例如 1.21.8，测试会以 `ULTI-TEST-INPROC-003` 失败，原因是 `IncompatiblePaperVersionException`，或缺少某个 Paper 的类或字段。编译仍然用旧版本，只给测试换上最新版：
+
+::: code-group
+
+```xml [pom.xml]
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-surefire-plugin</artifactId>
+  <version>3.6.1</version>
+  <configuration>
+    <failIfNoTests>true</failIfNoTests>
+    <classpathDependencyExcludes>
+      <classpathDependencyExclude>io.papermc.paper:paper-api</classpathDependencyExclude>
+      <classpathDependencyExclude>net.kyori:*</classpathDependencyExclude>
+    </classpathDependencyExcludes>
+    <additionalClasspathDependencies>
+      <additionalClasspathDependency>
+        <groupId>io.papermc.paper</groupId>
+        <artifactId>paper-api</artifactId>
+        <version>26.3.build.258-stable</version>
+      </additionalClasspathDependency>
+    </additionalClasspathDependencies>
+  </configuration>
+</plugin>
+```
+
+```kotlin [build.gradle.kts]
+dependencies {
+    compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    testImplementation("io.papermc.paper:paper-api:26.3.build.258-stable")
+}
+
+tasks.compileJava {
+    options.release = 21
+}
+```
+
+:::
+
+- Maven 需要 Surefire 3.2 或更新。更旧的版本会忽略第二个列表，在没有 Paper 的情况下运行。
+- Gradle 要保留[项目依赖](./testing#项目依赖)里的 `setResourcesDir`。
+- 这些测试说明代码在最新版本上能用，不能说明旧版本。旧版本要在[那个版本的服务器](./testing-real-server#server-version)上测。
+
 ## 与真服务器的差异 {#differences}
 
 进程内测试通过，不代表打好的 JAR 能在 Paper 上加载。发布前再跑一次[真服务器测试](./testing-real-server)。下面这些也与真服务器不同：

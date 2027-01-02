@@ -26,6 +26,27 @@ These tests must run after packaging, so use Maven Failsafe. End the class names
 
 `mvn test` does not run them; `mvn verify` does. If your JAR is not in the default place, set the system property `ultitools.test.moduleJar` to its path.
 
+## Choose the server <Badge type="info" text="7.19+" /> {#server-version}
+
+Without a setting, the tests run on the newest Paper build that UltiTools supports. Two system properties choose another server and its Java, so the same tests can run on several versions:
+
+```bash
+mvn verify -Dultitools.test.paperServer=1.21.8 -Dultitools.test.paperJava=/path/to/jdk-21
+```
+
+| `ultitools.test.paperServer` | Server |
+|---|---|
+| `1.21.8` | The Paper build that UltiTools supports for this Minecraft version |
+| `26.3-258` | This Paper build, also of a version that UltiTools does not support |
+| `https://host/server.jar#sha256=<64 hex digits>` | Any server based on Paper, such as a Purpur build |
+| `servers/paper.jar` | A JAR on your computer. A relative path starts at the project directory |
+
+`ultitools.test.paperJava` is the directory of a Java installation, the one that contains `bin/java`. Minecraft 1.21 servers run on Java 21, and Minecraft 26 servers need Java 25. Without this property, the server uses the Java that runs the tests.
+
+- The tests themselves always need JDK 25. Compile your project for the [oldest Java you test](./minecraft-versions#build).
+- The first run with a server downloads it and keeps it for later runs. See [Network](#network).
+- Both properties are experimental. A value that cannot be used fails the test with `ULTI-TEST-SERVER-002`, before anything is downloaded.
+
 ## Accept the Mojang EULA {#eula}
 
 Without consent to the EULA, all real-server tests are skipped.
@@ -56,6 +77,7 @@ Pass the `name` from `plugin.yml` to `assertModuleLoaded`. All tests of a class 
 
 - The result of `console` contains no broadcasts and no output that appears later.
 - When you log an exception, pass the exception object to the logger and do not print the stack trace yourself. `assertNoErrors()` can only recognize it reliably then.
+- As of v7.19.0, `assertNoErrors()` ignores the three lines about the EULA that older Paper builds log at every start.
 - To allow a harmless error, write `@UltiToolsServerTest(allowedErrors = "text from the first line of the error")`.
 - The files of each run are in `target/ultitools-server/<class name>/`. The log is `console.log`.
 
@@ -168,6 +190,8 @@ Test players are experimental. They do not use a real network or check an accoun
 | `ultitools.test.skipServerTests` | Skip all real-server tests | `false` |
 | `ultitools.test.requireServerTests` | Fail instead of skipping without EULA consent | `false` |
 | `ultitools.test.moduleJar` | The JAR to test | The build output |
+| `ultitools.test.paperServer` <Badge type="info" text="7.19+" /> | [The server to test on](#server-version) | The newest supported Paper |
+| `ultitools.test.paperJava` <Badge type="info" text="7.19+" /> | The Java installation that runs the server | The Java of the tests |
 | `ultitools.test.paperJvmArgs` | JVM arguments of the server, separated by spaces, for example `-Xmx1g` | None |
 | `ultitools.test.paperCacheDirectory` | Where the downloaded Paper is kept | `~/.cache/ultitools-testkit/paper` |
 | `ultitools.test.probeTimeoutSeconds` | How long each query waits for the server | 10 seconds |
@@ -184,6 +208,7 @@ A CI behind a firewall has to allow these hosts:
 | When | Host |
 |---|---|
 | Preparing Paper the first time | `fill.papermc.io`, `fill-data.papermc.io`, `piston-data.mojang.com` |
+| The server is given as a URL, first run | The host in that URL |
 | Every run | `maven-central.storage-download.googleapis.com` |
 
 If the Mojang services cannot be reached, the log has one extra error about a public key. Make sure it really is this line before you allow it:

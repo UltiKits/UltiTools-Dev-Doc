@@ -60,7 +60,7 @@
 有一项不满足，整个任务都不执行：
 
 - 有命令时，`commands` 已经打开，并且命令不在黑名单里。
-- 有重启时，`power-actions` 已经打开，并且 `spigot.yml` 里 `settings.restart-script` 指定的脚本存在。
+- 有重启时，`power-actions` 已经打开，并且 `spigot.yml` 里 `settings.restart-script` 指定的脚本存在。Paper 26.4 上，这个设置是 `config/paper-global.yml` 里的 `watchdog.restart-script`。
 - 仅在无人时运行的任务，没有玩家在线。
 
 框架只检查脚本在不在，不检查它能不能启动服务器。安排重启之前，先自己执行一次 `/restart`，确认服务器能重新启动。

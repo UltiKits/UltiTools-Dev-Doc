@@ -60,6 +60,31 @@ With a title, a form holds about 12 single-line inputs or 17 toggles. If it does
 
 In a window of the default size, the submit button is visible without scrolling when the form has up to three fields.
 
+## Long forms on Minecraft 26.4 clients {#long-forms}
+
+As of v7.19.0, a form that is clearly too long for the smallest game window looks different for players on a 26.4 or 26.4.1 client, whatever the size of their window. Examples are forms with four text fields or five switches. These clients do not draw the parts of a form that have left the scroll area. Your colours, fonts and controls stay, and so do the answers:
+
+| Part | What is different |
+|---|---|
+| Plate | 324 pixels wide, from the top to the bottom of the window, and 1078 pixels high at most. Only a window of more than 1078 real pixels at GUI scale 1 is higher. Your own fill and border colour still apply. Radius, shadow, gradient and border width have no effect |
+| Title | At the top of the window, a little left of the middle. Its usual place in the form stays empty |
+| Sliders | Always 264 pixels wide, with the label at the left end of the track and the value at the right end. The track has the blue, green, red or purple of its handle, and a fill of `TRACK` only tints it slightly |
+| Text fields | 2 pixels narrower, or 4 if the width is 106. The corner radius is at most 7. When the label has scrolled away, the field shows the plate colour inside its border |
+| Buttons | Without your own look, the submit button has a black border. The exit button is 20 pixels high |
+
+The handle of a slider can cover part of the text on the track:
+
+- Near the right end, it covers part of the value. For two digits this is from about 92 to 99 percent of the way, for three digits from 89 percent. A slider with few steps, such as 1 to 4 or 0 to 10, never stops there.
+- Further left, it can cover part of the label.
+
+A long form keeps the input fields and buttons of the game, with a panel behind them, in these cases:
+
+- The page uses `Layout.Appearance.FULL`, a background image or `contentFill(false)`.
+- The drawn form would exceed the [page size](./layout-parts#page-size).
+- A custom renderer for the label of a slider returns content wider than 160 pixels.
+
+You do not need to change any code. Short forms look the same on 26.3 and 26.4. If a form has to look like a card everywhere, split it into [several pages](./ui/pages).
+
 ## When a check fails {#submission-and-retries}
 
 The first error is shown in the header. The entered values stay, and the fields and buttons do not move:

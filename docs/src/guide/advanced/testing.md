@@ -23,7 +23,7 @@ Start with the in-process test below. Most tests are of this kind.
 
 ## Dependencies
 
-Use JDK 25 and merge this into your build file:
+Use JDK 25 to write and run tests, whichever server you test. Only the server of a real-server test can [use another Java](./testing-real-server#server-version) <Badge type="info" text="7.19+" />. Merge this into your build file:
 
 ::: code-group
 
@@ -135,7 +135,7 @@ tasks.test {
 :::
 
 - The first two parts of the test kit version and the UltiTools-API version must be the same, for example 7.18 for both. Otherwise the tests fail at once. The last part may differ: if there is no test kit with the same number, use the newest one of that line.
-- Declare the Paper API yourself. The test kit does not bring it.
+- Declare the Paper API yourself. The test kit does not bring it. If you compile against an older version than here, [give the tests the newest one](./testing-in-process#older-paper-api).
 - If you also depend on MockBukkit directly, put the test kit before it.
 - In Maven, pin the version of Surefire. A very old Surefire does not run JUnit 5 and later, and the build still succeeds. With `failIfNoTests`, a build that runs no tests fails.
 

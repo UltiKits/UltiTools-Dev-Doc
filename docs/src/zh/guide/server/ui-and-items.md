@@ -4,9 +4,9 @@
 
 ## 对话框面板 {#panel}
 
-UltiTools 可以把插件的对话框画成带底板和按钮的面板。它需要一个资源包，只对 Java 版 26.3 的玩家有效。下面的玩家看到的是普通对话框，功能相同：
+UltiTools 可以把插件的对话框画成带底板和按钮的面板。它需要一个资源包，只对 Java 版 26.3 的玩家有效，自 v7.19.0 起也包括 26.4 和 26.4.1。装了 ViaVersion 时，看玩家自己的客户端版本。下面的玩家看到的是普通对话框，功能相同：
 
-- 使用基岩版或其他版本的玩家。
+- 使用基岩版或其他版本的玩家。所以服务器是更旧的 Minecraft 版本时，使用同版本客户端的玩家看到的是普通对话框。
 - 拒绝下载，或下载失败的玩家。UltiTools 不会因此踢人。
 
 服务器第一次显示对话框或整页界面以后，玩家下次进服会收到下载询问。单独显示的表单不算，所以只用表单的服务器（例如只有登录插件）不会询问。在线的玩家要重新进服。
@@ -67,14 +67,14 @@ dialog-panel:
 遇到下面的情况，请设 `mode: "off"`：
 
 - 服务器资源包替换了默认字体。
-- 代理把旧客户端伪装成 26.3。
+- 代理把旧客户端伪装成 26.3 或更新的版本。
 - 别的插件看到玩家拒绝任何资源包就踢人。也可以把两个包都合进自己的资源包，`mode` 和 `controls` 都设为 `"merged"`。
 
 全服强制使用资源包时，UltiTools 不再追加下载询问，请用 `"merged"` 或 `"off"`。
 
 ## 合并到自己的资源包 {#merged}
 
-1. 解压与 UltiTools 版本对应的面板包。7.18.0 用 [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip)。
+1. 解压与 UltiTools 版本对应的面板包。7.18.0 和 7.19.0 用 [`ultitools-dialog-panel-3.zip`](https://github.com/UltiKits/UltiTools-Reborn/releases/download/v7.18.0/ultitools-dialog-panel-3.zip)。
 2. 把整个 `assets/ultitools` 目录复制进去，替换旧的，保留授权文件。
 3. 更新下载地址和摘要，设 `mode: "merged"`。
 
@@ -90,8 +90,24 @@ dialog-panel:
 |---|---|
 | `"auto"` | 默认。服务器有它不认识的着色器包时跳过 |
 | `"on"` | 你确认过不冲突，始终发送 |
-| `"merged"` | 已经合进自己的包。要复制 `controls/` 目录，以及 `pack.mcmeta` 里对应的覆盖层条目 |
+| `"merged"` | 已经合进自己的包。做法见[合并控件包](#merged-controls) |
 | `"off"` | 不使用。出现画面异常时选它，并让玩家重新进服 |
+
+### 合并控件包 {#merged-controls}
+
+v7.18.0 及以前，把 `controls/` 目录和 `pack.mcmeta` 里对应的覆盖层条目复制进自己的包。自 v7.19.0 起，控件包改名为 `ultitools-dialog-controls-2.zip`，多了一个给 Java 版 26.4 用的目录。它在你用的 UltiTools 版本的 GitHub 发布页上。合并的步骤：
+
+1. 把 `controls/` 和 `controls_26_4/` 两个目录都复制到你的包的最上层。里面的着色器不要移到 `assets/minecraft/shaders/`，每种客户端只能用自己的那一套。
+2. 把它的 `pack.mcmeta` 里 `overlays.entries` 的两个条目都复制到你的 `pack.mcmeta`。
+3. 确认你的 `pack.mcmeta` 里 `pack` 下面的 `min_format` 和 `max_format` 包括 97.1 到 104.0。
+
+你的包还有资源包格式 64 或更低的覆盖层时，`overlays.entries` 的每个条目，包括这两个，可能还要写 `formats`。这种情况没有测试过。
+
+设置了 `controls-url` 时，更新到 7.19.0 后要把那里的文件换成新的。玩家用不了旧文件，输入框会一直是深色。使用默认设置时什么都不用做。
+
+没有合并新包之前，26.3 的玩家看到的不变。26.4 的玩家看到深色的输入框、带锯齿的曲线和小号的加载动画。想在合并之前让所有人都不用平滑控件，就设 `controls: "off"`。
+
+### 和其他资源包的冲突 {#controls-conflicts}
 
 检查冲突时，看其他包的 `assets/minecraft/shaders/core/` 里有没有 `text`、`position_tex_color` 或 `gui`。界面倍率 1 到 4 时有平滑效果。使用控件包时，短动画可能跳动；网络延迟很高时，选中的颜色可能显示错。
 

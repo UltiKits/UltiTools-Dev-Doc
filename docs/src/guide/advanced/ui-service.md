@@ -81,7 +81,7 @@ Most players see the vanilla dialog, which has no icons and no colours. Say in t
 
 ### Players with the panel {#dialog-panel}
 
-<Badge type="info" text="7.15+" /> For players on Java Edition 26.3 who have loaded the UltiTools resource pack, the same dialogs are drawn as a panel with colours and icons. Your code stays the same, and you do not need to check who has the pack.
+<Badge type="info" text="7.15+" /> For players on Java Edition 26.3 (as of v7.19.0, also 26.4 and 26.4.1) who have loaded the UltiTools resource pack, the same dialogs are drawn as a panel with colours and icons. Your code stays the same, and you do not need to check who has the pack.
 
 - The server owner can turn the panel off or change its colours. See [UI and items for server owners](../server/ui-and-items).
 - Keep titles short. A title that does not fit is shown in the vanilla style, and a warning is logged.

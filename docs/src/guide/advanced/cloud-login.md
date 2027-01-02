@@ -31,6 +31,7 @@ Over RCON, the device code and the result appear in the server console.
 Run `/ulticloud logout`. It makes the credential invalid and then deletes it from the server.
 
 - If it says that the credential may still be valid, revoke it in the server settings on the panel.
+- It also deletes the [records of the server](../server/panel-access#logs) in `.ultikits/history`. To keep them, link the server again with a re-pair code from the panel instead <Badge type="info" text="7.19+" />.
 - If it says that the local file could not be deleted, check the server log and run it again.
 
 ## State of the Connection {#status}
@@ -55,6 +56,8 @@ Run `/ulticloud logout`. It makes the credential invalid and then deletes it fro
 ::: warning Do not log out when you are asked to restart
 If a message asks for a restart to load the saved credential, `/ulticloud logout` would make that working credential invalid too.
 :::
+
+**You revoked the credential in the panel, and `/ulticloud login <code>` says that the server is already linked.** Another machine with the same credential had taken over the connection, so this server did not notice. Run `/ulticloud reconnect` or restart the server, then log in again. `/ulticloud logout` would delete its records.
 
 ## For Developers {#developers}
 

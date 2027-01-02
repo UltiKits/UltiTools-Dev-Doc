@@ -138,6 +138,8 @@ These rules apply to every step:
 
 - JSON stores a value under the Java field name or `@SerializedName`, not under the `@Column` name. Keep the same stored name in all old classes and in the current class, and do not use it for another column.
 - If a target class does use another stored name, copy the value in the function. As of v7.18.0, this also works on JSON for rows that hold the initial value of the new field, such as 0. If a row holds another value and the new field keeps its initial one, the step stops and changes nothing. Values are compared as JSON, so the order of a set or an array counts.
+- As of v7.19.0, a JSON field may return to an earlier name, for example `balance`, then `money`, then `balance` again, and two fields may exchange their names. Copy each of these values in the function, because an old value under the same name no longer counts. If the source class does not have the column, add it there with its stored name. If a value that differs is not copied, the step stops, changes no row and names the column and both JSON names. Before, the old value could come back without an error.
+- To keep the old stored name with `@SerializedName`, do it before you release the step. Servers that completed a released step have the value under the new name, and a class that reads the old name would get the initial value without an error. Correct the function instead. It runs only on servers that have not completed the step.
 - A step adds the missing fields of the target class to every row, even if you return `false` for it. In such a row, they hold the initial value of the Java field on JSON, and are empty on SQLite and MySQL. If the column type has a `DEFAULT`, they hold that default there.
 - After you release a step, do not change `name` in `plugin.yml`, and do not turn a module into an external plugin or back. SQLite and JSON keep data by name, so the old data is not found under a new one. MySQL refuses to run the same step on the same table again under another name, and the module or plugin does not load.
 
@@ -148,7 +150,7 @@ Tell server owners this before you release:
 - An update with steps to run needs a restart. The module cannot be replaced while the server runs.
 - If JSON has a row that cannot be read, the upgrade stops. Repair that file first.
 - If an SQLite table has [old rows without an ID](#rows-without-id), the upgrade stops too, because the steps check the table before the IDs are added. Start once with the old version of the module, deal with the rows that are left, and then update.
-- After the upgrade, going back to the old JAR alone does not work. Restore the data from before the upgrade too. UltiTools 7.16 and earlier do not check this.
+- After the upgrade, going back to the old JAR alone does not work. Restore the data from before the upgrade too, from the newest copy that matches the old version. Tell them [how many steps](../../server/data-storage#step-backups) the old version declares. UltiTools 7.16 and earlier do not check this.
 
 ## Old Rows Without an ID {#rows-without-id}
 

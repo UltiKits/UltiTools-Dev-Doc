@@ -54,6 +54,10 @@ A plugin that is installed but not enabled yet is not refused at this point, bec
 
 A plugin in `softdepend:` may be absent. Check that it is there before you use it. [Other plugins' classes](./startup-phases#other-plugins-classes) says which classes you can use. {#class-visibility-of-server-plugins}
 
+## Modules in plugins/ <Badge type="info" text="7.19+" /> {#plugins-directory}
+
+A module that [also works in `plugins/`](./modules-in-plugins) keeps these declarations. There it also has to list the plugins and modules it uses in its `paper-plugin.yml`, and modules that need each other have to be in the same directory. See [Other Modules and Plugins](./modules-in-plugins#dependencies).
+
 ## Duplicate names {#duplicate-plugin-yml-names}
 
 Give your module a name nobody else uses. With a duplicate name, another module's dependency can point at the wrong module:

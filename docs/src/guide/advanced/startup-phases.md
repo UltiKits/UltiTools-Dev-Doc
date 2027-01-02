@@ -78,7 +78,7 @@ After a module with custom enchantments is removed, items lose those enchantment
 
 ## Write errors a server owner can act on {#did-not-start}
 
-When a module or external plugin fails to start, the server owner looks at `/ul list` for the reason. It shows only the first line of your exception text, 400 characters at most. So say in the first line what is missing and what to do:
+When a module or external plugin fails to start, the server owner looks at `/ul list` for the reason. It shows only the first line of your exception text, 1,000 characters at most (400 before v7.19.0). So say in the first line what is missing and what to do:
 
 ```java
 throw new IllegalStateException(
@@ -106,6 +106,8 @@ It sometimes works without the declaration, because all modules share one class 
 ```
 
 ## A new JAR needs a restart {#known-limitations}
+
+A module with a hook runs only from the module directory, not from [`plugins/`](./modules-in-plugins#limits).
 
 After you replace a module JAR, restart the whole server. `/ul reload` reads only configuration and messages again. Do not reload UltiTools with `/reload` or a plugin manager. Once disabled, it cannot be enabled again.
 

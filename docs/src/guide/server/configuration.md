@@ -60,6 +60,8 @@ The world of a location is `world_key`, for example `minecraft:the_nether`. Chan
 
 As of v7.18.0, UltiTools also completes its own `plugins/UltiTools/config.yml`. The first start after an update adds every missing setting with its default value and comment. Your own lines stay as they are, and nothing works differently.
 
+As of v7.19.0, this happens before UltiTools opens the database. If the database cannot be opened and UltiTools does not start, the settings named in the error, such as `datasource.allow-json-fallback`, are already in the file.
+
 - To keep a section out of this file, leave only its name, for example `email:`. This does not work for `ultipanel`, whose missing settings are still added. A section that you delete or comment out is added again at the next start.
 - A section written as `email: {}`, or with dots such as `mysql.host: db`, cannot be completed. While settings are missing from it, every start logs a warning. Your settings still apply. To stop the warning, write the settings indented below the name of the section.
 

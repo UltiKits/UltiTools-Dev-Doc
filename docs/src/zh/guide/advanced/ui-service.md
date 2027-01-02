@@ -81,7 +81,7 @@ UiService ui = UltiToolsAPI.getBeanRegistry(this).getBean(UiService.class);
 
 ### 带面板的玩家 {#dialog-panel}
 
-<Badge type="info" text="7.15+" /> 玩家使用 Java 版 26.3，并且加载了 UltiTools 的资源包时，同样的对话框会画成带颜色和图标的面板。代码不用改，也不需要检查玩家有没有加载。
+<Badge type="info" text="7.15+" /> 玩家使用 Java 版 26.3（自 v7.19.0 起也包括 26.4 和 26.4.1），并且加载了 UltiTools 的资源包时，同样的对话框会画成带颜色和图标的面板。代码不用改，也不需要检查玩家有没有加载。
 
 - 服主可以关掉面板，也可以更换颜色，见[界面与物品运维](../server/ui-and-items)。
 - 标题要短。放不下时改用原版标题，并在日志里写一条警告。

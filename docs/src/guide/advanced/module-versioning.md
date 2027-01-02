@@ -101,6 +101,8 @@ The start-up log reports `ULTI-6021` with all copies and the one that was loaded
 
 Copies with an unsuitable `api-version` are left out.
 
+As of v7.19.0, a module can also be in `plugins/`. If it is in both directories, the one in the module directory runs. See [Modules in the plugins Directory](./modules-in-plugins#limits).
+
 ## Where old links went {#moved}
 
 | Page now | Old headings |

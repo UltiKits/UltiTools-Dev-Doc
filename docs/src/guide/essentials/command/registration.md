@@ -115,7 +115,7 @@ To decide yourself whether a command is registered, write `@CmdExecutor(alias = 
 getCommandManager().register(this, DebugCommand.class);
 ```
 
-If you forget to, an `INFO` line lists the class after start-up. Only modules can register commands manually; external plugins cannot.
+If you forget to, an `INFO` line lists the class after start-up. As of v7.19.0, the line leaves out a class if your module registered a command with the same first name in another way, for example with Brigadier. Only modules can register commands manually; external plugins cannot.
 
 ## Handwritten Brigadier Commands {#brigadier}
 

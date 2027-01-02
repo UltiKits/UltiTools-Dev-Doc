@@ -29,7 +29,7 @@ The ban works now, but was not written to `banned-players.json` and is lost afte
 
 ## World Settings <Badge type="info" text="7.11+" /> {#worlds}
 
-The panel can change game rules, difficulty, PvP, time and weather.
+The panel can change game rules, difficulty, PvP, time and weather. On Paper before 1.21.11, game rules have names such as `keepInventory`.
 
 - If you change several at once, each is done separately. One that is refused does not affect the others.
 - Worlds without time or weather, such as the Nether, do not have those settings. Hardcore worlds accept only the difficulty `hard`.
@@ -49,6 +49,8 @@ The server freezes while it saves. If this takes longer than `timeout-time` in `
 ## Performance <Badge type="info" text="7.11+" /> {#performance}
 
 The panel shows the time per tick over the last minute, and the total number of entities and chunks. Below 50 milliseconds per tick, the TPS is 20. The closer to 50, the less room is left.
+
+As of v7.19.0, lag always lowers the TPS, even right after `/tick sprint` or a `/tick rate` above 20. Before, the extra ticks could hide it. The TPS is never above 20. A healthy server shows 20 or a little less, such as 19.9. If the server freezes for one second, the TPS drops by about 0.3 for up to a minute.
 
 If the time per tick is high, use the chunk scan <Badge type="info" text="7.12+" /> to find the chunks with the most entities. The scan is spread over several ticks, takes at most 20 seconds and counts only loaded chunks. With many chunks, one tick takes a few milliseconds longer.
 

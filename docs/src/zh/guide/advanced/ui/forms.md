@@ -2,7 +2,7 @@
 
 `Form` 在一个对话框里收集几项内容，玩家一次提交。模块和[外部插件](../external-plugin-api)的用法相同，`UiService` 怎样取得见[获取服务](../ui-service#obtaining-the-service)。
 
-提交后还要等数据库、再告诉玩家成功与否时，把表单放进[连续页面](./pages#async)。要自己排版表单，见[表单排版](../layout-forms)。
+提交后还要等数据库、再告诉玩家成功与否时，把表单放进[连续页面](./pages#async)。要自己排版表单，见[表单排版](../layout-forms)。[较长的表单](../layout-forms#long-forms)在 26.4 客户端上样子不同。
 
 ## 收集并检查内容 {#form}
 
@@ -59,6 +59,13 @@ TextInput password = TextInput.builder("password", Text.plain("Password"))
 
 - 不能同时设置 `initial(...)`，空字符串也不行，否则 `build()` 抛出 `IllegalArgumentException`。
 - 不要把 `answer.get(password)` 写进日志、异常信息或错误提示。框架不会替你遮住。
+- 不要让玩家填写自己的 Minecraft 账号或邮箱的密码。
+
+### 26.4 客户端的邮箱警告 {#email-warning}
+
+玩家输入的内容像邮箱地址时，Java 版 26.4 的客户端会把文字变成红色，并显示一条提示，提醒玩家不要填写登录信息。玩家改掉文字以后它们也不消失，重新打开对话框才恢复。
+
+这是客户端自己的行为，有没有资源包都一样，UltiTools 关不掉它。内容仍然可以提交。确实需要邮箱地址时，在表单里告诉玩家可能会看到这条警告。
 
 ## 长文本 {#long-text}
 

@@ -97,6 +97,8 @@ if (UltiTools.getPluginVersion() < 71000) {
 
 `api-version` 不符合要求的副本不参与。
 
+自 v7.19.0 起，模块也可以放在 `plugins/` 里。两个目录里都有时，运行模块目录里的那一份，见[放进 plugins 目录的模块](./modules-in-plugins#limits)。
+
 ## 旧链接去哪了 {#moved}
 
 | 现在的页面 | 原来的标题 |

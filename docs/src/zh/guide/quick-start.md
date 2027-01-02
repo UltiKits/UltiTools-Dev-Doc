@@ -12,7 +12,7 @@ footer: false
 ## 前置条件
 
 - JDK 25，以及 Maven 或 Gradle。
-- 一台 Paper 26.3 服务器，从 [Paper 下载页](https://papermc.io/downloads/paper)下载。本指南用 [build 258](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) 验证。
+- 一台 Paper 26.3 服务器，从 [Paper 下载页](https://papermc.io/downloads/paper)下载。本指南用 [build 258](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/258) 验证。自 v7.19.0 起，写好的模块也能在 Paper 26.1.2 和 26.2 上运行。要支持 1.21，见[一个 JAR 支持多个 Minecraft 版本](./advanced/minecraft-versions)。
 - UltiTools 7.18.0，从 [GitHub](https://github.com/UltiKits/UltiTools-Reborn/releases/tag/v7.18.0) 或 [Maven Central](https://repo.maven.apache.org/maven2/com/ultikits/UltiTools-API/7.18.0/UltiTools-API-7.18.0.jar) 下载，放进服务器的 `plugins/`。第一次启动要联网下载运行库。
 
 ## 项目创建

@@ -231,8 +231,16 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/startup-phases'
             },
             {
-                text: '旧版服务器',
+                text: '支持的服务端和客户端',
                 link: 'advanced/older-servers'
+            },
+            {
+                text: '一个 JAR 支持多个 Minecraft 版本',
+                link: 'advanced/minecraft-versions'
+            },
+            {
+                text: '放进 plugins 目录的模块',
+                link: 'advanced/modules-in-plugins'
             },
             {
                 text: '外部插件',
@@ -454,6 +462,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
                 link: 'advanced/publishing'
             },
             {
+                text: '在插件站上架',
+                link: 'advanced/plugin-sites'
+            },
+            {
                 text: '模块版本规范',
                 link: 'advanced/module-versioning',
                 collapsed: true,
@@ -595,6 +607,10 @@ const sidebarGuideZH: SidebarItemExt[] = [
         base: '/guide/',
         text: '发布说明',
         items: [
+            {
+                text: '7.19.0 (Draft)',
+                link: 'release-notes/7.19.0'
+            },
             {
                 text: '7.18.0',
                 link: 'release-notes/7.18.0'

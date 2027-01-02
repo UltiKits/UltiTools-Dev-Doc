@@ -23,7 +23,7 @@ Most pages apply to both. A page for only one of them says so at the top.
 
 ## Runtime Requirements
 
-- Server: Paper 26.3 (build 258) with Java 25. Older Paper versions and Spigot are not supported.
+- Server: as of v7.19.0, Paper 1.21.8 to 1.21.11 with Java 21 or newer, and Paper 26.1.2 to 26.3 with Java 25. UltiTools 7.0 to 7.18 need Paper 26.3. See [Supported Servers and Clients](/guide/advanced/older-servers).
 - Development: JDK 25, and Maven or Gradle.
 
 ## Module APIs
@@ -41,7 +41,7 @@ Most pages apply to both. A page for only one of them says so at the top.
 
 ## 6.x Documentation
 
-If your server is older than Paper 26.3, stay on UltiTools 6.x and read the [archived 6.5.0 guide](/v6.5.0/guide/introduction.html). To move a 6.x module forward, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).
+If your server is older than Paper 1.21.8, stay on UltiTools 6.x and read the [archived 6.5.0 guide](/v6.5.0/guide/introduction.html). To move a 6.x module forward, see [Migrating from UltiTools 6.x](/guide/advanced/upgrading-to-7).
 
 ## The Team
 

@@ -1,6 +1,6 @@
 # 发布模块
 
-本页写给模块作者：用 [`ultikits` 命令](./ultikits-cli)把打好的 JAR 发布到 [UltiCloud](https://panel.ultikits.com/)，之后服主就能用 `/upm` 安装它。UltiCloud 只收模块，外部插件请发布到别的插件站。
+本页写给模块作者：用 [`ultikits` 命令](./ultikits-cli)把打好的 JAR 发布到 [UltiCloud](https://panel.ultikits.com/)，之后服主就能用 `/upm` 安装它。UltiCloud 只收模块。发布外部插件，或者[也能放进 `plugins/`](./modules-in-plugins) 的模块，见[在插件站上架](./plugin-sites)。
 
 先[安装 CLI 并登录](./ultikits-cli#身份验证)。
 

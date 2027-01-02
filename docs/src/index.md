@@ -38,7 +38,7 @@ home:
   more:
   - Component reference
   - ./guide/advanced/layout-components
-  platform: Paper 26.3 · Java 25
+  platform: Paper 1.21.8 – 26.3
   setup: Getting started
   dependencies: Install UltiTools on the server. Use UltiTools-API and Paper API as compile-time dependencies only.
   footer:
