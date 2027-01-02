@@ -8,7 +8,7 @@ This page is for server owners. It covers the resource packs of dialog panels, w
 
 ## Dialog panels {#panel}
 
-UltiTools can draw a plugin's dialogs as panels with a background and styled buttons. This needs a resource pack and works only for players on Java 26.3 and, as of v7.19.0, Java 26.4 and 26.4.1. With ViaVersion, the version of the player's own client counts. These players see plain dialogs with the same functions:
+UltiTools can draw a plugin's dialogs as panels with a background and styled buttons. This needs a resource pack and works only for players on Java Edition 26.3 and, as of v7.19.0, 26.4 and 26.4.1. With ViaVersion, the version of the player's own client counts. These players see plain dialogs with the same functions:
 
 - Players on Bedrock or on other versions. Servers on an older Minecraft version therefore show plain dialogs to players with the matching client.
 - Players who decline the download or whose download fails. UltiTools does not kick them.
@@ -99,7 +99,7 @@ It replaces vanilla shaders and can conflict with other packs:
 
 ### Merging the controls pack {#merged-controls}
 
-Up to v7.18.0, copy the `controls/` directory and the matching overlay entry in `pack.mcmeta` into your pack. As of v7.19.0, the pack is called `ultitools-dialog-controls-2.zip` and has a second directory for Java 26.4:
+Up to v7.18.0, copy the `controls/` directory and the matching overlay entry in `pack.mcmeta` into your pack. As of v7.19.0, the pack is called `ultitools-dialog-controls-2.zip` and has a second directory for Minecraft 26.4 clients:
 
 1. Copy both directories, `controls/` and `controls_26_4/`, to the top of your pack. Do not move the shaders in them to `assets/minecraft/shaders/`, because each client can only use its own set.
 2. Copy both entries of `overlays.entries` from its `pack.mcmeta` into yours.

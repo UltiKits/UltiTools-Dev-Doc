@@ -60,7 +60,7 @@ With a title, a form holds about 12 single-line inputs or 17 toggles. If it does
 
 In a window of the default size, the submit button is visible without scrolling when the form has up to three fields.
 
-## Long forms on Java 26.4 clients {#long-forms}
+## Long forms on Minecraft 26.4 clients {#long-forms}
 
 As of v7.19.0, a form that is clearly too long for the smallest game window looks different for players on a 26.4 or 26.4.1 client, whatever the size of their window. Examples are forms with four text fields or five switches. These clients do not draw the parts of a form that have left the scroll area. Your colours, fonts and controls stay, and so do the answers:
 

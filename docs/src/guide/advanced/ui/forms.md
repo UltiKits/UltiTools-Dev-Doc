@@ -2,7 +2,7 @@
 
 A `Form` collects several values in one dialog, and the player submits them together. It works the same way in modules and in [external plugins](../external-plugin-api). See [obtaining the service](../ui-service#obtaining-the-service) for `UiService`.
 
-If you have to wait for a database after the submit and then tell the player how it went, put the form in [a series of pages](./pages#async). To arrange the form yourself, see [form layouts](../layout-forms). [Long forms](../layout-forms#long-forms) look different on Java 26.4 clients.
+If you have to wait for a database after the submit and then tell the player how it went, put the form in [a series of pages](./pages#async). To arrange the form yourself, see [form layouts](../layout-forms). [Long forms](../layout-forms#long-forms) look different on Minecraft 26.4 clients.
 
 ## Collecting and checking values {#form}
 
@@ -61,9 +61,9 @@ TextInput password = TextInput.builder("password", Text.plain("Password"))
 - Do not write `answer.get(password)` to the log, an exception message or an error text. The framework does not hide it for you.
 - Do not ask for the password of a player's Minecraft or email account.
 
-### The email warning of Java 26.4 {#email-warning}
+### The email warning of Minecraft 26.4 clients {#email-warning}
 
-When a player types something that looks like an email address, the Java 26.4 client colours the text red and shows a tooltip that warns against entering login details. Both stay until the dialog is opened again, even if the player changes the text.
+When a player types something that looks like an email address, the Minecraft 26.4 client colours the text red and shows a tooltip that warns against entering login details. Both stay until the dialog is opened again, even if the player changes the text.
 
 The client does this by itself, with or without the resource pack, and UltiTools cannot turn it off. The text is still submitted. If you need an email address, tell the player in the form that this warning may appear.
 
