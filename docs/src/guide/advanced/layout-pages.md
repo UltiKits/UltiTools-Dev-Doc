@@ -30,7 +30,7 @@ See [obtaining the service](./ui-service#obtaining-the-service) for `UiService`.
 
 ## Players without the resource pack {#plain-dialogs}
 
-Only players on Java Edition 26.3 who have loaded the UltiTools resource pack see the page as in the picture. Other players see a plain dialog with the same text and buttons, but without colours, icons and arrangement.
+Only players on Java Edition 26.3 (as of v7.19.0, also 26.4 and 26.4.1) who have loaded the UltiTools resource pack see the page as in the picture. Other players see a plain dialog with the same text and buttons, but without colours, icons and arrangement.
 
 - Each plain page has at most 8 texts and 8 buttons. More content is split into pages.
 - To decide yourself what the plain dialog contains, pass a `Choice` with the same action values to `fallback(...)`.

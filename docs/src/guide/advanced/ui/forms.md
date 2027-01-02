@@ -59,6 +59,13 @@ TextInput password = TextInput.builder("password", Text.plain("Password"))
 
 - You cannot also set `initial(...)`, not even to an empty string. Otherwise `build()` throws an `IllegalArgumentException`.
 - Do not write `answer.get(password)` to the log, an exception message or an error text. The framework does not hide it for you.
+- Do not ask for the password of a player's Minecraft or email account.
+
+### The email warning of Java 26.4 {#email-warning}
+
+When a player types something that looks like an email address, the Java 26.4 client colours the text red and shows a tooltip that warns against entering login details. Both stay until the dialog is opened again, even if the player changes the text.
+
+The client does this by itself, with or without the resource pack, and UltiTools cannot turn it off. The text is still submitted. If you need an email address, tell the player in the form that this warning may appear.
 
 ## Long text {#long-text}
 

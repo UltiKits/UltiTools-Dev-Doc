@@ -8,7 +8,7 @@ This page is for server owners. It covers the resource packs of dialog panels, w
 
 ## Dialog panels {#panel}
 
-UltiTools can draw a plugin's dialogs as panels with a background and styled buttons. This needs a resource pack and works only for players on Java 26.3. These players see plain dialogs with the same functions:
+UltiTools can draw a plugin's dialogs as panels with a background and styled buttons. This needs a resource pack and works only for players on Java 26.3 and, as of v7.19.0, Java 26.4 and 26.4.1. With ViaVersion, the version of the player's own client counts. These players see plain dialogs with the same functions:
 
 - Players on Bedrock or on other versions.
 - Players who decline the download or whose download fails. UltiTools does not kick them.
@@ -94,8 +94,22 @@ It replaces vanilla shaders and can conflict with other packs:
 |---|---|
 | `"auto"` | Default. Skipped if the server has a shader pack it does not know |
 | `"on"` | You have checked that nothing conflicts. Always sent |
-| `"merged"` | Already in your own pack. Copy the `controls/` directory and the matching overlay entry in `pack.mcmeta` |
+| `"merged"` | Already in your own pack. See [Merging the controls pack](#merged-controls) |
 | `"off"` | Not used. Choose this if the picture looks wrong, and ask players to join again |
+
+### Merging the controls pack {#merged-controls}
+
+Up to v7.18.0, copy the `controls/` directory and the matching overlay entry in `pack.mcmeta` into your pack. As of v7.19.0, the pack is called `ultitools-dialog-controls-2.zip` and has a second directory for Java 26.4:
+
+1. Copy both directories, `controls/` and `controls_26_4/`, to the top of your pack. Do not move the shaders in them to `assets/minecraft/shaders/`, because each client can only use its own set.
+2. Copy both entries of `overlays.entries` from its `pack.mcmeta` into yours.
+3. Make sure that `min_format` and `max_format` under `pack` in your `pack.mcmeta` cover 97.1 to 104.0.
+
+If you set `controls-url`, put the new file there when you update to 7.19.0. Players cannot use the old one, and their input fields stay dark. With the default settings there is nothing to do.
+
+Until you have merged the new pack, nothing changes for players on 26.3. Players on 26.4 see dark input fields, stepped curves and small loading animations. To give nobody the smooth controls until then, set `controls: "off"`.
+
+### Conflicts with other packs {#controls-conflicts}
 
 To look for conflicts, check `assets/minecraft/shaders/core/` of the other packs for `text`, `position_tex_color` or `gui`. Smoothing works at GUI scales 1 to 4. With the controls pack, short animations can jump, and at very high latency a selected color can look wrong.
 
