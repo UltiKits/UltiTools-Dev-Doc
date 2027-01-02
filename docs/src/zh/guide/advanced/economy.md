@@ -1,3 +1,7 @@
+---
+description: "通过服主安装的经济插件收钱和发钱，并在东西没有发出去时退款。用法是调用 EconomyUtils 的静态方法。"
+---
+
 # 经济系统
 
 本页说明怎样收钱、发钱，以及东西没有发出去时怎样退款。框架通过 Vault 使用服主安装的经济插件，你只调用 `com.ultikits.ultitools.utils.EconomyUtils` 的静态方法。模块和外部插件的用法相同。

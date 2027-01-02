@@ -1,3 +1,7 @@
+---
+description: "Use ultitools-maven-plugin to copy the JAR to a test server, publish a module, download matching documentation and find removed classes."
+---
+
 # UltiTools Maven plugin
 
 `ultitools-maven-plugin` lets Maven do a few jobs for you: copy the JAR to a test server, publish a module, download the documentation that matches your dependency, and check your code for removed classes. It is optional. You need it neither to build nor to install.

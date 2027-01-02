@@ -1,3 +1,7 @@
+---
+description: "Use a Java record as the type of a setting to keep values that belong together, such as the keywords, answer and chance of an automatic reply."
+---
+
 # Records <Badge type="info" text="7.10+" />
 
 An automatic reply has keywords, an answer, and a chance. A button has an item, a position, and a permission. Write such a group of values as a Java record, and you can use it directly as the type of a setting, without a converter. Modules and external plugins can both do this.

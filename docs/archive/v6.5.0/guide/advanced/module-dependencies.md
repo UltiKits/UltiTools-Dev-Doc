@@ -1,3 +1,7 @@
+---
+description: "Declare with @PluginDependency which modules have to load before yours, and what happens when one is missing."
+---
+
 # Module Load Ordering
 
 ::: info Ordering takes effect as of v6.3.0

@@ -1,3 +1,7 @@
+---
+description: "For server owners: set up the resource packs of dialog panels, fix failed downloads, and settle the items that a plugin owes to players."
+---
+
 # UI and Items for Server Owners
 
 This page is for server owners. It covers the resource packs of dialog panels, what to do when a download fails, and how to settle items that a plugin owes to players. Developers should read [Dialogs and Menus](../advanced/ui-service) and [Items](../essentials/items).

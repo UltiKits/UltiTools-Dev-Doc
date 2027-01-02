@@ -1,3 +1,7 @@
+---
+description: "用 DataOperator 新增、查找、修改和删除数据，并在事务里安全地改一个值。以账户余额为例。"
+---
+
 # 增删改查
 
 本页的例子用[实体与列](./entities)里的 `Account`：每名玩家一行，ID 是玩家的 UUID，余额以分为单位。`accounts` 是它的 `DataOperator<Account>`。

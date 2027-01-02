@@ -1,3 +1,7 @@
+---
+description: "不打开 Minecraft 客户端就能测试模块或 Paper 插件：选择单元测试、进程内测试或真服务器测试，并写出第一个测试。"
+---
+
 # 测试
 
 测试包 `com.ultikits:ultitools-testkit` 可以在不打开 Minecraft 客户端的情况下运行你的代码。模块和外部插件都能用。它是可选的，目前是实验性工具，接口以后可能调整。

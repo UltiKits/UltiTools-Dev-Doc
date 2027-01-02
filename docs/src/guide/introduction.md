@@ -1,4 +1,5 @@
 ---
+description: "What UltiTools does for a Paper plugin, and the two ways to use it: write a module, or add the framework to a plugin you already have."
 footer: false
 ---
 

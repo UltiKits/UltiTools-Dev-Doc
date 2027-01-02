@@ -1,3 +1,7 @@
+---
+description: "Keep a combination of columns from repeating with @Unique, and make queries by a column faster with @Index. Both annotations go on the entity class."
+---
+
 # Unique Rows and Indexes
 
 `@Unique` makes sure that a combination of columns does not repeat. `@Index` makes queries by a column faster. Both annotations go on the entity class:

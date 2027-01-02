@@ -1,3 +1,7 @@
+---
+description: "Find nearby players, entities or chunks in one line of code, filter them by permission, and limit how many you get."
+---
+
 # Selecting Players, Entities and Chunks <Badge type="info" text="7.6+" />
 
 Find nearby players, entities or chunks in one line of code:

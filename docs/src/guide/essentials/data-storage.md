@@ -1,3 +1,7 @@
+---
+description: "Store plugin data in SQLite, MySQL or JSON with the same code. Write an entity class, then read and write its rows with a DataOperator."
+---
+
 # Data Storage
 
 Modules and external plugins can both let UltiTools store their data. Write an entity class. Each object of it is one row in a table, and a `DataOperator` reads and writes the rows. The server owner decides whether the data goes to SQLite, MySQL, or JSON. Your code stays the same.

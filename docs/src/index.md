@@ -1,4 +1,6 @@
 ---
+title: "UltiTools: Java framework for Paper plugins"
+description: "UltiTools is a Java framework for Paper plugins: commands, configuration, data storage, localized messages, player interfaces and tests in one API."
 layout: home
 gitChangelog: false
 markdownStyles: false

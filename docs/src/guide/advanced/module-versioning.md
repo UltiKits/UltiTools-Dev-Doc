@@ -1,3 +1,7 @@
+---
+description: "Choose the version and the api-version of a module in plugin.yml, so that server owners know what an update needs and which UltiTools can load it."
+---
+
 # Module Versioning
 
 Your module has two numbers to choose in `plugin.yml`. `version` tells server owners whether an update needs anything more from them. `api-version` decides which versions of UltiTools can load the module.

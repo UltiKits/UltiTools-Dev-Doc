@@ -1,3 +1,7 @@
+---
+description: "模块主类要继承的 UltiToolsPlugin 类，包括它的构造器、方法和字段。"
+---
+
 ::: warning 🚧 本页尚待完善
 `UltiToolsPlugin` 的完整类参考在 [Javadoc](/api/) 页面。
 :::

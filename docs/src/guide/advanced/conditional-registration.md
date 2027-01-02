@@ -1,3 +1,7 @@
+---
+description: "Let the server owner switch a feature of your module on and off, and keep running without errors when another plugin is not installed."
+---
+
 # Feature Switches and Optional Dependencies
 
 This page covers two things: letting the server owner switch a feature of your module on and off, and running without errors when another plugin is not installed. Modules and external plugins can both do this.
