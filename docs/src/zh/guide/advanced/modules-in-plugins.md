@@ -65,7 +65,7 @@ dependencies:
 
 - 用到别的模块时，写它的 `paper-plugin.yml` 里的 `name`，并写 `required: false`。缺少它时，UltiTools 会说明缺哪个模块、该怎么办。写成 `required: true`，Paper 会先拦下，只报告缺少插件。
 - 互相需要的模块要放在同一个目录里。一个在 `plugins/`、另一个在模块目录时，需要对方的那个不启动，提示里会写明是哪个模块、在哪个文件里。
-- `plugin.yml` 里写了的插件，`paper-plugin.yml` 里没有写时，日志有警告。模块可能找不到那个插件的类。
+- 已安装的插件写在 `plugin.yml` 里，却没有写进 `paper-plugin.yml` 时，日志有警告。模块可能找不到那个插件的类。
 
 ## 限制 {#limits}
 

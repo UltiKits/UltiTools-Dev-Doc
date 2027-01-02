@@ -55,6 +55,7 @@ Take care with two of these changes. The [notes below the commands](#upm) have t
 - `Updates` is called `Module updates` when there are none. It shows what the check at the last start found. A newer version of UltiTools is listed there too, but you [replace it by hand](#upgrade).
 - `Pending changes` also shows what the last start did with earlier changes. A change that failed, or that a stopped start left half done, has no `Undo` button. See [What happens at the restart](#restart).
 - As of v7.19.0, the button for a newer version of a running module says `Update to <version>`, and the market shows installed modules under the same name as `/ul list`.
+- As of v7.19.0, a module that runs from [`plugins/`](#folders) has no buttons in the market to install, update or uninstall it, or to choose another version. Its page names the file to replace while the server is stopped. `Updates` still lists the module, but `Update` only shows the same advice.
 - The market has an `Uninstall` button only for modules that are running. Uninstall a module that did not start, or that is not on UltiCloud, with `/upm uninstall <module>`.
 - The notices about updates and changes that operators get when they join open these pages with a click.
 - If a download takes longer than about 10 seconds, the page closes. The download goes on, and the result appears in chat.
@@ -165,6 +166,9 @@ Did not start (1):
 | `ULTI-6020` | The module needs a newer UltiTools. Upgrade UltiTools or use an older version of the module |
 | `ULTI-6011` | The module does not fit this version of UltiTools. Use the version made for it |
 | `ULTI-6003` | A plugin or module it needs is missing |
+| The message names two Java versions <Badge type="info" text="7.19+" /> | The module was built for a newer Java. Run the server on that Java, or ask the author for a version built for yours |
+| The advice names your server version <Badge type="info" text="7.19+" /> | The module uses something that this server does not have. Use a version of the module for your server, or a server version that the module supports |
+| The module runs, but the log warns about missing classes, methods or fields | See [the next section](#missing-on-server) |
 
 The full error is in `logs/latest.log`.
 
@@ -175,6 +179,21 @@ Delete passwords and addresses from it. UltiTools hides some of them, but it doe
 If a script reads `/ul list`, read only the lines of the form `<name> <version>`. Other lines may change.
 
 After replacing a JAR, restart the server completely. Do not reload UltiTools with the server's `/reload` or a plugin manager. `/ul reload` and the [`Reload` buttons](./status#reload) <Badge type="info" text="7.18+" /> only read the configuration and messages again.
+
+## A running module lacks something {#missing-on-server}
+
+As of v7.19.0, UltiTools checks after the start whether each running module uses something that this server or this UltiTools does not have. If so, the log has one warning for the module. `/ul list` and the module's page in `/ul` show it too:
+
+```text
+Module 'Shop' 1.0.0 uses 2 classes, methods or fields that this server (Paper 1.21.8, UltiTools 7.19.0) does not have, so parts of it may not work (Component.object, net.kyori.adventure.text.object.ObjectContents). Use a version of it that supports Paper 1.21.8, or a server version that it supports, then restart the server.
+```
+
+The module still runs, but some of its functions may fail. Do what the last sentence of the warning says:
+
+- Use a version of the module that supports your server, or a server version that the module supports.
+- If only UltiTools lacks something, update UltiTools or the module, whichever is older.
+
+The warning names three examples at most. Some modules check the server version themselves and get the warning although everything works. Ask the author if you are not sure. No warning does not mean that everything works.
 
 ## Records of custom content {#custom-content}
 

@@ -78,7 +78,7 @@ After a module with custom enchantments is removed, items lose those enchantment
 
 ## Write errors a server owner can act on {#did-not-start}
 
-When a module or external plugin fails to start, the server owner looks at `/ul list` for the reason. It shows only the first line of your exception text, 400 characters at most. So say in the first line what is missing and what to do:
+When a module or external plugin fails to start, the server owner looks at `/ul list` for the reason. It shows only the first line of your exception text, 1,000 characters at most (400 before v7.19.0). So say in the first line what is missing and what to do:
 
 ```java
 throw new IllegalStateException(

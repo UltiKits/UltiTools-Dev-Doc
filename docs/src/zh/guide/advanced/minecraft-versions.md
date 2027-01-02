@@ -75,6 +75,24 @@ tasks.compileJava {
 - UltiTools 的页面会自己检查。在页面上用 `UiIcon.head(...)` 或物品图标时，你不用再检查，见[旧版本上少了什么](./older-servers#missing)。
 - Paper 的新版本也可能去掉一些内容。所以不要只测最旧的版本，最新的也要测。
 
+### 缺少内容的警告 {#warning}
+
+UltiTools 7.19.0 和更新的版本会读取每个运行中模块的类文件。模块用到了服务端或 UltiTools 没有的类、方法或字段时，[服主会看到一条警告](../server/modules#missing-on-server)，模块照常运行。
+
+先检查服务端版本、再直接调用的方法，也会出现在警告里。要避免它，用下面的一种写法：
+
+- 按名字查找那个类、方法或字段，就像 `HeadText` 那样。
+- 把这次使用单独放进一个类，并在这个类里捕获错误。缺少方法时抛出 `NoSuchMethodError`，缺少字段时是 `NoSuchFieldError`，缺少类时是 `NoClassDefFoundError`。
+
+| 检查 | 不检查 |
+|---|---|
+| 主类所在的包（最多取前三段）和它下面的包。主类是 `org.example.shop.core.Main` 时，就是 `org.example.shop` | 你放在其他包里的类，例如 `org.example.common` |
+| 代码直接用到的类、方法和字段 | 通过反射使用的名字 |
+| | 名为 `lib`、`libs`、`shade`、`shaded`、`relocated` 的包，以及 JAR 里的其他库 |
+| | [外部插件](./external-plugin-api) |
+
+模块在 `depend` 或 `softdepend` 里写明的插件，它带来的类不算缺少。模块放在 `plugins/` 里时，看的是 `paper-plugin.yml`。没有警告不能证明模块能用，所以要在你支持的版本上测试。
+
 ## 在几个版本上测试 {#test}
 
 [进程内测试](./testing-in-process#older-paper-api)总是模拟支持的最新版本。按 1.21.8 编译时要多加一段设置，而且它不能说明代码在 1.21.8 上能不能用。

@@ -65,7 +65,7 @@ dependencies:
 
 - For a module, write the `name` from its `paper-plugin.yml`, with `required: false`. If it is missing, UltiTools says which module that is and what to do. With `required: true`, Paper stops first and only reports a missing plugin.
 - Modules that need each other have to be in the same directory. If one is in `plugins/` and the other in the module directory, the one that needs the other does not start, and the message names both the module and its file.
-- If a plugin from `plugin.yml` is missing in `paper-plugin.yml`, the log has a warning. The module may then not find the classes of that plugin.
+- If an installed plugin is listed in `plugin.yml` but not in `paper-plugin.yml`, the log has a warning. The module may then not find the classes of that plugin.
 
 ## Limits {#limits}
 

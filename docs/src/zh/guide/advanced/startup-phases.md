@@ -78,7 +78,7 @@ bootstrapper: com.example.mymodule.FrostBootstrap
 
 ## 让服主看懂你的错误 {#did-not-start}
 
-模块或外部插件没能启动时，服主会用 `/ul list` 查看原因。那里只显示你的异常文字的第一行，最多 400 个字符。所以第一行就要写明缺了什么、该怎么做：
+模块或外部插件没能启动时，服主会用 `/ul list` 查看原因。那里只显示你的异常文字的第一行，最多 1,000 个字符（v7.19.0 以前是 400 个）。所以第一行就要写明缺了什么、该怎么做：
 
 ```java
 throw new IllegalStateException(

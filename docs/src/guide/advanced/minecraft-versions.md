@@ -75,6 +75,24 @@ On Paper 1.21.8, `HeadText.of(...)` returns an empty text, and the rest of the m
 - Pages of UltiTools check by themselves. If you use `UiIcon.head(...)` or an item icon on a page, you need no check. See [what older versions lack](./older-servers#missing).
 - Paper can also remove something in a new version. So test on the newest version too, not only on the oldest.
 
+### The warning about missing names {#warning}
+
+UltiTools 7.19.0 and newer read the class files of every running module. If the module uses a class, method or field that the server or UltiTools does not have, the [server owner gets a warning](../server/modules#missing-on-server). The module still runs.
+
+The warning also names a method that you call only after checking the server version. To avoid that, write the use in one of these ways:
+
+- Look up the class, method or field by its name, as `HeadText` does.
+- Put the use into a class of its own, and catch the error there. A missing method throws `NoSuchMethodError`, a missing field `NoSuchFieldError`, and a missing class `NoClassDefFoundError`.
+
+| Checked | Not checked |
+|---|---|
+| The package of your main class, up to its first three parts, and the packages below it. For `org.example.shop.core.Main` that is `org.example.shop` | Your classes in other packages, such as `org.example.common` |
+| Classes, methods and fields that your code uses directly | Names used through reflection |
+| | Packages named `lib`, `libs`, `shade`, `shaded` or `relocated`, and other libraries in the JAR |
+| | [External plugins](./external-plugin-api) |
+
+A class from a plugin that your module lists under `depend` or `softdepend` does not count as missing. For a module in `plugins/`, UltiTools reads `paper-plugin.yml` instead. No warning does not prove that the module works, so test it on the versions you support.
+
 ## Testing on Several Servers {#test}
 
 An [in-process test](./testing-in-process#older-paper-api) always simulates the newest supported version. It needs one more setting when you compile against 1.21.8, and it does not show whether your code works on 1.21.8.

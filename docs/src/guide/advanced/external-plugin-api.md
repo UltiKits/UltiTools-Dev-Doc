@@ -80,7 +80,7 @@ dependencies:
 ```
 
 - Without `load: BEFORE` your plugin may start first, and then `connect` fails.
-- `api-version` here is the Paper version, not the API level of UltiTools. Write the oldest version you support. See [One JAR for Several Minecraft Versions](./minecraft-versions).
+- `api-version` here is the Paper version, not the API level of UltiTools. Write the oldest version you support, and Paper refuses your plugin on older servers. UltiTools does not check [what the server lacks](./minecraft-versions#warning) for external plugins. See [One JAR for Several Minecraft Versions](./minecraft-versions).
 - If the JAR has both files, Paper reads only `paper-plugin.yml`.
 - To run without UltiTools too, see [Optional dependency](./external-plugin-reference#optional).
 

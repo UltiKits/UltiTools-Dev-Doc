@@ -66,16 +66,22 @@ As of v7.19.0, a form that is clearly too long for the smallest game window look
 
 | Part | What is different |
 |---|---|
-| Plate | 324 pixels wide, from the top to the bottom of the window. Your own fill and border colour still apply. Radius, shadow, gradient and border width have no effect |
+| Plate | 324 pixels wide, from the top to the bottom of the window, and 1078 pixels high at most. Only a window of more than 1078 real pixels at GUI scale 1 is higher. Your own fill and border colour still apply. Radius, shadow, gradient and border width have no effect |
 | Title | At the top of the window, a little left of the middle. Its usual place in the form stays empty |
-| Sliders | Always 264 pixels wide, with the value on the track |
+| Sliders | Always 264 pixels wide, with the label at the left end of the track and the value at the right end. The track has the blue, green, red or purple of its handle, and a fill of `TRACK` only tints it slightly |
 | Text fields | 2 pixels narrower, or 4 if the width is 106. The corner radius is at most 7. When the label has scrolled away, the field shows the plate colour inside its border |
 | Buttons | Without your own look, the submit button has a black border. The exit button is 20 pixels high |
+
+The handle of a slider can cover part of the text on the track:
+
+- Near the right end, it covers part of the value. For two digits this is from about 92 to 99 percent of the way, for three digits from 89 percent. A slider with few steps, such as 1 to 4 or 0 to 10, never stops there.
+- Further left, it can cover part of the label.
 
 A long form keeps the input fields and buttons of the game, with a panel behind them, in these cases:
 
 - The page uses `Layout.Appearance.FULL`, a background image or `contentFill(false)`.
 - The drawn form would exceed the [page size](./layout-parts#page-size).
+- A custom renderer for the label of a slider returns content wider than 160 pixels.
 
 You do not need to change any code. Short forms look the same on 26.3 and 26.4. If a form has to look like a card everywhere, split it into [several pages](./ui/pages).
 
