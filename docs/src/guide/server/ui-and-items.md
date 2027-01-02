@@ -99,11 +99,13 @@ It replaces vanilla shaders and can conflict with other packs:
 
 ### Merging the controls pack {#merged-controls}
 
-Up to v7.18.0, copy the `controls/` directory and the matching overlay entry in `pack.mcmeta` into your pack. As of v7.19.0, the pack is called `ultitools-dialog-controls-2.zip` and has a second directory for Minecraft 26.4 clients:
+Up to v7.18.0, copy the `controls/` directory and the matching overlay entry in `pack.mcmeta` into your pack. As of v7.19.0, the pack is called `ultitools-dialog-controls-2.zip` and has a second directory for Minecraft 26.4 clients. It is on the GitHub release page of your UltiTools version. To merge it:
 
 1. Copy both directories, `controls/` and `controls_26_4/`, to the top of your pack. Do not move the shaders in them to `assets/minecraft/shaders/`, because each client can only use its own set.
 2. Copy both entries of `overlays.entries` from its `pack.mcmeta` into yours.
 3. Make sure that `min_format` and `max_format` under `pack` in your `pack.mcmeta` cover 97.1 to 104.0.
+
+If your pack also has an overlay for resource pack format 64 or lower, every entry in `overlays.entries`, including these two, may need a `formats` field as well. This case has not been tested.
 
 If you set `controls-url`, put the new file there when you update to 7.19.0. Players cannot use the old one, and their input fields stay dark. With the default settings there is nothing to do.
 

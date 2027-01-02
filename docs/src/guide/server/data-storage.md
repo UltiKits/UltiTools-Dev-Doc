@@ -185,7 +185,13 @@ The 1 GB limit of data snapshots does not apply to this copy, and it is saved ev
 
 There is no `RESTORE.txt` here. To go back, stop the server, install the old version, and replace the data as in [Restore](#restore). Use `data.db` for SQLite, or the contents of `data.zip` for JSON. `source` in `manifest.json` is the original place of the data.
 
-If there are several copies, take the one whose `done` in `manifest.json` is the number of steps in the old version. Ask the author for this number. Replace the whole data directory or file, not single rows.
+UltiTools saves a new copy on every attempt, so there can be several. Choose by the entries in `manifest.json`:
+
+1. Find the copies of this module or plugin. `owner` is `module:<name>` or `plugin:<name>`, and `source` is the place of the data.
+2. Of these, keep the ones whose `done` is the number of steps in the old version. Ask the author for this number.
+3. Take the one with the largest `created`. An older copy lacks everything that was saved after it.
+
+Replace the whole data directory or file, not single rows.
 
 ### Limits of Snapshots {#snapshot-limits}
 

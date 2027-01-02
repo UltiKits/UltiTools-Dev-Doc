@@ -150,7 +150,7 @@ Tell server owners this before you release:
 - An update with steps to run needs a restart. The module cannot be replaced while the server runs.
 - If JSON has a row that cannot be read, the upgrade stops. Repair that file first.
 - If an SQLite table has [old rows without an ID](#rows-without-id), the upgrade stops too, because the steps check the table before the IDs are added. Start once with the old version of the module, deal with the rows that are left, and then update.
-- After the upgrade, going back to the old JAR alone does not work. Restore the data from before the upgrade too, from the copy that matches the old version. Tell them [how many steps](../../server/data-storage#step-backups) the old version declares. UltiTools 7.16 and earlier do not check this.
+- After the upgrade, going back to the old JAR alone does not work. Restore the data from before the upgrade too, from the newest copy that matches the old version. Tell them [how many steps](../../server/data-storage#step-backups) the old version declares. UltiTools 7.16 and earlier do not check this.
 
 ## Old Rows Without an ID {#rows-without-id}
 

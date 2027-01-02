@@ -13,7 +13,10 @@ As of v7.19.0, UltiTools runs on [Paper 1.21.8 to 26.3](./older-servers#servers)
 | Paper 26.3 and Java 25, as in [Quick Start](../quick-start) | Paper 26.1.2, 26.2 and 26.3, unless it uses something that only 26.3 has |
 | Paper 1.21.8 and Java 21 | Every supported version |
 
-If you do not want to support 1.21, you have nothing to change. A JAR for UltiTools 7.18 or older needs no new build for Paper 26.1.2 and 26.2 either.
+If you do not want to support 1.21:
+
+- Module: you have nothing to change. A module for UltiTools 7.18 or older needs no new build for Paper 26.1.2 and 26.2 either.
+- External plugin: check the Paper `api-version` in the descriptor. If it is newer than the server in `plugin.yml`, Paper refuses the plugin. It does not check this in `paper-plugin.yml`. If yours is `'26.3'`, change it to `'26.1.2'` and build the JAR again.
 
 Servers on 1.21 usually run Java 21, which cannot load a class that was compiled for Java 25.
 

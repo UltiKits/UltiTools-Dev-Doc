@@ -95,11 +95,13 @@ dialog-panel:
 
 ### 合并控件包 {#merged-controls}
 
-v7.18.0 及以前，把 `controls/` 目录和 `pack.mcmeta` 里对应的覆盖层条目复制进自己的包。自 v7.19.0 起，控件包改名为 `ultitools-dialog-controls-2.zip`，多了一个给 Java 版 26.4 用的目录：
+v7.18.0 及以前，把 `controls/` 目录和 `pack.mcmeta` 里对应的覆盖层条目复制进自己的包。自 v7.19.0 起，控件包改名为 `ultitools-dialog-controls-2.zip`，多了一个给 Java 版 26.4 用的目录。它在你用的 UltiTools 版本的 GitHub 发布页上。合并的步骤：
 
 1. 把 `controls/` 和 `controls_26_4/` 两个目录都复制到你的包的最上层。里面的着色器不要移到 `assets/minecraft/shaders/`，每种客户端只能用自己的那一套。
 2. 把它的 `pack.mcmeta` 里 `overlays.entries` 的两个条目都复制到你的 `pack.mcmeta`。
 3. 确认你的 `pack.mcmeta` 里 `pack` 下面的 `min_format` 和 `max_format` 包括 97.1 到 104.0。
+
+你的包还有资源包格式 64 或更低的覆盖层时，`overlays.entries` 的每个条目，包括这两个，可能还要写 `formats`。这种情况没有测试过。
 
 设置了 `controls-url` 时，更新到 7.19.0 后要把那里的文件换成新的。玩家用不了旧文件，输入框会一直是深色。使用默认设置时什么都不用做。
 

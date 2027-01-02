@@ -63,7 +63,7 @@ With `plugin.yml`, write `depend`:
 name: MyExternalPlugin
 main: com.example.MyExternalPlugin
 version: '1.0'
-api-version: '26.3'
+api-version: '26.1.2'
 depend: [UltiTools]
 ```
 
@@ -73,14 +73,14 @@ With `paper-plugin.yml`, write `dependencies.server`, with all three settings:
 name: MyExternalPlugin
 main: com.example.MyExternalPlugin
 version: '1.0'
-api-version: '26.3'
+api-version: '26.1.2'
 dependencies:
   server:
     UltiTools: {load: BEFORE, required: true, join-classpath: true}
 ```
 
 - Without `load: BEFORE` your plugin may start first, and then `connect` fails.
-- `api-version` here is the Paper version, not the API level of UltiTools. Write the oldest version you support, and Paper refuses your plugin on older servers. UltiTools does not check [what the server lacks](./minecraft-versions#warning) for external plugins. See [One JAR for Several Minecraft Versions](./minecraft-versions).
+- `api-version` here is the Paper version, not the API level of UltiTools. Write the oldest version you support. With `plugin.yml`, Paper then refuses your plugin on older servers. UltiTools does not check [what the server lacks](./minecraft-versions#warning) for external plugins. See [One JAR for Several Minecraft Versions](./minecraft-versions).
 - If the JAR has both files, Paper reads only `paper-plugin.yml`.
 - To run without UltiTools too, see [Optional dependency](./external-plugin-reference#optional).
 

@@ -63,7 +63,7 @@ dependencies {
 name: MyExternalPlugin
 main: com.example.MyExternalPlugin
 version: '1.0'
-api-version: '26.3'
+api-version: '26.1.2'
 depend: [UltiTools]
 ```
 
@@ -73,14 +73,14 @@ depend: [UltiTools]
 name: MyExternalPlugin
 main: com.example.MyExternalPlugin
 version: '1.0'
-api-version: '26.3'
+api-version: '26.1.2'
 dependencies:
   server:
     UltiTools: {load: BEFORE, required: true, join-classpath: true}
 ```
 
 - 漏掉 `load: BEFORE`，你的插件可能先启动，`connect` 就会失败。
-- 这里的 `api-version` 是 Paper 的版本，不是 UltiTools 的 API 级别。写你支持的最旧版本，更旧的服务端会拒绝加载你的插件。UltiTools 不检查外部插件[用到的内容服务端有没有](./minecraft-versions#warning)。见[一个 JAR 支持多个 Minecraft 版本](./minecraft-versions)。
+- 这里的 `api-version` 是 Paper 的版本，不是 UltiTools 的 API 级别。写你支持的最旧版本。用 `plugin.yml` 时，更旧的服务端会拒绝加载你的插件。UltiTools 不检查外部插件[用到的内容服务端有没有](./minecraft-versions#warning)。见[一个 JAR 支持多个 Minecraft 版本](./minecraft-versions)。
 - 两种文件都有时，Paper 只读 `paper-plugin.yml`。
 - 没有 UltiTools 也想运行，见[可选的依赖](./external-plugin-reference#optional)。
 
